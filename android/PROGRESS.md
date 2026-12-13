@@ -5,3 +5,5 @@ Base eimg/mboard main ddc30a83aac3098fffb6af52f8cb531faedeb8e8. Work confined to
 Milestone 1 implemented. Android API 35, Build Tools 35.0.0, Platform Tools 37.0.4, Temurin 21.0.7+6, Gradle 8.10.2. JDK and Gradle archives verified with published SHA-256, Google packages against repository2-1.xml SHA-1. No licenses accepted. Cloud tools and caches live outside the project under /tmp/mb. While available, run `source /tmp/mb/env` in Bash then follow README.md. Recreate prerequisites on a fresh machine.
 
 The first fixture run found two missed ဪ contractions. Fixed the closed-spelling branch and kept all expectations unchanged. Offline rebuild, APK and lint details are in RESULTS.md. Next validation requires a disposable Android environment. No KVM in this container. Do not activate CI without approval.
+
+Local implementation checkpoint b1568a1. Export verified outside the clone. The handoff in /workspace/handoff contains the standalone source zip, matching debug and instrumentation APKs and checksums. No device tests or remote changes. Resume with the disposable emulator procedure in README.md.

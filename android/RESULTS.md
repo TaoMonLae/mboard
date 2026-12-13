@@ -21,3 +21,7 @@ Debug APK SHA-256 from the Cloud build
 ## Open validation
 
 No /dev/kvm or configured emulator. Installation, IME selection, real InputConnection behavior, cross-app editing, action dispatch, held keys, Burmese glyph fit and orientation changes remain unverified. JVM tests use a simulated editor. Device checks and the proposed hosted workflow have not run. See README.md for the smoke procedure. This debug build is for evaluation.
+
+## Portable build check
+
+Unzipped the source outside the repository, then ran `./gradlew --offline testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug` with the prepared SDK and Gradle cache. All 74 tasks executed successfully. Offline lint found no issues. The extracted APK files matched the handoff build byte-for-byte. The overall APK hashes differed, so use the checksum above only for the supplied download.
