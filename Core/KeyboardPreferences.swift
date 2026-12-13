@@ -231,6 +231,8 @@ struct KeyboardPreferences: Codable, Equatable {
     }
 
     var onDemandDictation: Bool?
+    var showTranslationInKeyboard: Bool?
+    var showsTranslation: Bool { showTranslationInKeyboard ?? true }
     var capitalization: CapitalizationStyle?
     var correctsAA: Bool?
     var alternateGesture: AlternateGesture?

@@ -275,11 +275,16 @@ final class TranslationResultScroll: UIScrollView {
     private var originalLabel: UILabel?
     private var divider: UIView?
 
-    convenience init(frame: CGRect, original: String?) {
+    static let originalInset: CGFloat = 10
+    private var isReader = false
+
+    convenience init(frame: CGRect, readerOriginal original: String?) {
         self.init(frame: frame)
+        isReader = true
         guard let original else { return }
         let line = UIView()
         line.backgroundColor = .separator
+        line.accessibilityIdentifier = "readerDivider"
         addSubview(line)
         divider = line
         let source = UILabel()
@@ -350,7 +355,11 @@ final class TranslationResultScroll: UIScrollView {
         measuredCategory = category
         let available = CGSize(width: bounds.width - 2 * horizontalPadding, height: .greatestFiniteMagnitude)
         let readingHeight = bounds.height
-        let padding: CGFloat = spinner == nil ? 10 : 14
+        let padding: CGFloat = isReader || spinner == nil ? 10 : 14
+        // Keep a one-line reader status in the same space as a short result.
+        let inlineWidth = isReader ? (spinner.map { $0.bounds.width + 8 } ?? 0) : 0
+        let passageSize = CGSize(width: max(1, available.width - inlineWidth), height: available.height)
+        var passageWidth = passageSize.width
         func measure(_ style: UIFont.TextStyle, alignment: NSTextAlignment, in label: UILabel) -> CGFloat {
             let text = label.text ?? ""
             let myanmar = TranslationTypography.containsMyanmar(text)
@@ -362,12 +371,27 @@ final class TranslationResultScroll: UIScrollView {
                     .font: font, .foregroundColor: label.textColor ?? UIColor.label,
                     .paragraphStyle: TranslationTypography.paragraph(font, alignment: alignment)
                 ])
+            } else if label === originalLabel {
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.alignment = .natural
+                paragraph.lineSpacing = ceil(font.pointSize * 0.2)
+                label.attributedText = NSAttributedString(string: text, attributes: [
+                    .font: font, .foregroundColor: UIColor.secondaryLabel, .paragraphStyle: paragraph
+                ])
             } else {
                 label.text = text
             }
-            return ceil(label.sizeThatFits(available).height)
+            let size = label.sizeThatFits(label === originalLabel ? available : passageSize)
+            if inlineWidth > 0, label === self.label {
+                passageWidth = min(ceil(size.width), passageSize.width)
+            }
+            return ceil(size.height)
         }
         func measurePassage(_ label: UILabel, style: UIFont.TextStyle) -> CGFloat {
+            if isReader {
+                let isStatus = spinner != nil && label === self.label
+                return measure(style, alignment: isStatus ? .center : .natural, in: label)
+            }
             let height = measure(style, alignment: .center, in: label)
             if spinner == nil, label.text?.contains(where: { $0.isNewline }) == true || height > ceil(label.font.lineHeight * 2.5) {
                 return measure(style, alignment: .natural, in: label)
@@ -375,19 +399,30 @@ final class TranslationResultScroll: UIScrollView {
             return height
         }
         let originalHeight = originalLabel.map { measurePassage($0, style: .subheadline) } ?? 0
-        let gap: CGFloat = originalLabel == nil ? 0 : 25
-        var height = measurePassage(label, style: spinner == nil ? .body : .callout)
+        // Myanmar marks sit low in the line box. Give the upper passage
+        // more space so the rule looks centered between the visible glyphs.
+        let aboveRule: CGFloat = originalLabel != nil && TranslationTypography.containsMyanmar(label.text ?? "") ? 17 : 13
+        let ruleHeight = 1 / traitCollection.displayScale
+        let gap = originalLabel == nil ? 0 : aboveRule + ruleHeight + Self.originalInset
+        var height = measurePassage(label, style: isReader || spinner == nil ? .body : .callout)
         if spinner == nil, height + gap + originalHeight + 2 * padding > readingHeight {
             height = measurePassage(label, style: .subheadline)
         }
-        let indicatorHeight = spinner.map { $0.bounds.height + 8 } ?? 0
+        let indicatorHeight = isReader ? 0 : (spinner.map { $0.bounds.height + 8 } ?? 0)
         let block = height + indicatorHeight + gap + originalHeight
         contentSize = CGSize(width: bounds.width, height: max(readingHeight, block + 2 * padding))
         let top = (contentSize.height - block) / 2
-        if let spinner { spinner.center = CGPoint(x: bounds.width / 2, y: top + spinner.bounds.height / 2) }
-        label.frame = CGRect(x: horizontalPadding, y: top + indicatorHeight, width: available.width, height: height)
-        divider?.frame = CGRect(x: horizontalPadding, y: label.frame.maxY + 12, width: available.width,
-                                height: 1 / traitCollection.displayScale)
+        // Center the inline spinner and status as one group. Reader passages
+        // keep the full width, including the original below the divider.
+        let leading = (bounds.width - inlineWidth - passageWidth) / 2
+        label.frame = CGRect(x: leading + inlineWidth, y: top + indicatorHeight, width: passageWidth, height: height)
+        if let spinner {
+            spinner.center = isReader
+                ? CGPoint(x: leading + spinner.bounds.width / 2, y: label.frame.midY)
+                : CGPoint(x: bounds.width / 2, y: top + spinner.bounds.height / 2)
+        }
+        divider?.frame = CGRect(x: horizontalPadding, y: label.frame.maxY + aboveRule,
+                                width: available.width, height: ruleHeight)
         originalLabel?.frame = CGRect(x: horizontalPadding, y: label.frame.maxY + gap, width: available.width, height: originalHeight)
         guard contentSize.height > readingHeight else { return }
         // Measure a line in the final layout, including script-specific spacing
@@ -411,15 +446,18 @@ final class TranslationResultScroll: UIScrollView {
 /// SwiftUI line spacing alone does not reserve space above and below a single line.
 struct TranslationMessage: UIViewRepresentable {
     let text: String
+    var style: UIFont.TextStyle = .callout
+    var color: UIColor = .label
+
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
         label.numberOfLines = 0
         return label
     }
     func updateUIView(_ label: UILabel, context: Context) {
-        let font = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: label.traitCollection)
+        let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
         label.attributedText = NSAttributedString(string: text, attributes: [
-            .font: font, .foregroundColor: UIColor.label,
+            .font: font, .foregroundColor: color,
             .paragraphStyle: TranslationTypography.paragraph(font, alignment: .center)
         ])
     }

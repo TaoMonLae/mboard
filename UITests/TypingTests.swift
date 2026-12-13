@@ -747,7 +747,7 @@ final class TypingTests: XCTestCase {
 
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // UIKit includes the subtitle in the accessibility label of a menu action.
-        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarThemes'", title)).firstMatch
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarThemes' AND identifier != 'toolbarTranslate'", title)).firstMatch
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
@@ -5079,6 +5079,80 @@ final class TypingTests: XCTestCase {
         setup.tap()
         XCTAssertTrue(app.buttons["downloadTranslationModel"].waitForExistence(timeout: 5))
     }
+
+    #if targetEnvironment(simulator)
+    func testKeyboardTranslationVisibility() throws {
+        guard let group = ProcessInfo.processInfo.environment["MBOARD_PREFERENCES_TEST_GROUP"] else {
+            throw XCTSkip("Requires the simulator preferences App Group path.")
+        }
+        continueAfterFailure = false
+        let file = URL(fileURLWithPath: group).appendingPathComponent("keyboard-preferences.json")
+        let saved = try? Data(contentsOf: file)
+        addTeardownBlock {
+            if let saved { try saved.write(to: file, options: .atomic) }
+            else { try? FileManager.default.removeItem(at: file) }
+        }
+        var preferences = KeyboardPreferences.load(from: file)
+        preferences.showTranslationInKeyboard = nil
+        try preferences.save(to: file)
+
+        let app = XCUIApplication()
+        app.launchArguments += ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        func changeVisibility(to visible: Bool) {
+            let setup = app.cells["openTranslation"]
+            for _ in 0..<5 where !setup.isHittable { app.tables.firstMatch.swipeUp() }
+            setup.tap()
+            let toggle = app.switches["showTranslationInKeyboard"].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            XCTAssertEqual(toggle.value as? String, visible ? "0" : "1")
+            // SwiftUI also exposes the full row as a switch. Tap its trailing control.
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            XCTAssertEqual(KeyboardPreferences.load(from: file).showsTranslation, visible)
+            XCTAssertEqual(toggle.value as? String, visible ? "1" : "0")
+            XCTAssertTrue(app.buttons["downloadTranslationModel"].exists || app.buttons["Remove Model"].exists)
+            captureComposition(app, visible ? "Translation on" : "Translation off")
+            app.navigationBars["Translation"].buttons.firstMatch.tap()
+            let field = app.textViews["practice"]
+            for _ in 0..<5 where !field.isHittable { app.tables.firstMatch.swipeDown() }
+            field.tap()
+            selectKeyboard("Burmese", in: app)
+        }
+        changeVisibility(to: false)
+        let translate = app.buttons["toolbarTranslate"]
+        XCTAssertFalse(translate.exists)
+        let items = ["MBoard Menu", "toolbarThemes", "hideKeyboard", "speechMic"].map { app.buttons[$0] }
+        for (first, next) in zip(items, items.dropFirst()) {
+            XCTAssertEqual(first.frame.width, next.frame.width, accuracy: 1)
+            XCTAssertEqual(first.frame.maxX, next.frame.minX, accuracy: 1)
+        }
+        captureComposition(app, "Four toolbar buttons")
+        selectKeyboard("English", in: app)
+        let suggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch.tap()
+        let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 4))
+        XCTAssertFalse(translate.exists)
+        let available = items[3].frame.minX - items[0].frame.maxX - 6
+        XCTAssertEqual(candidate.frame.width * 3, available, accuracy: 2)
+        app.buttons["Delete"].firstMatch.tap()
+        if !suggestions { setMenuChoice("Word Suggestions", enabled: false, in: app) }
+        items[0].tap()
+        XCTAssertTrue(app.buttons["Word Suggestions"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Translate' OR label BEGINSWITH 'Read in Burmese'")).firstMatch.exists)
+        visibleMenuItem("Hide Keyboard", in: app).tap()
+        XCTAssertTrue(items[0].waitForNonExistence(timeout: 4))
+
+        changeVisibility(to: true)
+        XCTAssertTrue(translate.isHittable)
+        let action = menuChoice("Translate", in: app)
+        XCTAssertTrue(action.label.contains("Translate your draft"))
+        action.tap()
+        XCTAssertTrue(app.buttons["readCopiedText"].waitForExistence(timeout: 4))
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertTrue(translate.isHittable)
+    }
+    #endif
 
     func testTranslationSetupInMBoard() throws {
         let app = XCUIApplication()

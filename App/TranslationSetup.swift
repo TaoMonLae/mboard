@@ -114,12 +114,25 @@ struct EnglishModelDownload: View {
 struct TranslationSetup: View {
     @ObservedObject private var download = TranslationDownload.shared
     @Environment(\.scenePhase) private var scene
+    @State private var showsTranslation = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).showsTranslation
+    @State private var saveFailed = false
     @State private var confirmRemoval = false
     @State private var showGuide = false
     @ScaledMetric(relativeTo: .body) private var guideLabelSpacing: CGFloat = 5
 
     var body: some View {
         List {
+            Section {
+                Toggle("Show Translation in Keyboard", isOn: Binding(
+                    get: { showsTranslation }, set: saveVisibility
+                ))
+                .accessibilityIdentifier("showTranslationInKeyboard")
+            } footer: {
+                Text("Shows Translate on the toolbar and both Translate and Read in Burmese in the MBoard menu.")
+            }
+            .alert("Couldn’t save keyboard settings", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             Section {
                 Label("Burmese ↔ English", systemImage: "character.bubble")
                 if download.ready && download.progress == nil {
@@ -130,7 +143,9 @@ struct TranslationSetup: View {
                 }
                 if let error = download.error { Text(error).foregroundStyle(.red) }
             } footer: {
-                if download.ready {
+                if download.ready && !showsTranslation {
+                    Text("Your offline model stays installed. Translation in saved notes and Back Tap shortcuts still work.")
+                } else if download.ready {
                     Text("Tap Translate at the end of a Burmese draft with no selection. Copy a message, then tap the MBoard logo and choose Read in Burmese. You can also hold Translate. Reading copied text requires Allow Full Access. Saved MSpeech Lite notes also offer Translate beside Copy. MBoard and MSpeech share this offline model.")
                 } else {
                     Text("If you downloaded the model in MSpeech, open the updated MSpeech app once. Otherwise, download it from Hugging Face here. Your drafts and notes stay on this device.")
@@ -161,6 +176,18 @@ struct TranslationSetup: View {
             Button("Remove", role: .destructive) { download.remove() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Both MBoard and MSpeech will need to download it again. Saved notes are unaffected.") }
+    }
+
+    private func saveVisibility(_ visible: Bool) {
+        let file = KeyboardPreferences.sharedFile
+        var preferences = KeyboardPreferences.load(from: file)
+        preferences.showTranslationInKeyboard = visible
+        do {
+            try preferences.save(to: file)
+            showsTranslation = visible
+        } catch {
+            saveFailed = true
+        }
     }
 }
 
