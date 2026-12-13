@@ -488,7 +488,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         edits.forget()
         previousTap = null
         repeat(abs(steps)) {
-            sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+            try {
+                sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+            } catch (_: RuntimeException) {
+                toolbar()
+                return
+            }
         }
         toolbar()
     }

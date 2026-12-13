@@ -67,6 +67,8 @@ def main():
     reference = evaluate(args.reference, audio, vocab)
     actual = evaluate(assets / "speech.ort", audio, vocab)
     print("Exact reference-model match:", reference == actual)
+    if reference != actual:
+        raise SystemExit("Reference transcript differs from the APK graph")
 
 
 if __name__ == "__main__":

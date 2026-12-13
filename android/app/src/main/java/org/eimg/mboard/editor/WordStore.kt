@@ -95,10 +95,13 @@ internal object WordStore {
             if (!valid()) return@execute
             val prefs = Prefs(app)
             val results = try {
-                val lexicon = dictionary ?: Lexicon { name ->
-                    app.assets.open("language/$name").bufferedReader().use { it.readLines() }
-                }.also { dictionary = it }
-                lexicon.lookup(at, my, shift, if (prefs.learn) history(app) else History(), day(), saved, deferred)
+                val immediate = if (dictionary == null) Lexicon.direct(at, my, saved) else null
+                immediate ?: run {
+                    val lexicon = dictionary ?: Lexicon { name ->
+                        app.assets.open("language/$name").bufferedReader().use { it.readLines() }
+                    }.also { dictionary = it }
+                    lexicon.lookup(at, my, shift, if (prefs.learn) history(app) else History(), day(), saved, deferred)
+                }
             } catch (_: Exception) { emptyList() }
             main.post { if (valid() && prefs.suggest) show(results) }
         }

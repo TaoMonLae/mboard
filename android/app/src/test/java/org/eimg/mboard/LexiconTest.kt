@@ -11,6 +11,17 @@ class LexiconTest {
     private fun query(s: String, my: Boolean = false, right: String = "") =
         dictionary.lookup(at(s, right), my, Shift.OFF, history, 30).map { it.title }
 
+    @Test fun numbersAndShortcutsDoNotRequireAColdDictionary() {
+        fun direct(text: String) = Lexicon.direct(at(text), false, listOf(Shortcut("14", "fourteen")))
+        assertTrue(direct("12")!!.isEmpty())
+        assertEquals("fourteen", direct("14")!!.first().input)
+        assertEquals("7", direct("3+4=")!!.first().input)
+        assertNotNull(direct("!"))
+        assertNull(direct("hello"))
+        assertNull(direct("hello "))
+        assertNull(Lexicon.direct(at("မြန်"), true, emptyList()))
+    }
+
     @Test fun completionsContractionsAndSplits() {
         assertEquals("hello", query("hel").first())
         assertEquals("Hello", query("Helo").first())

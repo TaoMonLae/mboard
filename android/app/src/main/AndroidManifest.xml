@@ -8,7 +8,8 @@
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>
-        <activity android:name=".ui.VoiceNotes" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".ui.VoiceNotes" android:exported="false"
+            android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.Help" android:exported="false"/>
         <activity android:name=".ui.Themes" android:exported="false"/>
         <activity android:name=".ui.Preferences" android:exported="false"/>

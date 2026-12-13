@@ -3,7 +3,12 @@ package org.eimg.mboard.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
-import android.widget.ScrollView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.ListView
+import android.widget.TextView
+import java.util.concurrent.Executors
 
 class Help : Activity() {
     override fun onCreate(state: Bundle?) {
@@ -27,12 +32,41 @@ class Help : Activity() {
             note("MBoard " + packageManager.getPackageInfo(packageName, 0).versionName)
             assets.list("licenses").orEmpty().sorted().forEach { file ->
                 item(action(file.substringBeforeLast('.').replace('-', ' ')) {
-                    val full = assets.open("licenses/$file").bufferedReader().use { it.readText() }
-                    val scroll = ScrollView(this@Help)
-                    scroll.addView(label(full, 13f).apply { setPadding(dp(22), dp(16), dp(22), dp(20)) })
-                    AlertDialog.Builder(this@Help).setView(scroll).setPositiveButton("Close", null).show()
+                    openNotice(file)
                 })
             }
         }
     }
+
+    // Some runtime notices span thousands of lines. Lay out only the visible paragraphs.
+    private fun openNotice(file: String) {
+        val list = ListView(this).apply {
+            divider = null
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            clipToPadding = false
+        }
+        val window = AlertDialog.Builder(this).setTitle(file.substringBeforeLast('.'))
+            .setView(list).setPositiveButton("Close", null).show()
+        reader.execute {
+            val pages = runCatching {
+                assets.open("licenses/$file").bufferedReader().useLines { lines ->
+                    lines.chunked(14).map { it.joinToString("\n") }.toList()
+                }
+            }.getOrElse { listOf("Could not open this notice.") }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !window.isShowing) return@runOnUiThread
+                list.adapter = object : BaseAdapter() {
+                    override fun getCount() = pages.size
+                    override fun getItem(position: Int) = pages[position]
+                    override fun getItemId(position: Int) = position.toLong()
+                    override fun areAllItemsEnabled() = false
+                    override fun isEnabled(position: Int) = false
+                    override fun getView(position: Int, recycled: View?, parent: ViewGroup): View =
+                        (recycled as? TextView ?: label("", 13f)).apply { text = getItem(position) }
+                }
+            }
+        }
+    }
+
+    companion object { private val reader = Executors.newSingleThreadExecutor() }
 }

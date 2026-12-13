@@ -41,7 +41,11 @@ class VoiceNotes : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        page("MSpeech Lite") {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::leave)
+        }
+        page("MSpeech Lite", ::leave) {
             note("မြန်မာ • Offline voice notes")
             notice = label("", 15f, colors.accent, true).apply {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -144,6 +148,30 @@ class VoiceNotes : Activity() {
         controls.item(label("Record  ·  အသံသွင်းရန်", 17f, colors.ink, true), 10, -2)
     }
 
+    @Deprecated("System back on Android 8 through 12")
+    override fun onBackPressed() = leave()
+
+    private fun leave() {
+        when {
+            saving -> message("Saving note…")
+            review != null -> discard()
+            recorder != null -> idle()
+            else -> finish()
+        }
+    }
+
+    private fun discard() {
+        if (saving) return
+        val field = review ?: return
+        if (field.text.toString() == current?.body.orEmpty()) return idle()
+        AlertDialog.Builder(this).setTitle("Discard unsaved changes?")
+            .setMessage("Only the text you last saved will remain in your notes.")
+            .setNegativeButton("Keep editing", null)
+            .setPositiveButton("Discard") { _, _ ->
+                if (field === review && !saving) idle()
+            }.show()
+    }
+
     private fun record() {
         message("")
         controls.removeAllViews()
@@ -171,7 +199,7 @@ class VoiceNotes : Activity() {
                 colors.ink, true), 0)
             item(field)
             item(row().apply {
-                weighted(action("Cancel") { if (!saving) idle() })
+                weighted(action("Cancel", tap = ::discard))
                 weighted(action("Copy") { copyPrivate(field.text.toString()) }, gap = 8)
                 weighted(action("Save", true) {
                     val body = field.text.toString()

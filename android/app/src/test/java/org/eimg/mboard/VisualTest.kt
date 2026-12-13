@@ -45,6 +45,29 @@ class VisualTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w800dp-h1100dp-night-xhdpi")
+    fun tabletNightSetupAndAdaptiveKeyboard() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val activity = it.get()
+            assertTrue(activity.night)
+            capture("TabletNight", activity.findViewById(android.R.id.content), 1600, 2200)
+            assertTrue(activity.field.width in activity.dp(530)..activity.dp(640))
+        }
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val keyboard = robot.get()
+        val view = keyboard.onCreateInputView() as Keys
+        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        keyboard.onStartInput(info, false)
+        keyboard.onStartInputView(info, false)
+        assertEquals(dark, view.palette)
+        capture("TabletKeys", view, 1600, view.boardHeight)
+        assertTrue(view.descendants().filterIsInstance<KeyCap>().all {
+            it.width >= keyboard.dp(48) && it.height >= keyboard.dp(48)
+        })
+        robot.destroy()
+    }
+
     @Test fun nativeKeyboardLabelsAndGeometry() {
         val robot = Robolectric.buildService(Keyboard::class.java).create()
         val service = robot.get()

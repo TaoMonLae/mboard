@@ -93,13 +93,14 @@ internal fun LinearLayout.weighted(view: View, width: Float = 1f, gap: Int = 0, 
 }
 
 /** A centered, scrollable, keyboard-resizing native screen. */
-internal fun Activity.page(heading: String, content: LinearLayout.() -> Unit): LinearLayout {
+internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
+    content: LinearLayout.() -> Unit): LinearLayout {
     val outer = column()
     outer.setBackgroundColor(colors.base)
     edgeInsets(outer)
     val top = row().apply {
         setPadding(dp(12), dp(6), dp(16), dp(6))
-        addView(action("‹") { finish() }.apply {
+        addView(action("‹", tap = back).apply {
             textSize = 24f
             contentDescription = "Back"
         }, dp(48), dp(48))

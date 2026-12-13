@@ -24,12 +24,7 @@ internal class Lexicon(read: (String) -> List<String>) {
         at: Window, my: Boolean, shift: Shift, history: History, day: Long,
         shortcuts: List<Shortcut> = emptyList(), deferred: Boolean = false
     ): List<Candidate> {
-        if (!at.collapsed || at.left.isEmpty()) return emptyList()
-        val replacements = Shortcuts.replacements(at, shortcuts)
-        if (replacements.isNotEmpty()) {
-            return replacements + Candidate.keep(at.left.takeLast(replacements.first().before))
-        }
-        if (at.left.endsWith("=")) return Calculator.offers(at)
+        direct(at, my, shortcuts)?.let { return it }
         if (at.atEnd && (at.left.endsWith(' ') || deferred && !my)) {
             val tokens = at.left.substringAfterLast('\n').trimEnd(' ').lowercase()
                 .split(' ').filter { it.isNotBlank() }
@@ -143,6 +138,19 @@ internal class Lexicon(read: (String) -> List<String>) {
     }
 
     companion object {
+        /** Null requests dictionary ranking. Numbers and shortcuts need no dictionary startup. */
+        fun direct(at: Window, my: Boolean, shortcuts: List<Shortcut>): List<Candidate>? {
+            if (!at.collapsed || at.left.isEmpty()) return emptyList()
+            val replacements = Shortcuts.replacements(at, shortcuts)
+            if (replacements.isNotEmpty()) {
+                return replacements + Candidate.keep(at.left.takeLast(replacements.first().before))
+            }
+            val tail = at.left.last()
+            if (tail == '=') return Calculator.offers(at)
+            val word = if (my) tail.isMyanmarWord() else part(tail)
+            return if (word || tail == ' ' && at.atEnd) null else emptyList()
+        }
+
         fun part(c: Char) = c.isLatinLetter() || c == '\'' || c == '’'
         fun safeStart(left: String, atStart: Boolean) = left.lastOrNull()?.let {
             it.isWhitespace() || it in "([{\"'“‘"
