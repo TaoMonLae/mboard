@@ -40,3 +40,22 @@ The bundled graph is ready for Gradle. No conversion or model network access occ
     bash ci/speech.sh /path/to/example.mp3
 
 The last command uses a disposable emulator with the debug APKs. It verifies a deterministic PCM conversion and compares the Android transcript to the host reference. It does not request microphone access. The standalone app path is MSpeech Lite → microphone permission → Record → Stop → review → Save. To test IME dictation, also enable Keyboard microphone there.
+
+## Optional English ↔ Burmese model
+
+The APK and source ZIP exclude the large model. In MBoard → Translation → Translation model, choose Import model ZIP and select MBoard-English-Myanmar.zip. Alternatively open the publisher links there and import both original files separately. A browser performs those downloads. The app has no internet permission.
+
+For local packaging with Python 3.11+ and a folder containing the pinned tokenizer.model and model.safetensors, use the first command below. Add --download to explicitly fetch missing originals from Hugging Face. Both files are verified before packaging. The second and third commands need a disposable test emulator. The review suite clears the test app and selects MBoard before running.
+
+    python3 tools/make_model_pack.py /path/to/originals /tmp/MBoard-English-Myanmar.zip
+    bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip
+    bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip review
+
+The JNI libraries are checked in for offline builds. To rebuild on Linux, use JDK 21, CMake 3.31.6, Ninja and ANDROID_NDK_HOME pointing to NDK r28c (28.2.13676358). Obtain https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.1 as /tmp/spm.tar.gz. The tool verifies its SHA-256. The host benchmark uses an already verified folder of original files. Run the optional JNI test with absolute paths.
+
+    bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native android
+    bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native host
+    /tmp/mb-native/host/bridge/benchmark /path/to/originals
+    ./gradlew testDebugUnitTest --tests '*HostDecoderTest' -PmodelPack=/tmp/MBoard-English-Myanmar.zip -PnativeTestDir=/tmp/mb-native/host/bridge
+
+tools/tensor_layout.py emits native/layout.inc from the exact pinned weights. No generated layout needs to be refreshed during a normal build.

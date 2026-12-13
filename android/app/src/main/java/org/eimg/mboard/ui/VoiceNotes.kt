@@ -272,6 +272,9 @@ class VoiceNotes : Activity() {
             weighted(action("Copy") { copyPrivate(record.body) })
             weighted(action("Open") { reader(record) }, gap = 8)
         })
+        item(action(if (record.translation == null) "Translate" else "View saved translation") {
+            startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
+        })
     }
 
     private fun reader(record: Note) {

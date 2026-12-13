@@ -1,3 +1,9 @@
+# M6 verification
+
+The native model suite passed on the unaccelerated Android 8.1 x86_64 guest. It imported the verified pack, translated “Thank you.” both ways through the packaged JNI decoder and removed the fixture. The host C++ benchmark and ASan/UBSan run passed projection checks, limits, cancellation, repeat and two-way script coverage. Original raw output echoed four of 14 prompts. The Kotlin/JNI integration check installed and verified the 424 MB pack in 2.76 s and got Burmese for all four with a disclosed punctuation retry. Raw host range 120–411 ms per prompt in one run, peak 430,264 KiB RSS including mapped weights. These numbers are not device performance estimates or a linguistic quality score.
+
+The five EditText review tests passed separately and exercise stale cursor, selection, field generation, same-length external edits, one-shot undo, URI refusal, clipboard isolation, cancellation and dictation. Automated Android 15 checks use Robolectric. Run hardware checks before shipping.
+
 # M5 verification
 
 43 of 43 host tests passed, including native Android 15 rendering, SQLite note edit/delete, CTC, pause, audio limit and sample conversion. Both debug APKs built. Android lint found zero errors and 13 warnings (mostly localizable text). API 27 system IME passed twice at M4. The emulator has software CPU emulation only.

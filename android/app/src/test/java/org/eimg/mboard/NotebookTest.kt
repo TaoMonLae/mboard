@@ -19,6 +19,7 @@ class NotebookTest {
         }
         Notebook(app).use { book ->
             assertTrue(book.attach(first, "en", "Hello"))
+            assertEquals("Hello", book.find(first.id)?.translation)
             assertEquals("Hello", book.list().single().translation)
             book.save(first, "နောက်မှ")
             assertNull(book.list().single().translation)
@@ -26,6 +27,7 @@ class NotebookTest {
             assertFalse(book.delete(first))
             assertThrows(IllegalStateException::class.java) { book.save(first, "conflict") }
             assertTrue(book.delete(book.list().single()))
+            assertNull(book.find(first.id))
             assertTrue(book.list().isEmpty())
         }
     }

@@ -20,10 +20,10 @@ class Smoke : Instrumentation() {
     }
 
     private fun awaitResult(step: String, condition: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 90000L
+        val deadline = SystemClock.elapsedRealtime() + if (suite == "review") 720000L else 90000L
         while (SystemClock.elapsedRealtime() < deadline) {
             if (condition()) return
-            SystemClock.sleep(80)
+            SystemClock.sleep(if (suite == "review") 400 else 80)
         }
         error(step)
     }
@@ -34,7 +34,8 @@ class Smoke : Instrumentation() {
                 it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
             }?.root ?: return@awaitResult false
             root.findAccessibilityNodeInfosByText(key).firstOrNull {
-                it.packageName == targetContext.packageName && it.contentDescription?.toString() == key
+                it.packageName == targetContext.packageName && it.isClickable &&
+                    (it.contentDescription?.toString() == key || it.text?.toString() == key)
             }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
         waitForIdleSync()
@@ -81,7 +82,17 @@ class Smoke : Instrumentation() {
     }
 
     override fun onStart() {
+        var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
+            if (suite == "review") {
+                val root = targetContext.noBackupFilesDir.resolve("translator")
+                check(!root.exists()) { "Requires a new disposable test profile" }
+                installed = org.eimg.mboard.translation.ModelPack(root).also { pack ->
+                    targetContext.cacheDir.resolve("mboard-public.zip").inputStream().use {
+                        pack.unpack(it, org.eimg.mboard.translation.ModelPack.Work(pack.size))
+                    }
+                }
+            }
             if (suite == "translation") {
                 translations()
                 return@runCatching
@@ -98,6 +109,10 @@ class Smoke : Instrumentation() {
             try {
                 awaitResult("Practice window") { activity.hasWindowFocus() }
                 runOnMainSync {
+                    if (suite == "review") {
+                        activity.field.setText("Thank you.")
+                        activity.field.setSelection(activity.field.length())
+                    }
                     activity.field.requestFocus()
                     activity.getSystemService(InputMethodManager::class.java)
                         .showSoftInput(activity.field, 0)
@@ -106,6 +121,21 @@ class Smoke : Instrumentation() {
                     var matches = false
                     runOnMainSync { matches = activity.field.text.toString() == value }
                     matches
+                }
+                if (suite == "review") {
+                    tap("Keyboard tools")
+                    tap("Translate draft")
+                    tap("Add below")
+                    expect("Thank you.\n\nကျေးဇူးတင်ပါတယ်။")
+                    tap("Undo edit")
+                    expect("Thank you.")
+                    tap("Keyboard tools")
+                    tap("Translate draft")
+                    tap("Replace")
+                    expect("ကျေးဇူးတင်ပါတယ်။")
+                    tap("Undo edit")
+                    expect("Thank you.")
+                    return@runCatching
                 }
                 tap("ေ")
                 expect("\u200Cေ")
@@ -127,6 +157,7 @@ class Smoke : Instrumentation() {
                 runOnMainSync { activity.finish() }
             }
         }
+        installed?.remove()
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply {
             putString("smoke", result.exceptionOrNull()?.message ?: if (result.isSuccess) "PASS" else "FAIL")
         })

@@ -31,6 +31,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var tray: Tray? = null
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
+    private var translation: TranslationReview? = null
     private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
@@ -94,6 +95,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun closePanel() {
+        translation?.dispose()
+        translation = null
         listening?.dispose()
         listening = null
         anchored = null
@@ -223,6 +226,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active) return
         with(panel("MBoard")) {
             if (!rules.sensitive) option(R.drawable.ic_smile, "Emoji") { openEmoji() }
+            if (rules.assist) {
+                option(R.drawable.ic_globe, "Translate draft") { translate(false) }
+                option(R.drawable.ic_globe, "Translate clipboard") { translate(true) }
+            }
             if (rules.assist) option(R.drawable.ic_mic, if (prefs.flag("voice") && canRecord())
                 "Dictate in Burmese" else "Set up dictation") { dictate() }
             option(R.drawable.ic_gear, "Keyboard preferences") { openScreen(Preferences::class.java) }
@@ -233,6 +240,28 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             option(R.drawable.ic_hide, "Hide keyboard") { requestHideSelf(0) }
         }
+    }
+
+    private fun translate(clipboard: Boolean) {
+        if (!active || !rules.assist) return
+        val panel = panel(if (clipboard) "Clipboard" else "Translate draft")
+        val at = if (clipboard) editor.read(256) else editor.draft()
+        if (at == null || !at.collapsed) {
+            panel.message(if (clipboard) "Place the cursor in a readable field without selecting text."
+                else "Place the cursor at the end of your draft. The editor must share the full text.")
+            return
+        }
+        val text = if (clipboard) explicitPaste() else at.left
+        if (text.isNullOrBlank()) {
+            panel.message(if (clipboard) "Choose a single plain text item up to 2,000 units and 32 KiB."
+                else "Type an English or Burmese draft first, or translate a copied passage.")
+            if (!clipboard) panel.button("Translate clipboard", true) { if (tray === panel) translate(true) }
+            return
+        }
+        anchored = at
+        translation = TranslationReview(panel, at, text, clipboard, {
+            openScreen(Models::class.java)
+        }, ::applyReviewed).also { it.begin() }
     }
 
     private fun dictate() {
@@ -266,7 +295,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active || !rules.assist || anchored !== at) return
         // Consume the review before calling the host. Never retry uncertain edits.
         anchored = null
-        val result = edits.apply(at, before, text)
+        val result = if (at.whole && at.atEnd && !at.matches(editor.draft())) STALE
+            else edits.apply(at, before, text)
         when (result) {
             VerifiedEdits.Result.VERIFIED -> {
                 feedback(false)
@@ -282,6 +312,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun toolbar() {
         val menu = Tool("", "Keyboard tools", icon = R.drawable.ic_tools) { tools() }
+        val globe = if (rules.assist)
+            listOf(Tool("", "Translate draft", icon = R.drawable.ic_globe) { translate(false) })
+        else emptyList()
         val voice = if (rules.assist && prefs.flag("voice"))
             listOf(Tool("", "Burmese dictation", icon = R.drawable.ic_mic) { dictate() })
         else emptyList()
@@ -315,7 +348,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
                 Tool("→", "Cursor right") { moveCursor(1) })
         }
-        surface?.toolbar(listOf(menu) + (if (rules.sensitive) emptyList() else listOf(smile)) + middle + voice + listOf(picker, hide))
+        surface?.toolbar(listOf(menu) + (if (rules.sensitive) emptyList() else listOf(smile)) +
+            middle + globe + voice + listOf(picker, hide))
     }
 
     override fun accept(key: Key, alternate: String?) {

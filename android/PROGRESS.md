@@ -1,3 +1,7 @@
+# M6 checkpoint
+
+M6 connects the native model, optional verified installation, paste-on-tap, offline translator, notes and review panels for reversible draft and clipboard edits. APK and source exports remain independent of the optional 424 MB pack. Model verification steps and the extra guest suites are in README.md. The M5 repeat IME and speech suites and the native Android two-way translation suite passed. M7 will finish broader IME interaction and reliability, signing, packaging, upgrade, performance and standalone release gates. Previous entries are history.
+
 # M5 checkpoint
 
 Keyboard microphone off by default. Voice notes work separately. See ANDROID_SPEC.md for lifecycle and README.md for the public recording test. Next implement translation (M6) and run candidate gates (M7). Use /tmp/mb/env and /tmp/mb/rc/em27 in the current hosted environment. Older entries below are history.
@@ -42,4 +46,4 @@ Twice passed the full IME smoke flow in the disposable API 27 x86_64 emulator, i
 
 ### M6 native checkpoint
 
-Both M5 speech and mixed IME instrumentation passed on API 27 at d0ce6a0. The verified, unmodified translation model is in /workspace/handoff/models-a548291, separate from every source export. The Linux C++ harness, ASan/UBSan run, Kotlin/JNI host pack import and two-way recognition passed. Seven more JVM tests cover segmentation and package rejection/recovery. The raw decoder echoed four short prompts. Kotlin retries those with normalized punctuation and marks the review. App, note and IME screens follow.
+Both M5 speech and mixed IME instrumentation passed on API 27 at d0ce6a0. The verified, unmodified translation model is in /workspace/handoff/models-a548291, separate from every source export. The Linux C++ harness, ASan/UBSan run, Kotlin/JNI host pack import and two-way translation passed. Seven more JVM tests cover segmentation and package rejection/recovery. The raw decoder echoed four short prompts. Kotlin retries those with normalized punctuation and marks the review. App, note and IME screens follow.

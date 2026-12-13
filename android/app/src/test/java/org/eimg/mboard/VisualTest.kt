@@ -36,7 +36,8 @@ class VisualTest {
     }
 
     @Test fun setupAndPalettes() {
-        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java, VoiceNotes::class.java)) {
+        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java, VoiceNotes::class.java,
+            Translate::class.java, Models::class.java)) {
             Robolectric.buildActivity(type).setup().use {
                 val main = it.get().findViewById<View>(android.R.id.content)
                 capture(type.simpleName, main, 720, 1560)

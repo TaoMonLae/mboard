@@ -53,6 +53,14 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
             arrayOf(note.id.toString(), note.body)) == 1
     }
 
+    fun find(id: Long): Note? {
+        if (id <= 0) return null
+        return readableDatabase.rawQuery("SELECT * FROM notes WHERE id=?", arrayOf(id.toString())).use {
+            if (!it.moveToFirst()) null else Note(it.getLong(0), it.getLong(1), it.getString(2),
+                it.getString(3), it.getString(4))
+        }
+    }
+
     fun list(before: Long = Long.MAX_VALUE, from: Long = 0, to: Long = Long.MAX_VALUE): List<Note> {
         val where = arrayOf(before.toString(), from.toString(), to.toString())
         return readableDatabase.rawQuery(

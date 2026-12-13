@@ -20,6 +20,9 @@ class Help : Activity() {
             title("Voice notes and dictation")
             note("Allow the microphone in MSpeech Lite. To dictate in the keyboard, also enable Keyboard microphone. Android may mute other apps or block recording during calls. Stop to review a phrase. Tap Insert only when ready.")
             note("Freococo works offline. The microphone closes before recognition. Audio is never saved. Only explicitly saved text enters MSpeech Lite history. Copy and Share send the selected text outside MBoard.")
+            title("Translation")
+            note("Import the optional English ↔ Burmese model in Translation. To translate a draft, place the cursor at the end, tap the globe or Keyboard tools and review the result. Replace or Add below only if it looks right.")
+            note("Translate clipboard reads plain text only when tapped. The model may echo words or change meaning. Check important translations with a speaker. Save a translation with a voice note to keep it after model removal.")
             title("Open-source licenses")
             note("MBoard " + packageManager.getPackageInfo(packageName, 0).versionName)
             assets.list("licenses").orEmpty().sorted().forEach { file ->

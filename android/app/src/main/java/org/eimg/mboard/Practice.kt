@@ -82,6 +82,9 @@ class Practice : Activity() {
             item(link(R.drawable.ic_mic, "MSpeech Lite", "Burmese voice notes and dictation") {
                 open(VoiceNotes::class.java)
             })
+            item(link(R.drawable.ic_globe, "Translation", "English ↔ မြန်မာ and offline model") {
+                open(Translate::class.java)
+            })
             item(link(R.drawable.ic_brush, "Keyboard themes", "Colors and photo backgrounds") {
                 open(Themes::class.java)
             })

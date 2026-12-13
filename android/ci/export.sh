@@ -18,7 +18,11 @@ cp app/build/reports/lint-results-debug.txt "$out/lint.txt"
 mkdir "$out/tests"
 cp app/build/test-results/testDebugUnitTest/TEST-*.xml "$out/tests/"
 git log -1 --format='%H %s' > "$out/revision.txt"
+if [[ -n ${EVIDENCE_DIR:-} ]]; then
+    mkdir "$out/verification"
+    cp -r "$EVIDENCE_DIR"/. "$out/verification/"
+fi
 cd "$out"
-sha256sum *.zip *.apk *.bundle *.txt *.md tests/*.xml previews/*.png > SHA256SUMS
+find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
 sha256sum -c --quiet SHA256SUMS
 echo "$out"

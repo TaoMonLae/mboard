@@ -9,4 +9,6 @@
     <string name="languages">မြန်မာ • English</string>
     <string name="hint">မင်္ဂလာပါ   Hello</string>
     <string name="privacy">Works offline. Personal learning is off by default. Passwords use literal key order.</string>
+    <string name="translate">Translate offline</string>
+    <string name="cancel">Cancel</string>
 </resources>
