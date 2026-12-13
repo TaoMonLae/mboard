@@ -1,1 +1,8 @@
 gradlew.bat text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf
+*.tsv text eol=lf
+app/src/main/assets/licenses/Translation.txt text eol=lf
+app/src/main/assets/licenses/Model-LICENSE.txt text eol=lf
+*.ort binary
+*.so binary

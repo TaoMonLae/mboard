@@ -1,61 +1,94 @@
-# MBoard Android • မြန်မာ / English
+# MBoard for Android • မြန်မာ / English
 
-Standalone native system keyboard and practice app for Android 8 or later. Install the debug APK on a test system, launch MBoard, tap **Enable MBoard in Settings**, enable it and return. Tap **Choose keyboard**, select MBoard and tap the practice box. Android displays its standard warning for system keyboards. Use only synthetic text while evaluating this build.
+Version 1.0.0-rc1 (7) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account or internet permission is required.
 
-**Typing.** Hold a key and slide to choose an alternate. Swipe Space to switch languages, hold and drag to move. Open Keyboard preferences for number row, height, AA spelling, capitalization, alternate hints and feedback.
+## First five minutes
 
-## Build from this directory
+1. Use **MBoard-debug.apk** on a test profile. Open MBoard, tap **1 Enable MBoard**, return from Android settings and tap **2 Choose keyboard**. Keep another keyboard available. Android issues its standard keyboard warning.
+2. Tap the practice field. Try ေ then က for ကေ, switch with **abc** and **ကခ**, or swipe Space. Hold a key for its first alternate, keep holding and slide for more. Hold Space and drag for cursor movement.
+3. Try `helo`, `how are `, `မနက်ဖြန် ` and `၃×4=`. Tap an offer and Undo. Open **Keyboard tools** for emoji, settings, dictation, translation and keyboard selection. English capitals follow editor flags. Personal learning, automatic replacement and microphone access start off.
+4. Open **MSpeech Lite** to request microphone access. Record a short Burmese phrase, stop, review, then save if wanted. Keyboard dictation also requires the **Keyboard microphone** switch here. It offers an explicit Insert and keeps audio in memory.
+5. Open **Translation → Translation model → Import model ZIP** and choose `MBoard-English-Myanmar.zip` in Files. Keep about 425 MB free beyond the download. The app checks the original file sizes and SHA-256 digests before use. Alternatively open the two publisher links and import the original files separately. Only your browser downloads them. With the model installed, use the launcher or translate a complete draft with the caret at the end. Review the result before replacing, adding below or copying.
 
-Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools. Set JAVA_HOME and ANDROID_HOME and put platform-tools on PATH. Supply an SDK you are authorized to use. No automatic SDK installation. The first build fetches Gradle and Maven dependencies. Subsequent builds can use --offline with a populated cache.
+**Evaluation only.** The exported release APK is unsigned. The instrumentation and editor-test APKs are test fixtures. Only the debug app is needed to try MBoard. See [device checks](DEVICE_CHECKLIST.md) before distributing a build.
+
+## Build
+
+Work from this directory in the repository or the top level of the standalone ZIP. Use an authorized SDK with Platform 35, Build Tools 35.0.0 and Platform Tools, JDK 21, Bash and Python 3.11+. Set `JAVA_HOME` and `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` to PATH. Gradle 8.10.2, AGP 8.8.2 and Kotlin 2.1.10 are pinned. The project disables automatic SDK installation. The first build resolves the wrapper, Maven dependencies and Robolectric Android runtime. Add `--offline` to reuse a populated cache.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# Run from android/ or the extracted source root.
+./gradlew :app:assembleDebug
+bash ci/check.sh
 ```
 
-Only the first command is needed to build and run host checks. A fresh machine signs with a different debug key. Use a clean test profile for installation. The app has no runtime download or network permission.
+The full check cleans generated outputs, runs JVM and Robolectric tests, builds the debug, instrumentation, editor probe and unsigned release APKs, runs lint and inspects manifests, assets, signers, native ABIs and 16 KiB alignment. Use `bash ci/check.sh --offline` for an offline replay. Native rebuilds and external model files are unnecessary for this step.
 
-## IME checks
+| Output | Path |
+| --- | --- |
+| Installable review build | app/build/outputs/apk/debug/app-debug.apk |
+| Smoke instrumentation | app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk |
+| External editor, enabled by `-PwithProbe` | probe/build/outputs/apk/debug/probe-debug.apk |
+| Unsigned release | app/build/outputs/apk/release/app-release-unsigned.apk |
+| Host tests, lint and rendered previews | app/build/reports/ |
 
-* On a **disposable emulator only**, use a fresh booted API 35 image with an unlocked screen and one adb target. Run the build above, then `bash ci/smoke.sh`. The script checks for an emulator, installs both APKs, clears MBoard data, enables the software keyboard with a hardware keyboard, and enables and selects MBoard. Discard the image afterward. Expect smoke=PASS and instrumentation code -1. The test clicks actual IME nodes and checks the practice editor after vowel-first typing, deletion, language changes and selection replacement.
-* Manual cross-app check on a test image with MBoard selected. In a second multiline editor type ေ က ျ ာ ့ and expect ကျော့. Tap abc, Space, h, i and Return. Expect a single mixed line and a newline. Switch back with ကခ. Try က ္ က for က္က and hold ုံ then tap က for င်္က. Hold Delete, release, and verify deletion stops. Move the cursor during a syllable and change fields. Verify neighboring text stays intact. Try Search once in a search field. Test only fake data in password fields and verify no composition or preview.
-* The proposed workflow in ci/android-ime.yml.template is inactive. Review runner access, action versions, SDK terms and emulator configuration before enabling. It assumes an authorized SDK on the runner.
+A new environment generates its own debug certificate. Keep app and tests from the same build. No signing key is included in the export. For a quick check in a fresh emulator, install just the app with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
-## Provenance
+## Reproduce IME interactions
 
-Burmese.kt adapts Core/BurmeseComposition.swift. Key positions and holds follow Core/KeyboardLayout.swift and references/gboard-burmese/character-keys.md in eimg/mboard at ddc30a8. The test resource is a byte-for-byte copy of Tests/Fixtures/GboardBurmese.tsv. See LICENSE for MBoard's MIT terms. Gboard is a Google trademark. No screenshots, dictionaries, speech models or artwork from Gboard are bundled.
+The scripts require an **unlocked, disposable emulator** with a named serial. They install APKs. Keyboard suites clear MBoard data, enable the software keyboard and select MBoard. Use synthetic data only. Do not target a physical device. The editor probe is a separate package and UID. The scripts check the emulator property in addition to the serial.
 
-Gradle wrapper 8.10.2 and Kotlin standard library 2.1.10 (JetBrains) use Apache 2.0. See gradle/LICENSE and gradle/NOTICE. JUnit is test-only. See ANDROID_SPEC.md, IMPLEMENTATION_PLAN.md, PROGRESS.md and RESULTS.md for scope and verification.
+```sh
+export ANDROID_SERIAL=emulator-5554   # replace with the disposable guest's serial
+bash ci/smoke.sh
+bash ci/editors.sh
+bash ci/smoke.sh assist
+bash ci/upgrade.sh /absolute/path/to/original-M1-handoff
+```
 
-### Offline writing assistance
+Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then exercises completion, undo, Done, numbers, email, password and private fields. The third checks calculator, undo and emoji search isolated from the host. The optional upgrade script requires the original debug pair and a matching signer. It checks versions 1 → 7 → 1 → 7 on the guest. CI remains inactive in `ci/android-ime.yml.template`.
 
-Open Keyboard preferences for suggestions, personal learning and automatic expansion. Shortcuts and learned words lets you save, delete or review records. Try typing `helo`, `how are `, `မနက်ဖြန် ` or `၃×4=`. Tap the suggested word, calculation or exact spelling. After a verified edit, tap Undo before moving the cursor. Learning and automatic expansion are opt-in. See ANDROID_SPEC.md for privacy limits. Test dependencies include Robolectric 4.15.1 and an API 35 test runtime resolved by Gradle.
+## Verify speech
 
-## Offline speech
+The Python tools identify pinned public inputs in their opening comments and check SHA-256. For conversion and timing on Linux use Python 3.12 with onnxruntime 1.24.2, onnx 1.23.2, onnx-ir 1.2.0, numpy 2.5.5 and ffmpeg. A normal APK build uses the committed ORT graph. The evaluation compares the original with that graph. The last command runs the bundled Android decoder on the same public audio without enabling the microphone.
 
-The bundled graph is ready for Gradle. No conversion or model network access occurs in the app. For reproducible evaluation use Python 3.12 with onnxruntime==1.24.2, onnx==1.23.2, onnx-ir==1.2.0, numpy==2.5.5 and ffmpeg. The two Python tools list the exact pinned public URLs and check SHA-256 before model or recording evaluation.
+```sh
+python tools/prepare_speech.py /path/to/freococo.onnx /tmp/test.ort
+python tools/evaluate_speech.py /path/to/freococo.onnx /path/to/example.mp3
+bash ci/speech.sh /path/to/example.mp3
+```
 
-    python tools/prepare_speech.py /path/to/freococo.onnx /tmp/test.ort
-    python tools/evaluate_speech.py /path/to/freococo.onnx /path/to/example.mp3
-    bash ci/speech.sh /path/to/example.mp3
+## Verify translation
 
-The last command uses a disposable emulator with the debug APKs. It verifies a deterministic PCM conversion and compares the Android transcript to the host reference. It does not request microphone access. The standalone app path is MSpeech Lite → microphone permission → Record → Stop → review → Save. To test IME dictation, also enable Keyboard microphone there.
+Use the two original files from [the pinned Freococo release](https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/tree/a54829110fb5e663fadd427c13270fde8636060c). The packaging tool accepts `--download` for an explicit fetch of missing files. It otherwise works offline and requires a fresh output path. The optional emulator suites need about 1.1 GB of free guest storage and may be slow on software emulation.
 
-## Optional English ↔ Burmese model
+```sh
+python3 tools/make_model_pack.py /path/to/originals /tmp/MBoard-English-Myanmar.zip
+bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip
+bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip review
+```
 
-The APK and source ZIP exclude the large model. In MBoard → Translation → Translation model, choose Import model ZIP and select MBoard-English-Myanmar.zip. Alternatively open the publisher links there and import both original files separately. A browser performs those downloads. The app has no internet permission.
+The first guest test imports the verified package, translates both ways and deletes its fixture. The second starts from a fresh profile and runs the keyboard review, Add below, Replace and both undos. These suites inject a verified test archive into private test storage. The user-facing Files provider flow needs its own device check.
 
-For local packaging with Python 3.11+ and a folder containing the pinned tokenizer.model and model.safetensors, use the first command below. Add --download to explicitly fetch missing originals from Hugging Face. Both files are verified before packaging. The second and third commands need a disposable test emulator. The review suite clears the test app and selects MBoard before running.
+### Rebuild the native decoder on Linux
 
-    python3 tools/make_model_pack.py /path/to/originals /tmp/MBoard-English-Myanmar.zip
-    bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip
-    bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip review
+Use JDK 21, CMake 3.31.6, Ninja and `ANDROID_NDK_HOME` pointing to r28c (28.2.13676358). Download [SentencePiece 0.2.1 source](https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.1) as /tmp/spm.tar.gz. The build verifies its SHA-256. Android mode replaces both JNI libraries in this source tree, so use a separate copy for comparison. Choose an empty build directory outside the tree.
 
-The JNI libraries are checked in for offline builds. To rebuild on Linux, use JDK 21, CMake 3.31.6, Ninja and ANDROID_NDK_HOME pointing to NDK r28c (28.2.13676358). Obtain https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.1 as /tmp/spm.tar.gz. The tool verifies its SHA-256. The host benchmark uses an already verified folder of original files. Run the optional JNI test with absolute paths.
+```sh
+python3 tools/tensor_layout.py /path/to/originals/model.safetensors | cmp native/layout.inc -
+bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native android
+bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native host
+/tmp/mb-native/host/bridge/benchmark /path/to/originals
+./gradlew :app:testDebugUnitTest --tests '*HostDecoderTest' \
+  -PmodelPack=/tmp/MBoard-English-Myanmar.zip -PnativeTestDir=/tmp/mb-native/host/bridge
+```
 
-    bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native android
-    bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native host
-    /tmp/mb-native/host/bridge/benchmark /path/to/originals
-    ./gradlew testDebugUnitTest --tests '*HostDecoderTest' -PmodelPack=/tmp/MBoard-English-Myanmar.zip -PnativeTestDir=/tmp/mb-native/host/bridge
+The optional full-model test is enabled only when both absolute paths are supplied. Rerun the complete check before exporting.
 
-tools/tensor_layout.py emits native/layout.inc from the exact pinned weights. No generated layout needs to be refreshed during a normal build.
+## Recovery and provenance
+
+- Verify a download directory with `sha256sum -c SHA256SUMS`. Extract `android-source.zip` into an empty directory. Build there with `bash ci/check.sh`. On the same debug key, compare payloads with `python3 ci/compare_export.py /absolute/path/to/export`. A different key can change signature entries.
+- For full local history use `git clone -b codex/android-native /path/to/mboard.bundle /new/path/mboard`. The branch bundle contains repository history. The standalone source ZIP contains only the Android project. The original M1 files and every subsequent export use separate paths.
+- After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc2 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate.
+- Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Tips and privacy**.
+- Read [specification](ANDROID_SPEC.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md), [test results](RESULTS.md) and [device checklist](DEVICE_CHECKLIST.md) together.
