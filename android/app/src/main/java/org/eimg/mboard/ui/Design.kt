@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.*
+import org.eimg.mboard.R
 
 internal fun Context.dp(n: Int) = (resources.displayMetrics.density * n + 0.5f).toInt()
 internal fun Context.tile(color: Int, radius: Int = 20) = GradientDrawable().apply {
@@ -132,6 +133,14 @@ internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
     setContentView(outer)
     body.content()
     return body
+}
+
+/** The original square artwork belongs to the launcher. App badges use the Material container pair. */
+internal fun Context.brandBadge(speech: Boolean = false, radius: Int = 16) = ImageView(this).apply {
+    setImageResource(if (speech) R.drawable.speech_mark else R.drawable.mboard_mask)
+    setColorFilter(colors.ink)
+    background = tile(colors.soft, radius)
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 }
 
 internal fun Context.iconButton(icon: Int, name: String, color: Int = colors.accent, tap: () -> Unit) =

@@ -71,12 +71,7 @@ internal fun LinearLayout.brandHeader(speech: Boolean, actions: LinearLayout.() 
     val ctx = context
     with(ctx) {
         item(row().apply {
-            addView(ImageView(context).apply {
-                setImageResource(if (speech) R.drawable.speech_mark else R.drawable.mboard_mark)
-                background = tile(colors.base, 11)
-                clipToOutline = true
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, dp(48), dp(48))
+            addView(brandBadge(speech), dp(48), dp(48))
             weighted(column().apply {
                 addView(label(if (speech) "MSpeech Lite" else "MBoard", if (speech) 23f else 26f, colors.ink, true))
                 if (!speech) addView(label(getString(R.string.languages), 14f, colors.muted))

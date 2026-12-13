@@ -12,6 +12,4 @@
         <item name="android:statusBarColor">#11141B</item>
     </style>
     <color name="mark_background">#1C1C1E</color>
-    <color name="speech_background">#1A1A1B</color>
-    <color name="speech_foreground">#028CFE</color>
 </resources>

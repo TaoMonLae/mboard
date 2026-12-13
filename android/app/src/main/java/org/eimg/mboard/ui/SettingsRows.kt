@@ -14,13 +14,16 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import org.eimg.mboard.R
 
+internal fun Context.groupHeading(text: String, size: Float = 15f, color: Int = colors.accent) =
+    label(text, size, color, true).apply {
+        setPaddingRelative(dp(12), 0, dp(12), 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
+
 /** One surface per group. Keep the whole width of each row tappable. */
 internal fun LinearLayout.group(heading: String? = null, content: LinearLayout.() -> Unit) {
     val ctx = context
-    if (heading != null) item(ctx.label(heading, 15f, ctx.colors.accent, true).apply {
-        setPaddingRelative(ctx.dp(12), 0, ctx.dp(12), 0)
-        if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-    }, 22)
+    if (heading != null) item(ctx.groupHeading(heading), 22)
     item(ctx.column().apply {
         background = ctx.tile(ctx.colors.card, 22)
         clipToOutline = true

@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -29,12 +28,7 @@ class Help : MBoardActivity() {
     }
 
     private fun LinearLayout.contents() {
-        val mark = ImageView(context).apply {
-            setImageResource(R.drawable.mboard_mark)
-            background = tile(colors.base, 16)
-            clipToOutline = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
+        val mark = brandBadge(radius = 22)
         item(mark, 12, dp(68), dp(68))
         (mark.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
         item(label("MBoard", 22f, colors.ink, true).apply { gravity = Gravity.CENTER })

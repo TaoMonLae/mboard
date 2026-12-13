@@ -1,6 +1,7 @@
 package org.eimg.mboard
 
 import android.view.View
+import android.widget.TextView
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.*
 import org.eimg.mboard.ui.*
@@ -26,6 +27,16 @@ internal fun View.clickMaterial(label: String) {
 
 @RunWith(RobolectricTestRunner::class)
 class AppearanceTest {
+    @Test fun practiceLabelUsesTheSettingsHeadingInset() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            val heading = screen.window.decorView.descendants().filterIsInstance<TextView>()
+                .single { label -> label.text.toString() == "စာရိုက်စမ်းရန်" }
+            assertEquals(screen.dp(12), heading.paddingStart)
+            assertTrue(heading.isAccessibilityHeading)
+        }
+    }
+
     @Test fun galleryChangesTheActualKeyboardWithoutChangingTheApp() {
         Robolectric.buildActivity(Themes::class.java).setup().use {
             val screen = it.get()

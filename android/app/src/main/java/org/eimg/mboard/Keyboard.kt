@@ -447,7 +447,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val offers = writing?.candidates().orEmpty()
         val compact = offers.isNotEmpty() || edits.canUndo
         val width = if (compact) 0f else 1f
-        val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mark) { tools() })
+        val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (compact) {
             // Keep the strongest match in the center and the literal spelling last.
             if (edits.canUndo) tools += Tool("Undo", "Undo edit", highlighted = true) { undo() }

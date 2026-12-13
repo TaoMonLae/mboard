@@ -140,8 +140,8 @@ private class Sample(context: Context) : View(context) {
         }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val path = Path()
-    private val toolbar = listOf(R.drawable.mboard_mark, R.drawable.ic_brush,
-        R.drawable.ic_translate, R.drawable.ic_mic).map { context.applicationContext.getDrawable(it)!!.mutate() }
+    private val toolbar = listOf(R.drawable.mboard_mask, R.drawable.ic_brush,
+        R.drawable.ic_translate, R.drawable.ic_mic).map { context.getDrawable(it)!!.mutate() }
     private val shift = context.getDrawable(R.drawable.ic_shift_on)!!.mutate()
     private val delete = context.getDrawable(R.drawable.ic_delete)!!.mutate()
     private val letters = listOf(
@@ -164,8 +164,9 @@ private class Sample(context: Context) : View(context) {
         toolbar.forEachIndexed { i, icon ->
             val x = (width * (i + 0.5f) / toolbar.size).toInt()
             val y = (row * 0.5f).toInt()
-            icon.setBounds(x - half, y - half, x + half, y + half)
-            if (i != 0) icon.setTint(p.ink)
+            val radius = if (i == 0) context.dp(16) else half
+            icon.setBounds(x - radius, y - radius, x + radius, y + radius)
+            icon.setTint(p.ink)
             icon.draw(canvas)
         }
         paint.textSize = minOf(unit, row) * 0.45f

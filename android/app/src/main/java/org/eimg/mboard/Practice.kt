@@ -71,7 +71,7 @@ class Practice : MBoardActivity() {
                 setOnFocusChangeListener { _, focus -> background = border(focus) }
             }
             item(row().apply {
-                weighted(label("စာရိုက်စမ်းရန်", 16f, colors.ink, true))
+                weighted(groupHeading("စာရိုက်စမ်းရန်", 16f, colors.ink))
                 addView(action("Clear") { field.text.clear() }.apply {
                     textSize = 14f
                     background = ripple(0, 24)

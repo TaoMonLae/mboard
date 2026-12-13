@@ -28,12 +28,12 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
         item(header.apply {
             if (title == "MBoard") {
                 addView(ImageView(context).apply {
-                    setImageResource(R.drawable.mboard_mark)
-                    background = context.tile(context.colors.base, 7)
-                    clipToOutline = true
-                }, context.dp(28), context.dp(28))
+                    setImageResource(R.drawable.mboard_mask)
+                    setColorFilter(context.colors.ink)
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, context.dp(36), context.dp(36))
             }
-            weighted(heading, gap = if (title == "MBoard") 10 else 0)
+            weighted(heading, gap = if (title == "MBoard") 4 else 0)
             addView(context.iconButton(R.drawable.ic_close, "Close panel") { if (live) close() }, context.dp(48), -1)
         }, 0, height = context.dp(48))
         addView(ScrollView(context).apply { addView(body) }, LayoutParams(-1, 0, 1f))

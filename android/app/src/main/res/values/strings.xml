@@ -25,6 +25,4 @@
     <string name="mic_recording">နားထောင်နေသည်…</string>
     <string name="mic_review">Review dictation</string>
     <string name="retry">Retry</string>
-    <color name="speech_background">#0076FE</color>
-    <color name="speech_foreground">#FFFFFF</color>
 </resources>
