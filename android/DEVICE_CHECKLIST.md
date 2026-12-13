@@ -2,6 +2,10 @@
 
 Unrun hardware checks for 1.0.0-rc2, version 8. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
 
+## First regression checks
+
+Repeat the two cases most sensitive to the software emulator. On Android 8–10, check that TalkBack announces Space with its language and a tap inserts exactly one space. After a fresh launch, open emoji search while the dictionary loads, type heart, insert ❤️ and check recents. The host field must never contain the search term. Repeat with Burmese search and a compact landscape display. Check that the keyboard stays responsive under load.
+
 ## P0 · Resolve before a wider trial
 
 1. **Install and recover.** Use a recent ARM64 phone on Android 15 or later, preferably with 16 KiB pages. Keep a second keyboard enabled. Follow the launcher from first install through enable, select, practice, system keyboard picker, switching back, reboot and lock/unlock. Check the setup indicator after every return. Repeat the core path on an older, low-memory ARM64 phone. Confirm both model runtimes load in airplane mode.
