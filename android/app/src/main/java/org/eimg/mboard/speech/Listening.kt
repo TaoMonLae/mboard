@@ -21,6 +21,7 @@ internal fun Context.canRecord() =
 
 internal sealed interface VoiceUpdate {
     class Meter(val seconds: Int, val level: Int) : VoiceUpdate
+    class Draft(val text: String) : VoiceUpdate
     data object Reading : VoiceUpdate
     class Result(val text: String) : VoiceUpdate
     class Problem(val description: String) : VoiceUpdate
@@ -33,7 +34,9 @@ internal interface Recording {
     fun stop()
 }
 
-internal class Listening(context: Context, private val report: (VoiceUpdate) -> Unit) : Recording {
+internal class Listening(context: Context, private val limit: Int, private val report: (VoiceUpdate) -> Unit) : Recording {
+    constructor(context: Context, report: (VoiceUpdate) -> Unit) : this(context, Phrase.SECONDS, report)
+
     private val app = context.applicationContext
     private val stop = SpeechStop()
     @Volatile private var finish = false
@@ -81,7 +84,13 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
         error("No supported input")
     }
 
-    private fun capture(): VoiceUpdate {
+    private fun lowMemory(): Boolean {
+        val memory = android.app.ActivityManager.MemoryInfo()
+        app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+        return memory.lowMemory
+    }
+
+    private fun capture(): VoiceUpdate = SpeechPasses(app, stop).use { passes ->
         stop.checkActive()
         var owned: Phrase? = null
         try {
@@ -91,7 +100,7 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
             try {
                 val rate = mic.sampleRate
                 val data = ShortArray(rate / 40).also { scratch = it }
-                phrase = Phrase(rate).also { owned = it }
+                phrase = Phrase(rate, limit).also { owned = it }
                 stop.checkActive()
                 mic.startRecording()
                 check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
@@ -99,7 +108,7 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                 var last = start - 100L
                 while (!finish && !stop.cancelled && !phrase.finished) {
                     val now = SystemClock.elapsedRealtime()
-                    if (now - start > Phrase.SECONDS * 1000L) break
+                    if (now - start > limit * 1000L) break
                     val read = mic.read(data, 0, data.size, AudioRecord.READ_NON_BLOCKING)
                     check(read >= 0)
                     if (read == 0) {
@@ -107,6 +116,9 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                         continue
                     }
                     phrase.push(data, read)
+                    if (!passes.busy && phrase.takePreview() && !lowMemory()) {
+                        passes.preview(phrase) { text -> if (!finish) update(VoiceUpdate.Draft(text)) }
+                    }
                     if (now - last >= 80) {
                         last = now
                         update(VoiceUpdate.Meter(phrase.elapsed, phrase.level))
@@ -118,22 +130,11 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
             }
             stop.checkActive()
             if (!phrase.ready) return VoiceUpdate.Problem("စကားသံ မကြားရပါ။ နည်းနည်းကြာကြာ ပြောကြည့်ပါ။")
-            val memory = android.app.ActivityManager.MemoryInfo()
-            app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-            if (memory.lowMemory) return VoiceUpdate.Problem("မှတ်ဉာဏ် မလုံလောက်ပါ။ အခြား app များ ပိတ်ပြီး ပြန်စမ်းပါ။")
+            if (lowMemory()) return VoiceUpdate.Problem("မှတ်ဉာဏ် မလုံလောက်ပါ။ အခြား app များ ပိတ်ပြီး ပြန်စမ်းပါ။")
             update(VoiceUpdate.Reading)
-            val buffer = ByteBuffer.allocateDirect(Phrase.HZ * Phrase.SECONDS * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer()
-            try {
-                phrase.export(buffer)
-                phrase.close()
-                val text = Freococo.recognize(app, buffer, stop)
-                return if (text.isBlank()) VoiceUpdate.Problem("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။")
-                    else VoiceUpdate.Result(text)
-            } finally {
-                buffer.clear()
-                while (buffer.hasRemaining()) buffer.put(0f)
-            }
+            val text = passes.finalText(phrase)
+            return if (text.isBlank()) VoiceUpdate.Problem("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။")
+                else VoiceUpdate.Result(text)
         } finally {
             owned?.close()
         }
@@ -143,5 +144,55 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
         private val main = Handler(Looper.getMainLooper())
         private val worker = Executors.newSingleThreadExecutor()
         private val occupied = AtomicBoolean()
+    }
+}
+
+/** The capture worker snapshots PCM while one decoder processes drafts.
+ * It waits for any in-flight preview only after releasing the microphone. */
+internal class SpeechPasses(private val app: Context, private val stop: SpeechStop) : AutoCloseable {
+    private val model = lazy { Freococo(app) }
+    private val buffer = ByteBuffer.allocateDirect(Phrase.HZ * Phrase.SECONDS * 4)
+        .order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private var current: java.util.concurrent.Future<*>? = null
+    val busy get() = current?.isDone == false
+    @Volatile private var ending = false
+
+    fun preview(phrase: Phrase, show: (String) -> Unit) {
+        check(!busy && !ending)
+        phrase.export(buffer)
+        current = previews.submit {
+            // A preview is optional. Give the complete recording its own attempt.
+            try {
+                if (ending || stop.cancelled) return@submit
+                val text = model.value.decode(buffer, stop)
+                if (!ending && !stop.cancelled && text.isNotBlank()) show(text)
+            } catch (_: Exception) {
+                // The final pass reports recognition errors to the user.
+            }
+        }
+    }
+
+    fun finalText(phrase: Phrase): String {
+        ending = true
+        current?.get()
+        stop.checkActive()
+        phrase.export(buffer)
+        phrase.close()
+        return model.value.decode(buffer, stop)
+    }
+
+    override fun close() {
+        ending = true
+        try {
+            current?.get()
+        } finally {
+            buffer.clear()
+            while (buffer.hasRemaining()) buffer.put(0f)
+            if (model.isInitialized()) model.value.close()
+        }
+    }
+
+    companion object {
+        private val previews = Executors.newSingleThreadExecutor()
     }
 }

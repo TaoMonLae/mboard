@@ -5,17 +5,32 @@ import java.nio.LongBuffer
 import kotlin.math.sqrt
 
 /** No platform dependencies. Bound live audio and cap silence after speech. */
-internal class Phrase(private val rate: Int) : AutoCloseable {
-    init { require(rate == HZ || rate == HZ * 3) }
-    private val pcm = ShortArray(rate * SECONDS)
+internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoCloseable {
+    init {
+        require(rate == HZ || rate == HZ * 3)
+        require(limit == KEYBOARD_SECONDS || limit == SECONDS)
+    }
+    private val pcm = ShortArray(rate * limit)
     private var count = 0
     private var voiced = 0
     private var silence = 0
     var level = 0
         private set
     val elapsed get() = count / rate
-    val finished get() = count == pcm.size || voiced >= rate / 4 && silence >= rate * 18 / 10
-    val ready get() = count >= rate * 45 / 100 && voiced >= rate / 12
+    private var previewVoice = 0
+    private var previewAt = 0
+    private val hasSpeech get() = voiced >= rate * 12 / 100
+    val finished get() = count == pcm.size ||
+        (if (hasSpeech) silence >= rate * 17 / 10 else count >= rate * 6)
+    val ready get() = count >= rate * 45 / 100 && hasSpeech
+
+    // Only snapshot new speech. A slow decoder skips frames instead of queuing them.
+    fun takePreview(): Boolean {
+        if (finished || !ready || voiced == previewVoice || count - previewAt < rate * 7 / 10) return false
+        previewAt = count
+        previewVoice = voiced
+        return true
+    }
 
     fun push(chunk: ShortArray, size: Int) {
         require(size in 0..chunk.size)
@@ -27,7 +42,7 @@ internal class Phrase(private val rate: Int) : AutoCloseable {
         for (i in 0 until n) power += (chunk[i].toInt() * chunk[i].toInt()).toDouble()
         val rms = sqrt(power / n)
         level = (sqrt(rms / 5000) * 100).toInt().coerceIn(0, 100)
-        if (rms > 125.0) {
+        if (rms > 0.006 * 32768) {
             voiced += n
             silence = 0
         } else silence += n
@@ -50,11 +65,14 @@ internal class Phrase(private val rate: Int) : AutoCloseable {
         pcm.fill(0)
         count = 0
         voiced = 0
+        previewVoice = 0
+        previewAt = 0
         level = 0
         silence = 0
     }
     companion object {
         const val HZ = 16000
+        const val KEYBOARD_SECONDS = 15
         const val SECONDS = 20
     }
 }

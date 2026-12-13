@@ -147,12 +147,24 @@ class Smoke : Instrumentation() {
             .joinToString("") { "%02x".format(it) }
         check(hash == "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4")
         val data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        val audio = java.nio.ByteBuffer.allocateDirect(bytes.size * 2)
-            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-        while (data.hasRemaining()) audio.put(data.get() / 32768f)
-        audio.flip()
-        val text = org.eimg.mboard.speech.Freococo.recognize(targetContext, audio,
-            org.eimg.mboard.speech.SpeechStop())
+        val phrase = org.eimg.mboard.engine.Phrase(16000)
+        val preview = java.util.concurrent.CountDownLatch(1)
+        val text = phrase.use {
+            org.eimg.mboard.speech.SpeechPasses(targetContext, org.eimg.mboard.speech.SpeechStop()).use { passes ->
+                val chunk = ShortArray(400)
+                while (data.hasRemaining()) {
+                    val size = minOf(data.remaining(), chunk.size)
+                    data.get(chunk, 0, size)
+                    phrase.push(chunk, size)
+                    if (phrase.elapsed >= 2 && preview.count > 0 && phrase.takePreview()) {
+                        passes.preview(phrase) { if (it.isNotBlank()) preview.countDown() }
+                        check(preview.await(30, java.util.concurrent.TimeUnit.SECONDS)) { "No live speech draft" }
+                    }
+                }
+                check(preview.count == 0L)
+                passes.finalText(phrase)
+            }
+        }
         check(text == "စစ်ကောင်စီအတွက်လေယာဉ်ဆီရောင်းချဖြန့်ဖြူးပေးနေတဲ့လူ") {
             "Public recording transcript differed from host reference"
         }

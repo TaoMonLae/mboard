@@ -6,6 +6,8 @@ import android.widget.EditText
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.speech.Notebook
+import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.ui.Help
 import org.eimg.mboard.ui.Translate
 import org.eimg.mboard.ui.Prefs
@@ -36,6 +38,68 @@ class PrivateDataTest {
             Thread.sleep(10)
         } while (System.nanoTime() < deadline)
         error(description)
+    }
+
+    private fun VoiceNotes.startNote(): (VoiceUpdate) -> Unit {
+        shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        lateinit var send: (VoiceUpdate) -> Unit
+        createRecording = { _, update ->
+            send = update
+            object : Recording {
+                override fun start() = update(VoiceUpdate.Meter(1, 50))
+                override fun stop() = update(VoiceUpdate.Reading)
+                override fun cancel() = Unit
+            }
+        }
+        window.decorView.descendants().single { it.contentDescription == "Record Burmese" }.performClick()
+        return send
+    }
+
+    @Test fun speechTabShowsDraftAndOnlySavesEachFinalResultOnce() {
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val root = controller.get().window.decorView
+            val send = controller.get().startNote()
+            send(VoiceUpdate.Draft("မင်္ဂလာ"))
+            assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "မင်္ဂလာ" })
+            Notebook(app).use { assertTrue(it.list().isEmpty()) }
+            send(VoiceUpdate.Reading)
+            send(VoiceUpdate.Result("မင်္ဂလာပါ"))
+            send(VoiceUpdate.Result("duplicate"))
+            await("Saved automatically") { root.descendants().any { it.contentDescription == "Note options" } }
+            assertTrue(root.descendants().none { it is EditText })
+            val second = controller.get().startNote()
+            root.descendants().single { it.contentDescription == "Stop" }.performClick()
+            second(VoiceUpdate.Result("က"))
+            await("Second note") { root.descendants().count { it.contentDescription == "Note options" } == 2 }
+            val third = controller.get().startNote()
+            controller.pause()
+            third(VoiceUpdate.Result("late"))
+            controller.resume()
+            Notebook(app).use { assertEquals(listOf("က", "မင်္ဂလာပါ"), it.list().map { note -> note.body }) }
+            assertFalse(Prefs(app).data.contains("voice"))
+        }
+    }
+
+    @Test fun failedAutomaticSaveSurvivesRotationAndRetriesWithoutDuplicating() {
+        Notebook(app).use {
+            it.writableDatabase.execSQL("CREATE TRIGGER blocked BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT, 'busy'); END")
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use { controller ->
+            val send = controller.get().startNote()
+            val release = java.util.concurrent.CountDownLatch(1)
+            Notebook.run(app, { release.await(15, TimeUnit.SECONDS) }) {}
+            try {
+                send(VoiceUpdate.Result("မင်္ဂလာပါ"))
+                controller.recreate()
+            } finally { release.countDown() }
+            val root = controller.get().window.decorView
+            await("Retry note") { root.descendants().any { it is EditText && it.text.toString() == "မင်္ဂလာပါ" } }
+            Notebook(app).use { it.writableDatabase.execSQL("DROP TRIGGER blocked") }
+            root.descendants().filterIsInstance<TextView>().single { it.text == "Save" }.performClick()
+            await("Saved on retry") { root.descendants().any { it.contentDescription == "Note options" } }
+            Notebook(app).use { assertEquals("မင်္ဂလာပါ", it.list().single().body) }
+        }
     }
 
     @Test fun speechTabRemembersSelectionAndGuardsAnEditedNote() {

@@ -16,8 +16,7 @@
     <string name="mic_allow">မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးရန်</string>
     <string name="mic_stop">Stop</string>
     <string name="mic_reading">စာပြောင်းနေသည်…</string>
-    <string name="mic_working">Working…</string>
-    <string name="mic_recording">နားထောင်နေသည်…  %1$d / 20 s</string>
+    <string name="mic_recording">နားထောင်နေသည်…</string>
     <string name="mic_review">Review dictation</string>
     <string name="retry">Retry</string>
     <color name="speech_background">#0076FE</color>
