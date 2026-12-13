@@ -19,3 +19,7 @@ Full milestones 2–7 authorized after 522ba2f. The original exports remain in /
 ### M2 logic checkpoint
 
 Separated engine/ (pure Kotlin) and editor/ (InputConnection). Added ownership, guarded transactions, mixed casing, spacing, optional AA, numeric and symbol layouts, holds and compact sizing. JVM suite green including all 458 original records. UI integration follows. API 35 x86_64 AOSP guest is starting in TCG mode, no KVM. Cloud-only adb commands must source /tmp/mb/rc/emenv and use emulator-5560.
+
+### M3 dictionary checkpoint
+
+Pure Kotlin lexicon, calculator, replacement matching and bounded learning tested. Added Robolectric API 35 and verified actual EditText connection semantics on the host. 30 tests passed. Host initialization 45 ms, 600 lookup p50/p95 40/221 µs in one run. Guest booted (13 minutes under software CPU emulation after an early system timeout). Writing-assistance UI and integration follow.
