@@ -30,26 +30,45 @@ final class ClipboardReaderTests: XCTestCase {
     @MainActor func testPasteFallbackRechecksClipboardAfterPermissionAndWhileVisible() {
         let clipboard = UIPasteboard.general
         clipboard.string = "Copied text"
-        var active = false
+        var active = true
         let read = ClipboardRead { active }
-        read.receive(nil)
+        read.start()
+        active = false
+        read.receive("Copied text")
         clipboard.items = []
         active = true
         read.resume()
         guard case .message = read.phase else { return XCTFail("Clipboard emptied during permission") }
 
         clipboard.string = "Restricted text"
-        read.receive(nil)
-        XCTAssertEqual(read.phase, .needsPaste)
+        let restricted = ClipboardRead { true }
+        restricted.receive(nil)
+        XCTAssertEqual(restricted.phase, .needsPaste)
         clipboard.image = UIImage(systemName: "star")
-        read.refreshPasteAvailability()
-        guard case .message = read.phase else { return XCTFail("Image must hide Paste") }
+        restricted.refreshPasteAvailability()
+        guard case .message = restricted.phase else { return XCTFail("Image must hide Paste") }
+        restricted.pasted(["Late paste"])
+        guard case .message = restricted.phase else { return XCTFail("Dismissed Paste must stay dismissed") }
 
         clipboard.string = "Restricted text"
-        read.receive(nil)
+        let empty = ClipboardRead { true }
+        empty.receive(nil)
+        XCTAssertEqual(empty.phase, .needsPaste)
+        empty.pasted([])
+        guard case .message = empty.phase else { return XCTFail("Empty Paste must not loop") }
+    }
+
+    @MainActor func testChangedClipboardRequiresExplicitPasteAndAcceptsOnlyOneResult() async throws {
+        UIPasteboard.general.string = "First"
+        let read = ClipboardRead { true }
+        read.start()
+        UIPasteboard.general.string = "Second"
+        for _ in 0..<50 where read.pending { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(read.phase, .needsPaste)
-        read.pasted([])
-        guard case .message = read.phase else { return XCTFail("Empty Paste must not loop") }
+        read.pasted(["Second"])
+        read.receive("First")
+        read.pasted(["Third"])
+        XCTAssertEqual(read.phase, .text("Second"))
     }
     #endif
 
@@ -67,14 +86,12 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     @MainActor func testEmptyAndBlankPasteOfferInstructions() {
-        let read = ClipboardRead { true }
-        read.receive("")
-        guard case .message = read.phase else { return XCTFail("Empty clipboard should only explain Copy") }
-        read.receive("  ")
-        guard case .message(let hint) = read.phase else { return XCTFail("Expected copy instructions") }
-        XCTAssertTrue(hint.contains("Copy"))
-        read.receive("Allowed")
-        XCTAssertEqual(read.phase, .text("Allowed"))
+        for text in ["", "  \n", "bad\0text"] {
+            let read = ClipboardRead { true }
+            read.receive(text)
+            guard case .message(let hint) = read.phase else { return XCTFail("Expected copy instructions") }
+            XCTAssertTrue(hint.contains("Copy"))
+        }
     }
 
     @MainActor func testReaderKeepsOriginalLayoutAndBalancesDivider() throws {
@@ -140,6 +157,18 @@ final class ClipboardReaderTests: XCTestCase {
         XCTAssertLessThanOrEqual(original.frame.maxY, scroll.contentSize.height)
     }
 
+    func testBurmeseCanAlwaysBeReselectedWithoutAnApplePack() {
+        let burmese = CopiedTextLanguage.burmese
+        for supported: Set<TranslationTarget> in [[], [.thai], [.thai, burmese]] {
+            let catalog = TranslationLanguages(supported: supported)
+            for source in [burmese, .english, .thai, .chinese] {
+                let choices = CopiedTextLanguage.choices(for: source, in: catalog)
+                XCTAssertEqual((choices.quick + choices.more).filter { $0 == burmese }.count, 1)
+                XCTAssertTrue(choices.quick.contains(.english))
+            }
+        }
+    }
+
     func testDetectsMessageLanguageIndependentlyOfReplyTarget() {
         XCTAssertEqual(CopiedTextLanguage.detect("ผมอยู่ที่ Gate 3 ครับ", hint: .english), .thai)
         XCTAssertEqual(CopiedTextLanguage.detect("I will be there in ten minutes.", hint: .thai), .english)
@@ -200,6 +229,10 @@ extension TypingTests {
                 allow.tap()
                 // Permission itself must finish this request without another tap.
             } else if paste.exists {
+                let scroll = app.scrollViews.containing(.button, identifier: "pasteForReader").firstMatch
+                for _ in 0..<3 where !paste.isHittable { scroll.swipeUp() }
+                XCTAssertTrue(paste.isHittable && paste.isEnabled)
+                XCTAssertTrue(app.buttons["cancelTranslation"].isHittable)
                 let fallback = XCTAttachment(screenshot: app.screenshot())
                 fallback.name = "System paste fallback"
                 fallback.lifetime = .keepAlways
@@ -211,6 +244,7 @@ extension TypingTests {
         menuChoice("Read in Burmese", in: app).tap()
         let copyFirst = app.staticTexts["မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။"]
         XCTAssertTrue(copyFirst.waitForExistence(timeout: 4))
+        XCTAssertGreaterThanOrEqual(copyFirst.frame.minY, app.buttons["cancelTranslation"].frame.maxY)
         XCTAssertFalse(paste.exists)
         let instruction = XCTAttachment(screenshot: app.screenshot())
         instruction.name = "Copy first"

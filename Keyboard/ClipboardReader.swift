@@ -6,6 +6,17 @@ import UniformTypeIdentifiers
 enum CopiedTextLanguage {
     static let burmese = TranslationTarget(rawValue: "my")
 
+    static func choices(for language: TranslationTarget, in catalog: TranslationLanguages)
+        -> (quick: [TranslationTarget], more: [TranslationTarget]) {
+        var choices = catalog.choices(for: language)
+        // Showing the original Burmese needs no Apple language pack.
+        if !choices.quick.contains(burmese) && !choices.more.contains(burmese) {
+            choices.more.append(burmese)
+            choices.more.sort { $0.name < $1.name }
+        }
+        return choices
+    }
+
     static func detect(_ source: String, hint: TranslationTarget) -> TranslationTarget? {
         guard source.contains(where: \.isLetter) else { return nil }
         let recognizer = NLLanguageRecognizer()
@@ -24,35 +35,42 @@ enum CopiedTextLanguage {
     }
 }
 
+private struct ReaderPrompt<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        GeometryReader { area in
+            ScrollView {
+                VStack(spacing: 0, content: content)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity, minHeight: area.size.height)
+            }
+        }
+        .padding(.top, TranslationButton.contentTop)
+    }
+}
+
 struct EmptyTranslationPrompt: View {
     let read: () -> Void
     private let readTitle = "Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်"
 
     var body: some View {
-        GeometryReader { area in
-            ScrollView {
-                VStack(spacing: 0) {
-                    TranslationMessage(text: "ဘာသာပြန်ရန် စာရေးပါ။")
-                        .padding(.bottom, 10)
-                    TranslationMessage(text: "(သို့မဟုတ်)", style: .footnote, color: .secondaryLabel)
-                    Button(action: read) {
-                        TranslationMessage(text: readTitle, style: .subheadline, color: .systemBlue)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(verbatim: readTitle))
-                    .accessibilityIdentifier("readCopiedText")
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity, minHeight: area.size.height)
+        ReaderPrompt {
+            TranslationMessage(text: "ဘာသာပြန်ရန် စာရေးပါ။")
+                .padding(.bottom, 10)
+            TranslationMessage(text: "(သို့မဟုတ်)", style: .footnote, color: .secondaryLabel)
+            Button(action: read) {
+                TranslationMessage(text: readTitle, style: .subheadline, color: .systemBlue)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text(verbatim: readTitle))
+            .accessibilityIdentifier("readCopiedText")
         }
-        .padding(.top, TranslationButton.contentTop)
     }
 }
 
@@ -77,8 +95,9 @@ struct EmptyTranslationPrompt: View {
     init(current: @escaping () -> Bool) { self.current = current }
 
     func start() {
-        guard current() else { return }
+        guard current(), pending, pasteChangeCount == nil else { return }
         let clipboard = UIPasteboard.general
+        pasteChangeCount = clipboard.changeCount
         guard clipboard.hasStrings else { receive(""); return }
         guard let provider = clipboard.itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) })
         else { receive(nil); return }
@@ -89,25 +108,25 @@ struct EmptyTranslationPrompt: View {
     }
 
     func receive(_ text: String?) {
-        if let text {
-            if TranslationDraft.oversized(text) {
-                deferred = .message("စာလုံးရေ ၂၀၀၀ အထိသာရပါသည်")
-            } else if text.utf8.contains(0) || !text.contains(where: { !$0.isWhitespace }) {
-                deferred = .message(Self.empty)
-            } else {
-                deferred = .text(text)
-            }
-        } else {
-            deferred = .needsPaste
-        }
+        guard pending, deferred == nil else { return }
+        deferred = text.map { Self.validate($0) } ?? .needsPaste
         resume()
+    }
+
+    private static func validate(_ text: String) -> Phase {
+        if TranslationDraft.oversized(text) {
+            return .message("စာလုံးရေ ၂၀၀၀ အထိသာရပါသည်")
+        }
+        guard !text.utf8.contains(0), text.contains(where: { !$0.isWhitespace }) else { return .message(empty) }
+        return .text(text)
     }
 
     func resume() {
         guard current(), let deferred else { return }
         self.deferred = nil
         // Permission may have kept the host inactive while the clipboard changed.
-        phase = deferred == .needsPaste ? pasteFallback() : deferred
+        let changed = pasteChangeCount.map { $0 != UIPasteboard.general.changeCount } ?? false
+        phase = changed || deferred == .needsPaste ? pasteFallback() : deferred
     }
 
     private func pasteFallback() -> Phase {
@@ -127,8 +146,9 @@ struct EmptyTranslationPrompt: View {
     }
 
     func pasted(_ strings: [String]) {
+        guard phase == .needsPaste, current() else { return }
         // An empty system paste must not offer the same action again.
-        receive(strings.first ?? "")
+        phase = Self.validate(strings.first ?? "")
     }
 }
 
@@ -146,12 +166,11 @@ struct ClipboardReader: View {
             CopiedPassage(source: source, current: read.current, requestExpansion: requestExpansion,
                           installing: installing, releaseMemory: releaseMemory)
         case .message(let message):
-            TranslationMessage(text: message)
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ReaderPrompt { TranslationMessage(text: message) }
         case .needsPaste:
-            VStack(spacing: 16) {
+            ReaderPrompt {
                 TranslationMessage(text: "Copy ကူးထားသည့်စာကို ဖတ်ရန် Paste ကို နှိပ်ပါ။")
+                    .padding(.bottom, 16)
                 if #available(iOS 26, *) {
                     // iOS draws the secure Paste button with its own fill.
                     // Leave the edge of the native glass capsule visible.
@@ -162,9 +181,6 @@ struct ClipboardReader: View {
                     pasteButton
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, TranslationButton.contentTop)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -299,7 +315,7 @@ private struct CopiedPassage: View {
         ZStack {
             if let language {
                 Menu {
-                    let choices = catalog.choices(for: language)
+                    let choices = CopiedTextLanguage.choices(for: language, in: catalog)
                     options(choices.quick)
                     if !choices.more.isEmpty {
                         Menu("More Languages") { options(choices.more) }.menuOrder(.fixed)

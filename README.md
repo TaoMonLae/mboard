@@ -99,7 +99,7 @@ Earlier MSpeech builds also offer **MBoard တွင် အသံဖြင့်
 
 Download the model under **MBoard → Translation** and enable **Allow Full Access** for the keyboard. Copy a message, tap the MBoard logo and choose **Read in Burmese**. You can also hold **Translate** or tap **Translate** in an empty field and choose **Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်**. If prompted, allow pasting. If iOS withholds the text, tap **Paste** inside the reader. If there’s no text to paste, close the reader, copy a message and open it again.
 
-Read the Burmese translation above the original. Tap the detected language to correct it. Close with **×** to resume typing. English works with the existing model. Other supported languages use Apple Translation on iOS 18 or later and may need a one-time language download.
+If you copy a different message while a read is pending, tap **Paste** to read the new message. Read the Burmese translation above the original. Tap the detected language to correct it. Choose **Burmese** to show the original without translating it. Close with **×** to resume typing. English works with the existing model. Other supported languages use Apple Translation on iOS 18 or later and may need a one-time language download.
 
 ## Translate from the toolbar
 
