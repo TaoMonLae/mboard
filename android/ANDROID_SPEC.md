@@ -21,7 +21,7 @@ Hold for the default alternate and keep holding for a strip of additional choice
 
 ## Editor safeguards
 
-Read bounded prose windows with absolute UTF-16 offsets. Each nontrivial replacement checks the original generation, selection, context and exact old text. Prefer getSurroundingText on API 31+ and fall back to a bounded view of extracted text. Use one selection and one commit inside a batch. Never retry an ambiguous result. Only expose undo after the editor confirms both the insertion and neighbors. Reject stale or clipped edits. Keep one in-memory undo receipt and clear at field boundaries.
+Read bounded prose windows with absolute UTF-16 offsets. Each nontrivial replacement checks the original generation, selection, context and exact old text. Prefer getSurroundingText on API 31+ and fall back to a bounded view of extracted text. Use one selection and one commit inside a batch. Never retry an ambiguous result. Only expose undo after the editor confirms both the insertion and neighbors. Reject stale or clipped edits. If the editor selects a different range or leaves an uncertain result, consume the triggering key. Stop held Delete after a failed undo. No fallback keystroke may overwrite the disputed selection. Keep one in-memory undo receipt and clear at field boundaries.
 
 ## Writing assistance
 

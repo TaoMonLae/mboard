@@ -85,10 +85,17 @@ bash tools/build_translator.sh /tmp/spm.tar.gz /tmp/mb-native host
 
 The optional full-model test is enabled only when both absolute paths are supplied. Rerun the complete check before exporting.
 
+For ARM64 arithmetic and output checks on Linux, use qemu-aarch64 (tested with QEMU user mode 10.0.13) after the two native builds. The following runs the real model with a static Android ARM64 benchmark, redirects test-only protobuf diagnostics to stderr, then compares all 14 raw outputs with the Linux build. Neither the Android UI nor the Java bridge runs in that process. Ignore the software emulator timings.
+
+```sh
+bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/bridge/benchmark
+```
+
 ## Recovery and provenance
 
 - Verify a download directory with `sha256sum -c SHA256SUMS`. Extract `android-source.zip` into an empty directory. Build there with `bash ci/check.sh`. On the same debug key, compare payloads with `python3 ci/compare_export.py /absolute/path/to/export`. A different key can change signature entries.
 - For full local history use `git clone -b codex/android-native /path/to/mboard.bundle /new/path/mboard`. The branch bundle contains repository history. The standalone source ZIP contains only the Android project. The original M1 files and every subsequent export use separate paths.
-- After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc2 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate.
+- After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc2 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate. MBoard-review-kit.zip collects the two test APKs, documentation, lint, previews and verification reports for review. The installable app is separate.
+- Run `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` from a trusted source tree with a populated cache and the same debug key. The second path must be new. The check reads the local bundle, verifies Git objects and the exact Android file contents and executable bits, then builds in a fresh directory and compares all four APKs. Leave off `--offline` to allow initial dependency resolution. A different machine or signing key can produce different bytes.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Tips and privacy**.
 - Read [specification](ANDROID_SPEC.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md), [test results](RESULTS.md) and [device checklist](DEVICE_CHECKLIST.md) together.

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 [[ ${1:-} =~ ^[a-zA-Z0-9._-]+$ ]]
 out=${2:-/workspace/handoff}/"$1-$(git rev-parse --short HEAD)"
 python3 ci/check_apks.py
-test -s app/build/test-results/testDebugUnitTest/TEST-org.eimg.mboard.SessionTest.xml
+python3 ci/check_reports.py
 test -s app/build/reports/previews/Myanmar.png
 mkdir "$out"
 out=$(realpath "$out")
@@ -31,6 +31,18 @@ if [[ -n ${EVIDENCE_DIR:-} ]]; then
     cp -r "$EVIDENCE_DIR"/. "$out/verification/"
 fi
 cd "$out"
+python3 - <<'PY'
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+with ZipFile("MBoard-review-kit.zip", "x", compression=ZIP_DEFLATED) as kit:
+    for path in sorted(Path().rglob("*")):
+        if not path.is_file():
+            continue
+        if path.parts[0] in ("tests", "previews", "verification") or path.suffix in (".md", ".txt") or \
+                path.name in ("MBoard-smoke.apk", "MBoard-editor-test.apk"):
+            kit.write(path)
+PY
+unzip -tq MBoard-review-kit.zip
 find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
 sha256sum -c --quiet SHA256SUMS
 echo "$out"
