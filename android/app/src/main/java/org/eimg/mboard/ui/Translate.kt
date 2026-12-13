@@ -15,14 +15,17 @@ import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.translation.*
 
 /** Only call in response to a dedicated Paste action. Never resolve URIs or rich content. */
-internal fun Context.explicitPaste(): String? = runCatching {
+internal fun Context.explicitPaste(privateLimit: Int? = null): String? = runCatching {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return@runCatching null
     if (clip.itemCount != 1) return@runCatching null
     val item = clip.getItemAt(0)
     if (item.uri != null || item.intent != null) return@runCatching null
     val text = item.text ?: return@runCatching null
-    if (text.length > Passage.MAX_BYTES) return@runCatching null
-    text.toString().also { Passage.validate(it) }
+    if (text.length > (privateLimit ?: Passage.MAX_BYTES)) return@runCatching null
+    text.toString().also {
+        if (privateLimit == null) Passage.validate(it)
+        else require('\u0000' !in it)
+    }
 }.getOrNull()
 
 internal fun direction(my: Boolean) = if (my) "English → မြန်မာ" else "မြန်မာ → English"
@@ -56,7 +59,7 @@ class Translate : Activity() {
             }
             item(switch)
             note("Tap the language pair to switch direction.")
-            field = reviewField("Text to translate", Passage.MAX_BYTES)
+            field = reviewField("Text to translate", Passage.MAX_BYTES, translation = true)
             item(field)
             inputs = row().apply {
                 weighted(action("Paste clipboard") {

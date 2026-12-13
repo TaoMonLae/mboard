@@ -39,10 +39,13 @@ internal class KeyCap(
 ) : Button(context) {
     private var legend = keyFace(key.label)
     private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
+    private fun faceBackground(color: Int) =
+        InsetDrawable(context.ripple(color, 7), context.dp(2))
+
     fun updateLetter(next: Key) {
         if (key.active != next.active) {
             setTextColor(if (next.active) palette.onAccent else palette.ink)
-            background = context.ripple(if (next.active) palette.accent else palette.soft, 7)
+            background = faceBackground(if (next.active) palette.accent else palette.soft)
         }
         key = next
         legend = keyFace(next.label)
@@ -92,8 +95,7 @@ internal class KeyCap(
         minHeight = 0
         // Native auto-size uses the advance, which misses overhanging Myanmar marks.
         // Keep the Button for TalkBack and fit the actual ink inside the key face.
-        background = InsetDrawable(context.ripple(face, 7), context.dp(2), context.dp(2),
-            context.dp(2), context.dp(2))
+        background = faceBackground(face)
         stateListAnimator = null
         setOnClickListener { target.accept(key) }
         if (key.choices.isNotEmpty()) setOnLongClickListener {

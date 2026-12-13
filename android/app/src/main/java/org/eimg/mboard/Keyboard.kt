@@ -61,6 +61,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         clearInteractions()
         writing = null
         surface?.toolbar(emptyList())
+        session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
         editor.restart(rules.prose)
         if (restarting || !editor.usable) editor.finish()
@@ -102,6 +103,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         listening?.dispose()
         listening = null
         anchored = null
+        tray?.dispose()
         tray = null
         emoji?.dispose()
         emoji = null
@@ -170,9 +172,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             return
         }
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
-        val checkCaps = changed && !my && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
+        val checkCaps = changed && !my && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
             shift != Shift.ONCE && layer == Layer.LETTERS
-        val live = if (session.composing || checkCaps) editor.read(128) else null
+        val disputed = session.composing &&
+            !session.confirms(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val live = if (disputed || checkCaps) editor.read(128) else null
         session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd, live)
         if (live != null && (minOf(newSelStart, newSelEnd) != live.position ||
                 maxOf(newSelStart, newSelEnd) != live.position + live.selected.length)) return
@@ -199,7 +203,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun autoShift() {
         if (my || shift == Shift.LOCKED || layer != Layer.LETTERS) return
-        shift = if (!manualLower && rules.capitals != CapitalRequest.NONE &&
+        shift = if (!manualLower && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
             Typing.upper(editor.read(128), rules.capitals, prefs.caps)) Shift.AUTO else Shift.OFF
     }
 
@@ -215,13 +219,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val board = surface ?: return
         session.finish()
         clearInteractions()
-        emoji = EmojiPanel(this, prefs, my, board.boardHeight, { text ->
-            active && !rules.sensitive && editor.write(text)
+        lateinit var panel: EmojiPanel
+        panel = EmojiPanel(this, prefs, my, board.boardHeight, { text ->
+            active && emoji === panel && !rules.sensitive && editor.write(text)
         }, {
-            clearInteractions()
-            render()
+            if (emoji === panel) {
+                clearInteractions()
+                render()
+            }
         }, ::feedback)
-        board.panel(emoji)
+        emoji = panel
+        board.panel(panel)
     }
 
     private fun openScreen(screen: Class<*>) {
@@ -368,7 +376,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || tray != null || emoji != null || !editor.usable) return
+        if (!active || tray != null || emoji != null) return
+        if (!editor.usable) {
+            editor.finish()
+            if (!editor.usable) return
+        }
         if (alternate == null) feedback(false)
         val now = SystemClock.uptimeMillis()
         val last = previousTap
@@ -465,7 +477,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 edits.apply(at, 1, "I" + value, backspace = true)
                 return
             }
-            if (prefs.spacing && Typing.needsSpace(at, value)) {
+            spaced = writing?.insertedGap == true
+            if (!spaced && prefs.spacing && Typing.needsSpace(at, value)) {
                 session.type(" ")
                 spaced = true
             }

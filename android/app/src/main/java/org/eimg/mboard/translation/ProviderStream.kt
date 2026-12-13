@@ -4,58 +4,69 @@ import java.io.InputStream
 import java.util.concurrent.*
 
 /**
- * A document provider may block even while opening a local URI. Keep the model
- * queue cancellable and bound the number of abandoned provider calls to one.
- * The reader never sees model destinations. Only the serial worker publishes.
+ * Isolate provider calls from the serial model queue. A provider may ignore
+ * interruption. Reserve one spare reader, reject further attempts while both
+ * are occupied and never let an abandoned reader publish or access local files.
  */
 internal class ProviderStream(private val work: ModelPack.Work,
     open: () -> InputStream) : InputStream() {
-    private val chunks = ArrayBlockingQueue<ByteArray>(2)
+    private class Block {
+        val data = ByteArray(128 * 1024)
+        var size = 0
+    }
+    private val free = ArrayBlockingQueue<Block>(3).apply { repeat(3) { add(Block()) } }
+    private val ready = ArrayBlockingQueue<Block>(3)
+    @Volatile private var closed = false
     private val reader = pool.submit {
         open().use { input ->
-            while (!Thread.currentThread().isInterrupted) {
+            while (!closed && !Thread.currentThread().isInterrupted) {
                 work.check()
-                val buffer = ByteArray(128 * 1024)
-                val n = input.read(buffer)
-                if (n < 0) break
-                require(n > 0)
-                chunks.put(if (n == buffer.size) buffer else buffer.copyOf(n))
+                val block = free.take()
+                val n = input.read(block.data)
+                if (n < 0 || closed) break
+                require(n in 1..block.data.size)
+                block.size = n
+                ready.put(block)
             }
         }
     }
-    private var current = ByteArray(0)
+    private var current: Block? = null
     private var offset = 0
+    private val byte = ByteArray(1)
 
-    override fun read(): Int {
-        val byte = ByteArray(1)
-        return if (read(byte, 0, 1) < 0) -1 else byte[0].toInt() and 255
-    }
+    override fun read(): Int =
+        if (read(byte, 0, 1) < 0) -1 else byte[0].toInt() and 255
 
     override fun read(buffer: ByteArray, start: Int, len: Int): Int {
         if (len == 0) return 0
         work.check()
-        while (offset == current.size) {
-            if (reader.isDone && chunks.isEmpty()) {
+        while (current == null) {
+            if (reader.isDone && ready.isEmpty()) {
                 reader.get()
                 return -1
             }
             work.check()
-            current = chunks.poll(100, TimeUnit.MILLISECONDS) ?: continue
+            current = ready.poll(100, TimeUnit.MILLISECONDS)
             offset = 0
         }
-        val n = minOf(len, current.size - offset)
-        current.copyInto(buffer, start, offset, offset + n)
+        val block = checkNotNull(current)
+        val n = minOf(len, block.size - offset)
+        block.data.copyInto(buffer, start, offset, offset + n)
         offset += n
+        if (offset == block.size) {
+            current = null
+            free.add(block)
+        }
         return n
     }
 
     override fun close() {
+        closed = true
         reader.cancel(true)
     }
 
     companion object {
-        // One queued task covers the gap between Future completion and worker availability.
-        private val pool = ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS,
-            ArrayBlockingQueue(1), ThreadPoolExecutor.AbortPolicy()).apply { allowCoreThreadTimeOut(true) }
+        private val pool = ThreadPoolExecutor(0, 2, 20, TimeUnit.SECONDS,
+            SynchronousQueue(), ThreadPoolExecutor.AbortPolicy())
     }
 }

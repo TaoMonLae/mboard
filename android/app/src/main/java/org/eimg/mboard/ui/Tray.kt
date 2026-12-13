@@ -10,6 +10,8 @@ import org.eimg.mboard.R
 /** Keep the exit and actions reachable while long previews scroll independently. */
 @SuppressLint("ViewConstructor")
 internal class Tray(context: Context, title: String, close: () -> Unit) : LinearLayout(context) {
+    private var live = true
+    fun dispose() { live = false }
     val body = context.column()
     val buttons = context.row()
     val heading = context.label(title, 17f, context.colors.ink, true)
@@ -19,7 +21,7 @@ internal class Tray(context: Context, title: String, close: () -> Unit) : Linear
         setPadding(context.dp(12), 0, context.dp(12), context.dp(6))
         item(context.row().apply {
             weighted(heading)
-            addView(context.iconButton(R.drawable.ic_close, "Close panel") { close() }, context.dp(48), -1)
+            addView(context.iconButton(R.drawable.ic_close, "Close panel") { if (live) close() }, context.dp(48), -1)
         }, 0, height = context.dp(46))
         addView(ScrollView(context).apply { addView(body) }, LayoutParams(-1, 0, 1f))
         item(buttons, 4)
@@ -42,12 +44,12 @@ internal class Tray(context: Context, title: String, close: () -> Unit) : Linear
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, context.dp(44), context.dp(44))
             weighted(context.label(title, 16f))
-            setOnClickListener { action() }
+            setOnClickListener { if (live) action() }
         }
         body.item(button, 4)
     }
 
     fun button(value: String, primary: Boolean = false, tap: () -> Unit) {
-        buttons.weighted(context.action(value, primary, tap), gap = if (buttons.childCount == 0) 0 else 8)
+        buttons.weighted(context.action(value, primary) { if (live) tap() }, gap = if (buttons.childCount == 0) 0 else 8)
     }
 }

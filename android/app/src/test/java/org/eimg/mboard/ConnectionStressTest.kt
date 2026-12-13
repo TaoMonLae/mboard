@@ -15,6 +15,7 @@ class ConnectionStressTest {
         var writes = 0
         var marked = 0
         var finishes = 0
+        var release = true
         var selected = 0
         var onSelect = {}
         var onRead = {}
@@ -45,8 +46,40 @@ class ConnectionStressTest {
             marked++
             return true
         }
-        override fun finishComposingText(): Boolean { finishes++; return true }
+        override fun finishComposingText(): Boolean { finishes++; return release }
         override fun performEditorAction(editorAction: Int): Boolean = error("Unexpected submit")
+    }
+
+    @Test fun reentrantPrivateRestartDiscardsOldText() {
+        val first = Host()
+        var active = first
+        val port = AndroidEditor({ active }) {}
+        port.restart(true)
+        first.onRead = { active = Host(); port.restart(false) }
+        check(port.read(64) == null)
+        check(port.read(64) == null)
+        check(active.reads == 0)
+    }
+
+    @Test fun unreleasedCompositionRemainsQuarantinedWhenConnectionReturns() {
+        val first = Host()
+        var active = first
+        val port = AndroidEditor({ active }) {}
+        port.restart(true)
+        check(port.mark("က"))
+        first.release = false
+        port.finish()
+        port.disconnect()
+        active = Host()
+        port.restart(true)
+        check(port.write("B"))
+        active = first
+        port.restart(true)
+        check(!port.write("A"))
+        check(first.writes == 0)
+        first.release = true
+        port.finish()
+        check(port.write("A"))
     }
 
     @Test fun adversarialConnectionSwitchesAndPrivateRestarts() {

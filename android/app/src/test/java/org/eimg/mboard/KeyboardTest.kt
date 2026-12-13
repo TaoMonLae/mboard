@@ -58,6 +58,24 @@ class KeyboardTest {
         }
     }
 
+    @Test fun overlappingFingerReleasesUseCurrentCase() {
+        prefs.myanmar = false
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        fun key(label: String) = view.descendants().single { it.contentDescription == label }
+            .apply { layout(0, 0, 100, 60) }
+        fun touch(key: View, action: Int) {
+            val event = android.view.MotionEvent.obtain(0L, 1L, action, 50f, 30f, 0)
+            try { assertTrue(key.onTouchEvent(event)) } finally { event.recycle() }
+        }
+        val h = key("H")
+        val i = key("I")
+        touch(h, android.view.MotionEvent.ACTION_DOWN)
+        touch(i, android.view.MotionEvent.ACTION_DOWN)
+        touch(h, android.view.MotionEvent.ACTION_UP)
+        touch(i, android.view.MotionEvent.ACTION_UP)
+        assertEquals("Hi", field.text.toString())
+    }
+
     @Test fun rejectedTapCannotArmAnAlternateOnExistingText() {
         prefs.myanmar = false
         prefs.set("alternates", 2)
@@ -82,6 +100,23 @@ class KeyboardTest {
         val fresh = start()
         old.performClick()
         assertEquals("", fresh.text.toString())
+    }
+
+    @Test fun selectedSuggestionSeparatesTheNextAlternateExactlyOnce() {
+        prefs.myanmar = false
+        prefs.set("alternates", 2)
+        val field = start()
+        tap("h", "e", "l")
+        val clock = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        clock.idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val deadline = System.nanoTime() + 30_000_000_000L
+        while (view.descendants().none { it.contentDescription == "hello" } &&
+            System.nanoTime() < deadline) {
+            Thread.sleep(10)
+            clock.idle()
+        }
+        tap("hello", "a", "a")
+        assertEquals("hello à", field.text.toString())
     }
 
     @Test fun doubleTapStillWorksAfterConfirmedInsertion() {
@@ -148,6 +183,16 @@ class KeyboardTest {
         assertTrue(second.isPressed)
         second.performClick()
         assertEquals("Hi", field.text.toString())
+    }
+
+    @Test fun staleTrayCannotReadClipboardOrReopenInANewField() {
+        start()
+        tap("Keyboard tools")
+        val old = view.descendants().single { it.isClickable && it.contentDescription == "Translate clipboard" }
+        service.onFinishInputView(true)
+        start()
+        old.performClick()
+        assertTrue(view.descendants().none { it.contentDescription == "Close panel" })
     }
 
     @Test fun mixedTypingSelectionAndLanguage() {

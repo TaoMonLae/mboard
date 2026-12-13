@@ -3,7 +3,6 @@ package org.eimg.mboard.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
-import android.widget.EditText
 import android.widget.LinearLayout
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
@@ -47,7 +46,7 @@ class PersonalWords : Activity() {
 
     private fun edit(pair: Shortcut?) {
         val fields = column().apply { setPadding(dp(22), dp(8), dp(22), 0) }
-        fun input(hintText: String, value: String?, single: Boolean) = EditText(this).apply {
+        fun input(hintText: String, value: String?, single: Boolean) = privateInput(if (single) 256 else 4096).apply {
             hint = hintText
             isSingleLine = single
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or

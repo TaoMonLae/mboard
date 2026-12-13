@@ -107,7 +107,9 @@ class ModelPackTest {
         val task = java.util.concurrent.FutureTask {
             org.eimg.mboard.translation.ProviderStream(work) {
                 entered.countDown()
-                release.await()
+                while (release.count != 0L) {
+                    try { release.await() } catch (_: InterruptedException) { /* stalled provider */ }
+                }
                 "text".byteInputStream()
             }.use { stream -> assertThrows(CancellationException::class.java) { stream.read() } }
         }
@@ -116,6 +118,9 @@ class ModelPackTest {
             assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
             work.cancelled = true
             task.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            org.eimg.mboard.translation.ProviderStream(ModelPack.Work(5)) {
+                "retry".byteInputStream()
+            }.use { assertEquals("retry", it.readBytes().decodeToString()) }
         } finally {
             release.countDown()
         }

@@ -61,7 +61,8 @@ internal class VerifiedEdits(private val port: EditPort) {
         val suffix = expected.right.drop(after)
         val original = expected.left.takeLast(before) + expected.right.take(after)
         if (!wellFormed(value) || !wellFormed(original) ||
-            splitsCluster(prefix, original + suffix) || splitsCluster(prefix + original, suffix))
+            splitsCluster(prefix, original + suffix) || splitsCluster(prefix + original, suffix) ||
+            splitsCluster(prefix, value + suffix) || splitsCluster(prefix + value, suffix))
             return Result.STALE
 
         val radius = maxOf(128, expected.left.length, expected.right.length, value.length + 64)

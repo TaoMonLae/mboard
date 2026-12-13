@@ -83,12 +83,15 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
 
     private fun capture(): VoiceUpdate {
         stop.checkActive()
-        val mic = microphone()
-        val rate = mic.sampleRate
-        val data = ShortArray(rate / 40)
-        val phrase = Phrase(rate)
+        var owned: Phrase? = null
         try {
+            val mic = microphone()
+            var scratch: ShortArray? = null
+            val phrase: Phrase
             try {
+                val rate = mic.sampleRate
+                val data = ShortArray(rate / 40).also { scratch = it }
+                phrase = Phrase(rate).also { owned = it }
                 stop.checkActive()
                 mic.startRecording()
                 check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
@@ -111,8 +114,7 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                 }
             } finally {
                 runCatching { mic.stop() }
-                mic.release()
-                data.fill(0)
+                try { mic.release() } finally { scratch?.fill(0) }
             }
             stop.checkActive()
             if (!phrase.ready) return VoiceUpdate.Problem("No clear speech. Speak a little longer.")
@@ -133,7 +135,7 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                 while (buffer.hasRemaining()) buffer.put(0f)
             }
         } finally {
-            phrase.close()
+            owned?.close()
         }
     }
 

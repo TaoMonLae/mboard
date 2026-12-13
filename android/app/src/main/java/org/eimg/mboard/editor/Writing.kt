@@ -33,6 +33,8 @@ internal class Writing(
     }
     private var offers: List<Candidate> = emptyList()
     private var shownAt: Window? = null
+    var insertedGap = false
+        private set
     private var expanded = false
     private var learningEnabled = prefs.learn
 
@@ -115,6 +117,7 @@ internal class Writing(
                 return true
             }
         }
+        insertedGap = separate
         if (separate) session.type(" ")
         // Learn only complete runs of manual English letters started here.
         if (learningEnabled) {

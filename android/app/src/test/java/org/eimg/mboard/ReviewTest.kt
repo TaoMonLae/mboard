@@ -108,6 +108,16 @@ class ReviewTest {
         assertEquals("Thank you.", field.text.toString())
     }
 
+    @Test fun longNoteCanBePastedWithoutRelaxingTranslatorLimits() {
+        val note = "a".repeat(2001)
+        activity.copyPrivate(note)
+        assertNull(activity.explicitPaste())
+        val field = activity.reviewField("Note", 10000)
+        field.setSelection(0)
+        assertTrue(field.onTextContextMenuItem(android.R.id.paste))
+        assertEquals(note, field.text.toString())
+    }
+
     @Test fun contextMenuPasteAndCopyFollowTheSamePrivacyRules() {
         val board = activity.getSystemService(ClipboardManager::class.java)
         Robolectric.buildActivity(Translate::class.java).setup().use {

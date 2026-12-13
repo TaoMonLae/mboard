@@ -95,6 +95,7 @@ class EditsTest {
             }
         }
         val field = Buffer("intact")
+        assertEquals(STALE, VerifiedEdits(field).apply(field.read(64), 0, "\u0301"))
         assertEquals(STALE, VerifiedEdits(field).apply(field.read(64), 3, "\uD83D"))
         assertEquals(0, field.writes)
     }

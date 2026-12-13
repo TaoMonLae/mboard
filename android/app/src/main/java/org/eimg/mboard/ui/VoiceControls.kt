@@ -41,7 +41,7 @@ internal fun Context.privateLabel(value: String, size: Float) = object : TextVie
     setLineSpacing(dp(3).toFloat(), 1f)
 }
 
-internal fun Context.reviewField(prompt: String, limit: Int): EditText = object : EditText(this) {
+internal fun Context.privateInput(limit: Int, translation: Boolean = false): EditText = object : EditText(this) {
     override fun onTextContextMenuItem(id: Int): Boolean {
         val start = minOf(selectionStart, selectionEnd)
         val end = maxOf(selectionStart, selectionEnd)
@@ -54,7 +54,7 @@ internal fun Context.reviewField(prompt: String, limit: Int): EditText = object 
             }
             android.R.id.paste, android.R.id.pasteAsPlainText -> {
                 if (keyListener == null || start < 0) return false
-                val plain = context.explicitPaste()
+                val plain = context.explicitPaste(if (translation) null else limit)
                 if (plain == null || text.length - (end - start) + plain.length > limit) {
                     Toast.makeText(context, "Choose one shorter plain text item.", Toast.LENGTH_SHORT).show()
                 } else text.replace(start, end, plain)
@@ -63,7 +63,10 @@ internal fun Context.reviewField(prompt: String, limit: Int): EditText = object 
         }
         return super.onTextContextMenuItem(id)
     }
-}.apply {
+}
+
+internal fun Context.reviewField(prompt: String, limit: Int, translation: Boolean = false) =
+    privateInput(limit, translation).apply {
     hint = prompt
     contentDescription = prompt
     setTextColor(colors.ink)

@@ -47,6 +47,10 @@ internal class Session(private val editor: Editor) {
         start = at.position - text.length
     }
 
+    fun confirms(left: Int, right: Int, from: Int, to: Int) =
+        composing && left == right && right == to && from >= 0 &&
+            (start < 0 || start == from) && to - from == text.length
+
     fun selection(left: Int, right: Int, from: Int, to: Int, live: Window? = null) {
         // A previous segment's callback can arrive after the next segment started.
         if (live != null && (minOf(left, right) != live.position ||

@@ -38,6 +38,11 @@ class HostDecoderTest {
             assertTrue(reviewed.text.startsWith("\n  ") && reviewed.text.endsWith("\n"))
             assertTrue(reviewed.text.contains("\r\n\n"))
         }
+        Decoder(pack.folder, AtomicBoolean(true)).use { stopped ->
+            assertThrows(java.util.concurrent.CancellationException::class.java) {
+                stopped.infer("Thank you.", true)
+            }
+        }
         pack.remove()
         assertFalse(pack.present())
     }

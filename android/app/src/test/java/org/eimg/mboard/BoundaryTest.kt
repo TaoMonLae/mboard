@@ -231,6 +231,11 @@ class BoundaryTest {
         keys.toolbar(emptyList())
         first.performClick()
         assertEquals(2, active)
+        keys.toolbar(listOf(Tool("Test") { active = 3 }))
+        first.performClick()
+        assertEquals(2, active)
+        keys.descendants().single { it.contentDescription == "Test" }.performClick()
+        assertEquals(3, active)
         service.destroy()
     }
 }

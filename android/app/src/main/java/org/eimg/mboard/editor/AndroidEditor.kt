@@ -47,14 +47,15 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     private var readable = false
     private var batch: InputConnection? = null
     private var bound: InputConnection? = null
-    private var blocked = java.lang.ref.WeakReference<InputConnection>(null)
-    private var failedRelease: InputConnection?
-        get() = blocked.get()
-        set(value) { blocked = java.lang.ref.WeakReference(value) }
+    private val blocked = mutableListOf<java.lang.ref.WeakReference<InputConnection>>()
+    private fun quarantine(ic: InputConnection) {
+        if (blocked.none { it.get() === ic }) blocked.add(java.lang.ref.WeakReference(ic))
+    }
+    private fun unresolved(ic: InputConnection) = blocked.any { it.get() === ic }
     private var marked: InputConnection? = null
     private val current get() = connection()?.takeIf { it === bound && (batch == null || it === batch) }
-    val usable get() = current?.let { it !== failedRelease } == true
-    private val writable get() = current?.takeUnless { it === failedRelease }
+    val usable get() = writable != null
+    private val writable get() = current?.takeUnless(::unresolved)
 
     // A disconnected or custom editor can throw as well as return false.
     // Never replay a write whose outcome is unknown.
@@ -70,8 +71,8 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         epoch++
         readable = allowed
         bound = connection()
-        if (failedRelease !== bound) failedRelease = null
-        if (marked !== bound) marked = null
+        blocked.removeAll { it.get() == null }
+        marked?.takeIf { it !== bound }?.let { quarantine(it); marked = null }
     }
 
     override fun beginBatch() {
@@ -101,16 +102,17 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         val ic = current ?: return
         if (host(false) { ic.finishComposingText() }) {
             if (marked === ic) marked = null
-            if (failedRelease === ic) failedRelease = null
+            blocked.removeAll { it.get() === ic }
         } else if (marked === ic) {
             // commitText can replace an old span even after setSelection succeeds.
-            failedRelease = ic
+            quarantine(ic)
         }
     }
 
     fun disconnect() {
         epoch++
         readable = false
+        marked?.let(::quarantine)
         bound = null
         marked = null
     }
@@ -122,6 +124,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     override fun read(radius: Int): Window? {
         if (!readable) return null
         val ic = current ?: return null
+        val generation = epoch
         return host<Window?>(null) {
             if (Build.VERSION.SDK_INT >= 31) {
                 val data = ic.getSurroundingText(radius, radius, 0)
@@ -130,17 +133,18 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
                 }
             }
             extract(ic, radius, false)
-        }
+        }.takeIf { readable && epoch == generation && current === ic }
     }
 
     fun draft(): Window? {
         if (!readable) return null
         val ic = current ?: return null
+        val generation = epoch
         return host<Window?>(null) {
             extract(ic, VerifiedEdits.MAX, true)?.takeIf {
                 it.whole && it.atEnd && it.position <= VerifiedEdits.MAX
             }
-        }
+        }.takeIf { readable && epoch == generation && current === ic }
     }
 
     private fun extract(ic: InputConnection, radius: Int, requireWhole: Boolean): Window? {
