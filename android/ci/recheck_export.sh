@@ -8,7 +8,7 @@ shift 2
 mkdir "$work"
 (cd "$exportDir" && sha256sum -c --quiet SHA256SUMS)
 echo "PASS exported file hashes"
-git clone -q --no-checkout --single-branch --branch codex/android-native \
+git clone -q --no-checkout --single-branch --branch codex/android-rc2 \
     "$exportDir/mboard.bundle" "$work/repository"
 (
     cd "$work/repository"

@@ -129,6 +129,20 @@ class BoundaryTest {
         }
     }
 
+    @Test fun androidEightFallbackUsesOnlyTheTapAndRespectsOff() {
+        val prefs = Prefs(activity)
+        for (strength in 0..1) {
+            prefs.set("hapticStrength", strength)
+            for (mode in 0..2) {
+                prefs.set("haptic", mode)
+                for (alternate in listOf(false, true)) {
+                    assertEquals(if (mode == 2 || mode == 1 && alternate)
+                        HapticFeedbackConstants.KEYBOARD_TAP else null, prefs.hapticEffect(alternate, 26))
+                }
+            }
+        }
+    }
+
     @Test fun hapticStrengthPersistsIndependentlyOfFeedbackMode() {
         val prefs = Prefs(activity)
         assertNull(prefs.hapticEffect(false))

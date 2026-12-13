@@ -2,7 +2,7 @@
 # Run after verification on a clean local Android branch. Never overwrite a previous export.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(git branch --show-current) == codex/android-native && -z $(git status --porcelain) ]]
+[[ $(git branch --show-current) == codex/android-rc2 && -z $(git status --porcelain) ]]
 [[ ${1:-} =~ ^[a-zA-Z0-9._-]+$ ]]
 out=${2:-/workspace/handoff}/"$1-$(git rev-parse --short HEAD)"
 python3 ci/check_apks.py
@@ -11,7 +11,7 @@ test -s app/build/reports/previews/Myanmar.png
 mkdir "$out"
 out=$(realpath "$out")
 git archive --format=zip --output="$out/android-source.zip" HEAD -- .
-git bundle create "$out/mboard.bundle" refs/heads/codex/android-native
+git bundle create "$out/mboard.bundle" refs/heads/codex/android-rc2
 git bundle verify "$out/mboard.bundle"
 cp app/build/outputs/apk/debug/app-debug.apk "$out/MBoard-debug.apk"
 cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$out/MBoard-smoke.apk"
