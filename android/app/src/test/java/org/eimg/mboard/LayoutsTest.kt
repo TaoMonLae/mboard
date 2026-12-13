@@ -61,6 +61,32 @@ class LayoutsTest {
         }
     }
 
+    @Test fun tabletScalingKeepsRoomForSearchAndDoesNotMagnifyTallerLabels() {
+        for (width in listOf(600, 720, 800, 1000, 1280, 1600)) {
+            for (height in listOf(600, 640, 720, 800, 960, 1200, 1600)) {
+                for (rows in 4..6) {
+                    val normal = Dimensions.forWindow(width, height, rows, false)
+                    val tall = Dimensions.forWindow(width, height, rows, true)
+                    assertTrue(tall.row in normal.row..(normal.row * 1.2 + .5).toInt())
+                    assertEquals(normal, tall.copy(row = normal.row))
+                    assertTrue(tall.row * rows + tall.toolbar + 4 + 48 <= height * .55)
+                }
+            }
+        }
+        val portrait = Dimensions.forWindow(800, 1200, 5, false)
+        assertEquals(56, portrait.row)
+        assertEquals(67, Dimensions.forWindow(800, 1200, 5, true).row)
+        assertEquals(portrait, Dimensions.forWindow(800, 1200, 6, false))
+        val large = Dimensions.forWindow(1000, 1200, 5, false)
+        assertTrue(large.font > portrait.font && large.keyScale > portrait.keyScale)
+        assertEquals(large, Dimensions.forWindow(1500, 1200, 5, false))
+    }
+
+    @Test fun narrowAndShortWindowsKeepPhoneMetrics() {
+        assertEquals(Dimensions(47, 41, 22), Dimensions.forWindow(599, 1000, 5, false))
+        assertEquals(Dimensions(32, 40, 16), Dimensions.forWindow(900, 390, 6, false))
+    }
+
     @Test fun adaptiveBounds() {
         for (height in listOf(320, 390, 480, 730, 960, 1440)) {
             for (count in 4..6) {

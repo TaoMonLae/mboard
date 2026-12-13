@@ -19,7 +19,18 @@ internal class Tool(val caption: String, val name: String = caption, val weight:
 @SuppressLint("ViewConstructor")
 internal class Keys(context: Context, private val prefs: Prefs, private val target: TouchTarget) :
     FrameLayout(context) {
-    private val body = FrameLayout(context)
+    // Center the whole typing surface, including the toolbar and popup coordinates.
+    // Measure after the outer IME has applied its navigation and cutout insets.
+    private val body = object : FrameLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val limit = context.dp(Dimensions.MAX_TABLET_WIDTH)
+            val spec = if (width > limit && tablet)
+                MeasureSpec.makeMeasureSpec(limit, MeasureSpec.EXACTLY) else widthMeasureSpec
+            super.onMeasure(spec, heightMeasureSpec)
+        }
+    }
+    private val tablet = with(resources.configuration) { Dimensions.tablet(screenWidthDp, screenHeightDp) }
     private val bar = context.row()
     private val inline = FrameLayout(context)
     private val popup = KeyPopup(context)
@@ -130,6 +141,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, prefs.taller)
         val fixed = context.dp(size.toolbar) + context.dp(4)
         val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
+            else if (tablet) context.dp(size.row * targetRows)
             else context.dp(size.row) * targetRows
         val id = prefs.theme
         if (force || style != id) {
@@ -151,14 +163,14 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             val height = content * (index + 1) / lines.size - content * index / lines.size
             rows.addView(strip, -1, height)
             for (key in line) {
-                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics)
+                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics, size.keyScale)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }
         }
         boardHeight = fixed + content
         // A full-size drawing layer must never claim the IME window's entire height.
-        body.layoutParams = LayoutParams(-1, boardHeight)
+        body.layoutParams = LayoutParams(-1, boardHeight, Gravity.CENTER_HORIZONTAL)
     }
 
     fun toolbar(tools: List<Tool>) {
@@ -201,7 +213,9 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                         marginStart = -context.dp(5)
                     })
                     setOnClickListener { invoke() }
-                } else context.iconButton(tool.icon, tool.name, palette.ink, invoke)
+                } else context.iconButton(tool.icon, tool.name, palette.ink, invoke).apply {
+                    if (tablet) scaleType = ImageView.ScaleType.FIT_CENTER
+                }
                 if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
                 else bar.weighted(button, tool.weight, height = -1)
                 continue

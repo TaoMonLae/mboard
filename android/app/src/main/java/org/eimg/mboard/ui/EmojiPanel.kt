@@ -28,7 +28,7 @@ private object EmojiData {
 }
 
 internal fun searchNumbers(context: Context, prefs: Prefs, height: Int) =
-    prefs.numbers && height >= context.dp(48 + 46 + 4 + 6 * 27)
+    prefs.numbers && height >= context.dp(Dimensions.SEARCH_RESULTS + 46 + 4 + 6 * 27)
 
 @SuppressLint("ViewConstructor")
 internal class EmojiPanel(
@@ -37,6 +37,10 @@ internal class EmojiPanel(
 ) : LinearLayout(context), TouchTarget {
     private var catalog: EmojiCatalog? = null
     private val query = EmojiQuery()
+    private val resultsHeight = context.dp(Dimensions.SEARCH_RESULTS)
+    private val searchHeight = with(resources.configuration) {
+        if (Dimensions.tablet(screenWidthDp, screenHeightDp)) baseHeight + resultsHeight else baseHeight
+    }
     private var category = ""
     private var shift = Shift.OFF
     private var layer = Layer.LETTERS
@@ -115,7 +119,16 @@ internal class EmojiPanel(
         return true
     }
 
+    private fun resize(height: Int) {
+        val params = layoutParams ?: return
+        if (params.height > 0 && params.height != height) {
+            params.height = height
+            layoutParams = params
+        }
+    }
+
     private fun browse() {
+        resize(baseHeight)
         val data = catalog ?: return
         generation++
         val variantsOpen = variants.isNotEmpty()
@@ -190,10 +203,11 @@ internal class EmojiPanel(
     }
 
     private fun search() {
+        resize(searchHeight)
         removeAllViews()
         val results = context.row()
         strip = results
-        item(HorizontalScrollView(context).apply { addView(results) }, 0, height = context.dp(48))
+        item(HorizontalScrollView(context).apply { addView(results) }, 0, height = resultsHeight)
         keys = Keys(context, prefs, this).also { addView(it, LayoutParams(-1, 0, 1f)) }
         update()
     }
@@ -203,9 +217,9 @@ internal class EmojiPanel(
         val row = strip ?: return
         val current = query.text
         val token = ++generation
-        val numbers = searchNumbers(context, prefs, baseHeight)
+        val numbers = searchNumbers(context, prefs, searchHeight)
         keys?.render(Layout(my, layer, shift, FieldRules(), numbers, "Done"),
-            heightLimit = baseHeight - context.dp(48))
+            heightLimit = searchHeight - resultsHeight)
         keys?.toolbar(listOf(
             Tool("", "Back to emoji", icon = R.drawable.ic_back) { back() },
             Tool(current.ifEmpty { "Search emoji" }, if (current.isEmpty()) "Clear emoji search" else "Clear emoji search, $current", 4f) { query.clear(); update() },

@@ -1,5 +1,7 @@
 package org.eimg.mboard.engine
 
+import kotlin.math.roundToInt
+
 internal enum class Layer { LETTERS, SYMBOLS, MORE }
 internal enum class Shift { OFF, AUTO, ONCE, LOCKED }
 internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE }
@@ -17,9 +19,31 @@ internal data class Layout(
     fun rows(): List<List<Key>> = Layouts.rows(this)
 }
 
-internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int) {
+internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int, val keyScale: Float = 1f) {
     companion object {
+        private const val MIN_TABLET_SIZE = 600
+        const val MAX_TABLET_WIDTH = 1000
+        const val SEARCH_RESULTS = 48
+
+        fun tablet(width: Int, height: Int) = minOf(width, height) >= MIN_TABLET_SIZE
+
         fun forWindow(width: Int, height: Int, rows: Int, taller: Boolean): Dimensions {
+            if (tablet(width, height)) {
+                val growth = (width.coerceAtMost(MAX_TABLET_WIDTH) - MIN_TABLET_SIZE).toFloat() /
+                    (MAX_TABLET_WIDTH - MIN_TABLET_SIZE)
+                val bar = 44 + (4 * growth).roundToInt()
+                val desired = 48 + (16 * growth).roundToInt()
+                // Keep typing and search rows identical. Reserve results before spending
+                // spare height on Taller, and keep at least 45% for the host.
+                val fixed = bar + 4
+                val limit = height * 55 / 100 - SEARCH_RESULTS
+                val standard = minOf(desired, (minOf(height * 46 / 100, limit) - fixed) / rows)
+                val size = if (taller) minOf((standard * 1.2f).roundToInt(), (limit - fixed) / rows)
+                    else standard
+                val font = minOf(22 + (6 * growth).roundToInt(), standard * 52 / 100)
+                return Dimensions(size, bar, font, maxOf(1f, font / 21f))
+            }
+
             val scale = ((width - 480) / 35).coerceIn(0, 14)
             val bar = (height / 12).coerceIn(34, 40) + scale / 2
             val desired = 44 + scale + if (taller) 8 else 0

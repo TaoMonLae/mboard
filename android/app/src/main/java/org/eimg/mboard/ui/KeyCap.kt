@@ -18,6 +18,7 @@ import org.eimg.mboard.engine.Command
 import org.eimg.mboard.engine.Key
 import org.eimg.mboard.engine.Layouts
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal interface TouchTarget {
     fun accept(key: Key, alternate: String? = null)
@@ -60,8 +61,10 @@ internal class KeyCap(
     context: Context, private var key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
     private val palette: Palette, private val font: Int, private val popup: KeyPopup,
-    private val metrics: BurmeseMetrics
+    private val metrics: BurmeseMetrics, private val keyScale: Float = 1f
 ) : Button(context) {
+    private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
+
     private var legend = keyFace(key.label)
     private fun symbol(value: Key) = when (value.command) {
         Command.LANGUAGE -> R.drawable.ic_globe
@@ -177,7 +180,7 @@ internal class KeyCap(
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(w, h, oldWidth, oldHeight)
         icon?.let {
-            val size = minOf(context.dp(24), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
+            val size = minOf(context.dp(scaled(24)), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
             val x = (w - size) / 2
             val y = (h - size) / 2
             it.setBounds(x, y, x + size, y + size)
@@ -185,27 +188,28 @@ internal class KeyCap(
             return
         }
         val special = key.command != Command.TYPE
-        val size = if (special && key.label.length > 1) minOf(17, font) else font
+        val size = if (special && key.label.length > 1) minOf(scaled(17), font) else font
         val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' }
         val top = when {
             smile != null -> {
-                val side = minOf(context.dp(15), w / 2, h * 32 / 100)
+                val side = minOf(context.dp(scaled(15)), w / 2, h * 32 / 100)
                 val y = (h - side) * 22 / 100
                 smile.setBounds((w - side) / 2, y, (w + side) / 2, y + side)
                 y + side
             }
-            (hint != null || burmese && prefs.hints && !privateField) && h >= context.dp(38) -> context.dp(9)
+            (hint != null || burmese && prefs.hints && !privateField) && h >= context.dp(38) -> context.dp(scaled(9))
             else -> 0
         }
         if (top > 0) hint?.let {
             // Even a short hint can contain a stack or kinzi above the nominal font ascent.
-            ink.textSize = context.dp(10).toFloat()
+            ink.textSize = context.dp(scaled(10)).toFloat()
             ink.getTextBounds(it, 0, it.length, box)
             ink.textSize *= minOf(1f, w * 0.52f / box.width().coerceAtLeast(1),
                 top.toFloat() / box.height().coerceAtLeast(1))
             ink.getTextBounds(it, 0, it.length, box)
-            hintX = (w - context.dp(4) - box.right).toFloat()
-            hintY = (context.dp(4) - box.top).toFloat()
+            val inset = context.dp(scaled(4))
+            hintX = (w - inset - box.right).toFloat()
+            hintY = (inset - box.top).toFloat()
         }
         val fitW = (w - context.dp(9)).coerceAtLeast(1)
         val fitH = (h - context.dp(9) - top).coerceAtLeast(1)

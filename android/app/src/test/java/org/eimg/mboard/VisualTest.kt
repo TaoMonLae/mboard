@@ -157,6 +157,58 @@ class VisualTest {
         robot.destroy()
     }
 
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletLandscapeCentersKeysAndKeepsRowsStableDuringEmojiSearch() {
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val service = robot.get()
+        val prefs = Prefs(service)
+        prefs.set("numbers", true)
+        prefs.set("hints", true)
+        prefs.set("taller", true)
+        val board = service.onCreateInputView() as Keys
+        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+
+        fun measure() {
+            board.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST))
+            board.layout(0, 0, 1280, board.measuredHeight)
+        }
+        fun geometry(root: View) = root.descendants().filterIsInstance<KeyCap>().map {
+            val bounds = android.graphics.Rect()
+            it.getDrawingRect(bounds)
+            board.offsetDescendantRectToMyCoords(it, bounds)
+            bounds.offset(0, -board.height)
+            bounds
+        }.toList()
+
+        measure()
+        val original = geometry(board)
+        assertEquals(142, original.minOf { it.left })
+        assertEquals(1280 - 142, original.maxOf { it.right })
+        assertTrue(original.all { it.height() >= 48 && it.bottom <= 0 })
+        capture("TabletLandscape", board, 1280, board.height)
+        service.openEmoji()
+        val panel = board.descendants().filterIsInstance<EmojiPanel>().single()
+        val timeout = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
+        while (panel.descendants().none { it.contentDescription == "Search emoji" }) {
+            check(System.nanoTime() < timeout) { "Emoji browser unavailable" }
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        panel.descendants().single { it.contentDescription == "Search emoji" }.performClick()
+        measure()
+        assertEquals(board.boardHeight + 48, board.height)
+        assertTrue(board.height <= 440)
+        assertEquals(original, geometry(panel))
+        panel.descendants().single { it.contentDescription == "Back to emoji" }.performClick()
+        measure()
+        assertEquals(board.boardHeight, board.height)
+        robot.destroy()
+    }
+
     @Test fun nativeKeyboardLabelsAndGeometry() {
         val robot = Robolectric.buildService(Keyboard::class.java).create()
         val service = robot.get()
