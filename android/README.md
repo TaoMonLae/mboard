@@ -22,6 +22,12 @@ Work from this directory in the repository or the top level of the standalone ZI
 bash ci/check.sh
 ```
 
+For the extended randomized replay, run the following before the final clean check. Failure messages identify the seed. Use that seed as the start and a count of one to isolate the run.
+
+```sh
+./gradlew --offline :app:testDebugUnitTest --tests '*StressTest' -PstressStart=4096 -PstressSeeds=8192
+```
+
 The full check cleans generated outputs, runs JVM and Robolectric tests, builds the debug, instrumentation, editor probe and unsigned release APKs, runs lint and inspects manifests, assets, signers, native ABIs and 16 KiB alignment. Use `bash ci/check.sh --offline` for an offline replay. Native rebuilds and external model files are unnecessary for this step.
 
 | Output | Path |

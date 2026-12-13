@@ -1,6 +1,6 @@
 # Android delivery plan
 
-This branch is independent of the Apple targets. The Android work lives in android/. Keep the original M1 archives immutable. Use local commits on codex/android-native and versioned exports. No remote workflow or production signing is part of this handoff.
+This branch is independent of the Apple targets. The Android work lives in android/. Keep the original M1 archives immutable. M1 through RC1 are on codex/android-native. The version 8 hardening pass is on codex/android-rc2 from integrated checkpoint 1258753. Use local commits and separate versioned exports. No remote workflow or production signing is part of this handoff.
 
 | Milestone | Delivered scope | Verification to keep |
 | --- | --- | --- |

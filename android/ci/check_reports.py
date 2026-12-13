@@ -16,7 +16,9 @@ def main():
     if any(int(suite.get(attr)) for suite in suites for attr in ("errors", "failures", "skipped")):
         raise SystemExit("Check test outputs for failures or skipped tests")
     names = {case.get("name") for suite in suites for case in suite.findall("testcase")}
-    if not {"recordedUnicode", "clampedUndoNeverFallsThroughToDelete"}.issubset(names):
+    if not {"recordedUnicode", "clampedUndoNeverFallsThroughToDelete",
+            "hostileTransactions", "compositionAndLifecycle", "adversarialConnectionSwitchesAndPrivateRestarts",
+            "overlappingFingerReleasesUseCurrentCase", "selectedSuggestionSeparatesTheNextAlternateExactlyOnce"}.issubset(names):
         raise SystemExit("Unicode fixture or editor safety regression missing")
     total = sum(int(suite.get("tests")) for suite in suites)
     print(f"PASS {total} host tests, including all 458 recorded sequences")
