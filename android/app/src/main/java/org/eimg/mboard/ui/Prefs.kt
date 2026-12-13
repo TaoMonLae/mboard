@@ -28,13 +28,13 @@ internal class Prefs(context: Context) {
     val taller get() = flag("taller")
     val small get() = flag("small")
     val hold get() = listOf(210L, 335L, 500L)[choice("hold", 1, 3)]
-    fun hapticEffect(alternate: Boolean, api: Int = Build.VERSION.SDK_INT): Int? {
+    fun hapticEffect(alternate: Boolean, maxApi: Int = Int.MAX_VALUE): Int? {
         when (choice("haptic", 0, 3)) {
             0 -> return null
             1 -> if (!alternate) return null
         }
         // Request the system's keyboard tick. The device controls the actual intensity.
-        return if (api >= 27 && choice("hapticStrength", 0, 2) == 0)
+        return if (Build.VERSION.SDK_INT >= 27 && maxApi >= 27 && choice("hapticStrength", 0, 2) == 0)
             HapticFeedbackConstants.KEYBOARD_RELEASE
         else HapticFeedbackConstants.KEYBOARD_TAP
     }
