@@ -12,8 +12,10 @@ import android.view.inputmethod.InputMethodManager
 
 /** Run only on a disposable test image with MBoard already selected. */
 class Smoke : Instrumentation() {
+    private var suite: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        suite = arguments?.getString("suite")
         start()
     }
 
@@ -38,8 +40,32 @@ class Smoke : Instrumentation() {
         waitForIdleSync()
     }
 
+    /** Public upstream fixture only. Never record or inspect microphone input. */
+    private fun publicSpeechSample() {
+        val file = targetContext.cacheDir.resolve("mboard-public.pcm")
+        check(file.length() in 14400L..640000L)
+        val bytes = file.readBytes()
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        check(hash == "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4")
+        val data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val audio = java.nio.ByteBuffer.allocateDirect(bytes.size * 2)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        while (data.hasRemaining()) audio.put(data.get() / 32768f)
+        audio.flip()
+        val text = org.eimg.mboard.speech.Freococo.recognize(targetContext, audio,
+            org.eimg.mboard.speech.SpeechStop())
+        check(text == "စစ်ကောင်စီအတွက်လေယာဉ်ဆီရောင်းချဖြန့်ဖြူးပေးနေတဲ့လူ") {
+            "Public recording transcript differed from host reference"
+        }
+    }
+
     override fun onStart() {
         val result = runCatching {
+            if (suite == "speech") {
+                publicSpeechSample()
+                return@runCatching
+            }
             uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
                 flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             }

@@ -31,3 +31,7 @@ Separated engine/ (pure Kotlin) and editor/ (InputConnection). Added ownership, 
 ### M3 dictionary checkpoint
 
 Pure Kotlin lexicon, calculator, replacement matching and bounded learning tested. Added Robolectric API 35 and verified actual EditText connection semantics on the host. 30 tests passed. Host initialization 45 ms, 600 lookup p50/p95 40/221 µs in one run. Guest booted (13 minutes under software CPU emulation after an early system timeout). Writing-assistance UI and integration follow.
+
+### M4 and M5 verification update
+
+Twice passed the full IME smoke flow in the disposable API 27 x86_64 emulator, including a repeat at 530f467. On this Cloud instance use source /tmp/mb/rc/em27 for its isolated adb server. The M5 Freococo graph shrank from 78,115,082 to 17,073,528 bytes. Public sample matched upstream on the Linux host. Three more speech logic tests passed. Android runtime verification and recorder UI follow.
