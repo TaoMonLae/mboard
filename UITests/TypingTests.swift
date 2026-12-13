@@ -3597,6 +3597,43 @@ final class TypingTests: XCTestCase {
         app.buttons["emoji.search.done"].tap()
     }
 
+    func testWideShiftAndDeleteAcrossLanguagesAndSymbols() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        app.textViews["practice"].tap()
+        func checkRow(_ leading: String, _ left: String, _ right: String, _ weight: CGFloat = 1.35) {
+            func key(_ letter: String) -> CGRect {
+                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch.frame
+            }
+            let start = app.buttons[leading].firstMatch.frame
+            let end = app.buttons["Delete"].firstMatch.frame
+            let first = key(left), last = key(right)
+            XCTAssertEqual(first.width, last.width, accuracy: 1)
+            XCTAssertEqual(start.width, weight * first.width, accuracy: 1.5)
+            XCTAssertEqual(end.width, 1.38 * last.width, accuracy: 1.5)
+            XCTAssertEqual(first.minX - start.maxX, 4, accuracy: 1)
+            XCTAssertEqual(end.minX - last.maxX, 4, accuracy: 1)
+            XCTAssertEqual(start.midY, first.midY, accuracy: 1)
+            XCTAssertEqual(end.midY, last.midY, accuracy: 1)
+        }
+        selectKeyboard("Burmese", in: app)
+        checkRow("Shift", "ဖ", "ယ")
+        captureComposition(app, "Burmese wider Shift and Delete")
+        app.buttons["Shift"].tap()
+        checkRow("Shift", "ဇ", "ဧ")
+        app.buttons["Shift"].tap()
+        selectKeyboard("English", in: app)
+        checkRow("Shift", "z", "m")
+        captureComposition(app, "English wider Shift and Delete")
+        app.buttons["Show symbols"].tap()
+        checkRow("More symbols", "*", "?", 1.4)
+        app.buttons["More symbols"].tap()
+        checkRow("First symbols", "%", "]", 1.4)
+        app.buttons["Show letters"].tap()
+        selectKeyboard("Burmese", in: app)
+    }
+
     func testTapsBetweenVisibleKeysReachAnAdjacentKey() {
         continueAfterFailure = false
         let app = XCUIApplication()

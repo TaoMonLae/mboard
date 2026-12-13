@@ -1272,9 +1272,11 @@ final class KeyboardViewController: UIInputViewController {
             rows.addArrangedSubview(row)
         }
         for (i, letters) in letterRows.enumerated() {
-            var buttons = letters.map(letterButton)
+            let buttons = letters.map(letterButton)
             if language == .english && symbolPage == nil { englishLetters.append(contentsOf: buttons) }
-            if i == letterRows.count - 1 {
+            let row = UIStackView(arrangedSubviews: buttons)
+            row.spacing = KeyButton.columnSpacing
+            if i == letterRows.count - 1, let unit = buttons.first?.widthAnchor {
                 let toggle: KeyButton
                 if let page = symbolPage {
                     toggle = command(page == 1 ? "÷×" : digitsLabel) { [weak self] in
@@ -1302,13 +1304,18 @@ final class KeyboardViewController: UIInputViewController {
                     }
                     toggle.accessibilityValue = shift ? "On" : "Off"
                 }
-                buttons.insert(toggle, at: 0)
-                buttons.append(deleteKey())
+                let delete = deleteKey()
+                row.insertArrangedSubview(toggle, at: 0)
+                row.addArrangedSubview(delete)
+                // Match Android's proportions within this row, excluding the fixed gaps.
+                NSLayoutConstraint.activate(buttons.dropFirst().map { $0.widthAnchor.constraint(equalTo: unit) } + [
+                    toggle.widthAnchor.constraint(equalTo: unit, multiplier: symbolPage == nil ? 1.35 : 1.4),
+                    delete.widthAnchor.constraint(equalTo: unit, multiplier: 1.38)
+                ])
+            } else {
+                row.distribution = .fillEqually
             }
-            keyArea.keys.append(contentsOf: buttons)
-            let row = UIStackView(arrangedSubviews: buttons)
-            row.distribution = .fillEqually
-            row.spacing = KeyButton.columnSpacing
+            keyArea.keys.append(contentsOf: row.arrangedSubviews.compactMap { $0 as? KeyButton })
             if language == .english && symbolPage == nil && i == 1 {
                 let inset = UILayoutGuide()
                 let wrapper = UIView()
