@@ -93,6 +93,7 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 
 ## Recovery and provenance
 
+- To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The 14 images come from Android 15 Robolectric renders. Use the device checklist for interaction testing.
 - Verify a download directory with `sha256sum -c SHA256SUMS`. Extract `android-source.zip` into an empty directory. Build there with `bash ci/check.sh`. On the same debug key, compare payloads with `python3 ci/compare_export.py /absolute/path/to/export`. A different key can change signature entries.
 - For full local history use `git clone -b codex/android-native /path/to/mboard.bundle /new/path/mboard`. The branch bundle contains repository history. The standalone source ZIP contains only the Android project. The original M1 files and every subsequent export use separate paths.
 - After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc2 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate. MBoard-review-kit.zip collects the two test APKs, documentation, lint, previews and verification reports for review. The installable app is separate.
