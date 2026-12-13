@@ -1,3 +1,7 @@
+# M3 checkpoint
+
+Writing assistance integrated, local controls in Keyboard preferences. Both builds and 33 host tests passed. M4 covers visual polish, themes and emoji. API 35 guest has booted, Android interaction checks in progress. Earlier sections are history.
+
 # Current checkpoint
 
 M2 integrates the JVM engine, guarded edits, adaptive layers, literal field restrictions, gesture keys, toolbar and preferences. Continue with M3 writing assistance and exercise the emulator when ready. The M1 section below is historical.

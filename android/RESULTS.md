@@ -1,3 +1,7 @@
+# M3 verification
+
+33 tests passed. Robolectric drove an Android EditText and IME for bilingual selection edits, password restart, replacements and Undo. Host cold indexing 73 ms and 600 lookups p50/p95 53/269 µs in one integrated run. Android lint found only the AGP update notice. Debug and instrumentation builds passed. An AOSP software guest installed both M2 APKs and selected the IME. First instrumentation launch timed out during process startup.
+
 # M2 verification
 
 21 host tests passed including 458 exact fixture rows. Both debug APKs built. Native Android interaction still pending on the Cloud AOSP guest. M1 results below are historical.

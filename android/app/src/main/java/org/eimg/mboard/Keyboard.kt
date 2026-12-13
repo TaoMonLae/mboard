@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.EditorInfo.*
 import android.view.inputmethod.InputMethodManager
 import org.eimg.mboard.editor.AndroidEditor
+import org.eimg.mboard.editor.Writing
 import org.eimg.mboard.editor.fieldRules
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
@@ -25,6 +26,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val session = Session(editor)
     private val edits = VerifiedEdits(editor)
     private val spaces = SpacePair()
+    private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
     private var my = true
@@ -78,12 +80,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onStartInputView(info, restarting)
         active = true
         editor.restart(rules.prose)
+        writing?.clear()
+        writing = if (rules.assist) Writing(this, prefs, editor, edits, session, ::toolbar) else null
         autoShift()
         render(true)
     }
 
     private fun clearInteractions() {
         surface?.cancelTouch()
+        writing?.clear()
         spaces.clear()
         edits.forget()
         previousTap = null
@@ -95,6 +100,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun closeField() {
         active = false
         clearInteractions()
+        writing = null
         session.finish()
         editor.restart(false)
         surface?.toolbar(emptyList())
@@ -122,6 +128,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             candidatesStart, candidatesEnd)
         if (!active) return
         session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (newSelStart != newSelEnd) writing?.clear()
+        writing?.request(my, shift, layer == Layer.LETTERS)
+        toolbar()
         if (edits.canUndo && (newSelStart != newSelEnd || newSelEnd != edits.undoPosition)) {
             edits.forget()
             toolbar()
@@ -141,6 +150,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun render(force: Boolean = false) {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
         surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal), force)
+        if (active) writing?.request(my, shift, layer == Layer.LETTERS)
         toolbar()
     }
 
@@ -152,8 +162,27 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         val hide = Tool("⌄", "Hide keyboard") { requestHideSelf(0) }
+        val undo = Tool("Undo", "Undo edit", 1.3f, true) { undo() }
+        val offers = writing?.candidates().orEmpty()
+        if (offers.isNotEmpty()) {
+            // Strongest match in the center, exact spelling last.
+            val buttons = offers.map { option ->
+                Tool(option.title.take(32), option.title, 2f) {
+                    if (active && writing?.accept(option, my) == true) {
+                        lowerI = true
+                        spaces.clear()
+                        previousTap = null
+                        autoShift()
+                        render()
+                    }
+                }
+            }
+            val order = if (buttons.size == 3) listOf(buttons[1], buttons[0], buttons[2]) else buttons
+            surface?.toolbar(listOf(menu) + order + if (edits.canUndo) undo else hide)
+            return
+        }
         val middle = when {
-            edits.canUndo -> listOf(Tool("Undo", "Undo edit", 2f, true) { undo() })
+            edits.canUndo -> listOf(undo)
             rules.sensitive -> listOf(Tool("Literal", "Literal input • select keyboard", 2f) { picker.tap() })
             else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
                 Tool("→", "Cursor right") { moveCursor(1) })
@@ -188,7 +217,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
             Command.DELETE -> {
-                if (edits.onDelete && edits.undo() != STALE) return render()
+                if (edits.onDelete && edits.undo() != STALE) {
+                    writing?.afterUndo()
+                    autoShift()
+                    return render()
+                }
+                writing?.clear()
                 edits.forget()
                 session.align(editor.read(96))
                 session.backspace()
@@ -196,6 +230,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 autoShift()
             }
             Command.ENTER -> {
+                writing?.clear()
                 edits.forget()
                 session.finish()
                 val id = customAction ?: action
@@ -230,11 +265,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 if (!session.composing && at.left.endsWith(value) &&
                     edits.apply(at, value.length, choice, remember = false) != STALE) return
             }
+            val literal = writing?.keepSpelling(at) == true
+            if (writing?.before(value, my, at) == true) {
+                if (prefs.doubleSpace) {
+                    val expanded = editor.read(96)
+                    if (expanded != null) spaces.tap(now, Window(expanded.epoch, expanded.position - 1,
+                        expanded.left.dropLast(1), expanded.right))
+                }
+                return
+            }
             if (value == " " && prefs.doubleSpace && spaces.tap(now, at)) {
                 session.finish()
                 if (edits.apply(at, 1, if (my) "။ " else ". ", backspace = true) != STALE) return
             }
-            if (!my && !lowerI && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
+            if (!my && !literal && !lowerI && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
                 value in listOf(" ", ".", ",", "!", "?", ";", ":") && Typing.pronoun(at.left)) {
                 session.finish()
                 if (edits.apply(at, 1, "I" + value, backspace = true) != STALE) return
@@ -255,6 +299,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active) return
         session.finish()
         edits.undo()
+        writing?.afterUndo()
         autoShift()
         render()
     }
@@ -274,6 +319,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     override fun moveCursor(steps: Int) {
         if (!active || steps == 0) return
         session.finish()
+        writing?.clear()
         spaces.clear()
         edits.forget()
         previousTap = null

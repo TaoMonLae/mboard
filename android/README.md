@@ -26,3 +26,7 @@ Only the first command is needed to build and run host checks. A fresh machine s
 Burmese.kt adapts Core/BurmeseComposition.swift. Key positions and holds follow Core/KeyboardLayout.swift and references/gboard-burmese/character-keys.md in eimg/mboard at ddc30a8. The test resource is a byte-for-byte copy of Tests/Fixtures/GboardBurmese.tsv. See LICENSE for MBoard's MIT terms. Gboard is a Google trademark. No screenshots, dictionaries, speech models or artwork from Gboard are bundled.
 
 Gradle wrapper 8.10.2 and Kotlin standard library 2.1.10 (JetBrains) use Apache 2.0. See gradle/LICENSE and gradle/NOTICE. JUnit is test-only. See ANDROID_SPEC.md, IMPLEMENTATION_PLAN.md, PROGRESS.md and RESULTS.md for scope and verification.
+
+### Offline writing assistance
+
+Open Keyboard preferences for suggestions, personal learning and automatic expansion. Shortcuts and learned words lets you save, delete or review records. Try typing `helo`, `how are `, `မနက်ဖြန် ` or `၃×4=`. Tap the suggested word, calculation or exact spelling. After a verified edit, tap Undo before moving the cursor. Learning and automatic expansion are opt-in. See ANDROID_SPEC.md for privacy limits. Test dependencies include Robolectric 4.15.1 and an API 35 test runtime resolved by Gradle.

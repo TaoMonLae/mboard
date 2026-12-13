@@ -13,3 +13,11 @@ Hold for the default alternate and keep holding for a strip of additional choice
 ## Editor safeguards
 
 Read bounded prose windows with absolute UTF-16 offsets. Each nontrivial replacement checks the original generation, selection, context and exact old text. Use one selection and one commit inside a batch. Never retry an ambiguous result. Only expose undo after the editor confirms both the insertion and neighbors. Reject stale or clipped edits. Keep one in-memory undo receipt and clear at field boundaries.
+
+## Writing assistance
+
+In regular text only, a 60 ms debounce feeds an ordered background dictionary worker. Up to three tappable offers include the literal spelling, contractions, corrections, splits and context predictions. English uses local MBoard vocabulary and Tatoeba-derived continuations. Burmese uses conversational phrases and a sorted Myanmar dictionary. Completion inside a Burmese run with more Burmese text on the right is deliberately conservative. Symbols suppress next words. After a suggestion, defer English spacing until another Latin letter. Arithmetic offers both the result and completed equation after =. Limit two signed decimal operands to 12 digits each, with Myanmar or ASCII digits and + − * × / ÷ (type ASCII minus).
+
+The personal dictionary belongs to this installation. Store at most 128 user-created shortcut pairs. Automatic Space expansion requires a single distinct match and is off by default. Immediate Delete restores the shortcut only after checking the entire expansion and context. No expansion or learning in sensitive, URL, email, no-suggestions or numeric fields.
+
+Learning is off by default. If enabled with suggestions, store up to 256 confirmed choices or eligible complete English words entered with this keyboard, with up to six previous-word associations and a 30-day ranking half-life. Everyday words qualify after two uses, others after three, quoted spellings immediately. Forget one or clear all. Turning learning off leaves local records intact and stops use. The private file is excluded from backup. Accepted shortcuts, calculations and arbitrary editor windows do not go into learned history.

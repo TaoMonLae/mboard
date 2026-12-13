@@ -19,6 +19,14 @@ class Preferences : Activity() {
             choose("caps", "English capitals", 1, "Off", "Sentence starts",
                 "First word after Burmese", "Every English word in mixed text")
             note("Capitalization follows the editor’s request. Passwords are always literal.")
+            title("Writing assistance")
+            toggle("suggest", "Offline word suggestions", true)
+            toggle("learn", "Learn words on this device")
+            note("Off by default. With suggestions enabled, save confirmed words and typed English words with one preceding word. Skips private fields.")
+            toggle("autoReplace", "Expand shortcuts on Space")
+            item(action("Shortcuts and learned words") {
+                startActivity(android.content.Intent(this@Preferences, PersonalWords::class.java))
+            })
             title("Keys • ခလုတ်များ")
             toggle("numbers", "Number row • ဂဏန်းတန်း")
             toggle("hints", "Show alternate hints")

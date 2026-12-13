@@ -26,4 +26,7 @@ internal class Prefs(context: Context) {
     val hold get() = listOf(210L, 335L, 500L)[choice("hold", 1, 3)]
     val haptic get() = choice("haptic", 0, 3)
     val sound get() = flag("sound")
+    val suggest get() = flag("suggest", true)
+    val autoReplace get() = flag("autoReplace")
+    val learn get() = suggest && flag("learn")
 }

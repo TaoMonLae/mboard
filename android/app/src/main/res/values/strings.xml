@@ -13,5 +13,5 @@
     <string name="hint">မင်္ဂလာပါ   Hello</string>
     <string name="preferences">Keyboard preferences</string>
     <string name="guide">Tap abc or ကခ to switch languages. Try ေ then က for ကေ. Hold ုံ for kinzi or ် for stacking.</string>
-    <string name="privacy">Works offline. MBoard never saves what you type. Passwords use literal key order.</string>
+    <string name="privacy">Works offline. Personal learning is off by default. Passwords use literal key order.</string>
 </resources>
