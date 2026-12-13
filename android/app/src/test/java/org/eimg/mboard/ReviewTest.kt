@@ -108,6 +108,22 @@ class ReviewTest {
         assertEquals("Thank you.", field.text.toString())
     }
 
+    @Test fun contextMenuPasteAndCopyFollowTheSamePrivacyRules() {
+        val board = activity.getSystemService(ClipboardManager::class.java)
+        Robolectric.buildActivity(Translate::class.java).setup().use {
+            val input = it.get().window.decorView.descendants().filterIsInstance<EditText>().single()
+            input.setText("undo")
+            input.selectAll()
+            board.setPrimaryClip(ClipData.newPlainText("", "One").apply { addItem(ClipData.Item("Two")) })
+            assertTrue(input.onTextContextMenuItem(android.R.id.paste))
+            assertEquals("undo", input.text.toString())
+            input.selectAll()
+            assertTrue(input.onTextContextMenuItem(android.R.id.copy))
+            assertTrue(board.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
+            assertEquals("undo", activity.explicitPaste())
+        }
+    }
+
     @Test fun pasteOnlyAcceptsSinglePlainTextAndReviewNeverAutoPastes() {
         val clipboard = activity.getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(ClipData.newRawUri("file", Uri.parse("content://example.unused/item")))

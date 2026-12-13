@@ -45,6 +45,7 @@ class PrivateDataTest {
                 await("Saved card") { action("More") != null }
                 action("More")!!.performClick()
                 val dialog = ShadowAlertDialog.getLatestAlertDialog()
+                assertTrue(dialog.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
                 val list = dialog.listView
                 list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
                 return root.descendants().filterIsInstance<EditText>().single()
@@ -71,6 +72,45 @@ class PrivateDataTest {
                 root.descendants().filterIsInstance<TextView>().any { it !is EditText && it.text.toString() == "Saved version" }
             }
             Notebook(app).use { assertEquals("Saved version", it.list().single().body) }
+        }
+    }
+
+    @Test fun shortcutEditorUsesASecureWindow() {
+        Robolectric.buildActivity(org.eimg.mboard.ui.PersonalWords::class.java).setup().use { controller ->
+            controller.get().window.decorView.descendants().filterIsInstance<TextView>()
+                .single { it.text.toString() == "Add shortcut" }.performClick()
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(dialog.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+            dialog.dismiss()
+        }
+    }
+
+    @Test fun failedSaveDuringRotationReturnsTheUnsavedDraft() {
+        Notebook(app).use { it.save(null, "Version one") }
+        Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
+            fun root() = controller.get().window.decorView
+            fun action(text: String) = root().descendants().filterIsInstance<TextView>()
+                .firstOrNull { it.isClickable && it.text.toString() == text }
+            await("Saved card") { action("More") != null }
+            action("Open")!!.performClick()
+            val reader = ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(reader.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+            reader.dismiss()
+            action("More")!!.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
+            fun field() = root().descendants().filterIsInstance<EditText>().singleOrNull()
+            field()!!.setText("Unsaved edit")
+            Notebook(app).use { it.save(it.list().single(), "Other edit") }
+            val release = java.util.concurrent.CountDownLatch(1)
+            Notebook.run(app, { release.await(15, TimeUnit.SECONDS) }) {}
+            try {
+                action("Save")!!.performClick()
+                controller.recreate()
+            } finally { release.countDown() }
+            await("Retry field") { field()?.isEnabled == true }
+            assertEquals("Unsaved edit", field()!!.text.toString())
+            Notebook(app).use { assertEquals("Other edit", it.list().single().body) }
         }
     }
 

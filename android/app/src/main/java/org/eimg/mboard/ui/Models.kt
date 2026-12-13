@@ -70,6 +70,7 @@ class Models : Activity() {
         last = state
         summary.text = when {
             state.busy != null -> "${state.busy}  ·  ${state.percent}%"
+            state.staged.size == ModelPack.RELEASE.size -> "Finish checking both files"
             state.ready -> "Installed on this device"
             state.staged.isNotEmpty() -> "One more file needed"
             else -> "Model not installed"
@@ -82,20 +83,23 @@ class Models : Activity() {
             state.ready -> "Available to the keyboard, translator and voice notes."
             else -> "Translation is optional. Typing and dictation work without this model."
         }
-        if (old != null && state.busy == old.busy && state.ready == old.ready && old.staged == state.staged) return
+        if (old != null && state.busy == old.busy && state.ready == old.ready && old.staged == state.staged && old.hasFiles == state.hasFiles) return
         with(actionArea) {
             removeAllViews()
             if (state.busy != null) {
                 if (state.busy != "Removing") item(action("Cancel") { Offline.cancel() })
                 return
             }
+            if (state.staged.size == ModelPack.RELEASE.size) {
+                item(action("Verify and finish import", true) { Offline.resume(context) })
+            }
             if (state.ready) item(action("Verify model", true) { Offline.verify(context) })
             item(action("Import model ZIP", !state.ready) { choose(40) })
             ModelPack.RELEASE.forEachIndexed { index, part ->
-                if (part.name in state.staged) note("✓  ${part.name} verified")
-                else item(action("Import ${part.name}") { choose(41 + index) })
+                val verb = if (part.name in state.staged) "Replace staged" else "Import"
+                item(action("$verb ${part.name}") { choose(41 + index) })
             }
-            if (state.ready || state.staged.isNotEmpty()) {
+            if (state.hasFiles || state.ready || state.staged.isNotEmpty()) {
                 item(action("Remove all model files") {
                     AlertDialog.Builder(this@Models).setTitle("Remove the translation model?")
                         .setMessage("Saved notes and their translations will stay on your device.")

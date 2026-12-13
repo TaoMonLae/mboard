@@ -18,7 +18,9 @@ import org.eimg.mboard.translation.*
 internal fun Context.explicitPaste(): String? = runCatching {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return@runCatching null
     if (clip.itemCount != 1) return@runCatching null
-    val text = clip.getItemAt(0).text ?: return@runCatching null
+    val item = clip.getItemAt(0)
+    if (item.uri != null || item.intent != null) return@runCatching null
+    val text = item.text ?: return@runCatching null
     if (text.length > Passage.MAX_BYTES) return@runCatching null
     text.toString().also { Passage.validate(it) }
 }.getOrNull()
@@ -185,7 +187,7 @@ class Translate : Activity() {
         with(output) {
             removeAllViews()
             title(if (saved) "Saved translation" else "Review translation")
-            item(label(review.text, 19f).apply {
+            item(privateLabel(review.text, 19f).apply {
                 background = tile(colors.card)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 setTextIsSelectable(true)

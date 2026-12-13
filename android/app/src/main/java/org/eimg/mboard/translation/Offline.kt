@@ -30,7 +30,7 @@ internal class TranslationJob {
 
 internal data class ModelStatus(
     val ready: Boolean = false, val staged: List<String> = emptyList(), val busy: String? = null,
-    val percent: Int = 0, val bytes: Long = 0, val message: String? = null
+    val percent: Int = 0, val bytes: Long = 0, val message: String? = null, val hasFiles: Boolean = false
 )
 
 /** The shared queue ensures installation/removal never races an active read-only mapping. */
@@ -120,7 +120,7 @@ internal object Offline {
             val files = pack(app)
             val status = runCatching {
                 files.recover()
-                ModelStatus(files.present(), files.staged())
+                ModelStatus(files.present(), files.staged(), hasFiles = files.hasFiles())
             }.getOrElse { ModelStatus(message = "Cannot open model storage") }
             main.post {
                 if (operation == null) publish(status.copy(message = status.message ?: state.message))
@@ -135,7 +135,9 @@ internal object Offline {
         val app = context.applicationContext
         act(app, "Importing") { files, work ->
             require(uri.scheme == "content")
-            val complete = requireNotNull(app.contentResolver.openInputStream(uri)).use { stream ->
+            val complete = ProviderStream(work) {
+                requireNotNull(app.contentResolver.openInputStream(uri))
+            }.use { stream ->
                 if (part == null) {
                     files.unpack(stream, work)
                     true
@@ -145,6 +147,14 @@ internal object Offline {
                 verified = stamp(files)
                 "Both files verified. Ready for offline translation."
             } else "File verified. Import the other file to finish."
+        }
+    }
+
+    fun resume(context: Context) {
+        act(context.applicationContext, "Checking files") { files, work ->
+            files.resume(work)
+            verified = stamp(files)
+            "Both files verified. Ready for offline translation."
         }
     }
 
@@ -186,7 +196,7 @@ internal object Offline {
                     else -> "Import failed. Check the file, its version and available storage."
                 }
             }
-            val status = ModelStatus(files.present(), files.staged(), message = message)
+            val status = ModelStatus(files.present(), files.staged(), message = message, hasFiles = files.hasFiles())
             main.post {
                 operation = null
                 publish(status)

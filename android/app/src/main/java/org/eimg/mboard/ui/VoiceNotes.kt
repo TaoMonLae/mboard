@@ -33,10 +33,20 @@ class VoiceNotes : Activity() {
     private var from = 0L
     private var to = Long.MAX_VALUE
     private var generation = 0
-    private var saving = false
+    private var pending: Save? = null
+    private val saving get() = pending != null
+    // The worker owns only the data. All observer changes and delivery happen on main.
+    private class Save {
+        var complete: Boolean? = null
+        var observer: (() -> Unit)? = null
+        fun finish(success: Boolean) {
+            complete = success
+            observer?.invoke()
+        }
+    }
     private val day = DateFormat.getDateInstance(DateFormat.LONG)
     private val clock = DateFormat.getTimeInstance(DateFormat.SHORT)
-    private class Draft(val note: Note?, val text: String)
+    private class Draft(val note: Note?, val text: String, val save: Save?)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -62,12 +72,43 @@ class VoiceNotes : Activity() {
         }
         @Suppress("DEPRECATION")
         val draft = lastNonConfigurationInstance as? Draft
-        if (draft == null) idle() else review(draft.note, draft.text)
+        if (draft == null) idle() else {
+            review(draft.note, draft.text)
+            draft.save?.let { observeSave(it) }
+        }
     }
 
     @Deprecated("Keep a draft in RAM only")
     override fun onRetainNonConfigurationInstance(): Any? =
-        if (saving) null else review?.let { Draft(current, it.text.toString()) }
+        review?.let {
+            pending?.observer = null
+            Draft(current, it.text.toString(), pending)
+        }
+
+    override fun onDestroy() {
+        pending?.observer = null
+        recorder?.dispose()
+        super.onDestroy()
+    }
+
+    private fun observeSave(save: Save) {
+        pending = save
+        review?.isEnabled = false
+        save.observer = {
+            val ok = save.complete
+            if (ok != null && !isDestroyed && !isFinishing && pending === save) {
+                save.observer = null
+                pending = null
+                review?.isEnabled = true
+                if (ok) {
+                    idle()
+                    resetFilter()
+                    message("Note saved")
+                } else message("Could not save. Copy your text or retry.")
+            }
+        }
+        save.observer?.invoke()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -205,20 +246,9 @@ class VoiceNotes : Activity() {
                     val body = field.text.toString()
                     if (body.isBlank()) return@action message("Enter some text first.")
                     if (saving) return@action
-                    saving = true
-                    field.isEnabled = false
-                    Notebook.run(context, { save(note, body) }) { result ->
-                        saving = false
-                        if (isDestroyed || isFinishing) return@run
-                        field.isEnabled = true
-                        if (result.isFailure) {
-                            message("Could not save. Copy your text or retry.")
-                        } else {
-                            idle()
-                            resetFilter()
-                            message("Note saved")
-                        }
-                    }
+                    val operation = Save()
+                    observeSave(operation)
+                    Notebook.run(context, { save(note, body) }) { operation.finish(it.isSuccess) }
                 }, gap = 8)
             })
         }
@@ -290,7 +320,7 @@ class VoiceNotes : Activity() {
             weighted(label(clock.format(record.created), 14f, colors.muted))
             addView(action("More") { menu(record) }, dp(84), -2)
         }, 0)
-        val text = label(record.body, 18f).apply {
+        val text = privateLabel(record.body, 18f).apply {
             maxLines = 5
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextIsSelectable(true)
@@ -307,13 +337,16 @@ class VoiceNotes : Activity() {
 
     private fun reader(record: Note) {
         val scroll = ScrollView(this)
-        scroll.addView(label(record.body, 18f).apply {
+        scroll.addView(privateLabel(record.body, 18f).apply {
             setTextIsSelectable(true)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         })
         AlertDialog.Builder(this).setTitle(day.format(record.created)).setView(scroll)
             .setPositiveButton("Copy") { _, _ -> copyPrivate(record.body) }
-            .setNegativeButton("Close", null).show()
+            .setNegativeButton("Close", null).create().apply {
+                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                show()
+            }
     }
 
     private fun menu(record: Note) {
@@ -327,7 +360,10 @@ class VoiceNotes : Activity() {
                 }, "Share note"))
                 2 -> confirm(record)
             }
-        }.show()
+        }.create().apply {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            show()
+        }
     }
 
     private fun confirm(record: Note?) {

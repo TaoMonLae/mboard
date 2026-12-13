@@ -25,6 +25,7 @@ internal class ModelPack(private val root: File, val parts: List<Part> = RELEASE
     }
 
     fun present(): Boolean = parts.all { File(folder, it.name).length() == it.bytes }
+    fun hasFiles() = root.list()?.isNotEmpty() == true
     fun staged(): List<String> = parts.filter { File(incoming, it.name).length() == it.bytes }.map { it.name }
     fun recover() {
         check(root.isDirectory || root.mkdirs())
@@ -104,15 +105,25 @@ internal class ModelPack(private val root: File, val parts: List<Part> = RELEASE
             work.check()
             check(partial.renameTo(File(incoming, part.name)))
             if (staged().size != parts.size) return false
-            for (stored in parts.filter { it != part }) {
-                File(incoming, stored.name).inputStream().use { copy(it, stored, null, work) }
-            }
-            work.check()
-            publish(incoming)
+            verifyStaged(work, part)
             return true
         } finally {
             partial.delete()
         }
+    }
+
+    fun resume(work: Work) {
+        recover()
+        verifyStaged(work, null)
+    }
+
+    private fun verifyStaged(work: Work, fresh: Part?) {
+        require(staged().size == parts.size)
+        for (stored in parts.filter { it != fresh }) {
+            File(incoming, stored.name).inputStream().use { copy(it, stored, null, work) }
+        }
+        work.check()
+        publish(incoming)
     }
 
     private fun publish(complete: File) {

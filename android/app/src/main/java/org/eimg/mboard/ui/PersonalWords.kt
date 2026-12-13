@@ -52,6 +52,8 @@ class PersonalWords : Activity() {
             isSingleLine = single
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 (if (single) 0 else android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             maxLines = if (single) 1 else 6
             setText(value)
             isSaveEnabled = false
@@ -67,7 +69,10 @@ class PersonalWords : Activity() {
             WordStore.saveShortcuts(prefs, saved)
             display()
         }
-        val dialog = builder.show()
+        val dialog = builder.create().apply {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            show()
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val item = Shortcut(key.text.toString(), value.text.toString())
             when {

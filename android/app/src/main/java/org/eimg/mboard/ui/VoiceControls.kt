@@ -13,7 +13,7 @@ import org.eimg.mboard.R
 import org.eimg.mboard.speech.Listening
 import org.eimg.mboard.speech.VoiceUpdate
 
-internal fun Context.copyPrivate(text: String) {
+internal fun Context.copyPrivate(text: String): Boolean {
     val clip = ClipData.newPlainText("MBoard", text)
     clip.description.extras = PersistableBundle().apply {
         putBoolean("android.content.extra.IS_SENSITIVE", true)
@@ -22,9 +22,47 @@ internal fun Context.copyPrivate(text: String) {
     if (!success || android.os.Build.VERSION.SDK_INT < 33) {
         Toast.makeText(this, if (success) "Copied" else "Clipboard unavailable", Toast.LENGTH_SHORT).show()
     }
+    return success
 }
 
-internal fun Context.reviewField(prompt: String, limit: Int) = EditText(this).apply {
+internal fun Context.privateLabel(value: String, size: Float) = object : TextView(this) {
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        if (id != android.R.id.copy) return super.onTextContextMenuItem(id)
+        val a = minOf(selectionStart, selectionEnd)
+        val b = maxOf(selectionStart, selectionEnd)
+        if (a >= 0 && b > a) context.copyPrivate(text.subSequence(a, b).toString())
+        return true
+    }
+}.apply {
+    text = value
+    textSize = size
+    setTextColor(colors.ink)
+    setLineSpacing(dp(3).toFloat(), 1f)
+}
+
+internal fun Context.reviewField(prompt: String, limit: Int): EditText = object : EditText(this) {
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        val start = minOf(selectionStart, selectionEnd)
+        val end = maxOf(selectionStart, selectionEnd)
+        when (id) {
+            android.R.id.copy, android.R.id.cut -> {
+                if (start < 0 || end <= start) return false
+                if (context.copyPrivate(text.subSequence(start, end).toString()) &&
+                    id == android.R.id.cut && keyListener != null) text.delete(start, end)
+                return true
+            }
+            android.R.id.paste, android.R.id.pasteAsPlainText -> {
+                if (keyListener == null || start < 0) return false
+                val plain = context.explicitPaste()
+                if (plain == null || text.length - (end - start) + plain.length > limit) {
+                    Toast.makeText(context, "Choose one shorter plain text item.", Toast.LENGTH_SHORT).show()
+                } else text.replace(start, end, plain)
+                return true
+            }
+        }
+        return super.onTextContextMenuItem(id)
+    }
+}.apply {
     hint = prompt
     contentDescription = prompt
     setTextColor(colors.ink)
