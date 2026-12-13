@@ -30,3 +30,13 @@ Gradle wrapper 8.10.2 and Kotlin standard library 2.1.10 (JetBrains) use Apache 
 ### Offline writing assistance
 
 Open Keyboard preferences for suggestions, personal learning and automatic expansion. Shortcuts and learned words lets you save, delete or review records. Try typing `helo`, `how are `, `မနက်ဖြန် ` or `၃×4=`. Tap the suggested word, calculation or exact spelling. After a verified edit, tap Undo before moving the cursor. Learning and automatic expansion are opt-in. See ANDROID_SPEC.md for privacy limits. Test dependencies include Robolectric 4.15.1 and an API 35 test runtime resolved by Gradle.
+
+## Offline speech
+
+The bundled graph is ready for Gradle. No conversion or model network access occurs in the app. For reproducible evaluation use Python 3.12 with onnxruntime==1.24.2, onnx==1.23.2, onnx-ir==1.2.0, numpy==2.5.5 and ffmpeg. The two Python tools list the exact pinned public URLs and check SHA-256 before model or recording evaluation.
+
+    python tools/prepare_speech.py /path/to/freococo.onnx /tmp/test.ort
+    python tools/evaluate_speech.py /path/to/freococo.onnx /path/to/example.mp3
+    bash ci/speech.sh /path/to/example.mp3
+
+The last command uses a disposable emulator with the debug APKs. It verifies a deterministic PCM conversion and compares the Android transcript to the host reference. It does not request microphone access. The standalone app path is MSpeech Lite → microphone permission → Record → Stop → review → Save. To test IME dictation, also enable Keyboard microphone there.

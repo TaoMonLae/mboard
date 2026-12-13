@@ -1,3 +1,9 @@
+# M5 verification
+
+43 of 43 host tests passed, including native Android 15 rendering, SQLite note edit/delete, CTC, pause, audio limit and sample conversion. Both debug APKs built. Android lint found zero errors and 13 warnings (mostly localizable text). API 27 system IME passed twice at M4. The emulator has software CPU emulation only.
+
+The 3.132 s published recording decoded to the exact same 79-frame transcript with the original 78,115,082-byte model and the converted 17,073,528-byte model on Linux x86_64, ORT 1.24.2. Five runs, p50 41.0 / 29.7 ms excluding load. The Android x86_64 APK also matched this transcript via instrumentation with an exact PCM hash. Fixed the guest file transfer using non-TTY adb after an initial hash failure. No microphone recording or accuracy claims beyond this fixture.
+
 # M4 verification
 
 38 host tests passed. Both debug APKs built and lintDebug finished with 0 errors and 3 warnings. Checked native raster previews at 360 dp and a narrower 320 dp board. Switched to measured Myanmar ink bounds and recolored the toolbar on palette changes. Android 8.1 x86_64 under unaccelerated emulation accepted both APKs and selected MBoard. Android 15 booted under software emulation but system processes and instrumentation exceeded Android timeouts. These runs are separate from the simulated Android 15 EditText and keyboard tests.

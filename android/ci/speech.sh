@@ -12,7 +12,8 @@ echo "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4  $raw" | 
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell run-as org.eimg.mboard mkdir -p cache
-adb exec-in run-as org.eimg.mboard tee cache/mboard-public.pcm < "$raw" >/dev/null
+adb shell -T 'run-as org.eimg.mboard tee cache/mboard-public.pcm >/dev/null' < "$raw"
+adb shell run-as org.eimg.mboard sha256sum cache/mboard-public.pcm | grep -q 74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4
 result=$(adb shell am instrument -w -e suite speech org.eimg.mboard.test/org.eimg.mboard.Smoke)
 echo "$result"
 grep -q 'smoke=PASS' <<< "$result"

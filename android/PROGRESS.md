@@ -1,3 +1,7 @@
+# M5 checkpoint
+
+Keyboard microphone off by default. Voice notes work separately. See ANDROID_SPEC.md for lifecycle and README.md for the public recording test. Next implement translation (M6) and run candidate gates (M7). Use /tmp/mb/env and /tmp/mb/rc/em27 in the current hosted environment. Older entries below are history.
+
 # M4 checkpoint
 
 M4 includes native setup, adaptive IME, emoji, privacy and themes. The Android 8.1 software emulator installed MBoard and selected the keyboard. A System UI startup timeout interfered with initial instrumentation. No passing guest test claimed yet. The API 35 Robolectric native captures are in the handoff. Next up is M5 offline speech, then M6 translation and M7 release review. Read the current Android spec and plan. Older entries below record previous checkpoints.

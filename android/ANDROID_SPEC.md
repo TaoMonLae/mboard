@@ -27,3 +27,11 @@ Learning is off by default. If enabled with suggestions, store up to 256 confirm
 The launcher explains system enablement and selection, with an unsaved practice field. Android settings remain under user control. The keyboard scales to available height. Expose named TalkBack actions on native buttons, include visual key gaps in touch bounds, and fit stacked marks by ink bounds. Offer the system palette, five fixed palettes and one cropped photo. The local picker copy is sampled and re-encoded as JPEG with no source metadata. Store only one private file, with position control and erasure.
 
 Emoji use the licensed Unicode list and CLDR Myanmar and English annotations. Skip unavailable glyphs. The catalog, ranking and search run off the UI thread. Long press to select a supported variant. Keep eight recent choices locally, with a clear action. Search is composed on a separate keyboard buffer and never goes to the editor. Omit emoji in sensitive fields.
+
+## Speech and MSpeech Lite
+
+Burmese only. No speech service, account or internet. Bundled Apache-2.0 Freococo with a 4-bit projection graph, FP16 storage of convolution weights, and ONNX Runtime for Android 1.24.2. The two supported Android ABIs are arm64-v8a and x86_64.
+
+MSpeech Lite can request RECORD_AUDIO on explicit action without installing the keyboard. A separate opt-in enables a keyboard microphone in eligible ordinary prose. The launcher and keyboard share a single foreground recorder. Stop on tap, an audible phrase followed by 1.8 s of silence or 20 s. Cancel on loss of the field, dismissal or app backgrounding. Use mono PCM at 16 kHz with a 48 kHz fallback, release the microphone before inference and discard audio buffers after processing. Never store audio or include spoken content in logs. Human review precedes insert or Save.
+
+A keyboard recording starts with an empty selection and a readable cursor context. Compare the field and cursor again before insertion. Offer one verified undo. Do not learn the phrase or save it as a note. In the app, explicitly saved text goes to local SQLite with date filtering, editable history, full-text copy, user-initiated sharing, single deletion and clear history. Changing the original invalidates its translation.

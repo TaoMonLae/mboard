@@ -6,6 +6,7 @@
         android:icon="@drawable/icon" android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
+        <activity android:name=".ui.VoiceNotes" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.Help" android:exported="false"/>
         <activity android:name=".ui.Themes" android:exported="false"/>
         <activity android:name=".ui.Preferences" android:exported="false"/>

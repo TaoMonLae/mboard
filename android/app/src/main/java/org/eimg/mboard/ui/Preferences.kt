@@ -34,6 +34,11 @@ class Preferences : Activity() {
             toggle("small", "Smaller Burmese letters")
             choose("alternates", "Double tap for alternate", 0, "Off", "Burmese", "Both languages")
             choose("hold", "Hold delay", 1, "Short", "Normal", "Long")
+            title("Dictation")
+            item(action("MSpeech Lite and microphone") {
+                startActivity(android.content.Intent(this@Preferences, VoiceNotes::class.java))
+            })
+            note("Optional offline Burmese recognition. Turn on Keyboard microphone in MSpeech Lite.")
             title("Feedback")
             choose("haptic", "Haptic feedback", 0, "Off", "Alternates", "Every tap")
             toggle("sound", "Key sounds")

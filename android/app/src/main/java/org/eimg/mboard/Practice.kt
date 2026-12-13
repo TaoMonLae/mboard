@@ -79,6 +79,9 @@ class Practice : Activity() {
             item(field, 0)
             note("Tap abc or ကခ to switch. Try ေ then က for ကေ.")
             title("Explore")
+            item(link(R.drawable.ic_mic, "MSpeech Lite", "Burmese voice notes and dictation") {
+                open(VoiceNotes::class.java)
+            })
             item(link(R.drawable.ic_brush, "Keyboard themes", "Colors and photo backgrounds") {
                 open(Themes::class.java)
             })
