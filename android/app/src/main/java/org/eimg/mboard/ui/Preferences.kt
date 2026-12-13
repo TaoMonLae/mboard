@@ -27,6 +27,12 @@ class Preferences : Activity() {
             item(action("Shortcuts and learned words") {
                 startActivity(android.content.Intent(this@Preferences, PersonalWords::class.java))
             })
+            title("Emoji")
+            toggle("rememberEmoji", "Remember recent emoji", true)
+            item(action("Clear recent emoji") {
+                prefs.data.edit().remove("recents").apply()
+                android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
+            })
             title("Keys • ခလုတ်များ")
             toggle("numbers", "Number row • ဂဏန်းတန်း")
             toggle("hints", "Show alternate hints")

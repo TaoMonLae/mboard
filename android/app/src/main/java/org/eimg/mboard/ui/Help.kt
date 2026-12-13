@@ -16,7 +16,7 @@ class Help : Activity() {
             note("Tap a suggestion to use it or choose the quoted spelling to keep your text. Type ၃×4= for an offline answer. Undo appears only after the editor confirms a change.")
             title("Your data")
             note("MBoard has no internet permission. No ads, analytics or keystroke logs. Passwords, numeric and private fields use literal keys. In ordinary text the keyboard reads nearby text to compose and suggest.")
-            note("Personal learning is optional and off initially. Review and remove words and shortcuts in Keyboard preferences. The photo background is stored as a reduced copy. Remove it in Themes. App data is excluded from backups.")
+            note("Personal learning is optional and off initially. Review and remove words and shortcuts in Keyboard preferences. Turn off or clear recent emoji in Keyboard preferences. The photo background is stored as a reduced copy. Remove it in Themes. App data is excluded from backups.")
             title("Voice notes and dictation")
             note("Allow the microphone in MSpeech Lite. To dictate in the keyboard, also enable Keyboard microphone. Android may mute other apps or block recording during calls. Stop to review a phrase. Tap Insert only when ready.")
             note("Freococo works offline. The microphone closes before recognition. Audio is never saved. Only explicitly saved text enters MSpeech Lite history. Copy and Share send the selected text outside MBoard.")

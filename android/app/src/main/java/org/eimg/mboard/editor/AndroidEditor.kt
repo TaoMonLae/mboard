@@ -22,6 +22,10 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
         }
         else -> Field.LITERAL
     }
+    // Names, postal addresses and host-managed completion fields stay out
+    // of personalization, replacement, voice and translation.
+    val hostControlled = type and (TYPE_TEXT_FLAG_NO_SUGGESTIONS or TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0 ||
+        variation == TYPE_TEXT_VARIATION_PERSON_NAME || variation == TYPE_TEXT_VARIATION_POSTAL_ADDRESS
     val restricted = type and TYPE_MASK_CLASS != TYPE_CLASS_TEXT || kind == Field.PASSWORD ||
         options and IME_FLAG_NO_PERSONALIZED_LEARNING != 0
     val caps = when {
@@ -32,7 +36,7 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
         else -> CapitalRequest.NONE
     }
     return FieldRules(kind, restricted, caps, type and TYPE_NUMBER_FLAG_DECIMAL != 0,
-        type and TYPE_NUMBER_FLAG_SIGNED != 0, type and TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
+        type and TYPE_NUMBER_FLAG_SIGNED != 0, hostControlled)
 }
 
 /** Binds a read or transaction to one specific Android input generation. */
@@ -44,6 +48,16 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     private var batch: InputConnection? = null
     private val current get() = batch ?: connection()
 
+    // A disconnected or custom editor can throw as well as return false.
+    // Never replay a write whose outcome is unknown.
+    private inline fun <T> host(fallback: T, call: () -> T): T = try {
+        call()
+    } catch (_: RuntimeException) {
+        fallback
+    } catch (_: AbstractMethodError) {
+        fallback
+    }
+
     fun restart(allowed: Boolean) {
         epoch++
         readable = allowed
@@ -51,37 +65,42 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
 
     override fun beginBatch() {
         batch = connection()
-        batch?.beginBatchEdit()
+        host(false) { batch?.beginBatchEdit() == true }
     }
     override fun endBatch() {
         val ic = batch
         batch = null
-        ic?.endBatchEdit()
+        host(false) { ic?.endBatchEdit() == true }
     }
 
-    override fun mark(value: String) = current?.setComposingText(value, 1) == true
-    override fun finish() { current?.finishComposingText() }
+    override fun mark(value: String) = host(false) { current?.setComposingText(value, 1) == true }
+    override fun finish() { host(false) { current?.finishComposingText() == true } }
     override fun commit(value: String) { write(value) }
-    override fun delete() = erase()
-    override fun write(value: String) = current?.commitText(value, 1) == true
-    override fun select(start: Int, end: Int) = current?.setSelection(start, end) == true
+    override fun delete() { host(Unit) { erase() } }
+    override fun write(value: String) = host(false) { current?.commitText(value, 1) == true }
+    override fun select(start: Int, end: Int) = host(false) { current?.setSelection(start, end) == true }
 
     override fun read(radius: Int): Window? {
         if (!readable) return null
         val ic = current ?: return null
-        if (Build.VERSION.SDK_INT >= 31) {
-            val data = ic.getSurroundingText(radius, radius, 0)
-            if (data != null && data.offset >= 0) {
-                return frame(data.text, data.selectionStart, data.selectionEnd, data.offset, radius, false)
+        return host<Window?>(null) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val data = ic.getSurroundingText(radius, radius, 0)
+                if (data != null && data.offset >= 0) {
+                    return@host frame(data.text, data.selectionStart, data.selectionEnd, data.offset, radius, false)
+                }
             }
+            extract(ic, radius, false)
         }
-        return extract(ic, radius, false)
     }
 
     fun draft(): Window? {
         if (!readable) return null
-        return extract(current ?: return null, VerifiedEdits.MAX, true)?.takeIf {
-            it.whole && it.atEnd && it.position <= VerifiedEdits.MAX
+        val ic = current ?: return null
+        return host<Window?>(null) {
+            extract(ic, VerifiedEdits.MAX, true)?.takeIf {
+                it.whole && it.atEnd && it.position <= VerifiedEdits.MAX
+            }
         }
     }
 

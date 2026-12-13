@@ -3,7 +3,7 @@ package org.eimg.mboard.ui
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper

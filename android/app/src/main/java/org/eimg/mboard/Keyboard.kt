@@ -58,9 +58,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        active = false
         clearInteractions()
+        writing = null
+        surface?.toolbar(emptyList())
         rules = fieldRules(info.inputType, info.imeOptions)
-        if (restarting) currentInputConnection?.finishComposingText()
+        if (restarting) editor.finish()
         session.begin(minOf(info.initialSelStart, info.initialSelEnd), rules.sensitive)
         editor.restart(rules.prose)
         my = when (rules.field) {
@@ -146,7 +149,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun onWindowHidden() {
-        clearInteractions()
+        closeField()
         super.onWindowHidden()
     }
 
@@ -276,7 +279,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         anchored = at
         val controls = VoiceControls(this, ::dismiss) { text ->
             if (tray === panel && active && prefs.flag("voice")) {
-                panel.heading.text = "Review dictation"
+                panel.heading.setText(R.string.mic_review)
                 panel.message(text)
                 panel.button("Cancel", tap = ::dismiss)
                 panel.button("Insert", true) {
@@ -344,7 +347,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
         val middle = when {
             edits.canUndo -> listOf(undo)
-            rules.sensitive -> listOf(Tool("Literal", "Literal input • select keyboard", 2f) { picker.tap() })
             else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
                 Tool("→", "Cursor right") { moveCursor(1) })
         }
@@ -397,8 +399,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 session.finish()
                 val id = customAction ?: action
                 if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
-                    currentInputConnection?.performEditorAction(id)
-                } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                    runCatching { currentInputConnection?.performEditorAction(id) }
+                } else runCatching { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
                 layer = Layer.LETTERS
                 autoShift()
             }

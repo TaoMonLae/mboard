@@ -47,9 +47,9 @@ internal fun Context.reviewField(prompt: String, limit: Int) = EditText(this).ap
 internal class VoiceControls(
     context: Context, private val cancel: () -> Unit, private val ready: (String) -> Unit
 ) : LinearLayout(context) {
-    private val label = context.label("Starting microphone…", 17f, context.colors.ink, true)
+    private val label = context.label(context.getString(R.string.mic_start), 17f, context.colors.ink, true)
     private val meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
-    private val control = context.action("Stop", true) {
+    private val control = context.action(context.getString(R.string.mic_stop), true) {
         session?.stop()
         reading()
     }
@@ -70,31 +70,31 @@ internal class VoiceControls(
     }
     fun listen() {
         dispose()
-        label.text = "Starting microphone…"
+        label.setText(R.string.mic_start)
         meter.isIndeterminate = false
         meter.progress = 0
         control.isEnabled = true
-        control.text = "Stop"
+        control.setText(R.string.mic_stop)
         control.setOnClickListener { session?.stop(); reading() }
         session = Listening(context, ::status).also { it.start() }
     }
     private fun reading() {
-        label.text = "Recognizing offline…"
+        label.setText(R.string.mic_reading)
         meter.isIndeterminate = true
         control.isEnabled = false
-        control.text = "Working…"
+        control.setText(R.string.mic_working)
     }
     private fun status(event: VoiceUpdate) {
         when (event) {
             is VoiceUpdate.Meter -> if (control.isEnabled) {
-                label.text = "Listening  ·  ${event.seconds} / 20 s"
+                label.text = context.getString(R.string.mic_recording, event.seconds)
                 meter.progress = event.level
             }
             VoiceUpdate.Reading -> reading()
             is VoiceUpdate.Problem -> {
                 label.text = event.description
                 label.announceForAccessibility(event.description)
-                control.text = "Retry"
+                control.setText(R.string.retry)
                 control.isEnabled = true
                 meter.isIndeterminate = false
                 meter.progress = 0

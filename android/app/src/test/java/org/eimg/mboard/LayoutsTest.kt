@@ -26,7 +26,17 @@ class LayoutsTest {
 
     @Test fun numericAndEmail() {
         val pad = normal.copy(field = FieldRules(Field.NUMBER, decimal = true), decimalMark = ",")
-        assertEquals("123,456789⌫0Next", pad.rows().flatten().joinToString("") { it.label })
+        assertEquals("123456789,0⌫Next", pad.rows().flatten().joinToString("") { it.label })
+        for (field in listOf(FieldRules(Field.NUMBER, true), FieldRules(Field.DATE, true),
+            FieldRules(Field.PHONE, true), FieldRules(Field.NUMBER, true, decimal = true, signed = true))) {
+            val rows = normal.copy(field = field).rows()
+            assertEquals(listOf("123", "456", "789"), rows.take(3).map { row ->
+                row.joinToString("") { it.label }
+            })
+            assertEquals("0", rows[3][1].label)
+            assertEquals(1, rows.flatten().count { it.command == Command.DELETE })
+            assertEquals(1, rows.flatten().count { it.command == Command.ENTER })
+        }
         val email = normal.copy(field = FieldRules(Field.EMAIL))
         assertTrue(email.rows().last().any { it.label == "@" })
     }

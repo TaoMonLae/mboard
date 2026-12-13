@@ -7,6 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PolicyTest {
+    @Test fun privateAndHostManagedFieldsExcludeAllAssistance() {
+        for (variation in listOf(TYPE_TEXT_VARIATION_PERSON_NAME, TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+            TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_URI,
+            TYPE_TEXT_FLAG_NO_SUGGESTIONS, TYPE_TEXT_FLAG_AUTO_COMPLETE)) {
+            assertFalse(fieldRules(TYPE_CLASS_TEXT or variation, 0).assist)
+        }
+        assertTrue(fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_SHORT_MESSAGE, 0).assist)
+    }
+
     @Test fun sensitiveFieldsAreLiteral() {
         for (variation in listOf(TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             TYPE_TEXT_VARIATION_WEB_PASSWORD)) {

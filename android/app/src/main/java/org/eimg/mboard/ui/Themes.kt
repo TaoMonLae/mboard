@@ -170,7 +170,7 @@ private class Sample(context: Context) : View(context) {
             canvas.drawRoundRect(x - unit * 0.435f, y - row * 0.42f, x + unit * 0.435f,
                 y + row * 0.42f, row * 0.15f, row * 0.15f, paint)
             paint.color = if (active) p.onAccent else p.ink
-            canvas.drawText(letter, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+            canvas.drawText(keyFace(letter), x, y - (paint.ascent() + paint.descent()) / 2, paint)
         } }
     }
 }

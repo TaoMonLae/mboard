@@ -89,7 +89,7 @@ class VoiceNotes : Activity() {
         val allowed = canRecord()
         with(options) {
             item(Switch(context).apply {
-                text = "Keyboard microphone"
+                setText(R.string.mic_toggle)
                 setTextColor(colors.ink)
                 textSize = 16f
                 minimumHeight = dp(52)

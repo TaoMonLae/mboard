@@ -57,6 +57,11 @@ class VisualTest {
         val keyViews = keys.descendants().filterIsInstance<KeyCap>().toList()
         assertTrue(keyViews.size >= 44)
         assertTrue(keyViews.all { it.width >= 56 && it.height >= 80 && it.contentDescription.isNotBlank() })
+        val oldHeight = keys.boardHeight
+        keys.render(Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done"))
+        assertEquals(oldHeight, keys.boardHeight)
+        keys.render(Layout(false, Layer.MORE, Shift.OFF, FieldRules(), false, "Done"))
+        assertEquals(oldHeight, keys.boardHeight)
         prefs.set("theme", 2)
         prefs.set("numbers", true)
         prefs.set("hints", true)
@@ -65,6 +70,26 @@ class VisualTest {
         keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
         capture("Shift", keys, 640, keys.boardHeight)
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
+        keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Done"),
+            heightLimit = 295)
+        assertEquals(295, keys.boardHeight)
+        capture("LandscapeSearch", keys, 1160, 295)
+        val pad = EditorInfo().apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
+        service.onStartInput(pad, false)
+        service.onStartInputView(pad, false)
+        capture("Digits", keys, 720, keys.boardHeight)
+        assertFalse(keys.descendants().any { it.contentDescription == "Translate draft" })
+        val secret = EditorInfo().apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions = EditorInfo.IME_ACTION_GO
+        }
+        service.onStartInput(secret, false)
+        service.onStartInputView(secret, false)
+        capture("Password", keys, 720, keys.boardHeight)
+        assertTrue(keys.descendants().none { it.contentDescription == "Emoji" })
         robot.destroy()
     }
 

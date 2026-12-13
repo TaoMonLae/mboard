@@ -24,6 +24,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private val header = FrameLayout(context)
     private val caps = mutableListOf<KeyCap>()
     private var tools: List<Tool> = emptyList()
+    private var toolColors: Palette? = null
+    private var budget = 0
     private var style = -1
     private var current: Layout? = null
     var palette = context.colors
@@ -51,16 +53,21 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     }
 
     fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0) {
-        if (!force && layout == current) return
+        if (!force && layout == current && budget == heightLimit) return
+        budget = heightLimit
         cancelTouch()
         current = layout
         caps.clear()
         rows.removeAllViews()
         val lines = layout.rows()
         val cfg = resources.configuration
-        val ideal = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, lines.size, prefs.taller)
-        val size = if (heightLimit <= 0) ideal else ideal.copy(row =
-            ((heightLimit / resources.displayMetrics.density - ideal.toolbar - 4) / lines.size).toInt().coerceAtLeast(20))
+        // Reserve the same total space across languages and punctuation pages.
+        // Distribute rounding pixels instead of clipping the last row of emoji search.
+        val targetRows = if (layout.numeric) lines.size else if (layout.numberRow) 6 else 5
+        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, prefs.taller)
+        val fixed = context.dp(size.toolbar) + context.dp(4)
+        val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
+            else context.dp(size.row) * targetRows
         val id = prefs.theme
         if (force || style != id) {
             style = id
@@ -74,24 +81,39 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         header.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
         rows.setPadding(context.dp(2), 0, context.dp(2), context.dp(4))
         val font = size.font - if (layout.my && prefs.small) 3 else 0
-        for (line in lines) {
+        for ((index, line) in lines.withIndex()) {
             val strip = context.row()
-            rows.addView(strip, -1, context.dp(size.row))
+            val height = content * (index + 1) / lines.size - content * index / lines.size
+            rows.addView(strip, -1, height)
             for (key in line) {
                 val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }
         }
-        boardHeight = context.dp(size.toolbar) + context.dp(size.row) * lines.size + context.dp(4)
+        boardHeight = fixed + content
     }
 
     fun toolbar(tools: List<Tool>) {
+        // Keep accessibility focus and avoid reinflating the idle strip for each keystroke.
+        // Both recycled and fresh buttons look up the latest action by index.
+        val same = toolColors == palette && this.tools.size == tools.size && tools.indices.all { i ->
+            val a = this.tools[i]
+            val b = tools[i]
+            a.caption == b.caption && a.name == b.name && a.icon == b.icon &&
+                a.weight == b.weight && a.highlighted == b.highlighted
+        }
         this.tools = tools
+        if (same) return
+        toolColors = palette
         bar.removeAllViews()
-        for (tool in tools) {
+        for ((index, tool) in tools.withIndex()) {
+            val invoke = {
+                val live = this.tools.getOrNull(index)
+                if (live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
+            }
             if (tool.icon != 0) {
-                bar.weighted(context.iconButton(tool.icon, tool.name, palette.ink, tool.tap), tool.weight, height = -1)
+                bar.weighted(context.iconButton(tool.icon, tool.name, palette.ink, invoke), tool.weight, height = -1)
                 continue
             }
             val button = Button(context).apply {
@@ -108,7 +130,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 background = context.ripple(0, 12)
                 stateListAnimator = null
                 isSoundEffectsEnabled = false
-                setOnClickListener { tool.tap() }
+                setOnClickListener { invoke() }
             }
             bar.weighted(button, tool.weight, height = -1)
         }
@@ -120,7 +142,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         bar.visibility = if (choices.isEmpty()) VISIBLE else INVISIBLE
         choices.forEachIndexed { i, label ->
             val selected = i == index
-            alternatives.weighted(context.label(label, 18f,
+            alternatives.weighted(context.label(keyFace(label), 18f,
                 if (selected) palette.onAccent else palette.ink).apply {
                 gravity = Gravity.CENTER
                 setAutoSizeTextTypeUniformWithConfiguration(9, 20, 1, TypedValue.COMPLEX_UNIT_DIP)

@@ -23,6 +23,13 @@ internal interface TouchTarget {
     fun preview(choices: List<String>, selected: Int)
 }
 
+/** Visual aid for combining marks. Never commit the reference circle. */
+internal fun keyFace(value: String): String {
+    val type = value.firstOrNull()?.let { Character.getType(it) }
+    return if (type == Character.NON_SPACING_MARK.toInt() ||
+        type == Character.COMBINING_SPACING_MARK.toInt()) "◌" + value else value
+}
+
 /** Per-key native accessibility node. Painted gaps stay inside its touch area. */
 @SuppressLint("ViewConstructor")
 internal class KeyCap(
@@ -30,7 +37,8 @@ internal class KeyCap(
     private val prefs: Prefs, private val privateField: Boolean,
     palette: Palette, private val font: Int
 ) : Button(context) {
-    private val hint = if (prefs.hints && !privateField) key.choices.firstOrNull() else null
+    private val legend = keyFace(key.label)
+    private val hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = palette.muted
         textSize = context.dp(10).toFloat()
@@ -87,11 +95,11 @@ internal class KeyCap(
         val fitW = (w - context.dp(9)).coerceAtLeast(1)
         val fitH = (h - context.dp(9) - top).coerceAtLeast(1)
         paint.textSize = context.dp(size).toFloat()
-        paint.getTextBounds(key.label, 0, key.label.length, box)
-        val scale = minOf(1f, fitW / maxOf(1f, box.width().toFloat(), paint.measureText(key.label)),
+        paint.getTextBounds(legend, 0, legend.length, box)
+        val scale = minOf(1f, fitW / maxOf(1f, box.width().toFloat(), paint.measureText(legend)),
             fitH.toFloat() / box.height().coerceAtLeast(1))
         paint.textSize *= scale
-        paint.getTextBounds(key.label, 0, key.label.length, box)
+        paint.getTextBounds(legend, 0, legend.length, box)
         centerX = w * .5f - box.exactCenterX()
         val metrics = paint.fontMetrics
         val line = (h + top - metrics.ascent - metrics.descent) * .5f
@@ -101,7 +109,7 @@ internal class KeyCap(
 
     override fun onDraw(canvas: Canvas) {
         paint.color = currentTextColor
-        canvas.drawText(key.label, centerX, baseline, paint)
+        canvas.drawText(legend, centerX, baseline, paint)
         hint?.let {
             if (height >= context.dp(38)) {
                 ink.textSize = context.dp(10).toFloat()

@@ -47,3 +47,7 @@ Twice passed the full IME smoke flow in the disposable API 27 x86_64 emulator, i
 ### M6 native checkpoint
 
 Both M5 speech and mixed IME instrumentation passed on API 27 at d0ce6a0. The verified, unmodified translation model is in /workspace/handoff/models-a548291, separate from every source export. The Linux C++ harness, ASan/UBSan run, Kotlin/JNI host pack import and two-way translation passed. Seven more JVM tests cover segmentation and package rejection/recovery. The raw decoder echoed four short prompts. Kotlin retries those with normalized punctuation and marks the review. App, note and IME screens follow.
+
+### Candidate hardening
+
+The API 27 review suite passed Add below, Replace and both undo operations through the actual selected IME and packaged translation model. Gesture, microphone-denial, privacy, connection-error and native preview tests passed. Kept digit columns aligned and added visible dotted-circle guides for combining marks. Added separate recent emoji erasure and retention controls, AndroidX ExifInterface and field exclusions. The in-place test passed M1, upgrade to the version 7 test build and a debug downgrade to M1. Next gate is a second editor package and final clean build.

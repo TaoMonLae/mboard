@@ -43,7 +43,7 @@ internal class EmojiPanel(
     private var strip: LinearLayout? = null
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var generation = 0L
-    private val recent = prefs.data.getString("recents", "").orEmpty().split(' ').filter { it.isNotEmpty() }
+    private val recent = if (!prefs.flag("rememberEmoji", true)) emptyList() else prefs.data.getString("recents", "").orEmpty().split(' ').filter { it.isNotEmpty() }
 
     init {
         orientation = VERTICAL
@@ -80,9 +80,11 @@ internal class EmojiPanel(
 
     private fun insert(emoji: Emoji) {
         if (select(emoji.glyph)) {
-            val old = prefs.data.getString("recents", "").orEmpty().split(" ")
-            val items = (listOf(emoji.glyph) + old).filter { it.isNotEmpty() }.distinct().take(8)
-            prefs.data.edit().putString("recents", items.joinToString(" ")).apply()
+            if (prefs.flag("rememberEmoji", true)) {
+                val old = prefs.data.getString("recents", "").orEmpty().split(' ')
+                val items = (listOf(emoji.glyph) + old).filter { it.isNotEmpty() }.distinct().take(8)
+                prefs.data.edit().putString("recents", items.joinToString(" ")).apply()
+            }
             tick()
             if (variants.isNotEmpty()) back()
             else if (searching) close()

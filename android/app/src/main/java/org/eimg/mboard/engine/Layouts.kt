@@ -83,16 +83,23 @@ internal object Layouts {
 
     private fun pad(layout: Layout): List<List<Key>> {
         val field = layout.field
-        val extra = when (field.field) {
-            Field.PHONE -> listOf("+", "*", "#")
-            Field.DATE -> listOf("/", "-", ":")
-            else -> listOfNotNull(if (field.decimal) layout.decimalMark else null,
-                if (field.signed) "-" else null)
+        val lines = listOf("123", "456", "789").map(::characters)
+        val delete = erase.copy(weight = 1f)
+        val done = enter(layout.action, 1f)
+        val zero = Key("0")
+        // Keep digits in fixed columns, including in signed and decimal fields.
+        val bottom = when {
+            field.field == Field.PHONE -> listOf(
+                listOf(Key("*"), zero, Key("#")), listOf(Key("+"), delete, done))
+            field.field == Field.DATE -> listOf(
+                listOf(Key("/"), zero, Key("-")), listOf(Key(":"), delete, done))
+            field.signed && field.decimal -> listOf(
+                listOf(Key("-"), zero, Key(layout.decimalMark)), listOf(delete, done))
+            field.signed || field.decimal -> listOf(
+                listOf(Key(if (field.decimal) layout.decimalMark else "-"), zero, delete), listOf(done))
+            else -> listOf(listOf(delete, zero, done))
         }
-        val lines = listOf("123", "456", "789").mapIndexed { i, row ->
-            characters(row) + listOfNotNull(extra.getOrNull(i)?.let(::Key))
-        }
-        return lines + listOf(listOf(erase.copy(weight = 1f), Key("0"), enter(layout.action, 1f)))
+        return lines + bottom
     }
 
     fun rows(layout: Layout): List<List<Key>> = with(layout) {

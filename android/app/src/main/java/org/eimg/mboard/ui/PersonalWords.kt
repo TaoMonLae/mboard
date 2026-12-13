@@ -16,6 +16,7 @@ class PersonalWords : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         page("Personal dictionary") {
             title("Text replacements")
             note("Use a shortcut without spaces. A single matching expansion can also be applied on Space in preferences.")
@@ -49,6 +50,9 @@ class PersonalWords : Activity() {
         fun input(hintText: String, value: String?, single: Boolean) = EditText(this).apply {
             hint = hintText
             isSingleLine = single
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                (if (single) 0 else android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+            maxLines = if (single) 1 else 6
             setText(value)
             isSaveEnabled = false
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
