@@ -6,20 +6,18 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.ImageView
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.view.Gravity
-import android.text.TextUtils
 import org.eimg.mboard.R
 
 /** Keep the exit and actions reachable while long previews scroll independently. */
 @SuppressLint("ViewConstructor")
-internal class Tray(context: Context, title: String, private val close: () -> Unit) : LinearLayout(context) {
+internal open class Tray(context: Context, title: String, private val close: () -> Unit) : LinearLayout(context) {
     private var live = true
     fun dispose() { live = false }
     val header = context.row()
     val body = context.column()
+    val scroll = ScrollView(context).apply { addView(body) }
     val buttons = context.row()
+    protected val closeButton = context.iconButton(R.drawable.ic_close, "Close panel") { if (live) close() }
     val heading = context.label(title, 17f, context.colors.ink, true)
     init {
         orientation = VERTICAL
@@ -34,33 +32,10 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
                 }, context.dp(36), context.dp(36))
             }
             weighted(heading, gap = if (title == "MBoard") 4 else 0)
-            addView(context.iconButton(R.drawable.ic_close, "Close panel") { if (live) close() }, context.dp(48), -1)
+            addView(closeButton, context.dp(48), -1)
         }, 0, height = context.dp(48))
-        addView(ScrollView(context).apply { addView(body) }, LayoutParams(-1, 0, 1f))
+        addView(scroll, LayoutParams(-1, 0, 1f))
         item(buttons, 4)
-    }
-    // Keep the same cancel target under the user's finger as progress reports arrive.
-    private var progress: TextView? = null
-    fun updateProgress(text: String): View {
-        val current = progress
-        if (current != null) {
-            current.text = text
-            return current.parent as View
-        }
-        return context.row().apply {
-            background = context.tile(context.colors.card, 12)
-            addView(context.iconButton(R.drawable.ic_close, "Cancel") {
-                if (live) close()
-            }, context.dp(46), -1)
-            addView(ProgressBar(context), context.dp(24), context.dp(24))
-            weighted(context.label(text, 16f).apply {
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                progress = this
-            }, gap = 6, height = -1)
-        }
     }
 
     fun message(text: String) {
@@ -70,7 +45,7 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
         }, 2)
     }
 
-    fun option(icon: Int, title: String, action: () -> Unit) {
+    fun option(icon: Int, title: String, subtitle: String? = null, action: () -> Unit) {
         val button = context.row().apply {
             background = context.ripple(context.colors.card, 16)
             minimumHeight = context.dp(48)
@@ -80,7 +55,12 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
                 isFocusable = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, context.dp(44), context.dp(44))
-            weighted(context.label(title, 16f))
+            if (subtitle == null) weighted(context.label(title, 16f))
+            else weighted(context.column().apply {
+                setPadding(0, context.dp(6), context.dp(12), context.dp(6))
+                item(context.label(title, 16f), 0)
+                item(context.label(subtitle, 13f, context.colors.muted), 0)
+            })
             setOnClickListener { if (live) action() }
         }
         body.item(button, 3)

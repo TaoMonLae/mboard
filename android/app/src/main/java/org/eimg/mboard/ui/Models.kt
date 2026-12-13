@@ -2,20 +2,22 @@ package org.eimg.mboard.ui
 
 import android.app.AlertDialog
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.view.View
-import android.widget.*
+import android.widget.LinearLayout
 import org.eimg.mboard.R
-import org.eimg.mboard.translation.ModelPack
+import org.eimg.mboard.translation.Direction
+import org.eimg.mboard.translation.Languages
 import org.eimg.mboard.translation.ModelStatus
 import org.eimg.mboard.translation.Offline
 
 class Models : MBoardActivity() {
-    private lateinit var summary: TextView
-    private lateinit var statusText: TextView
-    private lateinit var actionArea: LinearLayout
-    private lateinit var meter: ProgressBar
+    private lateinit var card: ModelCard
+    private lateinit var options: LinearLayout
+    private lateinit var packs: LinearLayout
+    private var changing: String? = null
+    private var refresh = 0
+    private var failed: String? = null
+    private var expanded = false
     private val listener: (ModelStatus) -> Unit = { show(it) }
     private var last: ModelStatus? = null
 
@@ -28,24 +30,12 @@ class Models : MBoardActivity() {
                 item(label("English ↔ မြန်မာ", 23f, colors.ink, true), 0)
                 item(label("Freococo 210M Pro  ·  424 MB", 15f, colors.muted), 4)
             })
-            val card = column().apply {
-                background = tile(colors.card)
-                setPadding(dp(16), dp(14), dp(16), dp(16))
-                summary = label("", 18f, colors.ink, true)
-                item(summary, 0)
-                meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    progressTintList = android.content.res.ColorStateList.valueOf(colors.accent)
-                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(colors.soft)
-                }
-                item(meter, 10)
-                statusText = label("", 15f, colors.muted).apply {
-                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                }
-                item(statusText)
-                actionArea = column()
-                item(actionArea)
-            }
-            item(card, 14)
+            card = ModelCard(this@Models)
+            item(card.view, 14)
+            packs = column()
+            item(packs, 0)
+            options = column()
+            item(options, 0)
             group {
                 item(settingRow(Help.TRANSLATION, icon = R.drawable.ic_help, kind = RowKind.PAGE) {
                     startActivity(Intent(context, Help::class.java).putExtra(Help.GUIDE, Help.TRANSLATION))
@@ -54,30 +44,10 @@ class Models : MBoardActivity() {
         }
     }
 
-    private fun individualFiles() {
-        val parts = ModelPack.RELEASE
-        val imports = parts.map { part ->
-            val verb = if (part.name in last?.staged.orEmpty()) "Replace staged" else "Import"
-            "$verb ${part.name}"
-        }
-        val links = parts.map { "Get ${it.name}  ↗" }
-        AlertDialog.Builder(this).setTitle("Individual model files")
-            .setItems((imports + links).toTypedArray()) { _, index ->
-                if (last?.busy != null) return@setItems
-                if (index < parts.size) choose(41 + index)
-                else {
-                    val part = parts[index - parts.size]
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ModelPack.URL + part.name + "?download=true"))
-                    runCatching { startActivity(intent) }.onFailure {
-                        Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }.setNegativeButton("Cancel", null).show()
-    }
-
     override fun onStart() {
         super.onStart()
         Offline.observe(this, listener)
+        if (last != null) loadPacks()
     }
     override fun onStop() {
         Offline.forget(listener)
@@ -87,62 +57,83 @@ class Models : MBoardActivity() {
     private fun show(state: ModelStatus) {
         val old = last
         last = state
-        summary.text = when {
-            state.busy != null -> "${state.busy}  ·  ${state.percent}%"
-            state.staged.size == ModelPack.RELEASE.size -> "Finish checking both files"
-            state.ready -> "Installed on this device"
-            state.staged.isNotEmpty() -> "One more file needed"
-            else -> "Model not installed"
-        }
-        meter.visibility = if (state.busy == null) View.GONE else View.VISIBLE
-        meter.progress = state.percent
-        statusText.text = when {
-            state.busy != null -> "${state.bytes / 1_000_000} of 424 MB checked"
-            state.message != null -> state.message
-            else -> ""
-        }
-        statusText.visibility = if (statusText.text.isEmpty()) View.GONE else View.VISIBLE
-        if (old != null && state.busy == old.busy && state.ready == old.ready && old.staged == state.staged && old.hasFiles == state.hasFiles) return
-        with(actionArea) {
+        card.show(state)
+        if (old?.ready != state.ready) loadPacks()
+        if (old != null && state.copy(percent = old.percent, bytes = old.bytes) == old) return
+        showOptions(state)
+    }
+
+    private fun showOptions(state: ModelStatus) {
+        with(options) {
             removeAllViews()
-            if (state.busy != null) {
-                if (state.busy != "Removing") item(action("Cancel") { Offline.cancel() })
-                return
-            }
-            if (state.staged.size == ModelPack.RELEASE.size) {
-                item(action("Verify and finish import", true) { Offline.resume(context) })
-            }
-            if (state.ready) item(action("Verify model", true) { Offline.verify(context) })
-            item(action("Import model ZIP", !state.ready) { choose(40) })
-            item(settingRow("Individual model files…") { individualFiles() }, 0)
-            if (state.hasFiles || state.ready || state.staged.isNotEmpty()) {
-                item(settingRow("Remove all model files", icon = R.drawable.ic_trash) {
+            if (state.busy != null || (!state.ready && (!state.hasFiles || state.saved > 0L))) return
+            group {
+                item(settingRow("Remove English ↔ မြန်မာ", icon = R.drawable.ic_trash) {
                     AlertDialog.Builder(this@Models).setTitle("Remove the translation model?")
-                        .setMessage("သိမ်းထားသော စာများနှင့် ဘာသာပြန်ချက်များကို မဖျက်ပါ။")
+                        .setMessage("Saved notes and their translations will be kept.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Remove") { _, _ -> Offline.remove(context) }.show()
-                })
+                }, 0)
             }
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun choose(code: Int) {
-        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            type = "*/*"
-            addCategory(Intent.CATEGORY_OPENABLE)
-            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+    private fun loadPacks() {
+        val version = ++refresh
+        val baseReady = last?.ready == true
+        if (!baseReady && !Languages.hasManagedPacks(this)) {
+            packs.removeAllViews()
+            return
         }
-        runCatching { startActivityForResult(picker, code) }.onFailure {
-            Toast.makeText(this, "Files is unavailable", Toast.LENGTH_SHORT).show()
+        Languages.list(this) { installed ->
+            if (isFinishing || isDestroyed || version != refresh) return@list
+            with(packs) {
+                removeAllViews()
+                if (!baseReady && installed.isNullOrEmpty()) return@with
+                if (installed == null) {
+                    item(action("Retry loading languages") { loadPacks() })
+                    return@with
+                }
+                group("Additional languages") {
+                    val all = Languages.choices.filter { it != "en" }
+                    for (code in all) {
+                        val ready = code in installed
+                        if (!baseReady && !ready) continue
+                        if (!expanded && !ready && code !in all.take(4) && code != changing && code != failed) continue
+                        val subtitle = when {
+                            code == changing -> if (ready) "Removing…" else "Downloading…"
+                            code == failed -> "Try again · Check connection and storage"
+                            ready -> "Installed · Remove"
+                            else -> "Download · About 30 MB"
+                        }
+                        item(settingRow(Languages.title(code), subtitle) {
+                            if (changing == null) confirmPack(code, ready)
+                        }.apply { isEnabled = changing == null }, 0)
+                    }
+                    if (baseReady) item(settingRow(if (expanded) "Show fewer" else "All languages") {
+                        expanded = !expanded
+                        loadPacks()
+                    }, 0)
+                }
+                note("Google ML Kit translates through English on this device. Google receives SDK usage and diagnostic data. Translation text stays on the device.")
+            }
         }
     }
 
-    @Deprecated("Platform file picker")
-    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        super.onActivityResult(code, result, data)
-        if (result != RESULT_OK || code !in 40..42) return
-        val uri = data?.data ?: return
-        Offline.import(this, uri, ModelPack.RELEASE.getOrNull(code - 41))
+    private fun confirmPack(code: String, remove: Boolean) {
+        val name = Languages.name(code)
+        AlertDialog.Builder(this).setTitle(name)
+            .setMessage(if (remove) "Remove the $name language pack from this device?" else packPrompt(Direction(false, code)))
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (remove) "Remove" else "Download") { _, _ ->
+                changing = code
+                failed = null
+                loadPacks()
+                Languages.change(this, code, remove) { ok ->
+                    changing = null
+                    failed = if (ok) null else code
+                    if (!isDestroyed && !isFinishing) loadPacks()
+                }
+            }.show()
     }
 }

@@ -213,7 +213,7 @@ class KeyboardTest {
         val board = view as Keys
         val height = board.boardHeight
         tap("Burmese dictation")
-        assertFalse(board.showingStrip)
+        assertFalse(board.showingPanel)
         val tools = view.descendants().single { it.contentDescription == "Keyboard tools" }
         val translate = view.descendants().single { it.contentDescription == "Translate draft" }
         assertFalse(translate.isEnabled)
@@ -231,7 +231,7 @@ class KeyboardTest {
         callbacks.last()(VoiceUpdate.Result("ခ"))
         callbacks.last()(VoiceUpdate.Result("duplicate"))
         assertEquals("ခ", field.text.toString())
-        assertFalse(board.showingStrip)
+        assertFalse(board.showingPanel)
         assertEquals(height, board.boardHeight)
         tap("Undo dictation")
         assertEquals("", field.text.toString())
@@ -299,7 +299,7 @@ class KeyboardTest {
         stale.performClick()
         assertEquals("", next.text.toString())
         assertEquals("ခ", field.text.toString())
-        assertFalse((view as Keys).showingStrip)
+        assertFalse((view as Keys).showingPanel)
     }
 
     @Test fun startingAndPendingSpeechCanBeSupersededWithoutReplayingTheOldPhrase() {
@@ -345,7 +345,7 @@ class KeyboardTest {
         shadowOf(android.os.Looper.getMainLooper()).idleFor(120, java.util.concurrent.TimeUnit.SECONDS)
         button.performClick()
         assertEquals("ကခဂ", field.text.toString())
-        assertFalse((view as Keys).showingStrip)
+        assertFalse((view as Keys).showingPanel)
     }
 
     @Test fun automaticInsertionKeepsBothNeighborsAndUndoesOnlyThePhrase() {
@@ -381,14 +381,32 @@ class KeyboardTest {
         assertTrue(view.descendants().none { it.contentDescription == "Insert dictation" })
     }
 
-    @Test fun typingDuringTranslationCancelsWithoutLosingTheKey() {
+    @Test fun missingBaseModelOffersSetupWithoutSharingTheDraft() {
+        val field = start(text = "ကျေးဇူးတင်ပါတယ်။")
+        tap("Translate draft")
+        val deadline = System.nanoTime() + 5_000_000_000L
+        fun setup() = view.descendants().filterIsInstance<android.widget.Button>()
+            .firstOrNull { it.text.toString() == "Set up in MBoard" }
+        while (setup() == null) {
+            check(System.nanoTime() < deadline)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        setup()!!.performClick()
+        val intent = shadowOf(activity.application).nextStartedActivity
+        assertEquals(org.eimg.mboard.ui.Models::class.java.name, intent.component?.className)
+        assertNull(intent.extras)
+        assertEquals("ကျေးဇူးတင်ပါတယ်။", field.text.toString())
+    }
+
+    @Test fun closingTranslationRestoresTypingWithoutLosingTheDraft() {
         prefs.myanmar = false
         val field = start(text = "hello")
         tap("Translate draft")
-        assertTrue((view as Keys).showingStrip)
-        tap("a")
+        assertTrue((view as Keys).showingPanel)
+        tap("Close panel", "a")
         assertEquals("helloa", field.text.toString())
-        assertFalse((view as Keys).showingStrip)
+        assertFalse((view as Keys).showingPanel)
     }
 
     @Test fun shiftAndCapsLockExposeDistinctStates() {
@@ -464,7 +482,10 @@ class KeyboardTest {
             Thread.sleep(10)
             clock.idle()
         }
-        tap("hello", "a", "a")
+        tap("hello")
+        assertEquals("hello", field.text.toString())
+        assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
+        tap("a", "a")
         assertEquals("hello à", field.text.toString())
     }
 
@@ -534,10 +555,36 @@ class KeyboardTest {
         assertEquals("Hi", field.text.toString())
     }
 
+    @Test fun translationMenuAndToolbarOpenTheSameReaderOnlyOnRequest() {
+        val field = start()
+        fun labels() = view.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }.toList()
+        tap("Keyboard tools")
+        assertTrue(labels().containsAll(listOf("Translate", "Translate your draft", "Read in Burmese", "Translate copied text")))
+        tap("Translate")
+        assertTrue("ဘာသာပြန်ရန် စာရေးပါ။" in labels())
+        tap("Read in Burmese")
+        assertTrue("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။" in labels())
+        tap("Close panel")
+        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "sample"))
+        field.setText("draft")
+        field.setSelection(1, 3)
+        tap("Keyboard tools", "Read in Burmese")
+        assertTrue("sample" in labels())
+        tap("Close panel")
+        val translate = view.descendants().single { it.contentDescription == "Translate draft" }
+        assertTrue(translate.performLongClick())
+        assertTrue("sample" in labels())
+        tap("Close panel")
+        assertEquals("draft", field.text.toString())
+        assertEquals(1, field.selectionStart)
+        assertEquals(3, field.selectionEnd)
+    }
+
     @Test fun staleTrayCannotReadClipboardOrReopenInANewField() {
         start()
         tap("Keyboard tools")
-        val old = view.descendants().single { it.isClickable && it.contentDescription == "Translate clipboard" }
+        val old = view.descendants().single { it.isClickable && it.contentDescription == "Read in Burmese" }
         service.onFinishInputView(true)
         start()
         old.performClick()

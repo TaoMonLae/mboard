@@ -9,6 +9,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.ui.*
+import org.eimg.mboard.translation.*
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.junit.Assert.*
@@ -84,11 +85,92 @@ class VisualTest {
             snapshot("Review")
             action("Insert dictation").performClick()
             snapshot("DictationUndo")
-            action("Undo dictation").performClick()
+            val undo = action("Undo dictation") as TextView
+            assertTrue(undo.textSize <= ctx.dp(14))
+            assertFalse(undo.typeface.isBold)
+            assertEquals(stop.height, undo.height)
+            undo.performClick()
             service.onFinishInputView(true)
-            val tray = Tray(ctx, "Review") {}
-            val progress = tray.updateProgress("Preparing")
-            assertSame(progress, tray.updateProgress("Translating"))
+            val panel = TranslationPanel(ctx, "Translate") {}
+            panel.pending("Preparing", null)
+            val progress = panel.body.getChildAt(0)
+            panel.pending("Translating", null)
+            assertSame(progress, panel.body.getChildAt(0))
+        }
+    }
+
+    @Test fun translationPanelsKeepActionsVisibleOnNarrowScreens() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val panel = TranslationPanel(ctx, "Translate") {}
+            lateinit var send: (Status) -> Unit
+            val translator = Translator { _, _, _, report ->
+                send = report
+                TranslationJob()
+            }
+            fun snapshot(name: String) = capture(name, panel, 640, 528)
+            val english = "Thank you for your help today."
+            val burmese = "ဒီနေ့ ကူညီပေးတဲ့အတွက် ကျေးဇူးတင်ပါတယ်။"
+            val draft = TranslationReview(panel, burmese, {}, { _, _ -> }, translator)
+            draft.begin()
+            snapshot("Translating")
+            send(Status.Result(Translation(english, false, false), Direction(false)))
+            snapshot("DraftReview")
+            assertEquals(2, panel.buttons.childCount)
+            for (button in panel.buttons.descendants().filterIsInstance<TextView>()) {
+                assertEquals(1, button.lineCount)
+                assertEquals(0, button.layout.getEllipsisCount(0))
+                assertTrue(button.height >= ctx.dp(44))
+            }
+            draft.dispose()
+            val reader = TranslationReview(panel, english, {}, translator = translator)
+            reader.begin()
+            snapshot("Reading")
+            send(Status.Result(Translation(burmese, false, false), Direction(true)))
+            snapshot("BurmeseReader")
+            assertEquals(0, panel.buttons.childCount)
+            assertTrue(panel.body.descendants().filterIsInstance<TextView>().any { it.text == english })
+            val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
+            val close = panel.descendants().single { it.contentDescription == "Close panel" }
+            assertTrue(close.right <= panel.heading.left && panel.heading.right <= copy.left)
+            reader.dispose()
+            val long = TranslationReview(panel, burmese, {}, { _, _ -> }, translator)
+            long.begin()
+            send(Status.Result(Translation(english.repeat(24), false, false), Direction(false)))
+            snapshot("LongDraftReview")
+            assertTrue(panel.scroll.canScrollVertically(1))
+            assertTrue(panel.buttons.bottom <= panel.height && panel.buttons.top >= panel.scroll.bottom)
+            long.dispose()
+        }
+    }
+
+    @Test fun overflowingReviewGrowsOnlyOnceAndDismissalRestoresTypingHeight() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val robot = Robolectric.buildService(Keyboard::class.java).create()
+            val keys = robot.get().onCreateInputView() as Keys
+            ctx.setContentView(keys)
+            val initial = keys.boardHeight
+            val panel = TranslationPanel(ctx, "Translate") { keys.panel(null) }
+            keys.panel(panel)
+            fun render() {
+                panel.reset()
+                panel.result(Translation("A very long text. ".repeat(60), false, false), false, null, false) {}
+                repeat(3) {
+                    keys.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST))
+                    keys.layout(0, 0, 720, keys.measuredHeight)
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                }
+            }
+            render()
+            assertEquals(initial + ctx.dp(60), panel.layoutParams.height)
+            render()
+            assertEquals(initial + ctx.dp(60), panel.layoutParams.height)
+            panel.descendants().single { it.contentDescription == "Close panel" }.performClick()
+            assertFalse(keys.showingPanel)
+            assertEquals(initial, keys.boardHeight)
+            robot.destroy()
         }
     }
 

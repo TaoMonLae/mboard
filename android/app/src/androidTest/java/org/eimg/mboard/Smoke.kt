@@ -84,6 +84,11 @@ class Smoke : Instrumentation() {
         awaitResult("Text in $name") { editor(name)?.text?.toString() == expected }
     }
 
+    private fun noSuggestionUndo() {
+        val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
+        check(root.findAccessibilityNodeInfosByText("Undo edit").isEmpty()) { "Undo after suggestion" }
+    }
+
     private fun noPrivateTools() {
         val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
         for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Set up dictation", "Translate draft"))
@@ -118,8 +123,7 @@ class Smoke : Instrumentation() {
         }
         tap("hello")
         checkText("prose", "ကေ a hello")
-        tap("Undo edit")
-        checkText("prose", "ကေ a helo")
+        noSuggestionUndo()
         tap("Done")
         checkText("result", "Action received")
 
@@ -218,6 +222,10 @@ class Smoke : Instrumentation() {
                     }
                 }
             }
+            if (suite == "downloaded") {
+                checkDownloadedTranslation()
+                return@runCatching
+            }
             if (suite == "translation") {
                 translations()
                 return@runCatching
@@ -263,13 +271,13 @@ class Smoke : Instrumentation() {
                 }
                 if (suite == "review") {
                     tap("Keyboard tools")
-                    tap("Translate draft")
+                    tap("Translate")
                     tap("Add below")
                     expect("Thank you.\n\nကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
                     expect("Thank you.")
                     tap("Keyboard tools")
-                    tap("Translate draft")
+                    tap("Translate")
                     tap("Replace")
                     expect("ကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
@@ -334,13 +342,22 @@ class Smoke : Instrumentation() {
                     return@runCatching
                 }
                 if (suite == "assist") {
+                    tap("Keyboard tools")
+                    tap("Translate")
+                    awaitResult("Reader shortcut in empty draft") {
+                        uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                            ?.root?.findAccessibilityNodeInfosByText("Read in Burmese")?.any { it.isClickable } == true
+                    }
+                    tap("Close panel")
+                    expect("")
                     tap("Switch to English")
                     tap("Symbols")
                     for (c in "3+4=") tap(c.toString())
                     expect("3+4=")
                     tap("3+4=7")
                     expect("3+4=7")
-                    tap("Undo edit")
+                    noSuggestionUndo()
+                    tap("Delete")
                     expect("3+4=")
                     tap("Letters")
                     tap(",", longPress = true)

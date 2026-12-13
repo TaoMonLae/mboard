@@ -1,14 +1,14 @@
 # MBoard for Android • မြန်မာ / English
 
-Version 1.0.0-rc2 (8) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account or internet permission is required.
+Version 1.0.0-rc2 (8) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
 ## First five minutes
 
 1. Use **MBoard-debug.apk** on a test profile. Open MBoard, tap **Enable MBoard**, return from Android settings and tap **Choose keyboard**. Keep another keyboard available. Android issues its standard keyboard warning.
 2. Tap the practice field. Try ေ then က for ကေ, tap the globe or swipe Space to switch languages. Hold the globe to open Android’s keyboard picker. Hold a key to preview the first alternate. Keep holding, then slide across or up in the popup and lift. Hold `၊` or `,` and lift for emoji. Hold Space and drag for cursor movement.
-3. Try `helo`, `how are `, `မနက်ဖြန် ` and `၃×4=`. Tap an offer and Undo. Tap the MBoard logo for **Keyboard tools**, including text editing, suggestion and replacement switches, themes and preferences. In **Text editing**, tap Select and use the arrows to highlight text. Double arrows move by word. Tap Deselect to keep the cursor at the active end. Word boundaries and Undo/Redo depend on the app. The idle toolbar also has Themes, Translate and the microphone. Use Android navigation to hide the keyboard. English capitals follow editor flags. Personal learning and automatic replacement start off.
+3. Try `helo`, `how are `, `မနက်ဖြန် ` and `၃×4=`. Tap a suggestion to insert it and keep typing. Tap the MBoard logo for **Keyboard tools**, including text editing, suggestion and replacement switches, themes and preferences. In **Text editing**, tap Select and use the arrows to highlight text. Double arrows move by word. Tap Deselect to keep the cursor at the active end. Word boundaries and Undo/Redo depend on the app. The idle toolbar also has Themes, Translate and the microphone. Use Android navigation to hide the keyboard. English capitals follow editor flags. Personal learning and automatic replacement start off.
 4. Open **MSpeech** and tap the microphone to request access. You can do this before keyboard setup. Speak in Burmese and pause. MSpeech saves the text on this device automatically. Tap the waveform to finish early. If saving fails, copy or retry the note. Keyboard dictation is on by default. If needed, grant microphone permission below the practice field on **MBoard**. Tap the microphone above the keys to dictate. Watch the draft where suggestions normally appear. Pause or tap the waveform to insert automatically. Hold the waveform to cancel. Tap Undo to remove the phrase. If you type or move the cursor, place it where you want the phrase and tap **စာထည့်ရန်** within two minutes. Hold **စာထည့်ရန်** to preview or discard the phrase. Closing the keyboard clears the pending phrase. Keyboard dictation stays out of note history.
-5. Open **Translation → Import model ZIP** and choose `MBoard-English-Myanmar.zip` in Files. Keep about 425 MB free beyond the download. The app checks the original file sizes and SHA-256 digests before use. Alternatively open **Individual model files** to get and import the two originals separately. Only your browser downloads them. With the model installed, translate a saved MSpeech note or use the keyboard to translate a complete draft with the caret at the end. Review the result before replacing, adding below or copying.
+5. Open **Translation → Download Model (424 MB)** or translate an MSpeech note to start setup. Pause and resume if needed. The app verifies the model before installing it. For another language, tap the language above the result or choose **Additional languages** in Translation. Confirm the pack download from Google. Once installed, translation runs offline via English. In the keyboard, tap **Translate** to review your draft before replacing it or adding a translation below. Hold Translate or choose **Read in Burmese** in the MBoard menu to read and copy a translation of clipboard text without changing the draft.
 
 Open **Themes** to select Auto, Light or Dark for the app. On Android 12 and newer, choose System colors or MBoard Blue. Earlier versions use MBoard Blue. The System keyboard follows your phone’s light or dark mode. Select **Natural Light** or **Natural Dark** directly below System for a neutral keyboard that stays light or dark regardless of your wallpaper or device settings. Both are also available from the keyboard’s Themes button. Other tiles offer fixed colors or a local photo. The preview updates as you select.
 
@@ -55,7 +55,7 @@ bash ci/smoke.sh editing
 bash ci/upgrade.sh /absolute/path/to/rc1-0d36f84
 ```
 
-Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then exercises completion, undo, Done, numbers, email, password and private fields. The third checks calculator, undo and emoji search isolated from the host. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script requires the RC1 debug pair and a matching signer. It checks versions 7 → 8 → 7 → 8 on the guest. CI remains inactive in `ci/android-ime.yml.template`.
+Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password and private fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit and emoji search stays isolated from the host. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script requires the RC1 debug pair and a matching signer. It checks versions 7 → 8 → 7 → 8 on the guest. CI remains inactive in `ci/android-ime.yml.template`.
 
 ## Verify speech
 
@@ -69,7 +69,13 @@ bash ci/speech.sh /path/to/example.mp3
 
 ## Verify translation
 
-Use the two original files from [the pinned Freococo release](https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/tree/a54829110fb5e663fadd427c13270fde8636060c). The packaging tool accepts `--download` for an explicit fetch of missing files. It otherwise works offline and requires a fresh output path. The optional emulator suites need about 1.1 GB of free guest storage and may be slow on software emulation.
+On a disposable emulator, use the app to download English ↔ Burmese and Thai. Enable airplane mode and disable Wi-Fi. Run the following after installing the matching instrumentation APK. This checks the installed downloads, the English intermediate step and Thai source detection using synthetic text. It leaves the downloads in place.
+
+```sh
+adb shell am instrument -w -e suite downloaded org.eimg.mboard.test/org.eimg.mboard.Smoke
+```
+
+For automated tests only, prepare a local fixture from [the pinned Freococo release](https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/tree/a54829110fb5e663fadd427c13270fde8636060c). The packaging tool accepts `--download` for an explicit fetch of missing files. It otherwise works offline and requires a fresh output path. The optional emulator suites need about 1.1 GB of free guest storage and may be slow on software emulation.
 
 ```sh
 python3 tools/make_model_pack.py /path/to/originals /tmp/MBoard-English-Myanmar.zip
@@ -77,7 +83,7 @@ bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip
 bash ci/translation.sh /tmp/MBoard-English-Myanmar.zip review
 ```
 
-The first guest test imports the verified package, translates both ways and deletes its fixture. The second starts from a fresh profile and runs the keyboard review, Add below, Replace and both undos. These suites inject a verified test archive into private test storage. The user-facing Files provider flow needs its own device check.
+The first guest test imports the verified package, translates both ways and deletes its fixture. The second starts from a fresh profile and runs the keyboard review, Add below, Replace and both undos. These suites inject a verified test archive into private test storage. Only the test APK contains the fixture reader. The app always uses the in-app download workflow.
 
 ### Rebuild the native decoder on Linux
 

@@ -114,20 +114,22 @@ class Help : MBoardActivity() {
 
     private fun LinearLayout.translationTips() {
         step("English ဘာသာပြန်စနစ်",
-            "MBoard → Translation တွင် Import model ZIP ကို နှိပ်ပြီး MBoard-English-Myanmar.zip ကို ရွေးပါ။ ZIP မရှိလျှင် Individual model files ကို နှိပ်ပါ။ Get ဖြင့် Hugging Face မှ ဖိုင်နှစ်ခုကို ရယူပြီး Import ဖြင့် တစ်ခုချင်း ထည့်ပါ။ မော်ဒယ်အတွက် နေရာလွတ် 425 MB ခန့် လိုပါသည်။")
+            "MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ခဏရပ်ရန် Pause ကို နှိပ်ပါ။ ဆက်လက်ရယူရန် Resume Download ကို နှိပ်ပါ။ ရယူပြီးပါက အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။")
+        step("အခြားဘာသာစကားများ",
+            "ဘာသာပြန်ချက်အပေါ်ရှိ ဘာသာစကားကို နှိပ်၍ ရွေးပါ။ လိုအပ်ပါက Download ကို နှိပ်ပါ။ Google ML Kit က အင်္ဂလိပ်မှတစ်ဆင့် ဖုန်းပေါ်တွင် ဘာသာပြန်ပေးပါသည်။")
         step("ဘာသာပြန်ခြင်း",
             "အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ စာမရွေးဘဲ စာအဆုံးတွင် မိုက်ခရိုဖုန်းဘေးမှ Translate ကို နှိပ်ပါ။ MSpeech တွင် သိမ်းထားသော စာကိုလည်း Translate နှိပ်ပြီး ဘာသာပြန်နိုင်ပါသည်။")
         step("မြန်မာလို ဖတ်ရန်",
-            "ဖတ်လိုသည့်စာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ Translate clipboard ကို ရွေးပါ။ မူရင်းဘာသာစကား မှားနေလျှင် Switch direction ကို နှိပ်ပါ။")
+            "ဖတ်လိုသည့်စာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ Read in Burmese ကို ရွေးပါ။ Translate ခလုတ်ကို ဖိထားပြီးလည်း ဖတ်နိုင်ပါသည်။ မူရင်းဘာသာစကား မှားနေလျှင် အပေါ်ရှိ ဘာသာစကားကို နှိပ်ပြီး ပြင်ပါ။")
         step("ကန့်သတ်ချက်", "တစ်ကြိမ်လျှင် စာလုံးရေ ၂၀၀၀ နှင့် ဖိုင်အရွယ်အစား 32 KiB အထိသာ လက်ခံပါသည်။")
         step("သတိပြုရန်", "ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ ဖတ်ရှုစစ်ဆေးပြီးမှသာ အသုံးပြုသင့်ပါသည်။")
         step("စာဆုံးရှုံးမှု",
-            "Add below ကို နှိပ်လျှင် မူရင်းစာအောက်တွင် တစ်ကြောင်းခြား၍ ထည့်ပေးပါမည်။ Replace ဖြင့် အစားထိုးပြီးနောက် Undo ပေါ်လာလျှင် မူလစာကို ပြန်ယူနိုင်ပါသည်။ Undo မရနိုင်သည့်အခါ မူရင်းစာ ဆုံးရှုံးနိုင်ပါသည်။")
+            "အောက်မှာထည့်ပါ (Add below) ကို နှိပ်လျှင် မူရင်းစာအောက်တွင် တစ်ကြောင်းခြား၍ ထည့်ပေးပါမည်။ အစားထိုးပါ (Replace) ဖြင့် အစားထိုးပြီးနောက် Undo ပေါ်လာလျှင် မူလစာကို ပြန်ယူနိုင်ပါသည်။ Undo မရနိုင်သည့်အခါ မူရင်းစာ ဆုံးရှုံးနိုင်ပါသည်။")
     }
 
     private fun LinearLayout.privacy() {
         step("Typing",
-            "MBoard works offline without internet permission. It has no ads or analytics and does not log keystrokes. " +
+            "Typing and dictation work offline. MBoard has no ads and does not log keystrokes. " +
                 "It reads nearby text to compose words and suggest completions. It skips these reads in fields the app marks as passwords or private.")
         step("Data on your device",
             "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
@@ -137,8 +139,12 @@ class Help : MBoardActivity() {
             "MBoard converts speech to text on this device and does not save audio files. " +
                 "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +
                 "Keyboard dictation stays out of this history.")
+        step("Downloads and Google ML Kit",
+            "MBoard uses internet access to download the English and Burmese model from Hugging Face and additional language packs from Google. " +
+                "ML Kit identifies copied languages and translates other languages through English on your device. " +
+                "Google receives SDK usage and diagnostic information, including device and app details, identifiers and performance metrics. Your text and translation results stay on this device.")
         step("Translation and sharing",
-            "Translation runs on this device. MBoard reads the clipboard only when you choose Paste or Translate clipboard. " +
+            "Translation runs on this device. MBoard reads the clipboard only when you choose Paste or open Read in Burmese. " +
                 "Copy puts text on the system clipboard. Share sends it to the app you choose.")
     }
 

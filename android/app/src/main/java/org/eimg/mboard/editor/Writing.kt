@@ -89,7 +89,8 @@ internal class Writing(
         session.finish()
         clear()
         edits.forget()
-        if (!candidate.keep && edits.apply(at, candidate.before, candidate.input, candidate.after) != VERIFIED)
+        if (!candidate.keep && edits.apply(at, candidate.before, candidate.input, candidate.after,
+                remember = false) != VERIFIED)
             return false
         val result = editor.read(160)?.bounded() ?: return false
         keep = result

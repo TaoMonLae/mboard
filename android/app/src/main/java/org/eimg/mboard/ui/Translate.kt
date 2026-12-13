@@ -2,7 +2,6 @@ package org.eimg.mboard.ui
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -25,7 +24,6 @@ internal fun Context.explicitPaste(privateLimit: Int? = null): String? = runCatc
     }
 }.getOrNull()
 
-internal fun direction(my: Boolean) = if (my) "English → မြန်မာ" else "မြန်မာ → English"
 internal fun Translation.explanation() = when {
     uncertain -> "စာအချို့ကို ဘာသာမပြန်ဘဲ မူရင်းအတိုင်း ထားနိုင်ပါသည်။ စစ်ဆေးပြီးမှ အသုံးပြုပါ။"
     retried -> "ပုဒ်ဖြတ်ပုံပြောင်း၍ ထပ်မံဘာသာပြန်ထားပါသည်။ အဓိပ္ပာယ်ကို စစ်ဆေးပါ။"
@@ -35,15 +33,22 @@ internal fun Translation.explanation() = when {
 class Translate : MBoardActivity() {
     private lateinit var field: TextView
     private lateinit var switch: Button
+    private lateinit var language: Button
+    private var card: ModelCard? = null
+    private val modelListener: (ModelStatus) -> Unit = { state ->
+        card?.show(state)
+        if (state.ready && state.busy == null && card != null) translate()
+    }
     private lateinit var output: LinearLayout
     private lateinit var submit: Button
     private var sourceNote: Note? = null
-    private var my = false
+    private var direction = Direction(false)
     private var request: TranslationJob? = null
     private var last: Translation? = null
     private var lastSaved = false
     private var generation = 0
-    private data class Draft(val note: Note, val my: Boolean, val review: Translation?, val saved: Boolean)
+    private var waitingForPack = false
+    private data class Draft(val note: Note, val direction: Direction, val review: Translation?, val saved: Boolean, val setup: Boolean)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -51,9 +56,16 @@ class Translate : MBoardActivity() {
         val id = intent.getLongExtra("note", -1)
         if (id <= 0) return finish()
         page("Translate note") {
-            switch = action(direction(false)) {
+            language = settingRow("Choose language", kind = RowKind.CHOICE) {
+                chooseLanguage(direction) {
+                    select(it)
+                    translate()
+                }
+            }.apply { isEnabled = false }
+            item(language)
+            switch = action("Switch direction") {
                 resetOutput()
-                select(!my)
+                select(Direction(!direction.incoming))
             }.apply { isEnabled = false }
             item(switch)
             field = privateLabel("", 18f).apply {
@@ -73,50 +85,90 @@ class Translate : MBoardActivity() {
         @Suppress("DEPRECATION")
         val saved = lastCustomNonConfigurationInstance as? Draft
         if (saved != null && saved.note.id == id) {
-            bind(saved.note, saved.my)
+            bind(saved.note, saved.direction)
+            if (saved.setup) setupModel()
             saved.review?.let { show(it, saved.saved) }
         } else Notebook.run(this, { find(id) }) { result ->
             if (isDestroyed || isFinishing) return@run
             val note = result.getOrNull()
             if (note == null) message("Note is no longer available.")
             else {
-                bind(note, note.language?.let { it == "my" } ?: Passage.toBurmese(note.body))
-                note.translation?.let { show(Translation(it, false, false), true) }
+                bind(note, note.language?.let { Direction.saved(it) } ?:
+                    if (Passage.toBurmese(note.body)) Direction(true) else Languages.preferred(this))
+                note.translation?.let { show(Translation(it, false, false), true) } ?: translate()
             }
         }
     }
 
-    private fun bind(note: Note, toMy: Boolean) {
+    private fun bind(note: Note, route: Direction) {
         sourceNote = note
         field.text = note.body
-        select(toMy)
+        select(route)
+        language.isEnabled = true
         switch.isEnabled = true
         submit.isEnabled = true
     }
 
     @Deprecated("Retain the review in RAM across configuration changes")
-    override fun onRetainCustomNonConfigurationInstance(): Any? = sourceNote?.let { Draft(it, my, last, lastSaved) }
+    override fun onRetainCustomNonConfigurationInstance(): Any? = sourceNote?.let { Draft(it, direction, last, lastSaved, card != null) }
+
+    override fun onStart() {
+        super.onStart()
+        if (card != null) Offline.observe(this, modelListener)
+        if (waitingForPack) translate()
+    }
 
     override fun onStop() {
+        Offline.forget(modelListener)
         if (request != null) resetOutput()
         super.onStop()
     }
 
-    private fun select(toMy: Boolean) {
-        my = toMy
-        switch.text = direction(my)
-        switch.contentDescription = direction(my) + ". Switch translation direction"
+    private fun select(route: Direction) {
+        direction = route
+        language.text = route.label
+        language.contentDescription = route.label + ". Choose language"
+        submit.text = if (route.extra) "Translate with Google" else getString(org.eimg.mboard.R.string.translate)
     }
 
-    private fun openModels() = startActivity(Intent(this, Models::class.java))
+    private fun setupModel() {
+        output.removeAllViews()
+        submit.visibility = View.GONE
+        card = ModelCard(this).also { output.item(it.view) }
+        Offline.observe(this, modelListener)
+        output.post { output.requestRectangleOnScreen(android.graphics.Rect(0, 0, output.width, output.height)) }
+    }
+
+    private fun installPack(route: Direction) {
+        val token = generation
+        message(packPrompt(route))
+        output.item(action("Download ${route.name}", true) {
+            if (token != generation) return@action
+            waitingForPack = true
+            message("Downloading ${route.name}…")
+            Languages.change(this, route.language, false) { success ->
+                if (token != generation || isFinishing || isDestroyed) return@change
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@change
+                waitingForPack = false
+                if (success) translate() else {
+                    message("Could not download ${route.name}. Check your connection and storage.")
+                    output.item(action("Try again", true) { if (token == generation) installPack(route) })
+                }
+            }
+        })
+    }
 
     private fun resetOutput() {
+        Offline.forget(modelListener)
+        card = null
+        waitingForPack = false
+        submit.visibility = View.VISIBLE
         generation++
         request?.cancel()
         request = null
         last = null
         lastSaved = false
-        submit.text = getString(org.eimg.mboard.R.string.translate)
+        select(direction)
         output.removeAllViews()
     }
 
@@ -134,19 +186,23 @@ class Translate : MBoardActivity() {
         getSystemService(android.view.inputmethod.InputMethodManager::class.java)
             .hideSoftInputFromWindow(field.windowToken, 0)
         submit.text = getString(org.eimg.mboard.R.string.cancel)
-        request = Offline.translate(this, input, my) receive@{ status ->
+        request = Offline.translate(this, input, direction) receive@{ status ->
             if (version != generation || isDestroyed || isFinishing) return@receive
             if (status !is Status.Reading) {
                 request = null
-                submit.text = getString(org.eimg.mboard.R.string.translate)
+                select(direction)
             }
             when (status) {
                 is Status.Reading -> message(status.message)
                 is Status.Failure -> {
                     message(status.message)
-                    if (status.setup) output.item(action("Manage files", true, ::openModels))
+                    if (status.setup) setupModel()
+                    status.missing?.let(::installPack)
                 }
-                is Status.Result -> show(status.review)
+                is Status.Result -> {
+                    Languages.remember(this, direction)
+                    show(status.review)
+                }
             }
         }
     }
@@ -156,7 +212,7 @@ class Translate : MBoardActivity() {
         lastSaved = saved
         val note = sourceNote
         val version = generation
-        val language = if (my) "my" else "en"
+        val language = direction.savedCode
         with(output) {
             removeAllViews()
             title(if (saved) "Saved translation" else "Review translation")
@@ -166,6 +222,7 @@ class Translate : MBoardActivity() {
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 setTextIsSelectable(true)
             })
+            if (direction.extra) googleAttribution()
             note(review.explanation())
             item(action("Copy translation") { copyPrivate(review.text) })
             if (note != null && !saved) {

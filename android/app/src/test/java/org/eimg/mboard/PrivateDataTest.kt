@@ -233,6 +233,20 @@ class PrivateDataTest {
         }
     }
 
+    @Test fun missingModelOffersDownloadDirectlyOnNoteWithoutOpeningFiles() {
+        val id = Notebook(app).use { it.save(null, "ကျေးဇူးတင်ပါတယ်။") }
+        val intent = Intent(app, Translate::class.java).putExtra("note", id)
+        Robolectric.buildActivity(Translate::class.java, intent).setup().use { controller ->
+            val root = controller.get().window.decorView
+            await("Download from the note") {
+                root.descendants().filterIsInstance<TextView>().any { it.text == "Download Model (424 MB)" }
+            }
+            assertNull(shadowOf(controller.get()).nextStartedActivity)
+            assertTrue(root.descendants().filterIsInstance<TextView>().none { it.text.contains("ZIP") })
+            Notebook(app).use { assertNull(it.find(id)?.translation) }
+        }
+    }
+
     @Test fun savedNoteTranslationRemainsAvailableWithoutFreeTextInput() {
         Notebook(app).use {
             it.save(null, "Hello")

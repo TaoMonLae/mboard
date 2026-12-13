@@ -1,0 +1,155 @@
+package org.eimg.mboard.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.ProgressBar
+import android.widget.TextView
+import org.eimg.mboard.R
+import org.eimg.mboard.engine.Dimensions
+import org.eimg.mboard.translation.Translation
+
+/** The header and draft actions stay in place while the passage scrolls. */
+@SuppressLint("ViewConstructor")
+internal class TranslationPanel(context: Context, title: String, close: () -> Unit) : Tray(context, title, close) {
+    private val prefs = Prefs(context)
+    private val copy = context.iconButton(R.drawable.ic_copy, "Copy translation") {}
+    private var progress: TextView? = null
+    private var expanded = false
+    private var newPassage: TextView? = null
+
+    init {
+        header.removeView(closeButton)
+        header.addView(closeButton, 0)
+        header.addView(copy, context.dp(48), -1)
+        copy.visibility = INVISIBLE
+        heading.apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, TypedValue.COMPLEX_UNIT_SP)
+            layoutParams.height = -1
+        }
+        scroll.isFillViewport = true
+        body.gravity = Gravity.CENTER
+        body.setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(8))
+        setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(8))
+    }
+
+    fun reset() {
+        newPassage = null
+        copy.visibility = INVISIBLE
+        copy.setOnClickListener(null)
+        heading.setOnClickListener(null)
+        heading.isClickable = false
+        heading.contentDescription = null
+        buttons.removeAllViews()
+        body.removeAllViews()
+        scroll.scrollTo(0, 0)
+        progress = null
+    }
+
+    private fun original(source: String) {
+        body.item(View(context).apply { setBackgroundColor(context.colors.line) }, 14, height = 1)
+        body.item(context.label(source, 15f, context.colors.muted).apply {
+            textAlignment = TEXT_ALIGNMENT_TEXT_START
+        }, 10)
+    }
+
+    fun pending(message: String, source: String?) {
+        progress?.let { it.text = message; return }
+        body.removeAllViews()
+        val spinner = ProgressBar(context, null, android.R.attr.progressBarStyleSmall)
+        val label = context.label(message, 16f).apply {
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        progress = label
+        if (source == null) {
+            body.item(spinner, 0, context.dp(24), context.dp(24))
+            body.item(label)
+        } else {
+            body.item(context.row().apply {
+                gravity = Gravity.CENTER
+                addView(spinner, context.dp(22), context.dp(22))
+                addView(label, LayoutParams(-2, -2).apply { marginStart = context.dp(8) })
+            }, 0)
+            original(source)
+        }
+    }
+
+    fun notice(text: String, source: String? = null) {
+        progress = null
+        body.removeAllViews()
+        body.item(context.label(text, 16f).apply {
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        }, 0)
+        if (source != null) original(source)
+    }
+
+    fun result(review: Translation, reader: Boolean, source: String?, attribution: Boolean, onCopy: () -> Unit) {
+        progress = null
+        body.removeAllViews()
+        scroll.scrollTo(0, 0)
+        val passage = context.label(review.text, 17f).apply {
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            textAlignment = if (reader || '\n' in review.text) TEXT_ALIGNMENT_TEXT_START else TEXT_ALIGNMENT_CENTER
+            setLineSpacing(context.dp(5).toFloat(), 1f)
+        }
+        body.item(passage, 0)
+        if (attribution) body.googleAttribution()
+        if (review.uncertain || review.retried) body.note(review.explanation())
+        if (source != null) original(source)
+        copy.visibility = VISIBLE
+        copy.setOnClickListener { onCopy() }
+        newPassage = passage
+    }
+
+    // Measure the compact text in the same pass. The scroll viewport may keep the
+    // same bounds when its content shrinks, so a second layout callback can be missed.
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val passage = newPassage ?: return
+        if (scroll.measuredWidth == 0 || scroll.measuredHeight == 0) return
+        newPassage = null
+        val overflow = body.measuredHeight > scroll.measuredHeight
+        val alignStart = passage.lineCount > 2 && passage.textAlignment == TEXT_ALIGNMENT_CENTER
+        if (alignStart) passage.textAlignment = TEXT_ALIGNMENT_TEXT_START
+        if (overflow) passage.textSize = 15f
+        if (alignStart || overflow) super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (expanded || body.measuredHeight - scroll.measuredHeight <= passage.lineHeight) return
+        val cfg = resources.configuration
+        if (prefs.taller || prefs.numbers || cfg.screenWidthDp >= cfg.screenHeightDp ||
+            Dimensions.tablet(cfg.screenWidthDp, cfg.screenHeightDp)) return
+        val targetHeight = minOf(measuredHeight + context.dp(60), context.dp(cfg.screenHeightDp / 2))
+        if (targetHeight < measuredHeight + context.dp(30)) return
+        post {
+            if (parent is Keys && passage.parent === body && !expanded) {
+                expanded = true
+                layoutParams = layoutParams.apply { height = targetHeight }
+            }
+        }
+    }
+
+    fun draftActions(canReplace: Boolean, replace: () -> Unit, append: () -> Unit) {
+        fun action(label: String, name: String, color: Int, enabled: Boolean, tap: () -> Unit) =
+            context.action(label, tap = tap).apply {
+                contentDescription = name
+                isEnabled = enabled
+                if (!enabled) alpha = .45f
+                setTextColor(color)
+                background = context.ripple(context.colors.card, 28)
+                setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
+        val red = if (Color.luminance(context.colors.card) > .4) 0xffba1a1a.toInt() else 0xffffb4ab.toInt()
+        buttons.weighted(action("အစားထိုးပါ", "Replace", red, canReplace, replace))
+        buttons.weighted(action("အောက်မှာထည့်ပါ", "Add below", context.colors.accent, true, append), gap = 12)
+    }
+}

@@ -289,10 +289,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun panel(title: String): Tray {
+    private fun panel(title: String) = showPanel(Tray(this, title, ::dismiss))
+
+    private fun <T : Tray> showPanel(view: T): T {
         session.finish()
         clearInteractions()
-        return Tray(this, title, ::dismiss).also {
+        return view.also {
             tray = it
             surface?.panel(it)
         }
@@ -302,8 +304,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active) return
         with(panel("MBoard")) {
             if (rules.assist) {
-                option(R.drawable.ic_translate, "Translate draft") { translate(false) }
-                option(R.drawable.ic_clipboard, "Translate clipboard") { translate(true) }
+                option(R.drawable.ic_translate, "Translate", "Translate your draft", ::translateDraft)
+                option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
@@ -346,31 +348,41 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
-    private fun translate(clipboard: Boolean) {
+    private fun readInBurmese() {
         if (!active || !rules.assist) return
-        val panel = panel(if (clipboard) "Clipboard" else "Translate draft")
-        val at = if (clipboard) editor.read(256) else editor.draft()
-        if (at == null || !at.collapsed) {
-            panel.message(if (clipboard) "စာမရွေးဘဲ စာရေးလိုသည့်နေရာတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာဖတ်ခွင့်ပြုရန် လိုပါသည်။"
-                else "စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
+        val panel = showPanel(TranslationPanel(this, "Read in Burmese", ::dismiss))
+        val text = explicitPaste()
+        if (text.isNullOrBlank()) {
+            panel.notice("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။")
             return
         }
-        val text = if (clipboard) explicitPaste() else at.left
-        if (text.isNullOrBlank()) {
-            panel.message(if (clipboard) "စာသားတစ်ခုတည်းကိုသာ ရွေးပါ။ စာလုံးရေ ၂၀၀၀ နှင့် 32 KiB အထိ လက်ခံပါသည်။"
-                else "မြန်မာ သို့မဟုတ် အင်္ဂလိပ်စာ ရိုက်ပါ။ ကူးထားသည့်စာကို ဘာသာပြန်ရန် Translate clipboard ကို နှိပ်ပါ။")
-            if (!clipboard) panel.button("Translate clipboard", true) { if (tray === panel) translate(true) }
+        translation = TranslationReview(panel, text, { openScreen(Models::class.java) }).also { it.begin() }
+    }
+
+    private fun translateDraft() {
+        if (!active || !rules.assist) return
+        val panel = showPanel(TranslationPanel(this, "Translate", ::dismiss))
+        val at = editor.draft()
+        if (at == null || !at.collapsed) {
+            panel.notice("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
+            return
+        }
+        if (at.left.isBlank()) {
+            panel.body.apply {
+                item(label("ဘာသာပြန်ရန် စာရေးပါ။", 18f).apply { gravity = android.view.Gravity.CENTER }, 8)
+                item(label("(သို့မဟုတ်)", 14f, colors.muted).apply { gravity = android.view.Gravity.CENTER })
+                item(action("Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်") {
+                    if (tray === panel) readInBurmese()
+                }.apply {
+                    background = ripple(0)
+                    contentDescription = "Read in Burmese"
+                }, 0)
+            }
             return
         }
         anchored = at
-        translation = TranslationReview(panel, at, text, clipboard, {
-            openScreen(Models::class.java)
-        }, ::applyReviewed, progress = { status ->
-            if (tray === panel && active) {
-                if (status == null) surface?.panel(panel)
-                else surface?.strip(panel.updateProgress(status))
-            }
-        }).also { it.begin() }
+        translation = TranslationReview(panel, at.left, { openScreen(Models::class.java) },
+            apply = { before, text -> applyReviewed(at, before, text) }).also { it.begin() }
     }
 
     private fun showVoiceNotice(message: String, setup: Boolean = false) {
@@ -483,7 +495,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             else -> {
                 if (dictation) return showVoiceNotice(if (result == STALE) "စာပြောင်းသွား၍ မထည့်ပါ။"
                     else "ထည့်ထားသည့်စာကို စစ်ဆေးပါ။")
-                if (surface?.showingStrip == true) surface?.panel(tray)
                 tray?.buttons?.removeAllViews()
                 tray?.message(if (result == STALE) "The editor changed. No text was sent."
                     else "The editor could not confirm the change. Check your text before trying again.")
@@ -503,7 +514,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             tools += Tool("", content = voice.preview)
         } else if (pending != null) {
             tools += Tool(getString(R.string.mic_insert), "Insert dictation", enabled = !hasSelection,
-                hold = { reviewPhrase(pending) }) { insertPhrase(pending) }
+                hold = Tool.Hold("Review dictation") { reviewPhrase(pending) }) { insertPhrase(pending) }
         } else if (notice != null) {
             tools += Tool("", content = notice)
         } else if (edits.dictationUndo) {
@@ -532,7 +543,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
         if (rules.assist) {
             tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
-                enabled = voice == null) { translate(false) }
+                enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
             if (voice != null) {
                 tools += Tool("", weight = 0f, content = voice.microphone)
             } else {
@@ -544,11 +555,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || emoji != null) return
-        if (tray != null) {
-            if (surface?.showingStrip != true) return
-            closePanel()
-        }
+        if (!active || emoji != null || tray != null) return
         // Even if typing returns to exactly the same context, require an explicit Insert.
         if (listening != null) anchored = null
         voiceNotice = null
@@ -702,8 +709,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun moveCursor(steps: Int) {
-        if (!active || steps == 0) return
-        if (surface?.showingStrip == true) closePanel()
+        if (!active || steps == 0 || tray != null) return
         if (listening != null) anchored = null
         voiceNotice = null
         session.finish()

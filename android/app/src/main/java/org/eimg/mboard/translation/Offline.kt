@@ -2,17 +2,17 @@ package org.eimg.mboard.translation
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.storage.StorageManager
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal sealed interface Status {
     data class Reading(val message: String) : Status
-    data class Result(val review: Translation) : Status
-    data class Failure(val message: String, val setup: Boolean = false) : Status
+    data class Result(val review: Translation, val direction: Direction? = null) : Status
+    data class Failure(val message: String, val setup: Boolean = false, val missing: Direction? = null) : Status
 }
 
 internal class TranslationJob {
@@ -29,14 +29,16 @@ internal class TranslationJob {
 }
 
 internal data class ModelStatus(
-    val ready: Boolean = false, val staged: List<String> = emptyList(), val busy: String? = null,
-    val percent: Int = 0, val bytes: Long = 0, val message: String? = null, val hasFiles: Boolean = false
+    val ready: Boolean = false, val busy: String? = null,
+    val percent: Int = 0, val bytes: Long = 0, val message: String? = null, val hasFiles: Boolean = false,
+    val saved: Long = 0, val failed: Boolean = false
 )
 
 /** The shared queue ensures installation/removal never races an active read-only mapping. */
 internal object Offline {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private var invalid = false
     private var verified: List<Long>? = null
     private fun pack(app: Context) = ModelPack(app.noBackupFilesDir.resolve("translator"))
     private fun stamp(files: ModelPack) = files.parts.flatMap { part ->
@@ -44,21 +46,31 @@ internal object Offline {
         listOf(file.length(), file.lastModified())
     }
 
-    fun translate(context: Context, source: String, my: Boolean, update: (Status) -> Unit): TranslationJob {
+    fun translate(context: Context, source: String, selection: Direction?, update: (Status) -> Unit): TranslationJob {
         val job = TranslationJob()
         val app = context.applicationContext
         fun notify(value: Status) {
             if (!job.stopped.get()) main.post { if (!job.stopped.get()) update(value) }
+        }
+        if (operation != null) {
+            notify(Status.Failure("Model setup is in progress.", setup = true))
+            return job
         }
         notify(Status.Reading("Preparing translation…"))
         worker.execute {
             if (job.stopped.get()) return@execute
             try {
                 Passage.validate(source)
+                val direction = selection ?: Languages.detect(app, source)
+                if (job.stopped.get()) return@execute
+                if (direction.language == "my") {
+                    notify(Status.Result(Translation(source, false, false), direction))
+                    return@execute
+                }
                 val files = pack(app)
                 files.recover()
                 if (!files.present()) {
-                    notify(Status.Failure("Import the English ↔ Burmese model to translate offline.", true))
+                    notify(Status.Failure("Download the English ↔ Burmese model (424 MB) once in MBoard to translate offline.", true))
                     return@execute
                 }
                 if (verified != stamp(files)) {
@@ -72,9 +84,11 @@ internal object Offline {
                         throw cancel
                     } catch (_: Exception) {
                         verified = null
-                        notify(Status.Failure("Model verification failed. Import the original files again.", true))
+                        invalid = true
+                        notify(Status.Failure("Model verification failed. Download a fresh copy.", true))
                         return@execute
                     }
+                    invalid = false
                     verified = stamp(files)
                 }
                 if (job.stopped.get()) return@execute
@@ -84,12 +98,24 @@ internal object Offline {
                     notify(Status.Failure("Not enough memory. Close other apps and try again."))
                     return@execute
                 }
-                val result = Decoder(files.folder, job.stopped).use { decoder ->
-                    Passage.translate(source, my, decoder, job.stopped) { n, total ->
-                        notify(Status.Reading("Translating offline  ·  $n / $total"))
-                    }
+                if (direction.extra && !Languages.installed(app, direction.language)) {
+                    notify(Status.Failure("Download the ${direction.name} pack to translate offline.",
+                        missing = direction))
+                    return@execute
                 }
-                notify(Status.Result(result))
+                val result = direction.translate(source, { input, my ->
+                    if (job.stopped.get()) throw CancellationException()
+                    Decoder(files.folder, job.stopped).use { decoder ->
+                        Passage.translate(input, my, decoder, job.stopped) { n, total ->
+                            notify(Status.Reading("Translating offline  ·  $n / $total"))
+                        }
+                    }
+                }, { text, from, to ->
+                    if (job.stopped.get()) throw CancellationException()
+                    notify(Status.Reading("Translating with ${direction.name}…"))
+                    Languages.translate(app, text, from, to)
+                })
+                notify(Status.Result(result, direction))
             } catch (invalid: Passage.Problem) {
                 notify(Status.Failure(invalid.explanation))
             } catch (_: CancellationException) {
@@ -111,19 +137,25 @@ internal object Offline {
         listeners.toList().forEach { it(state) }
     }
 
+    private fun snapshot(files: ModelPack) = ModelStatus(
+        files.present() && !invalid, hasFiles = files.hasFiles(), saved = files.savedBytes())
+
     fun observe(context: Context, listener: (ModelStatus) -> Unit) {
         listeners.add(listener)
-        listener(state)
-        if (operation != null) return
+        if (operation != null) {
+            listener(state)
+            return
+        }
         val app = context.applicationContext
         worker.execute {
             val files = pack(app)
             val status = runCatching {
                 files.recover()
-                ModelStatus(files.present(), files.staged(), hasFiles = files.hasFiles())
+                snapshot(files)
             }.getOrElse { ModelStatus(message = "Cannot open model storage") }
             main.post {
-                if (operation == null) publish(status.copy(message = status.message ?: state.message))
+                if (operation == null && listener in listeners)
+                    publish(status.copy(message = status.message ?: state.message, failed = state.failed))
             }
         }
     }
@@ -131,30 +163,25 @@ internal object Offline {
     fun forget(listener: (ModelStatus) -> Unit) { listeners.remove(listener) }
     fun cancel() { operation?.cancelled = true }
 
-    fun import(context: Context, uri: Uri, part: ModelPack.Part?) {
+    fun download(context: Context) {
         val app = context.applicationContext
-        act(app, "Importing") { files, work ->
-            require(uri.scheme == "content")
-            val complete = ProviderStream(work) {
-                requireNotNull(app.contentResolver.openInputStream(uri))
-            }.use { stream ->
-                if (part == null) {
-                    files.unpack(stream, work)
-                    true
-                } else files.stage(part, stream, work)
-            }
-            if (complete) {
-                verified = stamp(files)
-                "Both files verified. Ready for offline translation."
-            } else "File verified. Import the other file to finish."
+        act(app, "Downloading") { files, work ->
+            val storage = app.getSystemService(StorageManager::class.java)
+            val bytes = files.size - files.savedBytes()
+            val available = runCatching {
+                storage.getAllocatableBytes(storage.getUuidForPath(app.noBackupFilesDir))
+            }.getOrNull()
+            if (available != null && bytes > available) throw ModelTransfer.Storage()
+            files.download(work)
+            verified = stamp(files)
+            "Ready for offline translation."
         }
     }
 
-    fun resume(context: Context) {
-        act(context.applicationContext, "Checking files") { files, work ->
-            files.resume(work)
-            verified = stamp(files)
-            "Both files verified. Ready for offline translation."
+    fun discard(context: Context) {
+        act(context.applicationContext, "Discarding") { files, _ ->
+            files.discardDownload()
+            "Download cancelled."
         }
     }
 
@@ -171,32 +198,49 @@ internal object Offline {
         act(context.applicationContext, "Removing") { files, _ ->
             verified = null
             files.remove()
-            "Model and partial files removed."
+            "Translation model removed."
         }
     }
 
     private fun act(app: Context, action: String, run: (ModelPack, ModelPack.Work) -> String) {
         if (operation != null) return
         val files = pack(app)
+        val initial = if (action == "Downloading") state.saved else 0L
         val work = ModelPack.Work(files.size) { percent, bytes ->
-            main.post { publish(state.copy(percent = percent, bytes = bytes)) }
+            // Rechecking a completed tokenizer should not reset the visible resume position.
+            if (bytes >= initial || bytes > ModelPack.RELEASE.first().bytes) {
+                main.post { publish(state.copy(percent = percent, bytes = bytes)) }
+            }
         }
         operation = work
-        publish(state.copy(busy = action, percent = 0, bytes = 0, message = null))
+        publish(state.copy(busy = action, percent = (initial * 100 / files.size).toInt(), bytes = initial,
+            message = null, failed = false))
         worker.execute {
+            var failed = false
             val message = try {
                 work.check()
-                run(files, work)
+                run(files, work).also { if (action != "Discarding") invalid = false }
             } catch (_: CancellationException) {
-                "Cancelled. The installed model was left in place."
-            } catch (_: Exception) {
+                if (action == "Downloading") "Download paused." else "Cancelled. The installed model was left in place."
+            } catch (error: Exception) {
+                failed = true
+                if (action == "Verifying") invalid = true
                 when (action) {
-                    "Removing" -> "Could not remove all model files. Try again."
-                    "Verifying" -> "Verification failed. Import the original model files again."
-                    else -> "Import failed. Check the file, its version and available storage."
+                    "Downloading" -> when {
+                        work.cancelled -> "Download paused."
+                        error is java.net.UnknownHostException || error is java.net.ConnectException ->
+                            "Could not connect to Hugging Face. Check your connection and try again."
+                        error is ModelTransfer.InvalidModel -> "Download failed verification. Try again for a fresh copy."
+                        error is ModelTransfer.Storage -> "Not enough space. Free up storage and resume the download."
+                        else -> "Download interrupted. Check your connection and available storage, then try again."
+                    }
+                    "Discarding" -> "Could not discard the download. Try again."
+                    "Removing" -> "Could not remove the translation model. Try again."
+                    "Verifying" -> "Verification failed. Download a fresh copy."
+                    else -> "Could not update the translation model."
                 }
             }
-            val status = ModelStatus(files.present(), files.staged(), message = message, hasFiles = files.hasFiles())
+            val status = snapshot(files).copy(message = message, failed = failed)
             main.post {
                 operation = null
                 publish(status)

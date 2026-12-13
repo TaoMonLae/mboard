@@ -1,27 +1,28 @@
 package org.eimg.mboard.ui
 
 import android.content.Context
-import android.graphics.Typeface
-import android.view.View
-import org.eimg.mboard.engine.Window
 import org.eimg.mboard.translation.*
 
 internal fun interface Translator {
-    fun request(context: Context, text: String, my: Boolean, report: (Status) -> Unit): TranslationJob
+    fun request(context: Context, text: String, direction: Direction?, report: (Status) -> Unit): TranslationJob
 }
 
-/** A transient result owned by one IME panel and one exact cursor snapshot. */
+/** Only draft reviews receive an editor action. A reader owns just the copied text. */
 internal class TranslationReview(
-    private val panel: Tray, private val at: Window, private val source: String,
-    private val clipboard: Boolean, private val setup: () -> Unit,
-    private val apply: (Window, Int, String) -> Unit,
-    private val translator: Translator = Translator(Offline::translate),
-    private val progress: ((String?) -> Unit)? = null
+    private val panel: TranslationPanel, private val source: String,
+    private val setup: () -> Unit, private val apply: ((Int, String) -> Unit)? = null,
+    private val translator: Translator = Translator(Offline::translate)
 ) {
+    private val clipboard = apply == null
+    private val original = source.takeIf { clipboard }
     private var generation = 0
     private var job: TranslationJob? = null
-    private var my = Passage.toBurmese(source)
     private val ctx get() = panel.context
+    private var direction: Direction? = when {
+        clipboard -> null
+        Passage.toBurmese(source) -> Direction(true)
+        else -> Languages.preferred(ctx)
+    }
 
     fun dispose() {
         generation++
@@ -29,62 +30,128 @@ internal class TranslationReview(
         job = null
     }
 
-    private fun pending(message: String) {
-        if (progress != null) progress.invoke(message) else panel.message(message)
-    }
-
     fun begin() {
         dispose()
         val token = generation
-        panel.heading.text = direction(my)
-        panel.buttons.removeAllViews()
-        pending("Preparing translation…")
-        job = translator.request(ctx, source, my) { result ->
+        panel.reset()
+        panel.heading.text = if (clipboard) "Read in Burmese" else "Translate"
+        if (direction != null) languageHeader(token)
+        panel.pending("ဘာသာပြန်နေသည်…", original)
+        job = translator.request(ctx, source, direction) { result ->
             if (token != generation) return@request
             when (result) {
-                is Status.Reading -> pending(result.message)
+                is Status.Reading -> panel.pending(
+                    if (result.message == "Preparing translation…") "ဘာသာပြန်နေသည်…" else result.message, original)
                 is Status.Failure -> {
-                    progress?.invoke(null)
-                    panel.message(result.message)
-                    if (result.setup) panel.button("Model setup", true) {
-                        if (token == generation) setup()
-                    } else panel.button("Try again", true) { if (token == generation) begin() }
+                    panel.notice(result.message, original)
+                    val missing = result.missing
+                    when {
+                        result.setup -> panel.button("Set up in MBoard", true) {
+                            if (token == generation) setup()
+                        }
+                        missing != null -> {
+                            direction = missing
+                            languageHeader(token)
+                            panel.notice(packPrompt(missing), original)
+                            panel.button("Choose language") { if (token == generation) choose() }
+                            panel.button("Download", true) {
+                                if (token == generation) install(missing)
+                            }
+                        }
+                        else -> {
+                            languageHeader(token)
+                            panel.button("Try again", true) { if (token == generation) begin() }
+                        }
+                    }
                 }
-                is Status.Result -> show(result.review, token)
+                is Status.Result -> {
+                    result.direction?.let { direction = it }
+                    if (!clipboard) direction?.let { Languages.remember(ctx, it) }
+                    show(result.review, token)
+                }
+            }
+        }
+    }
+
+    private fun languageHeader(token: Int, preview: Translation? = null) {
+        panel.heading.apply {
+            val current = direction
+            val name = when {
+                current == null -> "Choose language"
+                clipboard || !current.incoming -> current.name
+                else -> current.label
+            }
+            text = ctx.getString(org.eimg.mboard.R.string.translation_language, name)
+            contentDescription = (if (clipboard || current?.incoming == true) "Translate from " else "Translate to ") + name
+            setOnClickListener { if (token == generation) choose(preview) }
+        }
+    }
+
+    private fun choose(preview: Translation? = null) {
+        dispose()
+        val token = generation
+        val current = direction ?: Direction(true)
+        panel.heading.text = if (current.incoming) "Translate from" else "Translate to"
+        panel.reset()
+        fun back() {
+            if (token != generation) return
+            if (preview == null) return begin()
+            dispose()
+            panel.reset()
+            show(preview, generation)
+        }
+        val choices = if (clipboard) listOf("my") + Languages.choices else Languages.choices
+        for (code in choices) {
+            val mark = if (code == current.language) "✓  " else ""
+            panel.body.item(ctx.settingRow(mark + Languages.title(code)) {
+                if (code == current.language && direction != null) back()
+                else if (token == generation) {
+                    direction = current.copy(language = code)
+                    begin()
+                }
+            }, 0)
+        }
+        panel.button("Back") { back() }
+        if (!clipboard) panel.button("Switch direction") {
+            if (token == generation) {
+                direction = Direction(!current.incoming)
+                begin()
+            }
+        }
+    }
+
+    private fun install(missing: Direction) {
+        dispose()
+        val token = generation
+        panel.reset()
+        languageHeader(token)
+        panel.pending("Downloading ${missing.name}…", original)
+        Languages.change(ctx, missing.language, false) { ok ->
+            if (token != generation) return@change
+            if (ok) begin() else {
+                panel.notice("Could not install ${missing.name}. Check the connection and available storage.", original)
+                panel.button("Choose language") { if (token == generation) choose() }
+                panel.button("Try again", true) { if (token == generation) install(missing) }
             }
         }
     }
 
     private fun show(result: Translation, token: Int) {
-        progress?.invoke(null)
-        val body = panel.body
-        body.removeAllViews()
-        body.item(ctx.label(result.text, 20f).apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }, 0)
-        body.note(result.explanation())
-        body.item(ctx.row().apply {
-            weighted(ctx.action("Switch direction") {
-                if (token == generation) {
-                    my = !my
-                    begin()
-                }
-            }, 1.7f)
-            weighted(ctx.action("Copy") { if (token == generation) ctx.copyPrivate(result.text) }, gap = 8)
-        })
-        body.item(ctx.label(if (clipboard) "Clipboard" else "Original draft", 14f, ctx.colors.muted)
-            .apply { setTypeface(typeface, Typeface.BOLD) }, 12)
-        body.note(source)
-        (body.parent as? View)?.scrollTo(0, 0)
+        languageHeader(token, result)
+        panel.result(result, clipboard, original?.takeUnless { direction?.language == "my" },
+            direction?.extra == true) {
+            if (token == generation) ctx.copyPrivate(result.text)
+        }
+        val edit = apply ?: return
         fun use(before: Int, value: String) {
             if (token != generation) return
             dispose()
-            apply(at, before, value)
+            panel.reset()
+            panel.heading.setText(org.eimg.mboard.R.string.translate_title)
+            edit(before, value)
         }
-        if (clipboard) panel.button("Insert translation", true) { use(0, result.text) }
-        else {
-            if (result.text != source) panel.button("Replace") { use(source.length, result.text) }
-            panel.button("Add below", true) { use(0, "\n\n" + result.text) }
-        }
+        panel.draftActions(result.text != source,
+            replace = { use(source.length, result.text) },
+            append = { use(0, "\n\n" + result.text) })
     }
 }

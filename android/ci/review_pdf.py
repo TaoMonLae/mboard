@@ -125,8 +125,8 @@ phone("Setup", "Enable and choose", "Practice",
       "Install the debug APK on a test profile. Enable MBoard in Android settings, return to the app and choose the keyboard. Keep a second keyboard available.")
 keys("Switch languages", "English",
      "Tap the language key or swipe Space. Hold Space and drag to move the cursor. This view shows the optional number row and alternate hints.",
-     "Type helo and tap hello. Then tap Undo.",
-     "The original spelling should return. If the surrounding text has changed, the keyboard must refuse the edit.")
+     "Type helo and tap hello. Then type world.",
+     "The correction should leave Undo hidden. The keyboard should add a space before world.")
 keys("Burmese alternates", "Shift",
      "Shift opens the second Burmese layer. Hold a key for its alternate. Keep holding for more choices where available, slide, then release.",
      "Switch back to the first layer. Tap the preposed vowel and then a consonant in the practice field.",
@@ -144,7 +144,7 @@ phone("Preferences", "Choose typing behavior", "Preferences",
 phone("Preferences", "Haptic feedback", "Feedback",
       "Feedback starts Off. On Android 8.1 or later, try Gentle and Normal. Each previews once if feedback is enabled. Your phone controls the intensity.")
 keys("Keyboard tools", "Tools",
-     "Use the tools menu for emoji, translation or dictation in ordinary text. Restricted fields omit actions that need access to text or audio.",
+     "Choose Translate for your draft or Read in Burmese for copied text. Restricted fields omit actions that need access to text or audio.",
      "Start a translation, move the caret and check the draft.",
      "Changing the selection should dismiss the review and leave your draft untouched.")
 phone("Preferences", "Colors and photos", "Themes",
@@ -152,9 +152,9 @@ phone("Preferences", "Colors and photos", "Themes",
 phone("Speech", "MSpeech Lite", "VoiceNotes",
       "Record up to 20 seconds of Burmese. Pause to save the text locally. Audio stays in memory. Keyboard dictation inserts at the unchanged cursor and offers Undo.")
 phone("Translation", "Review before editing", "Translate",
-      "Use either language. Paste only when you want to use the clipboard. In the keyboard, place the cursor at the end of your draft, then choose Translate draft.")
-phone("Translation", "Import the model", "Models",
-      "Select the separate 424 MB model ZIP in Files. MBoard verifies both files before use. Test both directions in airplane mode and review meaning with a fluent reader.")
+      "Tap Translate at the end of your draft. Hold Translate to read copied text in Burmese without editing the draft.")
+phone("Translation", "Download the model", "Models",
+      "Tap Download Model (424 MB). MBoard verifies the download before use. Test both directions in airplane mode and review meaning with a fluent reader.")
 
 start("Layout", "Wide and compact")
 paragraph("The keyboard adjusts to available space. These tests exercise a dark tablet and a short search keyboard.", 112)
@@ -179,7 +179,7 @@ for i, (heading, detail) in enumerate([
     ("Installation and recovery", "Enable, switch, reboot and return to MBoard. Load both models offline. Include a 16 KiB page device."),
     ("Editor safety", "Move the caret during an edit or review. Try a browser, Compose, messaging drafts and masked fields."),
     ("Microphone lifecycle", "Deny and revoke access, switch apps and lock the screen. Confirm recording stops and no text moves to another field."),
-    ("Offline translation", "Import, cancel, verify and remove the model. Try a damaged file. Check Replace, Add below, Insert and Undo."),
+    ("Offline translation", "Download, pause, resume, verify and remove the model. Try a damaged file. Check Replace, Add below, Copy and Undo."),
     ("Language and accessibility", "Check Burmese stacks, alternate keys, TalkBack, small screens and speech quality with fluent users.")]):
     y = 207 + i*97
     label(f"{i+1:02d}", y, 15, color=green, bold=True)

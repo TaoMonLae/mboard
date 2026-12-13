@@ -6,7 +6,7 @@ pluginManagement {
 }
 dependencyResolutionManagement {
     repositories {
-        google { content { includeGroupByRegex 'com[.]android.*'; includeGroupByRegex 'androidx.*'; includeGroupByRegex 'com[.]google[.]testing.*' } }
+        google { content { includeGroupByRegex 'com[.]android.*'; includeGroupByRegex 'androidx.*'; includeGroupByRegex 'com[.]google[.](testing|mlkit|android[.]gms|android[.]datatransport|firebase|play).*' } }
         mavenCentral()
     }
 }

@@ -66,7 +66,7 @@ def check_product(path):
         require(apk.testzip() is None, f"ZIP integrity for {path}")
         native = {f"lib/{abi}/lib{lib}.so": machine
                   for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
-                  for lib in ("mbtranslate", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
+                  for lib in ("mbtranslate", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
         require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
                 f"Unexpected native code in {path}")
         for name, machine in native.items():
@@ -96,6 +96,8 @@ def main():
         product = path in (DEBUG, RELEASE)
         permissions = tool("aapt", "dump", "permissions", path).splitlines()[1:]
         expected = ["uses-permission: name='android.permission.RECORD_AUDIO'",
+                    "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
+                    "uses-permission: name='android.permission.INTERNET'",
                     "permission: org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
                     "uses-permission: name='org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"] if product else []
         require(permissions == expected, f"Unexpected permissions for {path} {permissions}")

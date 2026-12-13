@@ -35,6 +35,8 @@ android {
     compileSdk 35
     buildFeatures { compose true }
     sourceSets.main.res.srcDir(brandRes)
+    sourceSets.test.java.srcDir("src/sharedTest/java")
+    sourceSets.androidTest.java.srcDir("src/sharedTest/java")
     defaultConfig {
         applicationId 'org.eimg.mboard'
         minSdk 26
@@ -58,6 +60,14 @@ dependencies {
     implementation 'androidx.profileinstaller:profileinstaller:1.4.0'
     implementation 'androidx.compose.material3:material3:1.4.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    // ML Kit common pulls in AppCompat for UI. These two on-device APIs use no
+    // AppCompat widgets, and the IME uses platform-themed views throughout.
+    implementation('com.google.mlkit:translate:17.0.3') {
+        exclude group: 'androidx.appcompat', module: 'appcompat'
+    }
+    implementation('com.google.mlkit:language-id:17.0.6') {
+        exclude group: 'androidx.appcompat', module: 'appcompat'
+    }
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.2'
     testImplementation 'junit:junit:4.13.2'
 }
