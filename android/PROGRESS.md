@@ -1,4 +1,13 @@
-# Android handoff · release candidate
+# Android RC2 · private review
+
+Start at codex/android-rc2. The integration base is 1258753 with both 0d36f84 (Android RC1) and e2b39a3 (iOS). All new tracked work stays in android/. Version 8, 1.0.0-rc2. Keep earlier exports immutable.
+
+- 9db5cfb protects field identity, syllables, verified alternates, learned context and gesture ownership.
+- 7266636 secures dialogs, keeps failed note saves across rotation, validates paste and supports interrupted model imports.
+- 2060bb0 stages build 8, the signing gate, API 26 fallback test and deterministic stress tests.
+- First checkpoint passed 94 host tests. Further gates are tracked in RESULTS.md. Use revision.txt for the exact snapshot.
+
+# Historical RC1 notes
 
 ## Integration with iOS
 

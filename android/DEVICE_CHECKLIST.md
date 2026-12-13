@@ -1,6 +1,6 @@
 # MBoard Android device pass
 
-Unrun hardware checks for 1.0.0-rc1, version 7. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
+Unrun hardware checks for 1.0.0-rc2, version 8. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
 
 ## P0 · Resolve before a wider trial
 

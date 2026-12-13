@@ -72,7 +72,7 @@ def start(section, title):
     pdf.addOutlineEntry(title, str(page))
     rect(0, 0, W, H, "#FFFFFF")
     label("MBOARD    /    "+section.upper(), 34, 11, color=green, bold=True)
-    label(f"{page:02d}   /   14", 34, 11, 416, muted, True, True)
+    label(f"{page:02d}   /   17", 34, 11, 416, muted, True, True)
     label(title, 79, 29, bold=True)
 
 
@@ -109,16 +109,16 @@ start("Android   /   1.0.0-rc2", "Burmese and English")
 paragraph("A visual guide to the MBoard keyboard, voice notes and offline translator.", 112, size=17, lead=22)
 view("Myanmar", 166, 392, 339)
 label("Open a section", 541, 18, bold=True)
-for i, (n, name) in enumerate([(2, "Setup"), (3, "Typing"), (7, "Preferences"), (9, "Voice notes"),
-                                (10, "Translation"), (12, "Screen sizes")]):
+for i, (n, name) in enumerate([(2, "Setup"), (3, "Typing"), (7, "Preferences"), (11, "Voice notes"),
+                                (12, "Translation"), (14, "Screen sizes")]):
     x, y = 24+(i % 2)*199, 555+(i//2)*44
     rect(x, y, 193, 38, mint, 10)
     label(f"{n:02d}", y+24, 12, x+13, green, True)
     label(name, y+25, 15, x+43, ink, True)
     link(n, x, y, 193, 38)
 rect(24, 688, 392, 38, green, 10)
-label("14     What to verify on a phone", 713, 15, 37, "#FFFFFF", True)
-link(14, 24, 688, 392, 38)
+label("17     What to verify on a phone", 713, 15, 37, "#FFFFFF", True)
+link(17, 24, 688, 392, 38)
 finish()
 
 phone("Setup", "Enable and choose", "Practice",
@@ -141,6 +141,12 @@ keys("Password fields", "Password",
      "Look for literal key order and no suggestions, emoji, dictation or translation actions. No input should become a learned word.")
 phone("Preferences", "Choose typing behavior", "Preferences",
       "Personal learning and automatic shortcut expansion start off. Turning learning off stops its use. Open Shortcuts and learned words to erase saved entries.")
+phone("Preferences", "Haptic feedback", "Feedback",
+      "Feedback starts Off. On Android 8.1 or later, try Gentle and Normal. Each previews once if feedback is enabled. Your phone controls the intensity.")
+keys("Keyboard tools", "Tools",
+     "Use the tools menu for emoji, translation or dictation in ordinary text. Restricted fields omit actions that need access to text or audio.",
+     "Start a translation, move the caret and check the draft.",
+     "Changing the selection should dismiss the review and leave your draft untouched.")
 phone("Preferences", "Colors and photos", "Themes",
       "Follow the system, choose a fixed palette or select one photo. MBoard stores a resized copy without the original metadata. You can remove the copy.")
 phone("Speech", "MSpeech Lite", "VoiceNotes",
@@ -157,12 +163,15 @@ label("Tablet", 387, 19, bold=True)
 paragraph("Each key in this 800 dp test layout has at least a 48 dp touch target in both dimensions.", 413)
 view("LandscapeSearch", 484, 392, 102)
 label("Compact height", 624, 19, bold=True)
-paragraph("A 295-pixel limit exercises the alternate layer and number row. Check touch accuracy on a real phone in landscape.", 650)
+paragraph("At 640 × 320 dp, search omits the optional number row to keep more space for letter keys. Check accuracy in landscape.", 650)
 finish()
 start("Layout", "Night mode on a tablet")
 paragraph("The setup and practice screen uses the system palette. The content stays centered on a wide display.", 112)
 view("TabletNight", 167, 386, 538)
 finish()
+
+phone("Layout", "Larger text", "LargeText",
+      "A narrow 320 dp screen with text scaled to 145%. Check that you can scroll to all actions and return to the practice field.")
 
 start("Device review", "Next checks")
 paragraph("Use an authorized ARM64 test phone and invented text. Start with Android 15 or newer. Keep a second keyboard enabled.", 112)
@@ -178,7 +187,7 @@ for i, (heading, detail) in enumerate([
     check_bottom(paragraph(detail, y+23, 14, 58, 356, lead=18), y+82)
 paragraph("The images come from Android Views rendered by Robolectric. See DEVICE_CHECKLIST.md for the full device pass.", 695, 13, lead=17)
 finish()
-if seen != {file.stem for file in source.glob("*.png")} or page != 14:
+if seen != {file.stem for file in source.glob("*.png")} or page != 17:
     raise ValueError("Check preview list and page count")
 pdf.save()
 print(f"Wrote {page} pages with {len(seen)} native Android View renders")

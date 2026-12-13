@@ -1,6 +1,6 @@
 # MBoard for Android • မြန်မာ / English
 
-Version 1.0.0-rc1 (7) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account or internet permission is required.
+Version 1.0.0-rc2 (8) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account or internet permission is required.
 
 ## First five minutes
 
@@ -43,10 +43,10 @@ export ANDROID_SERIAL=emulator-5554   # replace with the disposable guest's seri
 bash ci/smoke.sh
 bash ci/editors.sh
 bash ci/smoke.sh assist
-bash ci/upgrade.sh /absolute/path/to/original-M1-handoff
+bash ci/upgrade.sh /absolute/path/to/rc1-0d36f84
 ```
 
-Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then exercises completion, undo, Done, numbers, email, password and private fields. The third checks calculator, undo and emoji search isolated from the host. The optional upgrade script requires the original debug pair and a matching signer. It checks versions 1 → 7 → 1 → 7 on the guest. CI remains inactive in `ci/android-ime.yml.template`.
+Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then exercises completion, undo, Done, numbers, email, password and private fields. The third checks calculator, undo and emoji search isolated from the host. The optional upgrade script requires the RC1 debug pair and a matching signer. It checks versions 7 → 8 → 7 → 8 on the guest. CI remains inactive in `ci/android-ime.yml.template`.
 
 ## Verify speech
 
@@ -93,10 +93,10 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 
 ## Recovery and provenance
 
-- To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The 14 images come from Android 15 Robolectric renders. Use the device checklist for interaction testing.
+- To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The 17 images come from Android 15 Robolectric renders. Use the device checklist for interaction testing.
 - Verify a download directory with `sha256sum -c SHA256SUMS`. Extract `android-source.zip` into an empty directory. Build there with `bash ci/check.sh`. On the same debug key, compare payloads with `python3 ci/compare_export.py /absolute/path/to/export`. A different key can change signature entries.
-- For full local history use `git clone -b codex/android-native /path/to/mboard.bundle /new/path/mboard`. The branch bundle contains repository history. The standalone source ZIP contains only the Android project. The original M1 files and every subsequent export use separate paths.
-- After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc2 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate. MBoard-review-kit.zip collects the two test APKs, documentation, lint, previews and verification reports for review. The installable app is separate.
+- For full local history use `git clone -b codex/android-rc2 /path/to/mboard.bundle /new/path/mboard`. The branch bundle contains repository history. The standalone source ZIP contains only the Android project. The original M1 files and every subsequent export use separate paths.
+- After verifying a clean branch checkout, run `EVIDENCE_DIR=/path/to/reports bash ci/export.sh rc3 /existing/output/folder`. Choose a new label. The script refuses to overwrite a prior revision. Keep the large model separate. MBoard-review-kit.zip collects the two test APKs, documentation, lint, previews and verification reports for review. The installable app is separate.
 - Run `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` from a trusted source tree with a populated cache and the same debug key. The second path must be new. The check reads the local bundle, verifies Git objects and the exact Android file contents and executable bits, then builds in a fresh directory and compares all four APKs. Leave off `--offline` to allow initial dependency resolution. A different machine or signing key can produce different bytes.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Tips and privacy**.
 - Read [specification](ANDROID_SPEC.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md), [test results](RESULTS.md) and [device checklist](DEVICE_CHECKLIST.md) together.
