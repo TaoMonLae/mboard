@@ -1,0 +1,285 @@
+package org.eimg.mboard
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.InputMethodManager
+
+/** Run only on a disposable test image with MBoard already selected. */
+class Smoke : Instrumentation() {
+    private var suite: String? = null
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        suite = arguments?.getString("suite")
+        start()
+    }
+
+    private fun awaitResult(step: String, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + when (suite) {
+            "review" -> 720000L
+            "assist" -> 180000L
+            else -> 90000L
+        }
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (condition()) return
+            SystemClock.sleep(if (suite == "review") 400 else 80)
+        }
+        error(step)
+    }
+
+    private fun tap(key: String) {
+        awaitResult("Missing key $key") {
+            val root = uiAutomation.windows.firstOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }?.root ?: return@awaitResult false
+            root.findAccessibilityNodeInfosByText(key).firstOrNull {
+                it.packageName == targetContext.packageName && it.isClickable &&
+                    (it.contentDescription?.toString() == key || it.text?.toString() == key)
+            }?.let {
+                // An accessibility timeout may still deliver the click on software emulation.
+                // Dispatch once. Verify the actual layout or editor text in the next assertion.
+                it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                true
+            } == true
+        }
+        waitForIdleSync()
+    }
+
+    private fun editor(name: String): AccessibilityNodeInfo? {
+        val id = "org.eimg.mboard.probe:id/$name"
+        return uiAutomation.windows.firstOrNull {
+            it.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                it.root?.packageName == "org.eimg.mboard.probe"
+        }?.root?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()
+    }
+
+    private fun field(name: String, expectedKey: String) {
+        awaitResult("Focus $name") {
+            editor(name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+        awaitResult("Layout for $name") {
+            val root = uiAutomation.windows.firstOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }?.root ?: return@awaitResult false
+            editor(name)?.isFocused == true &&
+                root.findAccessibilityNodeInfosByText(expectedKey).any {
+                    it.packageName == targetContext.packageName && it.contentDescription == expectedKey
+                }
+        }
+    }
+
+    private fun checkText(name: String, expected: String) {
+        awaitResult("Text in $name") { editor(name)?.text?.toString() == expected }
+    }
+
+    private fun noPrivateTools() {
+        val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft"))
+            check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
+    }
+
+    private fun externalEditors() {
+        // Instrumentation restarts the IME process. Bind the editor only after it is up.
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
+            "am start -S -W -n org.eimg.mboard.probe/.Editors"
+        )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
+        field("prose", "က")
+        tap("ေ")
+        tap("က")
+        checkText("prose", "ကေ")
+        tap("abc")
+        tap("Space")
+        tap("a")
+        checkText("prose", "ကေ a")
+        tap("Space")
+        for (key in "helo") tap(key.toString())
+        tap("hello")
+        checkText("prose", "ကေ a hello")
+        tap("Undo edit")
+        checkText("prose", "ကေ a helo")
+        tap("Done")
+        checkText("result", "Action received")
+
+        field("amount", "1")
+        noPrivateTools()
+        for (key in "-12.3") tap(key.toString())
+        checkText("amount", "-12.3")
+        tap("Delete")
+        checkText("amount", "-12.")
+        field("email", "@")
+        for (key in "a@b.c") tap(key.toString())
+        checkText("email", "a@b.c")
+        field("secret", "a")
+        awaitResult("Password layout") {
+            val ime = uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ime?.root?.findAccessibilityNodeInfosByText("Emoji")?.isEmpty() == true
+        }
+        noPrivateTools()
+        tap("a")
+        tap("b")
+        awaitResult("Masked characters") {
+            val value = editor("secret")
+            value?.isPassword == true && value.text?.length == 2
+        }
+        field("private_field", "a")
+        noPrivateTools()
+        tap("ကခ")
+        tap("ေ")
+        tap("က")
+        checkText("private_field", "ေက")
+    }
+
+    /** Public upstream fixture only. Never record or inspect microphone input. */
+    private fun publicSpeechSample() {
+        val file = targetContext.cacheDir.resolve("mboard-public.pcm")
+        check(file.length() in 14400L..640000L)
+        val bytes = file.readBytes()
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        check(hash == "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4")
+        val data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val audio = java.nio.ByteBuffer.allocateDirect(bytes.size * 2)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        while (data.hasRemaining()) audio.put(data.get() / 32768f)
+        audio.flip()
+        val text = org.eimg.mboard.speech.Freococo.recognize(targetContext, audio,
+            org.eimg.mboard.speech.SpeechStop())
+        check(text == "စစ်ကောင်စီအတွက်လေယာဉ်ဆီရောင်းချဖြန့်ဖြူးပေးနေတဲ့လူ") {
+            "Public recording transcript differed from host reference"
+        }
+    }
+
+    /** Use a fresh, separately verified model directory. No user notes or model files. */
+    private fun translations() {
+        val dir = targetContext.cacheDir
+        val pack = org.eimg.mboard.translation.ModelPack(dir.resolve("translation-fixture"))
+        try {
+            dir.resolve("mboard-public.zip").inputStream().use {
+                pack.unpack(it, org.eimg.mboard.translation.ModelPack.Work(pack.size))
+            }
+            check(pack.present()) { "Model import" }
+            org.eimg.mboard.translation.Decoder(pack.folder, java.util.concurrent.atomic.AtomicBoolean()).use { d ->
+                val en = org.eimg.mboard.translation.Passage.translate("ကျေးဇူးတင်ပါတယ်။", false, d)
+                check(!en.uncertain && en.text.contains("thank", true)) { "Burmese to English" }
+                val my = org.eimg.mboard.translation.Passage.translate("Thank you.", true, d)
+                check(!my.uncertain && my.text.contains("ကျေးဇူး")) { "English to Burmese" }
+            }
+        } finally {
+            pack.remove()
+        }
+    }
+
+    override fun onStart() {
+        var installed: org.eimg.mboard.translation.ModelPack? = null
+        val result = runCatching {
+            if (suite == "review") {
+                val root = targetContext.noBackupFilesDir.resolve("translator")
+                check(!root.exists()) { "Requires a new disposable test profile" }
+                installed = org.eimg.mboard.translation.ModelPack(root).also { pack ->
+                    targetContext.cacheDir.resolve("mboard-public.zip").inputStream().use {
+                        pack.unpack(it, org.eimg.mboard.translation.ModelPack.Work(pack.size))
+                    }
+                }
+            }
+            if (suite == "translation") {
+                translations()
+                return@runCatching
+            }
+            if (suite == "speech") {
+                publicSpeechSample()
+                return@runCatching
+            }
+            uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            if (suite == "editors") {
+                externalEditors()
+                return@runCatching
+            }
+            val activity = startActivitySync(Intent(targetContext, Practice::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as Practice
+            try {
+                awaitResult("Practice window") { activity.hasWindowFocus() }
+                runOnMainSync {
+                    if (suite == "review") {
+                        activity.field.setText("Thank you.")
+                        activity.field.setSelection(activity.field.length())
+                    }
+                    activity.field.requestFocus()
+                    activity.getSystemService(InputMethodManager::class.java)
+                        .showSoftInput(activity.field, 0)
+                }
+                fun expect(value: String) = awaitResult("Practice mismatch") {
+                    var matches = false
+                    runOnMainSync { matches = activity.field.text.toString() == value }
+                    matches
+                }
+                if (suite == "review") {
+                    tap("Keyboard tools")
+                    tap("Translate draft")
+                    tap("Add below")
+                    expect("Thank you.\n\nကျေးဇူးတင်ပါတယ်။")
+                    tap("Undo edit")
+                    expect("Thank you.")
+                    tap("Keyboard tools")
+                    tap("Translate draft")
+                    tap("Replace")
+                    expect("ကျေးဇူးတင်ပါတယ်။")
+                    tap("Undo edit")
+                    expect("Thank you.")
+                    return@runCatching
+                }
+                if (suite == "assist") {
+                    tap("abc")
+                    tap("Symbols")
+                    for (c in "3+4=") tap(c.toString())
+                    expect("3+4=")
+                    tap("3+4=7")
+                    expect("3+4=7")
+                    tap("Undo edit")
+                    expect("3+4=")
+                    tap("Letters")
+                    tap("Keyboard tools")
+                    tap("Emoji")
+                    tap("Search emoji")
+                    for (c in "heart") tap(c.toString())
+                    expect("3+4=")
+                    tap("red heart")
+                    expect("3+4=❤️")
+                    check(org.eimg.mboard.ui.Prefs(targetContext).data.getString("recents", null) == "❤️") {
+                        "Recent emoji"
+                    }
+                    return@runCatching
+                }
+                tap("ေ")
+                expect("\u200Cေ")
+                tap("က")
+                expect("ကေ")
+                tap("Delete")
+                expect("က")
+                tap("abc")
+                tap("Space")
+                tap("a")
+                expect("က a")
+                runOnMainSync { activity.field.setSelection(0, 1) }
+                tap("b")
+                expect("b a")
+                tap("ကခ")
+                tap("ခ")
+                expect("b ခ a")
+            } finally {
+                runOnMainSync { activity.finish() }
+            }
+        }
+        installed?.remove()
+        finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply {
+            putString("smoke", result.exceptionOrNull()?.message ?: if (result.isSuccess) "PASS" else "FAIL")
+        })
+    }
+}

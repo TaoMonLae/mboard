@@ -1,0 +1,83 @@
+package org.eimg.mboard.engine
+
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import kotlin.math.pow
+
+/** Accessed only on the single dictionary worker. No host excerpts are persisted. */
+internal class History {
+    private class Word(val word: String, var uses: Int, var weight: Double, var date: Long,
+        val context: MutableMap<String, Double> = mutableMapOf()) {
+        fun decay(day: Long) = 0.5.pow((day - date).coerceAtLeast(0) / 30.0)
+    }
+    private val words = linkedMapOf<String, Word>()
+    val names get() = words.values.map { it.word }.sorted()
+    fun forget(name: String) {
+        words.remove(name.lowercase())
+        for (word in words.values) word.context.remove(name.lowercase())
+    }
+    fun clear() = words.clear()
+
+    fun learn(text: String, previous: String?, day: Long, typed: Boolean = false, explicit: Boolean = false) {
+        if (text.length !in 2..40 || !(text.all { it.isMyanmarWord() } ||
+                (text.first().isLatinLetter() && text.last().isLatinLetter() &&
+                    text.all { it.isLatinLetter() || it in "'’" }))) return
+        val key = text.lowercase()
+        if (!explicit && key in Lexicon.typos) return
+        val old = words.remove(key)
+        val factor = old?.decay(day) ?: 1.0
+        val item = Word(text, (old?.uses ?: 0) + if (explicit) 3 else 1,
+            (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day)
+        old?.context?.forEach { (name, score) -> item.context[name] = score * factor }
+        if (previous != null && previous.length in 1..32 &&
+            (text.first().isMyanmarWord() && previous.all(Char::isMyanmarWord) ||
+                text.first().isLatinLetter() && previous.all(Char::isLatinLetter))) {
+            val prior = previous.lowercase()
+            item.context[prior] = (item.context[prior] ?: 0.0) + 1.0
+            if (item.context.size > 6) item.context.remove(item.context.minBy { it.value }.key)
+        }
+        words[key] = item
+        if (words.size > 256) {
+            val weakest = words.minBy { it.value.weight * it.value.decay(day) }
+            words.remove(weakest.key)
+        }
+    }
+
+    fun rank(prefix: String, previous: String?, day: Long, common: Set<String>,
+        prediction: Boolean = false): List<String> {
+        if (prediction && previous.isNullOrBlank()) return emptyList()
+        val needle = prefix.lowercase()
+        return words.values.asSequence().filter {
+            it.word.startsWith(needle, true) && it.uses >= (if (it.word.lowercase() in common) 2 else 3) &&
+                (!prediction || previous?.lowercase() in it.context.keys)
+        }.sortedByDescending { word ->
+            (word.weight + 2 * (word.context[previous?.lowercase()] ?: 0.0)) * word.decay(day)
+        }.take(3).map { it.word }.toList()
+    }
+
+    fun save(stream: DataOutputStream) = with(stream) {
+        writeInt(1)
+        writeInt(words.size)
+        for (w in words.values) {
+            writeUTF(w.word)
+            writeInt(w.uses)
+            writeDouble(w.weight)
+            writeLong(w.date)
+            writeInt(w.context.size)
+            w.context.forEach { (key, value) -> writeUTF(key); writeDouble(value) }
+        }
+    }
+
+    fun load(stream: DataInputStream) = with(stream) {
+        require(readInt() == 1)
+        val fresh = linkedMapOf<String, Word>()
+        repeat(readInt().also { require(it in 0..256) }) {
+            val item = Word(readUTF(), readInt(), readDouble(), readLong())
+            require(item.word.length in 2..40 && item.uses > 0 && item.weight.isFinite())
+            repeat(readInt().also { require(it in 0..6) }) { item.context[readUTF()] = readDouble() }
+            fresh[item.word.lowercase()] = item
+        }
+        words.clear()
+        words.putAll(fresh)
+    }
+}

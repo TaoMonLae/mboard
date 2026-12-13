@@ -1,0 +1,5 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="org.eimg.mboard.Practice">
+    <subtype android:imeSubtypeLocale="my_MM" android:imeSubtypeMode="keyboard"
+        android:isAsciiCapable="true" android:label="@string/languages"/>
+</input-method>

@@ -1,0 +1,22 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// Separate UID and process. Included only with -PwithProbe for disposable guest checks.
+android {
+    namespace 'org.eimg.mboard.probe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.eimg.mboard.probe'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName 'test'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}

@@ -1,0 +1,132 @@
+package org.eimg.mboard.editor
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.eimg.mboard.engine.*
+import org.eimg.mboard.engine.VerifiedEdits.Result.*
+import org.eimg.mboard.ui.Prefs
+
+/** Only constructed for an eligible prose input. Retain no content beyond this field. */
+internal class Writing(
+    private val context: Context, private val prefs: Prefs, private val editor: AndroidEditor,
+    private val edits: VerifiedEdits, private val session: Session, private val redraw: () -> Unit
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val saved = WordStore.shortcuts(prefs)
+    @Volatile private var revision = 0L
+    private var deferred: Window? = null
+    private var keep: Window? = null
+    private var owned: Window? = null
+    private var typed = ""
+    private var offers: List<Candidate> = emptyList()
+    private var shownAt: Window? = null
+    private var expanded = false
+    private var learningEnabled = prefs.learn
+
+    fun invalidate() {
+        revision++
+        main.removeCallbacksAndMessages(null)
+        offers = emptyList()
+        shownAt = null
+    }
+
+    fun clear() {
+        invalidate()
+        deferred = null
+        keep = null
+        owned = null
+        typed = ""
+        expanded = false
+    }
+
+    fun request(my: Boolean, shift: Shift, letters: Boolean) {
+        invalidate()
+        if (!prefs.suggest) return
+        val id = revision
+        main.postDelayed({
+            val at = editor.read(320)?.takeIf { it.collapsed && it.left.isNotEmpty() } ?: return@postDelayed
+            if (keep?.matches(at) == true && deferred == null) return@postDelayed
+            WordStore.lookup(context, at, my, shift, saved, deferred?.matches(at) == true,
+                valid = { revision == id }) { list ->
+                if (list.isEmpty()) return@lookup
+                offers = list.filter { letters || it.kind != Offer.NEXT }
+                shownAt = at
+                redraw()
+            }
+        }, 60)
+    }
+
+    fun candidates() = offers
+
+    fun accept(candidate: Candidate, my: Boolean): Boolean {
+        val at = shownAt ?: return false
+        if (candidate !in offers || !prefs.suggest || !at.matches(editor.read(320))) return false
+        val wasShortcut = offers.any { it.kind == Offer.SHORTCUT }
+        val previous = Lexicon.previousWord(at.left.dropLast(candidate.before), my)
+        session.finish()
+        clear()
+        edits.forget()
+        if (!candidate.keep && edits.apply(at, candidate.before, candidate.input, candidate.after) != VERIFIED)
+            return false
+        val result = editor.read(160)?.bounded() ?: return false
+        keep = result
+        if (!candidate.keep && !my && candidate.kind != Offer.CALC && result.atEnd &&
+            result.left.lastOrNull()?.isLatinLetter() == true) deferred = result
+        if (!wasShortcut && candidate.kind != Offer.CALC && learningEnabled) {
+            val word = if (candidate.keep) candidate.input else candidate.title
+            WordStore.record(context, word, if (candidate.keep) null else previous, false, candidate.keep)
+        }
+        return true
+    }
+
+    /** Returns true if a shortcut handled this key, including an uncertain commit. */
+    fun before(value: String, my: Boolean, at: Window): Boolean {
+        val literal = keep?.matches(at) == true
+        val separate = deferred?.matches(at) == true && !my && value.first().isLatinLetter()
+        keep = null
+        deferred = null
+        expanded = false
+        if (value == " " && prefs.autoReplace && !literal) {
+            val shortcut = Shortcuts.replacements(at, saved).singleOrNull()
+            if (shortcut != null) {
+                session.finish()
+                val result = edits.apply(at, shortcut.before, shortcut.input.trimEnd(' ') + " ", backspace = true)
+                // A rejected selection can still move the caret or select unrelated
+                // text. Consume this key even when the expansion could not proceed.
+                expanded = result == VERIFIED
+                typed = ""
+                owned = null
+                return true
+            }
+        }
+        if (separate) session.type(" ")
+        // Learn only complete runs of manual English letters started here.
+        if (learningEnabled) {
+            if (owned?.matches(at) != true) typed = ""
+            val prefix = at.left.dropLast(typed.length)
+            if (typed.isNotEmpty() && (value == " " || value in listOf(".", ",", "?", "!")) &&
+                at.atEnd && Lexicon.safeStart(prefix, at.hasStart) &&
+                Shortcuts.replacements(at, saved).isEmpty()) {
+                WordStore.record(context, typed, Lexicon.previousWord(prefix), true, false)
+            }
+            typed = when {
+                my || !value.all(Lexicon::part) || !at.atEnd -> ""
+                separate || Typing.needsSpace(at, value) && prefs.spacing -> value
+                typed.length < 40 && (typed.isNotEmpty() || Lexicon.safeStart(at.left, at.hasStart)) -> typed + value
+                else -> ""
+            }
+            owned = if (typed.isEmpty()) null else at.bounded(48).afterInsertion(
+                (if (separate || Typing.needsSpace(at, value) && prefs.spacing) " " else "") + value)
+        }
+        return false
+    }
+
+    fun keepSpelling(at: Window) = keep?.matches(at) == true
+
+    fun afterUndo() {
+        val preserve = expanded
+        clear()
+        if (preserve) keep = editor.read(128)?.bounded()
+    }
+}

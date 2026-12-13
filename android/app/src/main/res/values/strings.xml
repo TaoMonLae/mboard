@@ -1,0 +1,22 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#006856</item>
+        <item name="android:windowBackground">#F4F8F6</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F4F8F6</item>
+    </style>
+    <string name="app_name">MBoard</string>
+    <string name="languages">မြန်မာ • English</string>
+    <string name="hint">မင်္ဂလာပါ   Hello</string>
+    <string name="privacy">Works offline. Personal learning is off by default. Passwords use literal key order.</string>
+    <string name="translate">Translate offline</string>
+    <string name="cancel">Cancel</string>
+    <string name="mic_start">Starting microphone…</string>
+    <string name="mic_toggle">Keyboard microphone</string>
+    <string name="mic_stop">Stop</string>
+    <string name="mic_reading">Recognizing offline…</string>
+    <string name="mic_working">Working…</string>
+    <string name="mic_recording">Listening  ·  %1$d / 20 s</string>
+    <string name="mic_review">Review dictation</string>
+    <string name="retry">Retry</string>
+</resources>

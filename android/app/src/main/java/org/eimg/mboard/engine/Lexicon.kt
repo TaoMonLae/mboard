@@ -1,0 +1,181 @@
+package org.eimg.mboard.engine
+
+import kotlin.math.abs
+
+/** Loaded once on the dictionary worker. Neither the engine nor its tests need Android. */
+internal class Lexicon(read: (String) -> List<String>) {
+    private val myanmar = read("BurmeseWords.txt").sorted()
+    private val conversational = read("conversational.txt")
+    private val continuations = read("BurmeseNextWords.tsv").associate {
+        val row = it.split('\t')
+        row.first() to row.drop(1)
+    }
+    private val corpus = read("EnglishNextWords.tsv").associate {
+        val row = it.split('\t')
+        row.first() to row.drop(1)
+    }
+    private val contractions = read("contractions.txt").associateBy { it.lowercase().replace("'", "") }
+    private val frequent = read("english.txt")
+    val common = frequent.map { it.lowercase() }.toSet() + conversational
+    private val english = (frequent + contractions.values + corpus.keys.flatMap { it.split(' ') } +
+        corpus.values.flatten() + typos.values + phrases.flatMap { it.split(' ') })
+        .filter { it.length > 1 }.distinctBy { it.lowercase() }
+    private val prefixes = english.groupBy { it.first().lowercaseChar() }
+    private val lengths = english.groupBy { it.length }
+    private val nextWords = phrases.groupBy({ it.substringBeforeLast(" ") }, { it.substringAfterLast(" ") })
+
+    fun lookup(
+        at: Window, my: Boolean, shift: Shift, history: History, day: Long,
+        shortcuts: List<Shortcut> = emptyList(), deferred: Boolean = false
+    ): List<Candidate> {
+        direct(at, my, shortcuts)?.let { return it }
+        if (at.atEnd && (at.left.endsWith(' ') || deferred && !my)) {
+            val tokens = at.left.substringAfterLast('\n').trimEnd(' ').lowercase()
+                .split(' ').filter { it.isNotBlank() }
+            val one = tokens.lastOrNull() ?: return emptyList()
+            val two = tokens.takeLast(2).joinToString(" ")
+            val ranked = history.rank("", one, day, common, prediction = true)
+                .filter { it.first().isMyanmarWord() == my }
+            val choices = if (my) ranked + continuations[one].orEmpty() else {
+                val pair = nextWords[two].orEmpty() + corpus[two].orEmpty()
+                ranked + pair.ifEmpty { nextWords[one].orEmpty() + corpus[one].orEmpty() }
+            }
+            return choices.distinct().take(3).map {
+                val title = when {
+                    my || shift == Shift.OFF -> it
+                    shift == Shift.LOCKED -> it.uppercase()
+                    else -> it.replaceFirstChar(Char::uppercaseChar)
+                }
+                Candidate(title, (if (deferred && !at.left.endsWith(' ')) " " else "") + title,
+                    kind = Offer.NEXT)
+            }
+        }
+        return if (my) burmese(at, history, day) else latin(at, history, day, shift)
+    }
+
+    private fun burmese(at: Window, history: History, day: Long): List<Candidate> {
+        val run = at.left.takeLastWhile { it.isMyanmarWord() }.takeLast(32)
+        if (run.isEmpty() || at.right.firstOrNull()?.isMyanmarWord() == true) return emptyList()
+        val found = linkedMapOf<String, Candidate>()
+        for (i in run.indices) {
+            if (run[i] !in 'က'..'ဪ' && run[i] !in '၌'..'၏') continue
+            val prefix = run.substring(i)
+            fun offer(word: String) {
+                if (word != prefix && word.startsWith(prefix) && !at.right.startsWith(word.drop(prefix.length))) {
+                    found.putIfAbsent(word, Candidate(word, before = prefix.length))
+                }
+            }
+            history.rank(prefix, null, day, common).forEach(::offer)
+            for (word in conversational) offer(word)
+            if (found.size >= 3) break
+            val n = myanmar.binarySearch(prefix)
+            var j = if (n < 0) -1 - n else n + 1
+            while (j < myanmar.size && found.size < 3 && myanmar[j].startsWith(prefix)) {
+                offer(myanmar[j++])
+            }
+            if (found.size >= 3) break
+        }
+        return found.values.take(3)
+    }
+
+    private fun latin(at: Window, history: History, day: Long, shift: Shift): List<Candidate> {
+        val first = at.left.takeLastWhile(::part)
+        if (first.isEmpty()) return emptyList()
+        val last = at.right.takeWhile(::part)
+        val token = first + last
+        if (token.length > 48 || !token.first().isLatinLetter()) return emptyList()
+        val left = at.left.dropLast(first.length)
+        if (!safeStart(left, at.hasStart) || !Shortcuts.rightBoundary(at.right.drop(last.length))) return emptyList()
+        val key = token.lowercase().replace('’', '\'')
+        val allCaps = shift == Shift.LOCKED || token.length > 1 && token == token.uppercase()
+        val words = linkedSetOf<String>()
+        fun add(word: String) {
+            val label = when {
+                allCaps -> word.uppercase()
+                token[0].isUpperCase() -> word.replaceFirstChar(Char::uppercaseChar)
+                else -> word
+            }
+            if (label != token && label.lowercase() !in words.map { it.lowercase() }) words.add(label)
+        }
+        val prior = previousWord(left)
+        history.rank(key, prior, day, common).forEach(::add)
+        typos[key]?.let(::add)
+        contractions[key]?.let(::add)
+        phrases.firstOrNull {
+            it.replace(" ", "").startsWith(key) && key.length > it.indexOf(' ') && it.count { c -> c == ' ' } == 1
+        }?.let(::add)
+        if (key.length >= 4 && words.size < 2) {
+            val candidates = lengths[key.length].orEmpty()
+            candidates.firstOrNull { swapped(key, it.lowercase()) }?.let(::add)
+        }
+        for (word in prefixes[key[0]].orEmpty()) {
+            if (words.size >= 2) break
+            if (word.startsWith(key, true)) add(word)
+        }
+        if (key.length in 4..18 && words.size < 2 && key !in common) {
+            for (size in listOf(key.length, key.length + 1, key.length - 1)) {
+                for (word in lengths[size].orEmpty()) {
+                    if (words.size == 2) break
+                    if (word[0].equals(key[0], true) && oneEdit(key, word.lowercase())) add(word)
+                }
+            }
+        }
+        return words.take(2).map { Candidate(it, it, first.length, last.length) } + Candidate.keep(token)
+    }
+
+    private fun swapped(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        val i = a.indices.firstOrNull { a[it] != b[it] } ?: return false
+        return i < a.lastIndex && a[i] == b[i + 1] && a[i + 1] == b[i] &&
+            a.regionMatches(i + 2, b, i + 2, a.length - i - 2)
+    }
+
+    private fun oneEdit(a: String, b: String): Boolean {
+        if (abs(a.length - b.length) > 1) return false
+        if (a.length > b.length) return oneEdit(b, a)
+        for (i in a.indices) {
+            if (a[i] != b[i]) {
+                val next = if (a.length == b.length) i + 1 else i
+                return a.regionMatches(next, b, i + 1, a.length - next)
+            }
+        }
+        return a.length != b.length
+    }
+
+    companion object {
+        /** Null requests dictionary ranking. Numbers and shortcuts need no dictionary startup. */
+        fun direct(at: Window, my: Boolean, shortcuts: List<Shortcut>): List<Candidate>? {
+            if (!at.collapsed || at.left.isEmpty()) return emptyList()
+            val replacements = Shortcuts.replacements(at, shortcuts)
+            if (replacements.isNotEmpty()) {
+                return replacements + Candidate.keep(at.left.takeLast(replacements.first().before))
+            }
+            val tail = at.left.last()
+            if (tail == '=') return Calculator.offers(at)
+            val word = if (my) tail.isMyanmarWord() else part(tail)
+            return if (word || tail == ' ' && at.atEnd) null else emptyList()
+        }
+
+        fun part(c: Char) = c.isLatinLetter() || c == '\'' || c == '’'
+        fun safeStart(left: String, atStart: Boolean) = left.lastOrNull()?.let {
+            it.isWhitespace() || it in "([{\"'“‘"
+        } ?: atStart
+        fun previousWord(left: String, my: Boolean = false): String? {
+            // Never take part of a continuous Myanmar run as a separate previous word.
+            if (my && !left.endsWith(' ')) return null
+            val word = left.trimEnd(' ').substringAfterLast(' ').substringAfterLast('\n')
+            if (word.length !in 1..32) return null
+            return word.takeIf { if (my) it.all(Char::isMyanmarWord) else it.all(Char::isLatinLetter) }
+        }
+
+        val typos = mapOf("teh" to "the", "helo" to "hello", "thier" to "their",
+            "recieve" to "receive", "adn" to "and", "becuase" to "because")
+        private val phrases = listOf("thank you", "see you", "good morning", "how are", "are you",
+            "can you", "let me", "call me", "miss you", "love you", "on my", "of course",
+            "a lot", "for you", "see ya", "right now", "talk soon", "take care", "hello there",
+            "hello again", "hi there", "hey there", "happy birthday", "good night", "good luck",
+            "how are you", "on my way", "see you soon", "see you tomorrow", "be right back",
+            "looking forward to", "for your help", "for your time", "nice to meet", "have a good",
+            "have a nice", "i love you")
+    }
+}

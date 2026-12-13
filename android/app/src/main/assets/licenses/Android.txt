@@ -1,0 +1,22 @@
+Libraries in MBoard for Android
+
+Kotlin standard library 2.1.10, JetBrains
+https://github.com/JetBrains/kotlin
+JetBrains Java annotations 13.0
+https://github.com/JetBrains/java-annotations
+AndroidX ExifInterface 1.4.2 and AndroidX Annotation 1.8.1, Android Open Source Project
+https://developer.android.com/jetpack/androidx
+JSpecify 1.0.0, The JSpecify Authors
+https://jspecify.dev/
+
+These libraries are distributed under Apache License 2.0.
+See Model-LICENSE.txt for the complete Apache License.
+
+The native translation library statically links LLVM libc++ and its
+runtime from Android NDK r28c. See LLVM-Notices.txt for the NDK
+toolchain notices, including the LLVM license exceptions.
+https://android.googlesource.com/toolchain/llvm-project/
+
+The translation processor and its bundled components are covered by
+SentencePiece-LICENSE.txt. See Runtime-LICENSE.txt and Runtime-Notices.txt
+for ONNX Runtime and its third-party components.

@@ -1,0 +1,148 @@
+package org.eimg.mboard
+
+import org.eimg.mboard.engine.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.*
+
+class LexiconTest {
+    private val history = History()
+    private fun at(s: String, right: String = "") = Window(1, s.length, s, right)
+    private fun query(s: String, my: Boolean = false, right: String = "") =
+        dictionary.lookup(at(s, right), my, Shift.OFF, history, 30).map { it.title }
+
+    @Test fun numbersAndShortcutsDoNotRequireAColdDictionary() {
+        fun direct(text: String) = Lexicon.direct(at(text), false, listOf(Shortcut("14", "fourteen")))
+        assertTrue(direct("12")!!.isEmpty())
+        assertEquals("fourteen", direct("14")!!.first().input)
+        assertEquals("7", direct("3+4=")!!.first().input)
+        assertNotNull(direct("!"))
+        assertNull(direct("hello"))
+        assertNull(direct("hello "))
+        assertNull(Lexicon.direct(at("မြန်"), true, emptyList()))
+    }
+
+    @Test fun completionsContractionsAndSplits() {
+        assertEquals("hello", query("hel").first())
+        assertEquals("Hello", query("Helo").first())
+        assertEquals("I'm", query("Im").first())
+        assertEquals("we'll", query("well").first())
+        assertEquals("thank you", query("thankyou").first())
+        assertEquals("the", query("teh").first())
+        assertEquals("“teh”", query("teh").last())
+        val inside = dictionary.lookup(at("he", "lo"), false, Shift.OFF, history, 0).first()
+        assertEquals("hello", inside.title)
+        assertEquals(2, inside.before)
+        assertEquals(2, inside.after)
+        assertTrue(query("user@hel").isEmpty())
+    }
+
+    @Test fun predictionsAndSpacing() {
+        assertEquals("you", query("how are ").first())
+        assertTrue("morning" in query("good "))
+        assertEquals("ပြန်တွေ့မယ်", query("မနက်ဖြန် ", true).first())
+        assertTrue(query("hello ", right = "x").isEmpty())
+        val deferred = dictionary.lookup(at("how are"), false, Shift.OFF, history, 1, deferred = true)
+        assertEquals(" you", deferred.first().input)
+    }
+
+    @Test fun burmeseContinuationsUseKnownPhrasesAndConfirmedChoices() {
+        val rows = File("src/main/assets/language/BurmeseNextWords.tsv").readLines().map { it.split('\t') }
+        assertEquals(28, rows.map { it.first() }.distinct().size)
+        for (row in rows) {
+            assertTrue(row.all { it in dictionary.common })
+            assertEquals(row.drop(1), query(row.first() + " ", true))
+        }
+        assertNull(Lexicon.previousWord("ဒီနေ့", true))
+        assertNull(Lexicon.previousWord("msg@ဒီနေ့ ", true))
+        assertEquals("ဒီနေ့", Lexicon.previousWord("အခု ဒီနေ့ ", true))
+        repeat(2) { history.learn("ဘာလုပ်နေလဲ", "ဒီနေ့", 30) }
+        assertEquals("ဘာလုပ်နေလဲ", query("ဒီနေ့ ", true).first())
+        assertFalse("ဘာလုပ်နေလဲ" in query("ဒီနေ့ ", false))
+        history.forget("ဒီနေ့")
+        assertEquals("အဆင်ပြေလား", query("ဒီနေ့ ", true).first())
+    }
+
+    @Test fun burmesePhrasesAndBoundaries() {
+        assertEquals("မင်္ဂလာပါ", query("မင်္ဂ", true).first())
+        assertTrue("မြန်မာစာ" in query("မြန်မာ", true))
+        assertTrue("ကျေးဇူး" in query("သူကျေး", true))
+        assertTrue(query("မြန်", true, "မာစာ").isEmpty())
+        val marked = Window(1L, 1, "မ", "", "က")
+        assertTrue(dictionary.lookup(marked, true, Shift.OFF, history, 0).isEmpty())
+    }
+
+    @Test fun calculatorIsDecimalBoundedAndBilingual() {
+        fun result(s: String) = Calculator.offers(at(s)).firstOrNull()?.input
+        assertEquals("0.3", result("Cost 0.1 + 0.2="))
+        assertEquals("၁၂", result("၃×4="))
+        assertEquals("-3", result(" +6 ÷ -2 ="))
+        assertEquals("0.333333333333", result("1/3="))
+        for (s in listOf("9÷0=", "1234567890123+5=", "2+3*4=", "2 + 3 - 4=",
+                "12 345+2=", "91.2.5+5=", "ab3+1=", "3*=", "2^8=")) {
+            assertNull(s, result(s))
+        }
+        assertEquals("2+2=4", Calculator.offers(at("2+2=")).last().title)
+    }
+
+    @Test fun shortcutBoundariesAndSavedCase() {
+        val saved = listOf(Shortcut("BRB", "Be right back"), Shortcut("brb", "ခဏလေး"),
+            Shortcut(";2", "✌️"))
+        fun get(s: String, right: String = "") = Shortcuts.replacements(at(s, right), saved).map { it.input }
+        assertEquals(listOf("ခဏလေး", "Be right back"), get("hey brb"))
+        assertEquals("Be right back", get("(BRB", ")").first())
+        assertTrue(get("x@brb").isEmpty())
+        assertTrue(get("brb", "x").isEmpty())
+        assertTrue(get("brb", "@example.com").isEmpty())
+        assertEquals("✌️", get(";2").single())
+        assertFalse(Shortcut("x y", "yes").valid())
+        assertFalse(Shortcut("a", "a".repeat(4097)).valid())
+        assertTrue(Shortcuts.replacements(Window(1, 88, "BRB", ""), saved).isEmpty())
+    }
+
+    @Test fun learningControlsDecayLimitsAndPersistence() {
+        repeat(2) { history.learn("MyWord", "hey", 1, typed = true) }
+        assertTrue(history.rank("my", "hey", 1, emptySet()).isEmpty())
+        history.learn("MyWord", "hey", 1, typed = true)
+        history.learn("MyOther", "this", 30, explicit = true)
+        assertEquals("MyWord", history.rank("my", "hey", 30, emptySet()).first())
+        assertEquals("MyOther", history.rank("my", null, 30, emptySet()).first())
+        for (bad in listOf("john@example.com", "john8", "https://example", "a word", "teh")) {
+            history.learn(bad, null, 30)
+            assertFalse(bad in history.names)
+        }
+        val bytes = ByteArrayOutputStream()
+        history.save(DataOutputStream(bytes))
+        val restored = History()
+        restored.load(DataInputStream(ByteArrayInputStream(bytes.toByteArray())))
+        assertEquals(history.names, restored.names)
+        restored.forget("MyWord")
+        assertEquals(listOf("MyOther"), restored.names)
+        for (i in 0..300) {
+            restored.learn("name" + ('a' + i / 26) + ('a' + i % 26), null, 31, explicit = true)
+        }
+        assertEquals(256, restored.names.size)
+        restored.clear()
+        assertTrue(restored.names.isEmpty())
+    }
+
+    @Test fun hostLookupTimings() {
+        val inputs = listOf("hel", "how are ", "teh", "heplful", "conver", "မြန်", "မင်္ဂ", "ခ")
+        val nanos = LongArray(600) { i ->
+            val s = inputs[i % inputs.size]
+            val start = System.nanoTime()
+            query(s, s.first().isMyanmarWord())
+            System.nanoTime() - start
+        }.sorted()
+        println("Host lexicon 600 warm queries p50=${nanos[300]/1000}us p95=${nanos[570]/1000}us")
+    }
+
+    companion object {
+        private val dictionary by lazy {
+            val start = System.nanoTime()
+            Lexicon { File("src/main/assets/language/$it").readLines() }.also {
+                println("Host lexicon built in ${(System.nanoTime()-start)/1000000}ms")
+            }
+        }
+    }
+}

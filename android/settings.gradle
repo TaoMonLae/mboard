@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        google { content { includeGroupByRegex 'com[.]android.*'; includeGroupByRegex 'androidx.*'; includeGroupByRegex 'com[.]google[.]testing.*' } }
+        mavenCentral()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google { content { includeGroupByRegex 'com[.]android.*'; includeGroupByRegex 'androidx.*'; includeGroupByRegex 'com[.]google[.]testing.*' } }
+        mavenCentral()
+    }
+}
+rootProject.name = 'MBoard'
+include ':app'
+if (providers.gradleProperty('withProbe').isPresent()) include ':probe'
