@@ -10,6 +10,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.EditorInfo.*
 import org.eimg.mboard.editor.AndroidEditor
+import org.eimg.mboard.editor.EditCommand
 import org.eimg.mboard.editor.Writing
 import org.eimg.mboard.editor.fieldRules
 import org.eimg.mboard.engine.*
@@ -31,6 +32,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val spaces = SpacePair()
     private var emoji: EmojiPanel? = null
     private var tray: Tray? = null
+    private var editingPad: EditingPad? = null
+    private var selectionStart = -1
+    private var selectionEnd = -1
+    private val hasSelection get() = selectionStart >= 0 && selectionEnd >= 0 && selectionStart != selectionEnd
     internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording =
         { context, report -> Listening(context, Phrase.KEYBOARD_SECONDS, report) }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -82,7 +87,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         rules = fieldRules(info.inputType, info.imeOptions)
         editor.restart(rules.prose)
         if (restarting || !editor.usable) editor.finish()
-        session.begin(minOf(info.initialSelStart, info.initialSelEnd), rules.sensitive)
+        selectionStart = info.initialSelStart
+        selectionEnd = info.initialSelEnd
+        session.begin(minOf(selectionStart, selectionEnd), rules.sensitive)
         my = when (rules.field) {
             Field.PASSWORD, Field.EMAIL, Field.URL -> false
             else -> prefs.myanmar
@@ -121,6 +128,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         listening?.dispose()
         listening = null
         anchored = null
+        editingPad = null
         tray?.dispose()
         tray = null
         emoji?.dispose()
@@ -182,7 +190,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
             candidatesStart, candidatesEnd)
-        if (!active || emoji != null) return
+        if (!active) return
+        selectionStart = newSelStart
+        selectionEnd = newSelEnd
+        if (emoji != null) return
+        editingPad?.let {
+            session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            it.selectionChanged(hasSelection)
+            return
+        }
         if (tray != null) {
             anchored?.let {
                 if (newSelStart != it.position || newSelEnd != it.position) {
@@ -300,10 +316,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun editing() {
-        with(panel("Text editing")) {
-            message("Cursor ကို တစ်နေရာစီ ရွှေ့ရန် အောက်ပါခလုတ်များကို နှိပ်ပါ။ Space ကို ဖိထားပြီး ဘယ်ညာ ရွှေ့၍လည်း ရပါသည်။")
-            button("Cursor left") { moveCursor(-1) }
-            button("Cursor right") { moveCursor(1) }
+        val board = surface ?: return
+        val panel = panel("Text editing")
+        val epoch = editor.epoch
+        editingPad = EditingPad(panel, board.boardHeight, !rules.sensitive, hasSelection) { command, extend ->
+            if (!active || tray !== panel || editor.epoch != epoch || !editor.usable) return@EditingPad false
+            if (rules.sensitive && (command.key == 0 || extend)) return@EditingPad false
+            if (!hasSelection && command in listOf(EditCommand.CUT, EditCommand.COPY, EditCommand.DESELECT))
+                return@EditingPad false
+            val sent = editor.edit(command, extend, selectionEnd)
+            if (sent) feedback(false)
+            sent
         }
     }
 

@@ -18,6 +18,7 @@ import org.eimg.mboard.R
 internal class Tray(context: Context, title: String, private val close: () -> Unit) : LinearLayout(context) {
     private var live = true
     fun dispose() { live = false }
+    val header = context.row()
     val body = context.column()
     val buttons = context.row()
     val heading = context.label(title, 17f, context.colors.ink, true)
@@ -25,7 +26,7 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
         orientation = VERTICAL
         setBackgroundColor(context.colors.base)
         setPadding(context.dp(12), 0, context.dp(12), context.dp(6))
-        item(context.row().apply {
+        item(header.apply {
             if (title == "MBoard") {
                 addView(ImageView(context).apply {
                     setImageResource(R.drawable.mboard_mark)

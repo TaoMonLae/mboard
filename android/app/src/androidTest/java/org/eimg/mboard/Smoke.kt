@@ -22,6 +22,7 @@ class Smoke : Instrumentation() {
     private fun awaitResult(step: String, condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + when (suite) {
             "review" -> 720000L
+            "editing" -> 20000L
             "assist" -> 180000L
             else -> 90000L
         }
@@ -42,7 +43,7 @@ class Smoke : Instrumentation() {
             val description = if (android.os.Build.VERSION.SDK_INT < 30 && key == "Space")
                 "Space, English" else key
             root.findAccessibilityNodeInfosByText(key).firstOrNull {
-                it.packageName == targetContext.packageName && (if (longPress) it.isLongClickable else it.isClickable) &&
+                it.packageName == targetContext.packageName && it.isEnabled && (if (longPress) it.isLongClickable else it.isClickable) &&
                     (it.contentDescription?.toString() == description || it.text?.toString() == key)
             }?.let {
                 // An accessibility timeout may still deliver the click on software emulation.
@@ -223,6 +224,9 @@ class Smoke : Instrumentation() {
             try {
                 awaitResult("Practice window") { activity.hasWindowFocus() }
                 runOnMainSync {
+                    if (suite == "editing") {
+                        activity.field.setText("one two\nabc xyz")
+                    }
                     if (suite == "review") {
                         activity.field.setText("Thank you.")
                         activity.field.setSelection(activity.field.length())
@@ -249,6 +253,63 @@ class Smoke : Instrumentation() {
                     expect("ကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
                     expect("Thank you.")
+                    return@runCatching
+                }
+                if (suite == "editing") {
+                    fun selection(start: Int, end: Int = start) {
+                        val deadline = SystemClock.elapsedRealtime() + 5000
+                        var actual = -1 to -1
+                        do {
+                            runOnMainSync { actual = activity.field.selectionStart to activity.field.selectionEnd }
+                            if (actual == (start to end)) return
+                            SystemClock.sleep(50)
+                        } while (SystemClock.elapsedRealtime() < deadline)
+                        error("Expected selection $start..$end but found $actual")
+                    }
+                    tap("Keyboard tools")
+                    tap("Text editing")
+                    // Focusing the practice field can move the caret during IME startup.
+                    runOnMainSync { activity.field.setSelection(0) }
+                    tap("Line end")
+                    selection(7)
+                    tap("Line start")
+                    selection(0)
+                    tap("Cursor down")
+                    selection(8)
+                    tap("Cursor up")
+                    selection(0)
+                    tap("Text end")
+                    selection(15)
+                    tap("Previous word")
+                    selection(12)
+                    tap("Next word")
+                    selection(15)
+                    tap("Text start")
+                    selection(0)
+                    tap("Select")
+                    tap("Cursor right")
+                    selection(0, 1)
+                    tap("Cursor right")
+                    selection(0, 2)
+                    tap("Deselect")
+                    selection(2)
+                    tap("Select all")
+                    selection(0, 15)
+                    tap("Copy")
+                    tap("Text end")
+                    selection(15)
+                    tap("Select")
+                    tap("Cursor left")
+                    selection(15, 14)
+                    tap("Cut")
+                    expect("one two\nabc xy")
+                    tap("Paste")
+                    expect("one two\nabc xyz")
+                    tap("Undo")
+                    expect("one two\nabc xy")
+                    tap("Redo")
+                    expect("one two\nabc xyz")
+                    tap("Close panel")
                     return@runCatching
                 }
                 if (suite == "assist") {

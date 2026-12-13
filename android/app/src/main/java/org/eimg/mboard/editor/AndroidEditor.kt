@@ -1,6 +1,10 @@
 package org.eimg.mboard.editor
 
 import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.text.InputType.*
 import android.view.inputmethod.EditorInfo.*
 import android.view.inputmethod.ExtractedTextRequest
@@ -37,6 +41,18 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
     }
     return FieldRules(kind, restricted, caps, type and TYPE_NUMBER_FLAG_DECIMAL != 0,
         type and TYPE_NUMBER_FLAG_SIGNED != 0, hostControlled)
+}
+
+/** Commands are delegated to the active editor, including its own word and line boundaries. */
+internal enum class EditCommand(val key: Int = 0, val ctrl: Boolean = false, val menu: Int = 0) {
+    LEFT(KeyEvent.KEYCODE_DPAD_LEFT), RIGHT(KeyEvent.KEYCODE_DPAD_RIGHT),
+    UP(KeyEvent.KEYCODE_DPAD_UP), DOWN(KeyEvent.KEYCODE_DPAD_DOWN),
+    PREVIOUS_WORD(KeyEvent.KEYCODE_DPAD_LEFT, true), NEXT_WORD(KeyEvent.KEYCODE_DPAD_RIGHT, true),
+    LINE_START(KeyEvent.KEYCODE_MOVE_HOME), LINE_END(KeyEvent.KEYCODE_MOVE_END),
+    TEXT_START(KeyEvent.KEYCODE_MOVE_HOME, true), TEXT_END(KeyEvent.KEYCODE_MOVE_END, true),
+    SELECT_ALL(menu = android.R.id.selectAll), DESELECT,
+    CUT(menu = android.R.id.cut), COPY(menu = android.R.id.copy), PASTE(menu = android.R.id.paste),
+    UNDO(menu = android.R.id.undo), REDO(menu = android.R.id.redo)
 }
 
 /** Binds a read or transaction to one specific Android input generation. */
@@ -120,6 +136,31 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     override fun delete() { if (usable) host(Unit) { erase() } }
     override fun write(value: String) = host(false) { writable?.commitText(value, 1) == true }
     override fun select(start: Int, end: Int) = host(false) { writable?.setSelection(start, end) == true }
+
+    fun edit(command: EditCommand, extend: Boolean, selectionEnd: Int): Boolean = host(false) {
+        val ic = writable ?: return@host false
+        if (command == EditCommand.DESELECT) return@host selectionEnd >= 0 && ic.setSelection(selectionEnd, selectionEnd)
+        if (command.menu != 0) return@host ic.performContextMenuAction(command.menu)
+
+        val generation = epoch
+        val time = SystemClock.uptimeMillis()
+        val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        val meta = (if (command.ctrl) KeyEvent.META_CTRL_ON else 0) or (if (extend) shift else 0)
+        fun send(key: Int, action: Int, modifiers: Int) = ic.sendKeyEvent(
+            KeyEvent(time, SystemClock.uptimeMillis(), action, key, 0, modifiers,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE,
+                InputDevice.SOURCE_KEYBOARD))
+        fun current() = epoch == generation && writable === ic
+        // EditText tracks Shift in the editable itself, in addition to the arrow's meta state.
+        try {
+            if (extend && (!send(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift) || !current()))
+                return@host false
+            val down = send(command.key, KeyEvent.ACTION_DOWN, meta)
+            current() && send(command.key, KeyEvent.ACTION_UP, meta) && down
+        } finally {
+            if (extend && current()) send(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
+        }
+    }
 
     override fun read(radius: Int): Window? {
         if (!readable) return null

@@ -198,6 +198,9 @@ class VisualTest {
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
         keys.descendants().first { it.contentDescription == "Keyboard tools" }.performClick()
         capture("Tools", keys, 720, keys.boardHeight)
+        keys.descendants().first { it.contentDescription == "Text editing" && it.isClickable }.performClick()
+        capture("EditingPad", keys, 720, keys.boardHeight)
+        keys.descendants().single { it.contentDescription == "Close panel" }.performClick()
         keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Done"),
             heightLimit = 295)
         assertEquals(295, keys.boardHeight)
@@ -237,6 +240,10 @@ class VisualTest {
         keys.render(layout, heightLimit = available)
         assertEquals(available, keys.boardHeight)
         capture("LandscapeSearch", keys, 1280, available)
+        val tray = Tray(service, "Text editing") {}
+        EditingPad(tray, service.dp(186), true, true) { _, _ -> true }
+        capture("EditingLandscape", tray, 1280, service.dp(186))
+        assertTrue(tray.body.height <= (tray.body.parent as View).height)
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.height >= service.dp(22) })
         robot.destroy()
     }

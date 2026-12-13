@@ -2,6 +2,7 @@ package org.eimg.mboard
 
 import android.app.Activity
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -82,6 +83,54 @@ class KeyboardTest {
         assertTrue(view.descendants().any { it is EmojiPanel })
     }
 
+    @Test fun editingCommandsFollowTheActiveSelectionAndNeverRetryRejectedActions() {
+        val events = mutableListOf<KeyEvent>()
+        val requests = mutableListOf<Int>()
+        val field = start(text = "test") { ic ->
+            object : InputConnectionWrapper(ic, false) {
+                override fun sendKeyEvent(event: KeyEvent): Boolean {
+                    events.add(KeyEvent(event))
+                    return true
+                }
+                override fun performContextMenuAction(id: Int): Boolean {
+                    requests.add(id)
+                    return id != android.R.id.paste
+                }
+            }
+        }
+        tap("Keyboard tools", "Text editing")
+        val cut = view.descendants().single { it.contentDescription == "Cut" }
+        assertFalse(cut.isEnabled)
+        tap("Select", "Previous word")
+        assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP, KeyEvent.ACTION_UP),
+            events.map { it.action })
+        assertEquals(KeyEvent.KEYCODE_SHIFT_LEFT, events.first().keyCode)
+        assertEquals(KeyEvent.KEYCODE_SHIFT_LEFT, events.last().keyCode)
+        assertTrue(events.subList(1, 3).all { it.isShiftPressed && it.isCtrlPressed && it.keyCode == KeyEvent.KEYCODE_DPAD_LEFT })
+        service.onUpdateSelection(4, 4, 4, 0, -1, -1)
+        assertTrue(cut.isEnabled)
+        tap("Deselect")
+        assertEquals(0, field.selectionStart)
+        assertEquals(0, field.selectionEnd)
+        service.onUpdateSelection(4, 0, 0, 0, -1, -1)
+        tap("Cursor right", "Select all", "Paste", "Undo", "Redo")
+        assertFalse(events.last().isShiftPressed)
+        assertEquals(listOf(android.R.id.selectAll, android.R.id.paste, android.R.id.undo, android.R.id.redo), requests)
+        assertEquals("test", field.text.toString())
+        val paste = view.descendants().single { it.contentDescription == "Paste" }
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) { ic ->
+            object : InputConnectionWrapper(ic, false) {
+                override fun performContextMenuAction(id: Int): Boolean = throw AssertionError("Unexpected command $id")
+            }
+        }
+        paste.performClick()
+        assertEquals(4, requests.size)
+        tap("Keyboard tools", "Text editing")
+        val hidden = setOf("Undo", "Redo", "Cut", "Copy", "Paste", "Select", "Select all", "Deselect")
+        assertTrue(view.descendants().none { it.contentDescription in hidden })
+        assertTrue(view.descendants().any { it.contentDescription == "Cursor left" })
+    }
+
     @Test fun quickSettingsUseTheSamePreferencesAndRespectPrivateFields() {
         start()
         assertTrue(view.descendants().any { it.contentDescription == "Set up dictation" })
@@ -94,7 +143,7 @@ class KeyboardTest {
         assertFalse(prefs.suggest)
         assertTrue(prefs.autoReplace)
         tap("Text editing")
-        assertTrue(view.descendants().filterIsInstance<android.widget.Button>().any { it.text == "Cursor left" })
+        assertTrue(view.descendants().any { it.contentDescription == "Cursor left" })
         start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         toggles.forEach { it.performClick() }
         assertFalse(prefs.suggest)
