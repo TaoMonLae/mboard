@@ -46,6 +46,23 @@ class LexiconTest {
         assertEquals(" you", deferred.first().input)
     }
 
+    @Test fun burmeseContinuationsUseKnownPhrasesAndConfirmedChoices() {
+        val rows = File("src/main/assets/language/BurmeseNextWords.tsv").readLines().map { it.split('\t') }
+        assertEquals(28, rows.map { it.first() }.distinct().size)
+        for (row in rows) {
+            assertTrue(row.all { it in dictionary.common })
+            assertEquals(row.drop(1), query(row.first() + " ", true))
+        }
+        assertNull(Lexicon.previousWord("ဒီနေ့", true))
+        assertNull(Lexicon.previousWord("msg@ဒီနေ့ ", true))
+        assertEquals("ဒီနေ့", Lexicon.previousWord("အခု ဒီနေ့ ", true))
+        repeat(2) { history.learn("ဘာလုပ်နေလဲ", "ဒီနေ့", 30) }
+        assertEquals("ဘာလုပ်နေလဲ", query("ဒီနေ့ ", true).first())
+        assertFalse("ဘာလုပ်နေလဲ" in query("ဒီနေ့ ", false))
+        history.forget("ဒီနေ့")
+        assertEquals("အဆင်ပြေလား", query("ဒီနေ့ ", true).first())
+    }
+
     @Test fun burmesePhrasesAndBoundaries() {
         assertEquals("မင်္ဂလာပါ", query("မင်္ဂ", true).first())
         assertTrue("မြန်မာစာ" in query("မြန်မာ", true))

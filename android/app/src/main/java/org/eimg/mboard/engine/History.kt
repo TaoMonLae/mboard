@@ -29,7 +29,9 @@ internal class History {
         val item = Word(text, (old?.uses ?: 0) + if (explicit) 3 else 1,
             (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day)
         old?.context?.forEach { (name, score) -> item.context[name] = score * factor }
-        if (previous != null && previous.length in 1..32 && previous.all { it.isLatinLetter() }) {
+        if (previous != null && previous.length in 1..32 &&
+            (text.first().isMyanmarWord() && previous.all(Char::isMyanmarWord) ||
+                text.first().isLatinLetter() && previous.all(Char::isLatinLetter))) {
             val prior = previous.lowercase()
             item.context[prior] = (item.context[prior] ?: 0.0) + 1.0
             if (item.context.size > 6) item.context.remove(item.context.minBy { it.value }.key)

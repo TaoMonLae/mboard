@@ -6,6 +6,10 @@ import kotlin.math.abs
 internal class Lexicon(read: (String) -> List<String>) {
     private val myanmar = read("BurmeseWords.txt").sorted()
     private val conversational = read("conversational.txt")
+    private val continuations = read("BurmeseNextWords.tsv").associate {
+        val row = it.split('\t')
+        row.first() to row.drop(1)
+    }
     private val corpus = read("EnglishNextWords.tsv").associate {
         val row = it.split('\t')
         row.first() to row.drop(1)
@@ -30,8 +34,9 @@ internal class Lexicon(read: (String) -> List<String>) {
                 .split(' ').filter { it.isNotBlank() }
             val one = tokens.lastOrNull() ?: return emptyList()
             val two = tokens.takeLast(2).joinToString(" ")
-            val choices = if (my) continuations[one].orEmpty() else {
-                val ranked = history.rank("", one, day, common, prediction = true)
+            val ranked = history.rank("", one, day, common, prediction = true)
+                .filter { it.first().isMyanmarWord() == my }
+            val choices = if (my) ranked + continuations[one].orEmpty() else {
                 val pair = nextWords[two].orEmpty() + corpus[two].orEmpty()
                 ranked + pair.ifEmpty { nextWords[one].orEmpty() + corpus[one].orEmpty() }
             }
@@ -155,15 +160,16 @@ internal class Lexicon(read: (String) -> List<String>) {
         fun safeStart(left: String, atStart: Boolean) = left.lastOrNull()?.let {
             it.isWhitespace() || it in "([{\"'“‘"
         } ?: atStart
-        fun previousWord(left: String) = left.trimEnd(' ').substringAfterLast(' ')
-            .takeIf { it.isNotBlank() && it.all(Char::isLatinLetter) }
+        fun previousWord(left: String, my: Boolean = false): String? {
+            // Never take part of a continuous Myanmar run as a separate previous word.
+            if (my && !left.endsWith(' ')) return null
+            val word = left.trimEnd(' ').substringAfterLast(' ').substringAfterLast('\n')
+            if (word.length !in 1..32) return null
+            return word.takeIf { if (my) it.all(Char::isMyanmarWord) else it.all(Char::isLatinLetter) }
+        }
 
         val typos = mapOf("teh" to "the", "helo" to "hello", "thier" to "their",
             "recieve" to "receive", "adn" to "and", "becuase" to "because")
-        private val continuations = mapOf(
-            "မင်္ဂလာပါ" to listOf("နေကောင်းလား"), "ဟုတ်ကဲ့" to listOf("ကျေးဇူးတင်ပါတယ်"),
-            "မနက်ဖြန်" to listOf("ပြန်တွေ့မယ်"), "နောက်မှ" to listOf("ပြန်ခေါ်မယ်", "ပြန်တွေ့မယ်")
-        )
         private val phrases = listOf("thank you", "see you", "good morning", "how are", "are you",
             "can you", "let me", "call me", "miss you", "love you", "on my", "of course",
             "a lot", "for you", "see ya", "right now", "talk soon", "take care", "hello there",

@@ -63,7 +63,7 @@ internal class Writing(
         val at = shownAt ?: return false
         if (candidate !in offers || !prefs.suggest || !at.matches(editor.read(320))) return false
         val wasShortcut = offers.any { it.kind == Offer.SHORTCUT }
-        val previous = Lexicon.previousWord(at.left.dropLast(candidate.before))
+        val previous = Lexicon.previousWord(at.left.dropLast(candidate.before), my)
         session.finish()
         clear()
         edits.forget()

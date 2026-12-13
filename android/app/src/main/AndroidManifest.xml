@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application android:label="@string/app_name" android:allowBackup="false" android:fullBackupContent="false"
@@ -8,7 +9,8 @@
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>
-        <activity android:name=".ui.VoiceNotes" android:exported="false"
+        <!-- VoiceNotes also overrides legacy Back for Android 8 through 12. -->
+        <activity android:name=".ui.VoiceNotes" android:exported="false" tools:targetApi="33"
             android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.Help" android:exported="false"/>
         <activity android:name=".ui.Themes" android:exported="false"/>

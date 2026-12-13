@@ -82,7 +82,11 @@ internal object WordStore {
         val app = context.applicationContext
         executor.execute {
             if (Prefs(app).learn) {
-                history(app).learn(word, previous, day(), typed, explicit)
+                // Limit Myanmar association keys to known phrases, never personal passages.
+                val contextWord = previous?.takeIf {
+                    it.all(Char::isLatinLetter) || dictionary?.common?.contains(it) == true
+                }
+                history(app).learn(word, contextWord, day(), typed, explicit)
                 persist(app)
             }
         }
