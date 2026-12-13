@@ -62,6 +62,8 @@ class SpeechTest {
                 repeat(70) { p.push(quiet, chunk) }
                 assertFalse(p.takePreview())
                 p.push(voice, chunk)
+                assertFalse(p.takePreview()) // Ignore an isolated 10 ms click.
+                repeat(3) { p.push(voice, chunk) }
                 assertTrue(p.takePreview())
                 repeat(169) { p.push(quiet, chunk) }
                 assertFalse(p.finished)
@@ -74,6 +76,73 @@ class SpeechTest {
                 p.push(voice, chunk)
                 assertTrue(p.finished)
             }
+        }
+    }
+
+    @Test fun detectorUsesCompleteFramesAndIgnoresAnIsolatedSpikeDuringThePause() {
+        for (rate in listOf(16000, 48000)) {
+            val frame = Phrase.VAD_SAMPLES * (rate / 16000)
+            var frames = 0
+            val detector = VoiceDetector { _, offset, stride ->
+                assertEquals(rate / 16000, stride)
+                assertEquals(frames * frame, offset)
+                when (frames++) {
+                    0, 24 -> 0.8f
+                    1, 2, 3 -> 0.4f // A lower score sustains an ongoing word.
+                    else -> 0.1f
+                }
+            }
+            val input = ShortArray(frame) { 500 } // Same level for speech and background.
+            Phrase(rate, detector = detector).use { phrase ->
+                phrase.push(input, frame - 1)
+                assertEquals(0, frames)
+                phrase.push(input, 1)
+                repeat(56) { phrase.push(input, frame) }
+                assertTrue(phrase.ready)
+                assertFalse(phrase.finished)
+                phrase.push(input, frame)
+                assertTrue(phrase.finished)
+                assertEquals(58, frames)
+            }
+        }
+    }
+
+    @Test fun failedDetectorFallsBackOnceWithoutLosingAudioOrResettingThePause() {
+        var calls = 0
+        Phrase(16000, detector = VoiceDetector { _, _, _ ->
+            when (++calls) {
+                in 1..16 -> 0.95f
+                in 17..24 -> 0f
+                else -> error("Unavailable")
+            }
+        }).use { phrase ->
+            val frame = ShortArray(512) { 230 }
+            repeat(69) { phrase.push(frame, frame.size) }
+            assertTrue(phrase.ready)
+            assertFalse(phrase.finished)
+            phrase.push(frame, frame.size)
+            assertTrue(phrase.finished)
+            assertEquals(25, calls)
+            val audio = FloatBuffer.allocate(70 * 512)
+            phrase.export(audio)
+            assertEquals(70 * 512, audio.remaining())
+            assertEquals(230f / 32768f, audio.get(24 * 512), 0f)
+        }
+    }
+
+    @Test fun fallbackAdaptsToSteadyHumAndStopsAfterSpeech() {
+        val hum = ShortArray(160) { 260 }
+        val voice = ShortArray(160) { 1900 }
+        Phrase(16000).use { phrase ->
+            repeat(600) { phrase.push(hum, hum.size) }
+            assertTrue(phrase.finished)
+            assertFalse(phrase.ready)
+        }
+        Phrase(16000).use { phrase ->
+            repeat(100) { phrase.push(hum, hum.size) }
+            repeat(50) { phrase.push(voice, voice.size) }
+            repeat(170) { phrase.push(hum, hum.size) }
+            assertTrue(phrase.ready && phrase.finished)
         }
     }
 

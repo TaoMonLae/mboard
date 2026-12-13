@@ -4,8 +4,21 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import kotlin.math.sqrt
 
+/** Score a complete 32 ms frame at the capture rate. Owned by the capture worker. */
+internal fun interface VoiceDetector {
+    fun probability(samples: ShortArray, offset: Int, stride: Int): Float
+}
+
+internal fun ShortArray.mono16k(i: Int, stride: Int): Float {
+    val value = if (stride == 1) this[i].toFloat() else
+        (this[i].toInt() + this[i + 1] + this[i + 2]) / 3f
+    return value / 32768f
+}
+
 /** No platform dependencies. Bound live audio and cap silence after speech. */
-internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoCloseable {
+internal class Phrase(
+    private val rate: Int, val limit: Int = SECONDS, private var detector: VoiceDetector? = null
+) : AutoCloseable {
     init {
         require(rate == HZ || rate == HZ * 3)
         require(limit == KEYBOARD_SECONDS || limit == SECONDS)
@@ -13,7 +26,10 @@ internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoClo
     private val pcm = ShortArray(rate * limit)
     private var count = 0
     private var voiced = 0
-    private var silence = 0
+    private var analyzed = 0
+    private var lastVoice = 0
+    private var run = 0
+    private var noise = -1.0
     var level = 0
         private set
     val elapsed get() = count / rate
@@ -21,7 +37,7 @@ internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoClo
     private var previewAt = 0
     private val hasSpeech get() = voiced >= rate * 12 / 100
     val finished get() = count == pcm.size ||
-        (if (hasSpeech) silence >= rate * 17 / 10 else count >= rate * 6)
+        (if (hasSpeech) run == 0 && analyzed - lastVoice >= rate * 17 / 10 else count >= rate * 6)
     val ready get() = count >= rate * 45 / 100 && hasSpeech
 
     // Only snapshot new speech. A slow decoder skips frames instead of queuing them.
@@ -42,10 +58,42 @@ internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoClo
         for (i in 0 until n) power += (chunk[i].toInt() * chunk[i].toInt()).toDouble()
         val rms = sqrt(power / n)
         level = (sqrt(rms / 5000) * 100).toInt().coerceIn(0, 100)
-        if (rms > 0.006 * 32768) {
-            voiced += n
-            silence = 0
-        } else silence += n
+        // Non-blocking mic reads can split any frame, even a 48 kHz sample triple.
+        while (true) {
+            val model = detector
+            val frame = if (model == null) rate / 100 else VAD_SAMPLES * (rate / HZ)
+            if (count - analyzed < frame) break
+            val active = if (model == null) aboveBackground(frame) else {
+                val score = try {
+                    model.probability(pcm, analyzed, rate / HZ).also { check(it in 0f..1f) }
+                } catch (_: Exception) {
+                    // Resume at this exact sample if the runtime rejects a frame.
+                    detector = null
+                    run = 0
+                    continue
+                }
+                score >= if (run == 0) 0.5f else 0.35f
+            }
+            analyzed += frame
+            run = if (active) run + frame else 0
+            // A single transient cannot restart the pause. Credit the whole confirmed run.
+            val confirm = if (model == null) rate / 25 else 2 * frame
+            if (run >= confirm) {
+                voiced += if (run == confirm) run else frame
+                lastVoice = analyzed
+            }
+        }
+    }
+
+    // A bounded, adaptive energy fallback for devices that cannot run the VAD graph.
+    private fun aboveBackground(frame: Int): Boolean {
+        var power = 0.0
+        for (i in analyzed until analyzed + frame) power += pcm[i].toDouble() * pcm[i]
+        val rms = sqrt(power / frame)
+        val floor = minOf(rms, 600.0)
+        // The first fallback frame can occur mid-phrase, after a model failure.
+        noise = if (noise < 0) floor else noise + (floor - noise) * 0.18
+        return rms > maxOf(0.006 * 32768, noise * 2)
     }
 
     /** Android normally converts to 16 kHz. Average triples on 48 kHz-only routes. */
@@ -54,23 +102,26 @@ internal class Phrase(private val rate: Int, val limit: Int = SECONDS) : AutoClo
         out.clear()
         val stride = rate / HZ
         for (i in 0 until count - stride + 1 step stride) {
-            val sample = if (stride == 1) pcm[i].toFloat() else
-                (pcm[i].toInt() + pcm[i + 1] + pcm[i + 2]) / 3f
-            out.put(sample / 32768f)
+            out.put(pcm.mono16k(i, stride))
         }
         out.flip()
     }
 
     override fun close() {
+        detector = null
         pcm.fill(0)
         count = 0
         voiced = 0
         previewVoice = 0
         previewAt = 0
         level = 0
-        silence = 0
+        analyzed = 0
+        lastVoice = 0
+        run = 0
+        noise = -1.0
     }
     companion object {
+        const val VAD_SAMPLES = 512
         const val HZ = 16000
         const val KEYBOARD_SECONDS = 15
         const val SECONDS = 20

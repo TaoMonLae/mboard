@@ -94,39 +94,43 @@ internal class Listening(context: Context, private val limit: Int, private val r
         stop.checkActive()
         var owned: Phrase? = null
         try {
-            val mic = microphone()
-            var scratch: ShortArray? = null
-            val phrase: Phrase
-            try {
-                val rate = mic.sampleRate
-                val data = ShortArray(rate / 40).also { scratch = it }
-                phrase = Phrase(rate, limit).also { owned = it }
+            val phrase = Silero.open(app).use { vad ->
                 stop.checkActive()
-                mic.startRecording()
-                check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                val start = SystemClock.elapsedRealtime()
-                var last = start - 100L
-                while (!finish && !stop.cancelled && !phrase.finished) {
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - start > limit * 1000L) break
-                    val read = mic.read(data, 0, data.size, AudioRecord.READ_NON_BLOCKING)
-                    check(read >= 0)
-                    if (read == 0) {
-                        SystemClock.sleep(10)
-                        continue
+                val mic = microphone()
+                var scratch: ShortArray? = null
+                val phrase: Phrase
+                try {
+                    val rate = mic.sampleRate
+                    val data = ShortArray(rate / 40).also { scratch = it }
+                    phrase = Phrase(rate, limit, vad).also { owned = it }
+                    stop.checkActive()
+                    mic.startRecording()
+                    check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                    val start = SystemClock.elapsedRealtime()
+                    var last = start - 100L
+                    while (!finish && !stop.cancelled && !phrase.finished) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - start > limit * 1000L) break
+                        val read = mic.read(data, 0, data.size, AudioRecord.READ_NON_BLOCKING)
+                        check(read >= 0)
+                        if (read == 0) {
+                            SystemClock.sleep(10)
+                            continue
+                        }
+                        phrase.push(data, read)
+                        if (!passes.busy && phrase.takePreview() && !lowMemory()) {
+                            passes.preview(phrase) { text -> if (!finish) update(VoiceUpdate.Draft(text)) }
+                        }
+                        if (now - last >= 80) {
+                            last = now
+                            update(VoiceUpdate.Meter(phrase.elapsed, phrase.level))
+                        }
                     }
-                    phrase.push(data, read)
-                    if (!passes.busy && phrase.takePreview() && !lowMemory()) {
-                        passes.preview(phrase) { text -> if (!finish) update(VoiceUpdate.Draft(text)) }
-                    }
-                    if (now - last >= 80) {
-                        last = now
-                        update(VoiceUpdate.Meter(phrase.elapsed, phrase.level))
-                    }
+                } finally {
+                    runCatching { mic.stop() }
+                    try { mic.release() } finally { scratch?.fill(0) }
                 }
-            } finally {
-                runCatching { mic.stop() }
-                try { mic.release() } finally { scratch?.fill(0) }
+                phrase
             }
             stop.checkActive()
             if (!phrase.ready) return VoiceUpdate.Problem("စကားသံ မကြားရပါ။ နည်းနည်းကြာကြာ ပြောကြည့်ပါ။")
