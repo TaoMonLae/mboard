@@ -6,7 +6,7 @@ Local branch **codex/android-native**. M1 checkpoint **522ba2f**. The candidate 
 
 - All seven implementation stages have an Android implementation. Host, package and Cloud emulator coverage is in RESULTS.md. Keep the P0 physical-device and release-owner checks open. This is a review build.
 - Open README.md for setup, model installation, complete build commands and archive recovery. See ANDROID_SPEC.md for expected behavior and IMPLEMENTATION_PLAN.md for scope. Start the next pass with DEVICE_CHECKLIST.md.
-- The Cloud handoff root contains the original M1 ZIP, app APK, smoke APK and checksums. Subfolders m2-d53e4f0, m3-1d96f87, m4-530f467, m5-d0ce6a0 m6-7576485 and m7-4a750d8 contain earlier snapshots. The optional model is in models-a548291/MBoard-English-Myanmar.zip. It is separate from all application builds.
+- The Cloud handoff root contains the original M1 ZIP, app APK, smoke APK and checksums. Subfolders m2-d53e4f0, m3-1d96f87, m4-530f467, m5-d0ce6a0, m6-7576485, m7-4a750d8 and safety-5e940af contain earlier snapshots. The optional model is in models-a548291/MBoard-English-Myanmar.zip. It is separate from all application builds.
 - During this Cloud session, Bash can source /tmp/mb/env for a prepopulated SDK and Gradle cache. Treat all /tmp/mb content as disposable. The source ZIP, Git bundle and pinned tool instructions are the portable recovery paths. Use a fresh authorized SDK on another machine.
 - M7 includes a real separate-package editor harness, protected model and editor workflows, voice-note draft safeguards, local erasure tests, Android 15 native rendering on the JVM and a package checker. The extra editor app is excluded from normal builds. The CI template is inactive.
 
@@ -22,5 +22,12 @@ Local branch **codex/android-native**. M1 checkpoint **522ba2f**. The candidate 
 | M6 | 56d2a63, 7576485 | Native translator, verified file management, draft, clipboard and note review |
 | M7 | 924c666, 515e745, 6ff0d8b, 55a6e79, bd39b03 | Editor, privacy, accessibility, performance, tests, packaging and 28 Burmese continuation contexts |
 | RC1 | 4a750d8, b0f5462 | First M7 snapshot and disputed-selection fix with four additional integration tests |
+| Verification | 5e940af, 060b775 | ARM64 comparison, bundle recovery, clean offline verification and a visual guide from Android View tests |
 
-77 host tests passed. Application debug and release lint and the separate editor probe lint are clean. The ARM64 and x86-64 reference decoders agreed on 14 raw outputs. The hardware pass is still outstanding. The final candidate guest repeat and clean exported build are in progress at this safety checkpoint.
+## Verification and next session
+
+- 77 host tests passed, including 458 exact Unicode cases. Debug, release and editor probe lint were clean. The ARM64 and x86-64 decoders agreed on all 14 raw outputs. Four short English prompts echoed before the punctuation retry. Review translation quality with fluent readers.
+- The standalone 5e940af safety export rebuilt offline with byte-identical APKs. For the RC1 rebuild see verification/candidate/clean-rc1.log. The debug and unsigned release APKs are separate. The test APKs and reports are also in MBoard-review-kit.zip.
+- The Android 8.1 guest passed the version 7 system IME, external editor, calculator and emoji, public speech sample, bidirectional model and draft translation suites. Both Add below and Replace restored the exact original on Undo. The in-place M1 upgrade passed. A debug-only downgrade missed one key in the M1 smoke test, which passed on a delayed retry. Restoring version 7 also passed.
+- Begin with DEVICE_CHECKLIST.md on authorized hardware. Prioritize a current ARM64 phone with 16 KiB pages, privacy and selection handling in real apps, live microphone interruptions and Files import. Android 12 and 15 software emulators had system watchdog failures without KVM. Android 15 coverage here is through Robolectric.
+- To resume, verify SHA256SUMS and revision.txt in the latest rc1 folder. Use the bundle for the branch or the source ZIP for a standalone build. Follow README.md before making a new local checkpoint.
