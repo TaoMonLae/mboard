@@ -3,6 +3,7 @@
         android:dataExtractionRules="@xml/backup"
         android:icon="@drawable/icon" android:theme="@style/AppTheme"
         android:supportsRtl="true">
+        <activity android:name=".ui.Preferences" android:exported="false"/>
         <activity android:name=".Practice" android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

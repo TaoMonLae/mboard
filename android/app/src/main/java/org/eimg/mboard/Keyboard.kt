@@ -1,54 +1,69 @@
 package org.eimg.mboard
 
-import org.eimg.mboard.engine.*
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.text.InputType.*
+import android.media.AudioManager
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.EditorInfo.*
+import android.view.inputmethod.InputMethodManager
+import org.eimg.mboard.editor.AndroidEditor
+import org.eimg.mboard.editor.fieldRules
+import org.eimg.mboard.engine.*
+import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
+import org.eimg.mboard.ui.*
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.math.abs
 
-internal fun restricted(type: Int, options: Int): Boolean =
-    type and TYPE_MASK_CLASS != TYPE_CLASS_TEXT ||
-        options and IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
-        type and TYPE_MASK_VARIATION in setOf(
-            TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            TYPE_TEXT_VARIATION_WEB_PASSWORD
-        )
-
-class Keyboard : InputMethodService() {
+internal class Keyboard : InputMethodService(), TouchTarget {
+    private val prefs by lazy { Prefs(this) }
+    private val editor = AndroidEditor({ currentInputConnection }) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+    private val session = Session(editor)
+    private val edits = VerifiedEdits(editor)
+    private val spaces = SpacePair()
     private var surface: Keys? = null
-    private var myanmar = true
+    private var rules = FieldRules(Field.LITERAL, true)
+    private var my = true
+    private var shift = Shift.OFF
+    private var layer = Layer.LETTERS
+    private var lastShift = -1000L
     private var action = IME_ACTION_NONE
-    private val session = Session(object : Editor {
-        override fun mark(value: String) = currentInputConnection?.setComposingText(value, 1) == true
-        override fun finish() { currentInputConnection?.finishComposingText() }
-        override fun commit(value: String) { currentInputConnection?.commitText(value, 1) }
-        override fun delete() = sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-    })
+    private var customAction: Int? = null
+    private var returnLabel = "↵"
+    private var active = false
+    private var previousTap: Tap? = null
+    private var manualLower = false
+    private var lowerI = false
+    private class Tap(val time: Long, val key: Key, val window: Window)
 
     override fun onEvaluateFullscreenMode() = false
-
-    override fun onCreateInputView(): View = Keys(this).also {
+    override fun onCreateInputView(): View = Keys(this, prefs, this).also {
+        surface?.cancelTouch()
         surface = it
-        configure(it)
+        render(true)
     }
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
-        // A restart can leave a composing span in the editor.
+        clearInteractions()
+        rules = fieldRules(info.inputType, info.imeOptions)
         if (restarting) currentInputConnection?.finishComposingText()
-        session.begin(minOf(info.initialSelStart, info.initialSelEnd),
-            restricted(info.inputType, info.imeOptions))
-        action = if (info.imeOptions and IME_FLAG_NO_ENTER_ACTION != 0) IME_ACTION_NONE
-            else info.imeOptions and IME_MASK_ACTION
-        surface?.let(::configure)
-    }
-
-    private fun configure(keys: Keys) {
-        val numeric = currentInputEditorInfo?.inputType?.and(TYPE_MASK_CLASS) in
-            listOf(TYPE_CLASS_NUMBER, TYPE_CLASS_PHONE, TYPE_CLASS_DATETIME)
-        val label = when (action) {
+        session.begin(minOf(info.initialSelStart, info.initialSelEnd), rules.sensitive)
+        editor.restart(rules.prose)
+        my = when (rules.field) {
+            Field.PASSWORD, Field.EMAIL, Field.URL -> false
+            else -> prefs.myanmar
+        }
+        layer = Layer.LETTERS
+        shift = Shift.OFF
+        val enter = info.imeOptions and IME_FLAG_NO_ENTER_ACTION != 0
+        action = if (enter) IME_ACTION_NONE else info.imeOptions and IME_MASK_ACTION
+        customAction = info.actionId.takeIf { !enter && !info.actionLabel.isNullOrBlank() && it != 0 }
+        returnLabel = if (customAction != null) info.actionLabel.toString().take(12) else when (action) {
             IME_ACTION_GO -> "Go"
             IME_ACTION_NEXT -> "Next"
             IME_ACTION_PREVIOUS -> "Prev"
@@ -57,41 +72,227 @@ class Keyboard : InputMethodService() {
             IME_ACTION_SEND -> "Send"
             else -> "↵"
         }
-        keys.reset(myanmar, numeric, label)
+    }
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        active = true
+        editor.restart(rules.prose)
+        autoShift()
+        render(true)
+    }
+
+    private fun clearInteractions() {
+        surface?.cancelTouch()
+        spaces.clear()
+        edits.forget()
+        previousTap = null
+        lastShift = -1000L
+        manualLower = false
+        lowerI = false
+    }
+
+    private fun closeField() {
+        active = false
+        clearInteractions()
+        session.finish()
+        editor.restart(false)
+        surface?.toolbar(emptyList())
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        closeField()
+        super.onFinishInputView(finishingInput)
+    }
+
+    override fun onFinishInput() {
+        closeField()
+        super.onFinishInput()
+    }
+
+    override fun onDestroy() {
+        closeField()
+        surface = null
+        super.onDestroy()
     }
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int,
         newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
             candidatesStart, candidatesEnd)
+        if (!active) return
         session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (edits.canUndo && (newSelStart != newSelEnd || newSelEnd != edits.undoPosition)) {
+            edits.forget()
+            toolbar()
+        }
+        if (newSelStart != newSelEnd) {
+            previousTap = null
+            spaces.clear()
+        }
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) {
-        surface?.cancelRepeat()
+    private fun autoShift() {
+        if (my || shift == Shift.LOCKED || layer != Layer.LETTERS) return
+        shift = if (!manualLower && rules.capitals != CapitalRequest.NONE &&
+            Typing.upper(editor.read(128), rules.capitals, prefs.caps)) Shift.AUTO else Shift.OFF
+    }
+
+    private fun render(force: Boolean = false) {
+        val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
+        surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal), force)
+        toolbar()
+    }
+
+    private fun toolbar() {
+        val menu = Tool("⚙", "Keyboard preferences") {
+            startActivity(Intent(this, Preferences::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        val picker = Tool("⌨", "Select keyboard") {
+            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        }
+        val hide = Tool("⌄", "Hide keyboard") { requestHideSelf(0) }
+        val middle = when {
+            edits.canUndo -> listOf(Tool("Undo", "Undo edit", 2f, true) { undo() })
+            rules.sensitive -> listOf(Tool("Literal", "Literal input • select keyboard", 2f) { picker.tap() })
+            else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
+                Tool("→", "Cursor right") { moveCursor(1) })
+        }
+        surface?.toolbar(listOf(menu) + middle + listOf(picker, hide))
+    }
+
+    override fun accept(key: Key, alternate: String?) {
+        if (!active) return
+        if (alternate == null) feedback(false)
+        val now = SystemClock.uptimeMillis()
+        val last = previousTap
+        previousTap = null
+        if (key.command != Command.SPACE) spaces.clear()
+        if (key.command != Command.SHIFT) lastShift = -1000L
+        when (key.command) {
+            Command.LANGUAGE -> return switchLanguage()
+            Command.SHIFT -> {
+                val double = !my && now - lastShift in 0..375
+                shift = when {
+                    double -> Shift.LOCKED
+                    shift != Shift.OFF -> Shift.OFF
+                    else -> Shift.ONCE
+                }
+                manualLower = shift == Shift.OFF
+                lastShift = if (double) -1000L else now
+            }
+            Command.SYMBOLS -> {
+                layer = if (layer == Layer.LETTERS) Layer.SYMBOLS else Layer.LETTERS
+                shift = Shift.OFF
+                autoShift()
+            }
+            Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
+            Command.DELETE -> {
+                if (edits.onDelete && edits.undo() != STALE) return render()
+                edits.forget()
+                session.align(editor.read(96))
+                session.backspace()
+                manualLower = false
+                autoShift()
+            }
+            Command.ENTER -> {
+                edits.forget()
+                session.finish()
+                val id = customAction ?: action
+                if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
+                    currentInputConnection?.performEditorAction(id)
+                } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                layer = Layer.LETTERS
+                autoShift()
+            }
+            Command.SPACE, Command.TYPE -> {
+                val space = key.command == Command.SPACE
+                val value = if (space) " " else alternate ?: key.label
+                input(value, key, last, now, alternate == null)
+                if (space) layer = Layer.LETTERS
+                if (shift != Shift.LOCKED) shift = Shift.OFF
+                manualLower = false
+                autoShift()
+            }
+        }
+        render()
+    }
+
+    private fun input(value: String, key: Key, last: Tap?, now: Long, tap: Boolean) {
+        edits.forget()
+        val at = editor.read(160)
+        session.align(at)
+        if (at != null && at.collapsed) {
+            if (tap && last != null && last.key == key && now - last.time in 0..290 &&
+                last.window.matches(at)) {
+                val choice = key.choices.first()
+                if (session.revise(at, choice, prefs.correctAA)) return
+                if (!session.composing && at.left.endsWith(value) &&
+                    edits.apply(at, value.length, choice, remember = false) != STALE) return
+            }
+            if (value == " " && prefs.doubleSpace && spaces.tap(now, at)) {
+                session.finish()
+                if (edits.apply(at, 1, if (my) "။ " else ". ", backspace = true) != STALE) return
+            }
+            if (!my && !lowerI && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
+                value in listOf(" ", ".", ",", "!", "?", ";", ":") && Typing.pronoun(at.left)) {
+                session.finish()
+                if (edits.apply(at, 1, "I" + value, backspace = true) != STALE) return
+            }
+            if (prefs.spacing && Typing.needsSpace(at, value)) {
+                session.type(" ")
+            }
+        }
+        lowerI = manualLower && value == "i"
+        session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty())
+        if (tap && at?.collapsed == true && key.choices.isNotEmpty() &&
+            (prefs.alternates == 2 || my && prefs.alternates == 1)) {
+            editor.read(96)?.takeIf { it.collapsed }?.let { previousTap = Tap(now, key, it) }
+        }
+    }
+
+    private fun undo() {
+        if (!active) return
         session.finish()
-        super.onFinishInputView(finishingInput)
+        edits.undo()
+        autoShift()
+        render()
     }
 
-    override fun onFinishInput() {
-        surface?.cancelRepeat()
+    override fun switchLanguage() {
+        if (!active || rules.numeric) return
         session.finish()
-        super.onFinishInput()
+        clearInteractions()
+        my = !my
+        if (rules.prose) prefs.myanmar = my
+        shift = Shift.OFF
+        layer = Layer.LETTERS
+        autoShift()
+        render()
     }
 
-    internal fun changeLanguage() {
+    override fun moveCursor(steps: Int) {
+        if (!active || steps == 0) return
         session.finish()
-        myanmar = !myanmar
-        surface?.let(::configure)
+        spaces.clear()
+        edits.forget()
+        previousTap = null
+        repeat(abs(steps)) {
+            sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+        }
+        toolbar()
     }
 
-    internal fun enter() {
-        session.finish()
-        if (action in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
-            currentInputConnection?.performEditorAction(action)
-        } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+    override fun feedback(alternate: Boolean) {
+        if (prefs.haptic == 2 || alternate && prefs.haptic == 1) {
+            surface?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        if (prefs.sound && !alternate) {
+            getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+        }
     }
 
-    internal fun type(key: String) = session.type(key)
-    internal fun deleteKey() = session.backspace()
+    override fun preview(choices: List<String>, selected: Int) {
+        surface?.preview(choices, selected)
+    }
 }

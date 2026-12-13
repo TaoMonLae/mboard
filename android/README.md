@@ -2,6 +2,8 @@
 
 Standalone native system keyboard and practice app for Android 8 or later. Install the debug APK on a test system, launch MBoard, tap **Enable MBoard in Settings**, enable it and return. Tap **Choose keyboard**, select MBoard and tap the practice box. Android displays its standard warning for system keyboards. Use only synthetic text while evaluating this build.
 
+**Typing.** Hold a key and slide to choose an alternate. Swipe Space to switch languages, hold and drag to move. Open Keyboard preferences for number row, height, AA spelling, capitalization, alternate hints and feedback.
+
 ## Build from this directory
 
 Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools. Set JAVA_HOME and ANDROID_HOME and put platform-tools on PATH. Supply an SDK you are authorized to use. No automatic SDK installation. The first build fetches Gradle and Maven dependencies. Subsequent builds can use --offline with a populated cache.

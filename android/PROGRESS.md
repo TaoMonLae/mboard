@@ -1,3 +1,7 @@
+# Current checkpoint
+
+M2 integrates the JVM engine, guarded edits, adaptive layers, literal field restrictions, gesture keys, toolbar and preferences. Continue with M3 writing assistance and exercise the emulator when ready. The M1 section below is historical.
+
 # Cloud handoff
 
 Base eimg/mboard main ddc30a83aac3098fffb6af52f8cb531faedeb8e8. Work confined to android on codex/android-native. See IMPLEMENTATION_PLAN.md and ANDROID_SPEC.md.

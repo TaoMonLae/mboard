@@ -1,3 +1,7 @@
+# M2 verification
+
+21 host tests passed including 458 exact fixture rows. Both debug APKs built. Native Android interaction still pending on the Cloud AOSP guest. M1 results below are historical.
+
 # Milestone 1 verification
 
 Hosted Linux x86_64, Android API 35. Gradle wrapper 8.10.2 and AGP 8.8.2.

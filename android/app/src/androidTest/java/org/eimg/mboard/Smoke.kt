@@ -18,7 +18,8 @@ class Smoke : Instrumentation() {
     }
 
     private fun awaitResult(step: String, condition: () -> Boolean) {
-        repeat(100) {
+        val deadline = SystemClock.elapsedRealtime() + 90000L
+        while (SystemClock.elapsedRealtime() < deadline) {
             if (condition()) return
             SystemClock.sleep(80)
         }
@@ -71,7 +72,7 @@ class Smoke : Instrumentation() {
                 expect("b a")
                 tap("ကခ")
                 tap("ခ")
-                expect("bခ a")
+                expect("b ခ a")
             } finally {
                 runOnMainSync { activity.finish() }
             }

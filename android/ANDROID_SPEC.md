@@ -1,9 +1,15 @@
 # Android typing contract
 
-Android 8+ (API 26). The launcher opens a scrollable practice editor with links to input settings and the system picker. A permission-protected InputMethodService serves other apps. No network, microphone, clipboard, analytics, typed-text storage or content logging. No surrounding text reads. Only synthetic text belongs in tests.
+Android 8+ (API 26). A launcher and a BIND_INPUT_METHOD protected system keyboard. No account, network, content logging or analytics. Never use real personal data in tests.
 
-Burmese starts by default. The language key names the destination, abc or ကခ. The choice lasts for the service lifetime. Shift affects one tap. The symbol page offers ASCII digits and punctuation. Burmese Shift offers Myanmar digits and stacked forms. Hold ုံ for င်္ or ် for ္. Delete repeats on hold. Return passes through to the editor or performs a standard Go, Next, Previous, Search, Send or Done action once.
+## Typing
 
-Own only the active Myanmar segment, bounded at 64 UTF-16 units before the next key. Use setComposingText with cursor after the segment. Finish the span without reinserting it on boundaries and language changes. Delete one BMP scalar in composition and delegate other deletion to the editor. Drop ownership on a changed range, selection or field. A failed composing call switches to literal keys until the next input session. Never retry an ambiguous insertion. Passwords, non-text input and no-personalized-learning fields always use literal order without composition or key previews.
+Burmese is the initial language. The abc and ကခ keys name their destination. Persist the language for prose only. Start password, email and URL fields in English with manual switching. Show dedicated digit, phone and date pads. Passwords, numeric and non-text input and NO_PERSONALIZED_LEARNING fields are literal. No text reads, composition or alternate previews there. Email and URL allow explicit Burmese composition with punctuation suited to their field and no surrounding text reads.
 
-The 458 recorded Gboard cases are an exact scalar contract, including U+200C after deleting an unbound ေ. No fixture exceptions. Private fields deliberately bypass these rules. This first version uses explicit switching, primary holds and a single symbol page. There is no inferred spelling correction or rewriting of committed text.
+Burmese composition owns only a marked BMP segment, sealed before the next key at 64 units. Finish without reinsertion. Delete one scalar while composing, delegate committed text and selected ranges to the host. Drop state on field, restart, changed range, external cursor movement or dismissal. Failed composition switches to literal until restart without replay. All 458 recorded Gboard cases, including the residual U+200C after deleting a standalone vowel, are exact under defaults. AA correction is an opt-in spelling aid.
+
+Hold for the default alternate and keep holding for a strip of additional choices. Slide horizontally then release. Accessibility actions expose the choices. Quick Space swipes switch language. Hold and drag Space for editor-native cursor movement. Double Space inserts the sentence ending after an unchanged word. Shift is one-shot, with English double-tap lock. Sentence capitalization respects host flags. Mixed-script spacing inserts one space when entering a word after the other script. Shortcuts stay off in literal fields.
+
+## Editor safeguards
+
+Read bounded prose windows with absolute UTF-16 offsets. Each nontrivial replacement checks the original generation, selection, context and exact old text. Use one selection and one commit inside a batch. Never retry an ambiguous result. Only expose undo after the editor confirms both the insertion and neighbors. Reject stale or clipped edits. Keep one in-memory undo receipt and clear at field boundaries.

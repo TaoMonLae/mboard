@@ -65,6 +65,7 @@ class Practice : Activity() {
         label(R.string.languages, 18f)
         step(R.string.enable) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         step(R.string.choose) { getSystemService(InputMethodManager::class.java).showInputMethodPicker() }
+        step(R.string.preferences) { startActivity(Intent(this, org.eimg.mboard.ui.Preferences::class.java)) }
         label(R.string.practice, 19f, true)
         field = EditText(this).apply {
             setHint(R.string.hint)
