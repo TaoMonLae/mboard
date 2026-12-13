@@ -60,8 +60,32 @@ class Smoke : Instrumentation() {
         }
     }
 
+    /** Use a fresh, separately verified model directory. No user notes or model files. */
+    private fun translations() {
+        val dir = targetContext.cacheDir
+        val pack = org.eimg.mboard.translation.ModelPack(dir.resolve("translation-fixture"))
+        try {
+            dir.resolve("mboard-public.zip").inputStream().use {
+                pack.unpack(it, org.eimg.mboard.translation.ModelPack.Work(pack.size))
+            }
+            check(pack.present()) { "Model import" }
+            org.eimg.mboard.translation.Decoder(pack.folder, java.util.concurrent.atomic.AtomicBoolean()).use { d ->
+                val en = org.eimg.mboard.translation.Passage.translate("ကျေးဇူးတင်ပါတယ်။", false, d)
+                check(!en.uncertain && en.text.contains("thank", true)) { "Burmese to English" }
+                val my = org.eimg.mboard.translation.Passage.translate("Thank you.", true, d)
+                check(!my.uncertain && my.text.contains("ကျေးဇူး")) { "English to Burmese" }
+            }
+        } finally {
+            pack.remove()
+        }
+    }
+
     override fun onStart() {
         val result = runCatching {
+            if (suite == "translation") {
+                translations()
+                return@runCatching
+            }
             if (suite == "speech") {
                 publicSpeechSample()
                 return@runCatching

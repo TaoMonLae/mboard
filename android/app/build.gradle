@@ -10,8 +10,8 @@ android {
         applicationId 'org.eimg.mboard'
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName '0.5'
+        versionCode 6
+        versionName '0.6'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
         testInstrumentationRunner 'org.eimg.mboard.Smoke'
     }
@@ -45,4 +45,16 @@ tasks.withType(Test).configureEach {
     dependsOn preparePlatform
     systemProperty 'robolectric.dependency.dir', layout.buildDirectory.dir('android-test-platform').get().asFile.absolutePath
     maxHeapSize = '1800m'
+}
+
+// Optional direct Kotlin + JNI verification against the separate, full model.
+tasks.withType(Test).configureEach {
+    if (project.hasProperty('modelPack') && project.hasProperty('nativeTestDir')) {
+        systemProperty 'modelPack', project.property('modelPack')
+        systemProperty 'java.library.path', project.property('nativeTestDir')
+        inputs.file(project.property('modelPack'))
+        inputs.file(new File(project.property('nativeTestDir'), 'libmbtranslate.so'))
+    } else {
+        exclude '**/HostDecoderTest*'
+    }
 }

@@ -39,3 +39,7 @@ Pure Kotlin lexicon, calculator, replacement matching and bounded learning teste
 ### M4 and M5 verification update
 
 Twice passed the full IME smoke flow in the disposable API 27 x86_64 emulator, including a repeat at 530f467. On this Cloud instance use source /tmp/mb/rc/em27 for its isolated adb server. The M5 Freococo graph shrank from 78,115,082 to 17,073,528 bytes. Public sample matched upstream on the Linux host. Three more speech logic tests passed. Android runtime verification and recorder UI follow.
+
+### M6 native checkpoint
+
+Both M5 speech and mixed IME instrumentation passed on API 27 at d0ce6a0. The verified, unmodified translation model is in /workspace/handoff/models-a548291, separate from every source export. The Linux C++ harness, ASan/UBSan run, Kotlin/JNI host pack import and two-way recognition passed. Seven more JVM tests cover segmentation and package rejection/recovery. The raw decoder echoed four short prompts. Kotlin retries those with normalized punctuation and marks the review. App, note and IME screens follow.
