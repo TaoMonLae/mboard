@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -9,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -17,7 +15,7 @@ import android.widget.Toast
 import java.util.concurrent.Executors
 import org.eimg.mboard.R
 
-class Help : Activity() {
+class Help : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         when (intent.getStringExtra(GUIDE)) {
@@ -30,12 +28,7 @@ class Help : Activity() {
     }
 
     private fun LinearLayout.contents() {
-        val mark = ImageView(context).apply {
-            setImageResource(R.drawable.mboard_mark)
-            background = tile(colors.base, 16)
-            clipToOutline = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
+        val mark = brandBadge(radius = 22)
         item(mark, 12, dp(68), dp(68))
         (mark.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
         item(label("MBoard", 22f, colors.ink, true).apply { gravity = Gravity.CENTER })
@@ -58,7 +51,10 @@ class Help : Activity() {
                 external(Intent.ACTION_VIEW, "https://github.com/eimg/mboard/issues")
             }, 0)
         }
-        note("GitHub တွင် ရေးထားသော အကြောင်းအရာကို လူတိုင်း ဖတ်နိုင်ပါသည်။ ကိုယ်ရေးအချက်အလက်များ မထည့်ပါနှင့်။")
+        item(label("GitHub တွင် လူတိုင်းမြင်နိုင်၍ ကိုယ်ရေးအချက်အလက် မထည့်ပါနှင့်။",
+            13f, colors.muted).apply {
+            setPaddingRelative(dp(12), 0, dp(12), 0)
+        })
         group {
             guideRow(PRIVACY)
             guideRow(CREDITS)
@@ -130,14 +126,20 @@ class Help : Activity() {
     }
 
     private fun LinearLayout.privacy() {
-        step("စာရိုက်ခြင်း",
-            "MBoard သည် အင်တာနက်အသုံးပြုခွင့် မတောင်းပါ။ ကြော်ငြာ၊ အသုံးပြုမှုဆိုင်ရာ စာရင်းကောက်ယူခြင်းနှင့် ခလုတ်နှိပ်မှတ်တမ်း သိမ်းခြင်း မရှိပါ။ သာမန်စာရိုက်ကွက်တွင် စာလုံးစီရန်နှင့် အကြံပြုရန် အနီးရှိစာကို ဖတ်ပါသည်။ Android က စကားဝှက် သို့မဟုတ် သီးသန့်စာရိုက်ကွက်ဟု သတ်မှတ်ထားလျှင် စာကို မဖတ်ပါ။")
-        step("ဤစက်တွင် သိမ်းထားသော အချက်အလက်များ",
-            "စာလုံးမှတ်သားမှုကို မူလက ပိတ်ထားပါသည်။ Keyboard Preferences မှတစ်ဆင့် အတိုကောက်များ၊ မှတ်သားထားသော စာလုံးများနှင့် Emoji မှတ်တမ်းကို ဖျက်နိုင်ပါသည်။ နောက်ခံဓာတ်ပုံကို အရွယ်လျှော့၍ သိမ်းထားပါသည်။ Themes တွင် ဖျက်နိုင်ပါသည်။ App အချက်အလက်များကို Android backup တွင် မထည့်ပါ။")
-        step("အသံဖြင့် စာရေးခြင်း",
-            "အသံကို ဤစက်ပေါ်တွင်သာ စာပြောင်းပါသည်။ အသံဖိုင် မသိမ်းပါ။ MSpeech တွင် ပြောပြီး ခဏနားလျှင် စာကို မှတ်တမ်းတွင် အလိုအလျောက် သိမ်းပါသည်။ ကီးဘုတ်မှ အသံဖြင့် ရေးသောစာကို ဤမှတ်တမ်းတွင် မသိမ်းပါ။")
-        step("ဘာသာပြန်ခြင်းနှင့် မျှဝေခြင်း",
-            "ဘာသာပြန်စနစ်သည် ဤစက်ပေါ်တွင်သာ အလုပ်လုပ်ပါသည်။ Paste သို့မဟုတ် Translate clipboard ကို နှိပ်မှသာ ကူးထားသည့်စာကို ဖတ်ပါသည်။ Copy နှင့် Share ကို သုံးလျှင် ရွေးထားသောစာကို MBoard ပြင်ပသို့ ပို့ပေးပါသည်။")
+        step("Typing",
+            "MBoard works offline without internet permission. It has no ads or analytics and does not log keystrokes. " +
+                "It reads nearby text to compose words and suggest completions. It skips these reads in fields the app marks as passwords or private.")
+        step("Data on your device",
+            "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
+                "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +
+                "You can remove the resized copy of your keyboard photo in Themes. MBoard excludes its data from Android backups.")
+        step("Dictation and voice notes",
+            "MBoard converts speech to text on this device and does not save audio files. " +
+                "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +
+                "Keyboard dictation stays out of this history.")
+        step("Translation and sharing",
+            "Translation runs on this device. MBoard reads the clipboard only when you choose Paste or Translate clipboard. " +
+                "Copy puts text on the system clipboard. Share sends it to the app you choose.")
     }
 
     private fun LinearLayout.credits() {
@@ -183,7 +185,7 @@ class Help : Activity() {
         internal const val GUIDE = "guide"
         internal const val TRANSLATION = "ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"
         private const val TYPING = "Typing Tips"
-        private const val PRIVACY = "Privacy"
+        private const val PRIVACY = "Privacy Policy"
         private const val CREDITS = "Credits and Licenses"
         private val reader = Executors.newSingleThreadExecutor()
     }

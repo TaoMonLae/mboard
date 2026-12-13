@@ -59,6 +59,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var lowerI = false
     private class Tap(val time: Long, val key: Key, val window: Window)
 
+    internal var panelPalette: Palette = light
+        private set
+
     override fun onEvaluateFullscreenMode() = false
     override fun onCreateInputView(): View = Keys(this, prefs, this).also {
         closePanel()
@@ -244,6 +247,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun render(force: Boolean = false) {
+        if (force) {
+            panelPalette = when (val id = prefs.theme) {
+                BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK -> BoardStyle.palettes[id]
+                else -> resolvePalette()
+            }
+        }
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
         surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal), force)
         if (active) writing?.request(my, shift, layer == Layer.LETTERS)
@@ -305,7 +314,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun themes() {
         if (!active) return
         val picker = panel("Keyboard themes")
-        for (id in 0 until BoardStyle.PHOTO) {
+        for (id in BoardStyle.presets) {
             picker.paletteOption(id, prefs.theme == id) {
                 prefs.set("theme", id)
                 closePanel()
@@ -442,7 +451,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val offers = writing?.candidates().orEmpty()
         val compact = offers.isNotEmpty() || edits.canUndo
         val width = if (compact) 0f else 1f
-        val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mark) { tools() })
+        val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (compact) {
             // Keep the strongest match in the center and the literal spelling last.
             if (edits.canUndo) tools += Tool("Undo", "Undo edit", highlighted = true) { undo() }

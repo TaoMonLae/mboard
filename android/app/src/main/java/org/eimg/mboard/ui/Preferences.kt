@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -14,16 +13,32 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.children
 import org.eimg.mboard.R
 
-class Preferences : Activity() {
+private fun TextView.preferenceTypography(horizontal: Int = context.dp(16)) {
+    textSize = 14.5f
+    setLineSpacing(context.dp(6).toFloat(), 1f)
+    val vertical = context.dp(14)
+    setPaddingRelative(horizontal, vertical, horizontal, vertical)
+}
+
+// The home page and keyboard reuse these controls with their own typography.
+private fun LinearLayout.preferenceGroup(heading: String, content: LinearLayout.() -> Unit) {
+    group(heading, headingSize = 14f) {
+        content()
+        children.filterIsInstance<TextView>().forEach { it.preferenceTypography() }
+    }
+}
+
+class Preferences : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var soundSettings: Button
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page("Keyboard Preferences") {
-            group("စာရိုက်ရန်") {
+        page("Keyboard Preferences", titleAppearance = android.R.style.TextAppearance_Material_Title) {
+            preferenceGroup("စာရိုက်ရန်") {
                 choose("caps", "အင်္ဂလိပ်စာလုံးကြီးနှင့်စခြင်း", prefs.caps.ordinal,
                     "ပိတ်ထားမည်", "စာကြောင်းအစတွင်သာ", "မြန်မာစာနောက် ပထမဆုံးအင်္ဂလိပ်စာလုံး",
                     "မြန်မာစာလုံးနောက် အင်္ဂလိပ်စာလုံးတိုင်း",
@@ -33,7 +48,7 @@ class Preferences : Activity() {
                 toggle("spacing", "နှစ်ဘာသာကြား Space ခြားရန်", true)
                 toggle("doubleSpace", "Space နှစ်ချက်ဖြင့် ပုဒ်မထည့်ရန်", true)
             }
-            group("ကီးဘုတ်ပုံစံ") {
+            preferenceGroup("ကီးဘုတ်ပုံစံ") {
                 toggle("numbers", "၁၂၃ ဂဏန်းတန်း")
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
@@ -41,7 +56,7 @@ class Preferences : Activity() {
                 size("taller", "ကီးဘုတ်အမြင့်", "ပုံမှန်အတိုင်းထားမည်", "ပိုမြှင့်ထားမည်")
                 size("small", "မြန်မာကီးစာလုံးအရွယ်အစား", "ကြီးမည်", "သေးမည်")
             }
-            group("အသံနှင့် တုန်ခါမှု") {
+            preferenceGroup("အသံနှင့် တုန်ခါမှု") {
                 item(settingSwitch("ခလုတ်နှိပ်သံ", prefs.sound) {
                     prefs.set("sound", it)
                     updateSoundStatus()
@@ -64,7 +79,7 @@ class Preferences : Activity() {
                 }
                 choose("hold", "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)", prefs.holdIndex, "တို", "ပုံမှန်", "ရှည်")
             }
-            group("စာရိုက်အကူအညီ") {
+            preferenceGroup("စာရိုက်အကူအညီ") {
                 toggle("suggest", "စာလုံးအကြံပြုရန်", true)
                 toggle("autoReplace", "အတိုကောက် အစားထိုးရန် (Space)")
                 item(settingRow("ကိုယ်ပိုင်အဘိဓာန်", kind = RowKind.PAGE) {
@@ -134,10 +149,12 @@ class Preferences : Activity() {
                 override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
                     val row = super.getView(position, recycled, parent) as TextView
                     row.setSingleLine(false)
+                    row.setTextColor(colors.ink)
+                    (row as? android.widget.CheckedTextView)?.checkMarkTintList =
+                        android.content.res.ColorStateList.valueOf(colors.accent)
                     row.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
                     row.minimumHeight = dp(52)
-                    row.setPaddingRelative(dp(18), dp(10), dp(18), dp(10))
-                    row.setLineSpacing(dp(3).toFloat(), 1f)
+                    row.preferenceTypography(dp(18))
                     row.text = settingText(values[position], examples?.get(position))
                     return row
                 }
@@ -153,12 +170,12 @@ class Preferences : Activity() {
     }
 }
 
-class Learning : Activity() {
+class Learning : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val prefs = Prefs(this)
-        page("စာလုံးမှတ်သားမှုနှင့် မှတ်တမ်း") {
-            group("စာလုံးမှတ်သားမှု") {
+        page("စာလုံးမှတ်သားမှုနှင့် မှတ်တမ်း", titleAppearance = android.R.style.TextAppearance_Material_Title) {
+            preferenceGroup("စာလုံးမှတ်သားမှု") {
                 item(settingSwitch("ဤစက်တွင် စာလုံးများ မှတ်သားရန်", prefs.flag("learn")) {
                     prefs.set("learn", it)
                 }, 0)
@@ -167,8 +184,9 @@ class Learning : Activity() {
                         .putExtra(PersonalWords.LEARNED, true))
                 }, 0)
             }
-            note("စာလုံးအကြံပြုမှုကို ဖွင့်ထားမှသာ မှတ်သားပေးပါမည်။ ရွေးထားသော စာလုံးများနှင့် ရိုက်ထားသော အင်္ဂလိပ်စာလုံးများကို ရှေ့စာလုံးတစ်လုံးနှင့်အတူ ဤစက်တွင်သာ သိမ်းပါမည်။ ပိတ်လိုက်လျှင် မှတ်သားထားသော စာလုံးများကို မသုံးတော့ပါ။")
-            group("Emoji") {
+            item(label("စာလုံးအကြံပြုမှုကို ဖွင့်ထားမှသာ မှတ်သားပေးပါမည်။ ရွေးထားသော စာလုံးများနှင့် ရိုက်ထားသော အင်္ဂလိပ်စာလုံးများကို ရှေ့စာလုံးတစ်လုံးနှင့်အတူ ဤစက်တွင်သာ သိမ်းပါမည်။ ပိတ်လိုက်လျှင် မှတ်သားထားသော စာလုံးများကို မသုံးတော့ပါ။",
+                14f, colors.muted).apply { setLineSpacing(dp(6).toFloat(), 1f) })
+            preferenceGroup("Emoji") {
                 item(settingSwitch("နောက်ဆုံးသုံးထားသော Emoji များကို မှတ်ထားရန်",
                     prefs.flag("rememberEmoji", true)) { prefs.set("rememberEmoji", it) }, 0)
                 item(settingRow("Emoji မှတ်တမ်း ဖျက်ရန်", icon = R.drawable.ic_trash) {

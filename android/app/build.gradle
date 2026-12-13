@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 // Read the same marks as UIKit. Standalone exports carry these two files in brand/.
@@ -32,6 +33,7 @@ def copyMarks = tasks.register('copyMBoardMarks', Copy) {
 android {
     namespace 'org.eimg.mboard'
     compileSdk 35
+    buildFeatures { compose true }
     sourceSets.main.res.srcDir(brandRes)
     defaultConfig {
         applicationId 'org.eimg.mboard'
@@ -51,6 +53,10 @@ android {
 }
 tasks.named('preBuild').configure { dependsOn copyMarks }
 dependencies {
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.startup:startup-runtime:1.1.1'
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.0'
+    implementation 'androidx.compose.material3:material3:1.4.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.2'
     testImplementation 'junit:junit:4.13.2'

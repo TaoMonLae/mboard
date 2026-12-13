@@ -78,14 +78,21 @@ internal class KeyCap(
     private val smile = if (key.emojiShortcut && !privateField)
         context.getDrawable(R.drawable.ic_smile)?.mutate()?.apply { setTint(palette.ink) } else null
     private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
-    private fun faceBackground(color: Int) =
-        InsetDrawable(context.ripple(color, 7), context.dp(2))
+    private val Key.emphasized get() = active || command == Command.ENTER
+    private fun faceBackground(color: Int): InsetDrawable {
+        val radius = when (key.command) {
+            Command.ENTER, Command.SPACE -> 26
+            Command.TYPE -> 10
+            else -> 14
+        }
+        return InsetDrawable(context.ripple(color, radius), context.dp(2))
+    }
 
     fun updateLetter(next: Key) {
         if (held && key != next) cancelTouch()
-        if (key.active != next.active) {
-            setTextColor(if (next.active) palette.onAccent else palette.ink)
-            background = faceBackground(if (next.active) palette.accent else palette.soft)
+        if (key.emphasized != next.emphasized) {
+            setTextColor(if (next.emphasized) palette.onAccent else palette.ink)
+            background = faceBackground(if (next.emphasized) palette.accent else palette.soft)
         }
         if (key.command == Command.SHIFT) icon = symbol(next)
         key = next
@@ -123,7 +130,7 @@ internal class KeyCap(
     init {
         val special = key.command != Command.TYPE
         val face = when {
-            key.active -> palette.accent
+            key.emphasized -> palette.accent
             special -> palette.soft
             else -> palette.card
         }
@@ -131,7 +138,7 @@ internal class KeyCap(
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
         contentDescription = key.name
-        setTextColor(if (key.active) palette.onAccent else palette.ink)
+        setTextColor(if (key.emphasized) palette.onAccent else palette.ink)
         gravity = Gravity.CENTER
         minWidth = 0
         minHeight = 0

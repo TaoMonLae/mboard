@@ -107,7 +107,7 @@ class PrivateDataTest {
         val intent = Robolectric.buildActivity(Practice::class.java, launcher).setup().use {
             val first = it.get()
             assertNull(shadowOf(first).nextStartedActivity)
-            first.window.decorView.descendants().single { v -> v.contentDescription == "MSpeech" }.performClick()
+            first.window.decorView.clickMaterial("MSpeech")
             shadowOf(first).nextStartedActivity
         }
         assertTrue(intent.getBooleanExtra(SPEECH_TAB, false))
@@ -124,13 +124,12 @@ class PrivateDataTest {
             list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
             val draft = root.descendants().filterIsInstance<EditText>().single()
             draft.setText("Keep this")
-            val home = root.descendants().single { v -> v.contentDescription == "MBoard" }
-            home.performClick()
+            root.clickMaterial("MBoard")
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(screen.isFinishing)
             assertEquals("Keep this", draft.text.toString())
-            home.performClick()
+            root.clickMaterial("MBoard")
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertTrue(screen.isFinishing)

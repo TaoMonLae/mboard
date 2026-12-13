@@ -96,10 +96,10 @@ internal class KeyPopup(context: Context) : View(context) {
         val y = y0.toFloat()
         val right = x + columns * cellW
         val bottom = y + rows * cellH
-        val r = context.dp(10).toFloat()
+        val r = context.dp(14).toFloat()
         ink.color = 0x33000000
         canvas.drawRoundRect(x, y + gap, right, bottom + gap, r, r, ink)
-        ink.color = palette.ink
+        ink.color = palette.line
         canvas.drawRoundRect(x, y, right, bottom, r, r, ink)
         ink.color = palette.card or android.graphics.Color.BLACK
         canvas.drawRoundRect(x + 1, y + 1, right - 1, bottom - 1, r, r, ink)

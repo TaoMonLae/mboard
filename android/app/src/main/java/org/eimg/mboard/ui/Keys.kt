@@ -49,6 +49,23 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         addView(body)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateNavigationContrast()
+        // A theme change can replace the input view inside an already-inset IME window.
+        if (android.os.Build.VERSION.SDK_INT >= 35 && context is android.inputmethodservice.InputMethodService) {
+            requestApplyInsets()
+        }
+    }
+
+    private fun updateNavigationContrast() {
+        if (android.os.Build.VERSION.SDK_INT < 35 || !isAttachedToWindow ||
+            context !is android.inputmethodservice.InputMethodService) return
+        val flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        val light = android.graphics.Color.luminance(palette.base) > .5f
+        windowInsetsController?.setSystemBarsAppearance(if (light) flag else 0, flag)
+    }
+
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
     fun retire() {
@@ -117,8 +134,9 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val id = prefs.theme
         if (force || style != id) {
             style = id
-            palette = BoardStyle.palette(style, context.night)
+            palette = BoardStyle.palette(style, context)
             setBackgroundColor(palette.base)
+            updateNavigationContrast()
             if (tools.isNotEmpty()) toolbar(tools)
             if (style == BoardStyle.PHOTO) Photos.load(context) {
                 if (it != null && style == BoardStyle.PHOTO) background = PhotoBackground(it, prefs.focus)
@@ -163,7 +181,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 if (!showingStrip && body.visibility == VISIBLE && token == toolbarVersion && live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
             }
             if (tool.icon != 0) {
-                val button = if (tool.icon == R.drawable.mboard_mark) context.row().apply {
+                val button = if (tool.icon == R.drawable.mboard_mask) context.row().apply {
                     gravity = Gravity.CENTER
                     contentDescription = tool.name
                     isFocusable = true
@@ -171,13 +189,17 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                     background = context.ripple(0, 16)
                     addView(ImageView(context).apply {
                         setImageResource(tool.icon)
-                        background = context.tile(palette.base, 6)
-                        clipToOutline = true
-                    }, context.dp(26), context.dp(26))
+                        setColorFilter(palette.ink)
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, context.dp(36), context.dp(36))
                     addView(ImageView(context).apply {
                         setImageResource(R.drawable.ic_down)
                         setColorFilter(palette.ink)
-                    }, context.dp(14), context.dp(14))
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(context.dp(14), context.dp(14)).apply {
+                        // The launcher mask includes transparent padding on both sides.
+                        marginStart = -context.dp(5)
+                    })
                     setOnClickListener { invoke() }
                 } else context.iconButton(tool.icon, tool.name, palette.ink, invoke)
                 if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
@@ -196,7 +218,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(context.dp(3), 0, context.dp(3), 0)
                 gravity = Gravity.CENTER
-                background = context.ripple(0, 12)
+                background = context.ripple(if (tool.highlighted) palette.soft else 0, 24)
                 stateListAnimator = null
                 isSoundEffectsEnabled = false
                 setOnClickListener { invoke() }

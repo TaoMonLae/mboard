@@ -1,7 +1,6 @@
-<!-- Vector form of App/Assets.xcassets/SpeechMark.imageset -->
+<!-- Tintable glyph from App/Assets.xcassets/SpeechMark.imageset -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="1024" android:viewportHeight="1024">
-    <path android:fillColor="@color/speech_background" android:pathData="M0,0H1024V1024H0Z"/>
-    <path android:fillColor="@color/speech_foreground" android:pathData="M268 523V393a144 144 0 0 1 244-104 144 144 0 0 1 244 104v130a44 44 0 0 1-88 0V393a56 56 0 0 0-112 0v130a44 44 0 0 1-88 0V393a56 56 0 0 0-112 0v130a44 44 0 0 1-88 0Z"/>
-    <path android:strokeColor="@color/speech_foreground" android:strokeLineCap="round" android:strokeWidth="38"
+    <path android:fillColor="#FFFFFF" android:pathData="M268 523V393a144 144 0 0 1 244-104 144 144 0 0 1 244 104v130a44 44 0 0 1-88 0V393a56 56 0 0 0-112 0v130a44 44 0 0 1-88 0V393a56 56 0 0 0-112 0v130a44 44 0 0 1-88 0Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeLineCap="round" android:strokeWidth="38"
         android:pathData="M290,704v14M364,677v68M438,642v138M512,618v186M586,655v112M660,683v56M734,704v14"/>
 </vector>

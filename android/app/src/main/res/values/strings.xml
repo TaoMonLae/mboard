@@ -1,9 +1,15 @@
 <resources>
+    <color name="dialog_surface">#FFFFFF</color>
+    <style name="MBoardDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#075AC6</item>
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+    </style>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#007AFF</item>
-        <item name="android:windowBackground">#F2F2F7</item>
+        <item name="android:colorAccent">#075AC6</item>
+        <item name="android:alertDialogTheme">@style/MBoardDialog</item>
+        <item name="android:windowBackground">#F3F5FC</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F2F2F7</item>
+        <item name="android:statusBarColor">#F3F5FC</item>
     </style>
     <color name="mark_background">#007AFF</color>
     <string name="app_name">MBoard</string>
@@ -19,6 +25,4 @@
     <string name="mic_recording">နားထောင်နေသည်…</string>
     <string name="mic_review">Review dictation</string>
     <string name="retry">Retry</string>
-    <color name="speech_background">#0076FE</color>
-    <color name="speech_foreground">#FFFFFF</color>
 </resources>

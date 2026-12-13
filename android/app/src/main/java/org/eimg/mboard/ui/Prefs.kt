@@ -16,6 +16,8 @@ internal class Prefs(context: Context) {
     var myanmar: Boolean
         get() = flag("my", true)
         set(value) = set("my", value)
+    val appearance get() = choice("appearance", 0, 3)
+    val systemColors get() = Build.VERSION.SDK_INT >= 31 && flag("systemColors", true)
     val theme get() = choice("theme", 0, BoardStyle.names.size)
     val focus get() = choice("focus", 50, 101)
     val caps get() = Caps.entries[choice("caps", Caps.MIXED.ordinal, Caps.entries.size)]

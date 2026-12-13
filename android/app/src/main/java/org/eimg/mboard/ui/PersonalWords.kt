@@ -1,13 +1,12 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
 import android.widget.LinearLayout
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
 
-class PersonalWords : Activity() {
+class PersonalWords : MBoardActivity() {
     companion object { internal const val LEARNED = "learned" }
     private val prefs by lazy { Prefs(this) }
     private val saved by lazy { WordStore.shortcuts(prefs).toMutableList() }

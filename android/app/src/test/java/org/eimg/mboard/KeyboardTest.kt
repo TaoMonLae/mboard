@@ -12,6 +12,7 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
+import org.eimg.mboard.ui.BoardStyle
 import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
@@ -62,6 +63,23 @@ class KeyboardTest {
                 ?: error("Missing key $key")
             assertTrue(button.performClick())
         }
+    }
+
+    @Test fun neutralThemesFollowSystemInThePickerAndApplyToKeysAndPanels() {
+        val field = start(text = "sample")
+        for (id in listOf(BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK)) {
+            tap("Keyboard themes")
+            val options = view.descendants().mapNotNull { it.contentDescription?.toString() }
+                .filter { it in BoardStyle.names }.toList()
+            assertEquals(listOf("System", "Natural Light", "Natural Dark"), options.take(3))
+            tap(BoardStyle.names[id])
+            assertEquals(id, prefs.theme)
+            assertEquals(BoardStyle.palettes[id], (view as Keys).palette)
+            assertEquals(BoardStyle.palettes[id], service.panelPalette)
+        }
+        tap("Keyboard themes", "System")
+        assertEquals(0, prefs.theme)
+        assertEquals("sample", field.text.toString())
     }
 
     @Test fun toolbarOffersThemesAndLeavesSystemNavigationToAndroid() {

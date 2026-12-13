@@ -1,4 +1,8 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#17181C" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M5,5H19Q21,5 21,7V19Q21,21 19,21H5Q3,21 3,19V7Q3,5 5,5ZM7,3V7M17,3V7M3,10H21M8,15H10"/>
+<!-- Material Symbols Rounded: calendar_month. Google, Apache-2.0. Adapted to VectorDrawable. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#181C24" android:pathData="M200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-40q0-17 11.5-28.5T280-880q17 0 28.5 11.5T320-840v40h320v-40q0-17 11.5-28.5T680-880q17 0 28.5 11.5T720-840v40h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm0-80h560v-400H200v400Zm0-480h560v-80H200v80Z"/>
+        <path android:fillColor="#181C24" android:pathData="M280 -440a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM280 -280a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM440 -440a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM440 -280a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM600 -440a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM600 -280a40 40 0 1 0 80 0a40 40 0 1 0-80 0Z"/>
+    </group>
 </vector>

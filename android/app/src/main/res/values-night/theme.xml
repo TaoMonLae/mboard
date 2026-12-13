@@ -1,11 +1,15 @@
 <resources>
+    <color name="dialog_surface">#20242D</color>
+    <style name="MBoardDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#AAC7FF</item>
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+    </style>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#0A84FF</item>
-        <item name="android:windowBackground">#101114</item>
+        <item name="android:colorAccent">#AAC7FF</item>
+        <item name="android:alertDialogTheme">@style/MBoardDialog</item>
+        <item name="android:windowBackground">#11141B</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#101114</item>
+        <item name="android:statusBarColor">#11141B</item>
     </style>
     <color name="mark_background">#1C1C1E</color>
-    <color name="speech_background">#1A1A1B</color>
-    <color name="speech_foreground">#028CFE</color>
 </resources>

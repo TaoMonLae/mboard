@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -12,7 +11,7 @@ import org.eimg.mboard.translation.ModelPack
 import org.eimg.mboard.translation.ModelStatus
 import org.eimg.mboard.translation.Offline
 
-class Models : Activity() {
+class Models : MBoardActivity() {
     private lateinit var summary: TextView
     private lateinit var statusText: TextView
     private lateinit var actionArea: LinearLayout
@@ -23,14 +22,21 @@ class Models : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         page("Translation") {
-            title("English ↔ မြန်မာ")
-            note("Freococo 210M Pro  ·  424 MB")
+            item(column().apply {
+                background = tile(colors.soft, 24)
+                setPadding(dp(20), dp(18), dp(20), dp(18))
+                item(label("English ↔ မြန်မာ", 23f, colors.ink, true), 0)
+                item(label("Freococo 210M Pro  ·  424 MB", 15f, colors.muted), 4)
+            })
             val card = column().apply {
                 background = tile(colors.card)
                 setPadding(dp(16), dp(14), dp(16), dp(16))
                 summary = label("", 18f, colors.ink, true)
                 item(summary, 0)
-                meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
+                meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    progressTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(colors.soft)
+                }
                 item(meter, 10)
                 statusText = label("", 15f, colors.muted).apply {
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

@@ -7,6 +7,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.WindowInsets as ComposeInsets
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import org.eimg.mboard.R
 
 internal const val SPEECH_TAB = "speechTab"
@@ -17,52 +25,48 @@ internal fun Activity.openSpeechTab() {
 }
 
 /** Each destination owns its window. Only MSpeech needs a secure window and draft lifecycle. */
-internal fun Activity.tabPage(speech: Boolean, switch: () -> Unit, footer: View? = null,
+internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer: View? = null,
     content: LinearLayout.() -> Unit) {
     val outer = column().apply { setBackgroundColor(colors.base) }
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        addView(column().apply {
+        addView(pageColumn().apply {
             isFocusableInTouchMode = true
-            setPadding(dp(20), dp(16), dp(20), dp(28))
+            setPadding(dp(16), dp(16), dp(16), dp(28))
             content()
-        }, FrameLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels),
-            -2, Gravity.CENTER_HORIZONTAL))
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
     }
     outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     if (footer != null) outer.item(footer, 0)
-    val nav = row().apply {
-        setBackgroundColor(colors.card)
-        setPadding(dp(14), dp(6), dp(14), dp(6))
-        fun tab(title: String, icon: Int, selected: Boolean) {
-            val color = if (selected) colors.accent else colors.muted
-            weighted(column().apply {
-                gravity = Gravity.CENTER
-                contentDescription = title
-                isSelected = selected
-                isFocusable = true
-                background = ripple(0, 16)
-                minimumHeight = dp(56)
-                addView(ImageView(context).apply {
-                    setImageResource(icon)
-                    setColorFilter(color)
-                    if (selected) background = tile(colors.soft, 16)
-                }, dp(64), dp(32))
-                addView(label(title, 13f, color, selected).apply {
-                    gravity = Gravity.CENTER
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                })
-                setOnClickListener { if (selected) scroll.smoothScrollTo(0, 0) else switch() }
-            })
+    val tabColor = colors.card
+    val nav = material {
+        NavigationBar(containerColor = Color(tabColor), windowInsets = ComposeInsets(0, 0, 0, 0)) {
+            listOf("MBoard" to R.drawable.ic_keyboard, "MSpeech" to R.drawable.ic_wave)
+                .forEachIndexed { index, (title, icon) ->
+                    val selected = speech == (index == 1)
+                    var entered by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { entered = true }
+                    val size by animateFloatAsState(if (selected && !entered) .82f else 1f)
+                    NavigationBarItem(
+                        selected = selected,
+                        colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.primary),
+                        onClick = { if (selected) scroll.smoothScrollTo(0, 0) else switch() },
+                        icon = { Icon(painterResource(icon), null, Modifier.scale(size)) },
+                        label = { Text(title) }
+                    )
+                }
         }
-        tab("MBoard", R.drawable.ic_keyboard, !speech)
-        tab("MSpeech", R.drawable.ic_wave, speech)
     }
+    // Older windows paint the system bar separately. Edge-to-edge windows draw the
+    // tab background through the bottom inset, keeping the actions above the handle.
+    @Suppress("DEPRECATION")
+    if (Build.VERSION.SDK_INT in 27..34) window.navigationBarColor = tabColor
+    nav.setBackgroundColor(tabColor)
     outer.item(nav, 0)
     if (Build.VERSION.SDK_INT >= 30) {
         outer.setOnApplyWindowInsetsListener { v, insets ->
             nav.visibility = if (insets.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE
-            if (Build.VERSION.SDK_INT >= 35) v.padSystemBars(insets)
+            if (Build.VERSION.SDK_INT >= 35) v.padSystemBars(insets, nav)
             insets
         }
     }
@@ -73,16 +77,9 @@ internal fun LinearLayout.brandHeader(speech: Boolean, actions: LinearLayout.() 
     val ctx = context
     with(ctx) {
         item(row().apply {
-            addView(ImageView(context).apply {
-                setImageResource(if (speech) R.drawable.speech_mark else R.drawable.mboard_mark)
-                background = tile(colors.base, 11)
-                clipToOutline = true
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, dp(48), dp(48))
-            weighted(column().apply {
-                addView(label(if (speech) "MSpeech Lite" else "MBoard", if (speech) 21f else 25f, colors.ink, true))
-                if (!speech) addView(label(getString(R.string.languages), 14f, colors.muted))
-            }, gap = 12)
+            addView(brandBadge(speech), dp(48), dp(48))
+            weighted(label(if (speech) "MSpeech Lite" else "MBoard",
+                if (speech) 23f else 26f, colors.ink, true), gap = 12)
             actions()
         }, 0)
     }
