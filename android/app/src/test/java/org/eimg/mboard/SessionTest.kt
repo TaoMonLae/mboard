@@ -1,0 +1,123 @@
+package org.eimg.mboard
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SessionTest {
+    private class Field : Editor {
+        var value = "A  Z"
+        var left = 2
+        var right = 2
+        var marked = -1
+        var writes = 0
+        var marks = 0
+        var accept = true
+        val session = Session(this).apply { begin(2, false) }
+
+        fun select(a: Int, b: Int = a) {
+            left = a
+            right = b
+            session.selection(a, b, marked, if (marked < 0) -1 else b)
+        }
+
+        override fun finish() { marked = -1 }
+        override fun mark(value: String): Boolean {
+            marks++
+            if (marked < 0) marked = left
+            left = marked
+            commit(value)
+            return accept
+        }
+        override fun commit(value: String) {
+            writes++
+            this.value = this.value.replaceRange(left, right, value)
+            left += value.length
+            right = left
+        }
+        override fun delete() {
+            if (left == right && left > 0) left = value.offsetByCodePoints(left, -1)
+            commit("")
+        }
+        fun tap(keys: String) = keys.split(" ").forEach {
+            if (it == "⌫") session.backspace() else session.type(it)
+            select(left)
+        }
+    }
+
+    @Test fun recordedUnicode() {
+        val cases = javaClass.getResourceAsStream("/GboardBurmese.tsv")!!.bufferedReader()
+            .readLines().filterNot { it.startsWith("#") }
+        assertEquals(458, cases.size)
+        val differences = cases.mapNotNull {
+            val (keys, expected) = it.split('\t')
+            val f = Field()
+            f.tap(keys)
+            f.session.finish()
+            val want = expected.replace("{empty}", "").replace("{ZWNJ}", "\u200C")
+            if (f.value == "A $want Z") null else "$keys -> ${f.value} expected $want"
+        }
+        assertEquals(emptyList<String>(), differences)
+    }
+
+    @Test fun mixedAndSingleInsertion() = with(Field()) {
+        tap("ေ က ျ ာ ့")
+        session.finish()
+        session.finish()
+        tap("a b")
+        assertEquals("A ကျော့ab Z", value)
+        assertEquals(7, writes)
+    }
+
+    @Test fun selectionReplacesOnlySelection() = with(Field()) {
+        tap("က")
+        select(0, 1)
+        tap("ခ")
+        select(1)
+        tap("a")
+        assertEquals("ခa က Z", value)
+    }
+
+    @Test fun privateAndRestart() = with(Field()) {
+        tap("က")
+        finish()
+        session.begin(left, true)
+        tap("ေ က ု ိ")
+        assertEquals(1, marks)
+        assertEquals("A ကေကုိ Z", value)
+    }
+
+    @Test fun ambiguousFailureNeverRetries() = with(Field()) {
+        accept = false
+        tap("က ု")
+        assertEquals("A ကု Z", value)
+        assertEquals(1, marks)
+        assertEquals(2, writes)
+    }
+
+    @Test fun editorDropsMarkOrMovesCaret() = with(Field()) {
+        tap("ေ")
+        finish()
+        select(left)
+        tap("က")
+        assertEquals("A \u200Cေက Z", value)
+        select(0)
+        tap("ခ")
+        assertEquals("ခA \u200Cေက Z", value)
+    }
+
+    @Test fun freshFieldCannotInheritPendingVowel() = with(Field()) {
+        tap("ေ")
+        finish()
+        value = ""
+        left = 0
+        right = 0
+        session.begin(0, false)
+        tap("က")
+        assertEquals("က", value)
+    }
+
+    @Test fun repeatAcrossCompositionBoundary() = with(Field()) {
+        tap("a ေ က ⌫ ⌫ ⌫")
+        assertEquals("A  Z", value)
+    }
+}

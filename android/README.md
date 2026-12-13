@@ -1,0 +1,26 @@
+# MBoard Android • မြန်မာ / English
+
+Standalone native system keyboard and practice app for Android 8 or later. Install the debug APK on a test system, launch MBoard, tap **Enable MBoard in Settings**, enable it and return. Tap **Choose keyboard**, select MBoard and tap the practice box. Android displays its standard warning for system keyboards. Use only synthetic text while evaluating this build.
+
+## Build from this directory
+
+Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools. Set JAVA_HOME and ANDROID_HOME and put platform-tools on PATH. Supply an SDK you are authorized to use. No automatic SDK installation. The first build fetches Gradle and Maven dependencies. Subsequent builds can use --offline with a populated cache.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Only the first command is needed to build and run host checks. A fresh machine signs with a different debug key. Use a clean test profile for installation. The app has no runtime download or network permission.
+
+## IME checks
+
+* On a **disposable emulator only**, use a fresh booted API 35 image with an unlocked screen and one adb target. Run the build above, then `bash ci/smoke.sh`. The script checks for an emulator, installs both APKs, clears MBoard data, enables the software keyboard with a hardware keyboard, and enables and selects MBoard. Discard the image afterward. Expect smoke=PASS and instrumentation code -1. The test clicks actual IME nodes and checks the practice editor after vowel-first typing, deletion, language changes and selection replacement.
+* Manual cross-app check on a test image with MBoard selected. In a second multiline editor type ေ က ျ ာ ့ and expect ကျော့. Tap abc, Space, h, i and Return. Expect a single mixed line and a newline. Switch back with ကခ. Try က ္ က for က္က and hold ုံ then tap က for င်္က. Hold Delete, release, and verify deletion stops. Move the cursor during a syllable and change fields. Verify neighboring text stays intact. Try Search once in a search field. Test only fake data in password fields and verify no composition or preview.
+* The proposed workflow in ci/android-ime.yml.template is inactive. Review runner access, action versions, SDK terms and emulator configuration before enabling. It assumes an authorized SDK on the runner.
+
+## Provenance
+
+Burmese.kt adapts Core/BurmeseComposition.swift. Key positions and holds follow Core/KeyboardLayout.swift and references/gboard-burmese/character-keys.md in eimg/mboard at ddc30a8. The test resource is a byte-for-byte copy of Tests/Fixtures/GboardBurmese.tsv. See LICENSE for MBoard's MIT terms. Gboard is a Google trademark. No screenshots, dictionaries, speech models or artwork from Gboard are bundled.
+
+Gradle wrapper 8.10.2 and Kotlin standard library 2.1.10 (JetBrains) use Apache 2.0. See gradle/LICENSE and gradle/NOTICE. JUnit is test-only. See ANDROID_SPEC.md, IMPLEMENTATION_PLAN.md, PROGRESS.md and RESULTS.md for scope and verification.

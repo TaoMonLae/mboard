@@ -1,0 +1,23 @@
+# Milestone 1 verification
+
+Hosted Linux x86_64, Android API 35. Gradle wrapper 8.10.2 and AGP 8.8.2.
+
+| Check | Outcome |
+| --- | --- |
+| testDebugUnitTest | 9 passed, 0 skipped. Includes 458/458 exact Unicode fixture comparisons with surrounding text, failed-write handling, mixed input, repeated deletion, changed fields, selections and privacy |
+| Plain JVM | 8 engine/session tests passed using Kotlin compiler 1.9.24 and JUnit 4.13.2 without Android classes. The separate Android policy test ran under Gradle |
+| Fixture integrity | cmp against Tests/Fixtures/GboardBurmese.tsv passed. No intentional differences |
+| assembleDebug and assembleDebugAndroidTest | Passed. Both APKs verified with apksigner v2 and the same debug certificate |
+| aapt | org.eimg.mboard, launcher Practice, provides IME, min API 26, target 35, no requested permissions |
+| lintDebug | 0 errors. Online run warned that a newer Android Gradle plugin exists. Pinned tested 8.8.2 |
+| Smoke harness | Shell syntax and template YAML parsed. Instrumentation compiled. No device execution |
+
+Debug APK SHA-256 from the Cloud build
+
+```
+4d0ebb67e171e479e17eb8cc41b6bde32e45344df7579f059ba27963c1f4b542
+```
+
+## Open validation
+
+No /dev/kvm or configured emulator. Installation, IME selection, real InputConnection behavior, cross-app editing, action dispatch, held keys, Burmese glyph fit and orientation changes remain unverified. JVM tests use a simulated editor. Device checks and the proposed hosted workflow have not run. See README.md for the smoke procedure. This debug build is for evaluation.

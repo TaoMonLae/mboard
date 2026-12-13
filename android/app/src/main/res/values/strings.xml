@@ -1,0 +1,16 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#006856</item>
+        <item name="android:windowBackground">#F4F8F6</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F4F8F6</item>
+    </style>
+    <string name="app_name">MBoard</string>
+    <string name="languages">မြန်မာ • English</string>
+    <string name="enable">1    Enable MBoard in Settings</string>
+    <string name="choose">2    Choose keyboard</string>
+    <string name="practice">3    Try typing</string>
+    <string name="hint">မင်္ဂလာပါ   Hello</string>
+    <string name="guide">Tap abc or ကခ to switch languages. Try ေ then က for ကေ. Hold ုံ for kinzi or ် for stacking.</string>
+    <string name="privacy">Works offline. MBoard never saves what you type. Passwords use literal key order.</string>
+</resources>
