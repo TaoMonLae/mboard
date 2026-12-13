@@ -11,6 +11,7 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
+import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
 import org.eimg.mboard.speech.Recording
@@ -73,7 +74,12 @@ class KeyboardTest {
         tap("Keyboard tools")
         assertFalse(has("Select keyboard"))
         assertFalse(has("Hide keyboard"))
-        assertTrue(has("Emoji"))
+        assertFalse(has("Emoji"))
+        assertTrue(has("Text editing"))
+        tap("Close panel")
+        val comma = view.descendants().single { it.contentDescription == "၊" }
+        assertTrue(comma.performLongClick())
+        assertTrue(view.descendants().any { it is EmojiPanel })
     }
 
     @Test fun quickSettingsUseTheSamePreferencesAndRespectPrivateFields() {

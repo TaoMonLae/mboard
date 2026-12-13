@@ -32,7 +32,7 @@ class Smoke : Instrumentation() {
         error(step)
     }
 
-    private fun tap(key: String) {
+    private fun tap(key: String, longPress: Boolean = false) {
         awaitResult("Missing key $key") {
             val root = uiAutomation.windows.firstOrNull {
                 it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
@@ -42,12 +42,12 @@ class Smoke : Instrumentation() {
             val description = if (android.os.Build.VERSION.SDK_INT < 30 && key == "Space")
                 "Space, English" else key
             root.findAccessibilityNodeInfosByText(key).firstOrNull {
-                it.packageName == targetContext.packageName && it.isClickable &&
+                it.packageName == targetContext.packageName && (if (longPress) it.isLongClickable else it.isClickable) &&
                     (it.contentDescription?.toString() == description || it.text?.toString() == key)
             }?.let {
                 // An accessibility timeout may still deliver the click on software emulation.
                 // Dispatch once. Verify the actual layout or editor text in the next assertion.
-                it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                it.performAction(if (longPress) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK)
                 true
             } == true
         }
@@ -249,8 +249,7 @@ class Smoke : Instrumentation() {
                     tap("Undo edit")
                     expect("3+4=")
                     tap("Letters")
-                    tap("Keyboard tools")
-                    tap("Emoji")
+                    tap(",", longPress = true)
                     tap("Search emoji")
                     for (c in "heart") tap(c.toString())
                     expect("3+4=")

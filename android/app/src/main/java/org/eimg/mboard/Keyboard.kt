@@ -263,10 +263,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun tools() {
         if (!active) return
         with(panel("MBoard")) {
-            if (!rules.sensitive) option(R.drawable.ic_smile, "Emoji") { openEmoji() }
             if (rules.assist) {
                 option(R.drawable.ic_translate, "Translate draft") { translate(false) }
-                option(R.drawable.ic_translate, "Translate clipboard") { translate(true) }
+                option(R.drawable.ic_clipboard, "Translate clipboard") { translate(true) }
             }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
