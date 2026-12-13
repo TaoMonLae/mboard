@@ -10,6 +10,7 @@ import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.*
 import org.eimg.mboard.R
 
@@ -53,9 +54,52 @@ internal fun View.padSystemBars(insets: WindowInsets, bottomBar: View? = null) {
     val barVisible = bottomBar?.visibility == View.VISIBLE
     bottomBar?.setPadding(0, 0, 0, if (barVisible) bars.bottom else 0)
     setPadding(bars.left, bars.top, bars.right, if (barVisible) 0 else bars.bottom)
+    matchNavigationButtons(insets)
+}
+
+// Some Android taskbars tint the three buttons using device brightness even
+// when the app overrides it. Only protect that strip, never the gesture handle.
+@android.annotation.TargetApi(30)
+private fun View.matchNavigationButtons(insets: WindowInsets) {
+    val device = context.applicationContext
+    val buttons = android.graphics.Insets.min(insets.getInsets(WindowInsets.Type.tappableElement()),
+        insets.getInsets(WindowInsets.Type.navigationBars()))
+    val start = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) buttons.right else buttons.left
+    val width = maxOf(buttons.left, buttons.right)
+    val gravity = when {
+        context.night == device.night -> 0
+        buttons.bottom > 0 -> Gravity.BOTTOM or Gravity.FILL_HORIZONTAL
+        start > 0 -> Gravity.START or Gravity.FILL_VERTICAL
+        width > 0 -> Gravity.END or Gravity.FILL_VERTICAL
+        else -> 0
+    }
+    if (gravity == 0 && foreground == null) return
+    if (gravity == foregroundGravity && foreground?.intrinsicWidth == width &&
+        foreground?.intrinsicHeight == buttons.bottom) return
+    val night = if (gravity == 0) context.night else device.night
+    val flag = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+    windowInsetsController?.setSystemBarsAppearance(if (night) 0 else flag, flag)
+    if (gravity == 0) {
+        foreground = null
+    } else {
+        foregroundGravity = gravity
+        foreground = context.tile(device.resolvePalette().base, 0).apply {
+            setSize(width, buttons.bottom)
+        }
+    }
 }
 
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+/** The scroll viewport excludes side navigation and cutouts, unlike the display width. */
+internal fun Context.pageColumn(): LinearLayout = object : LinearLayout(this) {
+    init { orientation = VERTICAL }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = minOf(MeasureSpec.getSize(widthMeasureSpec), context.dp(640))
+        super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec)
+    }
+}
+
 internal fun Context.row() = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
@@ -124,13 +168,12 @@ internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
         setNavigationOnClickListener { back() }
     }
     outer.item(top, 0)
-    val body = column().apply {
+    val body = pageColumn().apply {
         setPadding(dp(20), dp(4), dp(20), dp(36))
         isFocusableInTouchMode = true
     }
     val scroll = ScrollView(this).apply {
-        addView(body, FrameLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels),
-            -2, Gravity.CENTER_HORIZONTAL))
+        addView(body, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
     }
     outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     setContentView(outer)

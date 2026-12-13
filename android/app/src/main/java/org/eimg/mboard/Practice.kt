@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -31,6 +32,9 @@ class Practice : MBoardActivity() {
     private lateinit var microphone: Switch
     private lateinit var allowMicrophone: Button
     private lateinit var theme: Button
+    private val themeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "theme") updateThemeLabel()
+    }
     private var syncing = false
     private val imm by lazy { getSystemService(InputMethodManager::class.java) }
 
@@ -159,8 +163,18 @@ class Practice : MBoardActivity() {
     override fun onResume() {
         super.onResume()
         syncMicrophone()
-        theme.text = settingText("Themes", BoardStyle.names[prefs.theme])
+        prefs.data.registerOnSharedPreferenceChangeListener(themeListener)
+        updateThemeLabel()
         refresh()
+    }
+
+    override fun onPause() {
+        prefs.data.unregisterOnSharedPreferenceChangeListener(themeListener)
+        super.onPause()
+    }
+
+    private fun updateThemeLabel() {
+        theme.text = settingText("Themes", BoardStyle.names[prefs.theme])
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

@@ -76,9 +76,11 @@ internal fun KeyboardGallery(selected: Int, hasPhoto: Boolean, choose: (Int) -> 
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val columns = if (LocalConfiguration.current.fontScale > 1.3f) 1 else 2
-    val items = BoardStyle.names.indices.filter { it != BoardStyle.PHOTO || hasPhoto }
+    val items = if (hasPhoto) BoardStyle.presets + BoardStyle.PHOTO else BoardStyle.presets
+    // Give System its own row so the two fixed neutral options sit together below it.
+    val rows = listOf(items.take(1)) + items.drop(1).chunked(columns)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.chunked(columns).forEach { pair ->
+        rows.forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { id ->
                     val active = selected == id
@@ -115,7 +117,7 @@ internal fun KeyboardGallery(selected: Int, hasPhoto: Boolean, choose: (Int) -> 
                         }
                     }
                 }
-                if (pair.size < columns) Spacer(Modifier.weight(1f))
+                if (pair.size < columns && pair.first() != 0) Spacer(Modifier.weight(1f))
             }
         }
     }

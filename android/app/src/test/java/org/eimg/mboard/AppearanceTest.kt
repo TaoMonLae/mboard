@@ -5,6 +5,7 @@ import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.*
@@ -31,6 +32,50 @@ internal fun View.clickMaterial(label: String) {
 
 @RunWith(RobolectricTestRunner::class)
 class AppearanceTest {
+    @Test fun onlyTappableNavigationNeedsDeviceContrastWhenAppBrightnessDiffers() {
+        val device = RuntimeEnvironment.getApplication()
+        Prefs(device).set("appearance", if (device.night) 1 else 2)
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            val page = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            val bottom = Insets.of(0, 0, 0, 96)
+            val buttons = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.navigationBars(), bottom)
+                .setInsets(WindowInsets.Type.tappableElement(), bottom).build()
+            page.dispatchApplyWindowInsets(buttons)
+            assertEquals(96, page.foreground.intrinsicHeight)
+            val gesture = WindowInsets.Builder(buttons)
+                .setInsets(WindowInsets.Type.tappableElement(), Insets.NONE).build()
+            page.dispatchApplyWindowInsets(gesture)
+            assertNull(page.foreground)
+        }
+    }
+
+    @Test fun contentFitsBetweenSideInsetsAndStaysBoundedOnTablets() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            val scroll = screen.window.decorView.descendants().filterIsInstance<ScrollView>().first()
+            for (width in listOf(280, 840)) {
+                scroll.measure(View.MeasureSpec.makeMeasureSpec(screen.dp(width), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(screen.dp(360), View.MeasureSpec.EXACTLY))
+                assertEquals(screen.dp(minOf(width, 640)), scroll.getChildAt(0).measuredWidth)
+            }
+        }
+    }
+
+    @Test fun practiceReflectsChangesFromTheOpenKeyboard() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            val prefs = Prefs(screen)
+            val row = screen.window.decorView.descendants().filterIsInstance<TextView>()
+                .single { v -> v.text.toString().startsWith("Themes\n") }
+            prefs.set("theme", BoardStyle.NATURAL_DARK)
+            assertEquals("Themes\nNatural Dark", row.text.toString())
+            prefs.set("theme", 6)
+            assertEquals("Themes\nPhoto", row.text.toString())
+        }
+    }
+
     @Test fun tabBackgroundExtendsBehindGesturesUntilTheKeyboardOpens() {
         Robolectric.buildActivity(Practice::class.java).setup().use {
             val screen = it.get()
@@ -70,6 +115,14 @@ class AppearanceTest {
             val screen = it.get()
             val prefs = Prefs(screen)
             val appColors = screen.colors
+            for (name in listOf("Natural Light", "Natural Dark")) {
+                screen.window.decorView.clickMaterial(name)
+                assertEquals(name, BoardStyle.names[prefs.theme])
+                assertEquals(appColors, screen.colors)
+                assertTrue(screen.window.decorView.descendants().any { v ->
+                    v.contentDescription == "Keyboard preview, $name"
+                })
+            }
             screen.window.decorView.clickMaterial("Jade")
             assertEquals(1, prefs.theme)
             assertEquals(appColors, screen.colors)
@@ -105,7 +158,10 @@ class AppearanceTest {
             assertEquals(before, BoardStyle.palette(0, screen))
             prefs.set("systemColors", false)
             assertEquals(BoardStyle.palette(0, app.night), BoardStyle.palette(0, screen))
-            for (id in 1..BoardStyle.PHOTO) assertEquals(BoardStyle.palettes[id], BoardStyle.palette(id, screen))
+            for (id in BoardStyle.names.indices.drop(1)) {
+                assertEquals(BoardStyle.palettes[id], BoardStyle.palette(id, screen))
+                assertEquals(BoardStyle.palette(id, false), BoardStyle.palette(id, true))
+            }
         }
     }
 }

@@ -67,7 +67,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         closePanel()
         surface?.retire()
         surface = it
-        panelPalette = resolvePalette()
         // Android 15 draws the IME behind system navigation. Inset the outer board
         // once so the emoji search keyboard and other panels share the same space.
         if (android.os.Build.VERSION.SDK_INT >= 35) {
@@ -116,7 +115,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        panelPalette = resolvePalette()
         clearInteractions()
         active = true
         editor.restart(rules.prose)
@@ -249,6 +247,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun render(force: Boolean = false) {
+        if (force) {
+            panelPalette = when (val id = prefs.theme) {
+                BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK -> BoardStyle.palettes[id]
+                else -> resolvePalette()
+            }
+        }
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
         surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal), force)
         if (active) writing?.request(my, shift, layer == Layer.LETTERS)
@@ -310,7 +314,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun themes() {
         if (!active) return
         val picker = panel("Keyboard themes")
-        for (id in 0 until BoardStyle.PHOTO) {
+        for (id in BoardStyle.presets) {
             picker.paletteOption(id, prefs.theme == id) {
                 prefs.set("theme", id)
                 closePanel()

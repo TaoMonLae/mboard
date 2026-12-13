@@ -2,15 +2,16 @@ package org.eimg.mboard.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
 
 /** Only the app's windows override night mode. The IME follows the device in every host. */
 abstract class MBoardActivity : ComponentActivity() {
@@ -35,14 +36,16 @@ abstract class MBoardActivity : ComponentActivity() {
             theme.applyStyle(org.eimg.mboard.R.style.SystemColors, true)
         }
         super.onCreate(state)
+        // Install the decor before overriding its theme defaults. App brightness
+        // can differ from the device, so match the buttons to our own surface.
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !night
+        window.setBackgroundDrawable(ColorDrawable(palette.base))
         @Suppress("DEPRECATION")
         if (Build.VERSION.SDK_INT < 35) {
             window.statusBarColor = palette.base
             window.navigationBarColor = if (Build.VERSION.SDK_INT >= 27) palette.base else android.graphics.Color.BLACK
-            if (Build.VERSION.SDK_INT >= 27 && !night) {
-                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
-                    View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
+        } else {
+            window.isNavigationBarContrastEnforced = false
         }
     }
 

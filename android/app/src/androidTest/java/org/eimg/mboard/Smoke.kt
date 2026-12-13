@@ -105,6 +105,17 @@ class Smoke : Instrumentation() {
         checkText("prose", "ကေ a")
         tap("Space")
         for (key in "helo") tap(key.toString())
+        checkText("prose", "ကေ a helo")
+        // "hello" can already be visible for an earlier prefix. Wait for the
+        // literal in the refreshed row before sending the one correction tap.
+        awaitResult("Suggestions for helo") {
+            val root = uiAutomation.windows.firstOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }?.root ?: return@awaitResult false
+            root.findAccessibilityNodeInfosByText("“helo”").any {
+                it.packageName == targetContext.packageName && it.contentDescription == "“helo”"
+            }
+        }
         tap("hello")
         checkText("prose", "ကေ a hello")
         tap("Undo edit")

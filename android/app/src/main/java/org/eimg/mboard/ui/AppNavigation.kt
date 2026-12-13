@@ -30,12 +30,11 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer:
     val outer = column().apply { setBackgroundColor(colors.base) }
     val scroll = ScrollView(this).apply {
         isFillViewport = true
-        addView(column().apply {
+        addView(pageColumn().apply {
             isFocusableInTouchMode = true
             setPadding(dp(16), dp(16), dp(16), dp(28))
             content()
-        }, FrameLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels),
-            -2, Gravity.CENTER_HORIZONTAL))
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
     }
     outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     if (footer != null) outer.item(footer, 0)

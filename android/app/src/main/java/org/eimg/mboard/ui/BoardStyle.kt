@@ -13,8 +13,13 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 internal object BoardStyle {
-    val names = listOf("System", "Jade", "Night tide", "Lilac", "Sand", "Graphite", "Photo")
+    // These indices are persisted. Keep display order separate from saved theme IDs.
+    val names = listOf("System", "Jade", "Night tide", "Lilac", "Sand", "Graphite", "Photo",
+        "Natural Light", "Natural Dark")
     const val PHOTO = 6
+    const val NATURAL_LIGHT = 7
+    const val NATURAL_DARK = 8
+    val presets = listOf(0, NATURAL_LIGHT, NATURAL_DARK, 1, 2, 3, 4, 5)
     val palettes = listOf(
         light.copy(base = 0xffe5eaf5.toInt(), soft = 0xffcad8ef.toInt()),
         light.copy(base = 0xffb8dfd3.toInt(), soft = 0xff92c6b4.toInt(), accent = 0xff005541.toInt()),
@@ -27,7 +32,11 @@ internal object BoardStyle {
         dark.copy(base = 0xff17191e.toInt(), card = 0xff33363f.toInt(), soft = 0xff484d58.toInt(),
             ink = -1, accent = 0xffffd782.toInt(), onAccent = 0xff382607.toInt()),
         dark.copy(base = 0xff102423.toInt(), card = 0xde091b1b.toInt(), soft = 0xe22c4546.toInt(),
-            ink = -1, muted = 0xffd3ebe9.toInt())
+            ink = -1, muted = 0xffd3ebe9.toInt()),
+        Palette(0xffd8d9db.toInt(), -1, 0xff17181a.toInt(), 0xff4a4b4e.toInt(),
+            0xff37383b.toInt(), -1, 0xffbcbec2.toInt(), 0xffa8aaad.toInt()),
+        Palette(0xff1b1b1d.toInt(), 0xff414143.toInt(), 0xfffafafa.toInt(), 0xffd0d0d2.toInt(),
+            0xffe5e5e7.toInt(), 0xff1b1b1d.toInt(), 0xff303032.toInt(), 0xff616163.toInt())
     )
     private val nightKeys = dark.copy(base = 0xff15181f.toInt(), card = 0xff343841.toInt(),
         soft = 0xff40516c.toInt())

@@ -4,7 +4,7 @@ Unrun hardware checks for 1.0.0-rc2, version 8. Use authorized test hardware and
 
 ## First regression checks
 
-- In Themes, compare Auto, Light and Dark with both device appearances. Change the wallpaper palette on Android 12+ and switch between System colors and MBoard Blue. On Android 8–11 verify that only the brightness options appear. Check selection and text contrast in the gallery, practice, settings, dialogs, MSpeech, translation and keyboard. Verify a fixed theme and a photo survive app appearance changes. Enlarge text and use TalkBack to choose a tab, setup action and palette.
+- In Themes, compare Auto, Light and Dark with both device appearances. Change the wallpaper palette on Android 12+ and switch between System colors and MBoard Blue. On Android 8–11 verify that only the brightness options appear. Check selection and text contrast in the gallery, practice, settings, dialogs, MSpeech, translation and keyboard. Select Natural Light and Natural Dark in both pickers. Check the keyboard panels, live theme name on Home and persistence after changing the device appearance. Verify a fixed theme and a photo survive app appearance changes. Enlarge text and use TalkBack to choose a tab, setup action and palette.
 
 - Compare default and Taller. Check the baseline of န beside က and ၂ beside ၆ with and without hints. Hold န and move up into the second row. Check the right edge on ။ and the left edge on English a. Lifting in place should choose the default. Hold the comma key and lift for emoji. Tapping still enters punctuation. Try Themes without leaving the editor. Check that Emoji, Hide and Select keyboard are absent from both the toolbar and MBoard menu.
 
@@ -13,7 +13,7 @@ Unrun hardware checks for 1.0.0-rc2, version 8. Use authorized test hardware and
 - Open Text editing in portrait and landscape. Navigate by character, word, line and document in mixed Myanmar and English text. Try Select in both directions, Deselect, Select all, Cut, Copy, Paste and the app’s Undo and Redo. Verify no stuck Shift after returning to typing. Check that sensitive fields offer navigation alone.
 
 - Tap the globe in both languages and in emoji search. Hold the globe and dismiss Android’s keyboard picker. The language and text should stay unchanged. Check the dedicated translation icon with a test draft.
-- Confirm the outline, filled and locked Shift icons, the centered Back arrow, and the shared mark in light and dark appearance. Check the bottom row above gesture and three-button navigation, including after rotation.
+- Confirm the outline, filled and locked Shift icons, the centered Back arrow, and the shared mark in light and dark appearance. Check the bottom row above gesture and three-button navigation, including after rotation. Check the tab background behind the gesture handle and button contrast when the app and device use opposite brightness settings.
 
 Repeat the two cases most sensitive to the software emulator. On Android 8–10, check that TalkBack announces Space with its language and a tap inserts exactly one space. After a fresh launch, open emoji search while the dictionary loads, type heart, insert ❤️ and check recents. The host field must never contain the search term. Repeat with Burmese search and a compact landscape display. Check that the keyboard stays responsive under load.
 
