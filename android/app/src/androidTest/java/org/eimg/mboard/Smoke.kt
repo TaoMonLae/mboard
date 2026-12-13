@@ -37,9 +37,13 @@ class Smoke : Instrumentation() {
             val root = uiAutomation.windows.firstOrNull {
                 it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
             }?.root ?: return@awaitResult false
+            // Android 8–10 include the spoken language in Space's description.
+            // Every Space action in these suites follows a switch to English.
+            val description = if (android.os.Build.VERSION.SDK_INT < 30 && key == "Space")
+                "Space, English" else key
             root.findAccessibilityNodeInfosByText(key).firstOrNull {
                 it.packageName == targetContext.packageName && it.isClickable &&
-                    (it.contentDescription?.toString() == key || it.text?.toString() == key)
+                    (it.contentDescription?.toString() == description || it.text?.toString() == key)
             }?.let {
                 // An accessibility timeout may still deliver the click on software emulation.
                 // Dispatch once. Verify the actual layout or editor text in the next assertion.
