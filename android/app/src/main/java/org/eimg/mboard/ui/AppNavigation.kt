@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import org.eimg.mboard.R
 
@@ -38,8 +39,9 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer:
     }
     outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     if (footer != null) outer.item(footer, 0)
+    val tabColor = colors.card
     val nav = material {
-        NavigationBar(windowInsets = ComposeInsets(0, 0, 0, 0)) {
+        NavigationBar(containerColor = Color(tabColor), windowInsets = ComposeInsets(0, 0, 0, 0)) {
             listOf("MBoard" to R.drawable.ic_keyboard, "MSpeech" to R.drawable.ic_wave)
                 .forEachIndexed { index, (title, icon) ->
                     val selected = speech == (index == 1)
@@ -56,11 +58,16 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer:
                 }
         }
     }
+    // Older windows paint the system bar separately. Edge-to-edge windows draw the
+    // tab background through the bottom inset, keeping the actions above the handle.
+    @Suppress("DEPRECATION")
+    if (Build.VERSION.SDK_INT in 27..34) window.navigationBarColor = tabColor
+    nav.setBackgroundColor(tabColor)
     outer.item(nav, 0)
     if (Build.VERSION.SDK_INT >= 30) {
         outer.setOnApplyWindowInsetsListener { v, insets ->
             nav.visibility = if (insets.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE
-            if (Build.VERSION.SDK_INT >= 35) v.padSystemBars(insets)
+            if (Build.VERSION.SDK_INT >= 35) v.padSystemBars(insets, nav)
             insets
         }
     }

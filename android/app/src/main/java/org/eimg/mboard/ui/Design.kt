@@ -47,10 +47,12 @@ internal fun Activity.edgeInsets(target: View) {
 }
 
 @android.annotation.TargetApi(30)
-internal fun View.padSystemBars(insets: WindowInsets) {
+internal fun View.padSystemBars(insets: WindowInsets, bottomBar: View? = null) {
     val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or
         WindowInsets.Type.displayCutout())
-    setPadding(bars.left, bars.top, bars.right, bars.bottom)
+    val barVisible = bottomBar?.visibility == View.VISIBLE
+    bottomBar?.setPadding(0, 0, 0, if (barVisible) bars.bottom else 0)
+    setPadding(bars.left, bars.top, bars.right, if (barVisible) 0 else bars.bottom)
 }
 
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

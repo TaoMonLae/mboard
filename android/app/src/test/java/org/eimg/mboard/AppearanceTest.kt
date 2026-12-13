@@ -1,6 +1,10 @@
 package org.eimg.mboard
 
+import android.graphics.Insets
+import android.graphics.drawable.ColorDrawable
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.TextView
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.*
@@ -27,6 +31,30 @@ internal fun View.clickMaterial(label: String) {
 
 @RunWith(RobolectricTestRunner::class)
 class AppearanceTest {
+    @Test fun tabBackgroundExtendsBehindGesturesUntilTheKeyboardOpens() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            val page = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val tabs = page.getChildAt(page.childCount - 1)
+            val gestures = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+                .setVisible(WindowInsets.Type.ime(), false).build()
+            val typing = WindowInsets.Builder(gestures)
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 600))
+                .setVisible(WindowInsets.Type.ime(), true).build()
+
+            page.dispatchApplyWindowInsets(typing)
+            assertEquals(View.GONE, tabs.visibility)
+            assertEquals(600, page.paddingBottom)
+
+            page.dispatchApplyWindowInsets(gestures)
+            assertEquals(View.VISIBLE, tabs.visibility)
+            assertEquals(screen.colors.card, (tabs.background as ColorDrawable).color)
+            assertEquals(48, tabs.paddingBottom)
+            assertEquals(0, page.paddingBottom)
+        }
+    }
+
     @Test fun practiceLabelUsesTheSettingsHeadingInset() {
         Robolectric.buildActivity(Practice::class.java).setup().use {
             val screen = it.get()
