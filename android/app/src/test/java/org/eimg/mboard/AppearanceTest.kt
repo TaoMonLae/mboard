@@ -1,0 +1,72 @@
+package org.eimg.mboard
+
+import android.view.View
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.*
+import org.eimg.mboard.ui.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** Use the merged semantics that expose the navigation label and action to TalkBack. */
+internal fun View.clickMaterial(label: String) {
+    fun SemanticsNode.tree(): Sequence<SemanticsNode> = sequence {
+        yield(this@tree)
+        children.forEach { yieldAll(it.tree()) }
+    }
+    val node = descendants().filterIsInstance<RootForTest>().flatMap {
+        it.semanticsOwner.rootSemanticsNode.tree()
+    }.single { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true &&
+        SemanticsActions.OnClick in it.config }
+    assertTrue(node.config[SemanticsActions.OnClick].action!!.invoke())
+}
+
+@RunWith(RobolectricTestRunner::class)
+class AppearanceTest {
+    @Test fun galleryChangesTheActualKeyboardWithoutChangingTheApp() {
+        Robolectric.buildActivity(Themes::class.java).setup().use {
+            val screen = it.get()
+            val prefs = Prefs(screen)
+            val appColors = screen.colors
+            screen.window.decorView.clickMaterial("Jade")
+            assertEquals(1, prefs.theme)
+            assertEquals(appColors, screen.colors)
+            assertTrue(screen.window.decorView.descendants().any { v ->
+                v.contentDescription == "Keyboard preview, Jade"
+            })
+            it.recreate()
+            assertTrue(it.get().window.decorView.descendants().any { v ->
+                v.contentDescription == "Keyboard preview, Jade"
+            })
+        }
+    }
+
+    @Test fun practiceTextSurvivesAppearanceRecreationWithoutSavedState() {
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            it.get().field.setText("မင်္ဂလာပါ MBoard")
+            Prefs(it.get()).set("appearance", 2)
+            it.recreate()
+            assertTrue(it.get().night)
+            assertEquals("မင်္ဂလာပါ MBoard", it.get().field.text.toString())
+            assertFalse(it.get().field.isSaveEnabled)
+        }
+    }
+
+    @Test fun forcingAppNightDoesNotChangeSystemKeysOrReplaceCustomThemes() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = Prefs(app)
+        val before = BoardStyle.palette(0, app)
+        prefs.set("appearance", 2)
+        Robolectric.buildActivity(Practice::class.java).setup().use {
+            val screen = it.get()
+            assertTrue(screen.night)
+            assertEquals(before, BoardStyle.palette(0, screen))
+            prefs.set("systemColors", false)
+            assertEquals(BoardStyle.palette(0, app.night), BoardStyle.palette(0, screen))
+            for (id in 1..BoardStyle.PHOTO) assertEquals(BoardStyle.palettes[id], BoardStyle.palette(id, screen))
+        }
+    }
+}

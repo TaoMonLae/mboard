@@ -149,7 +149,7 @@ class VisualTest {
         val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
         keyboard.onStartInput(info, false)
         keyboard.onStartInputView(info, false)
-        assertEquals(BoardStyle.palette(0, true), view.palette)
+        assertEquals(BoardStyle.palette(0, keyboard), view.palette)
         capture("TabletKeys", view, 1600, view.boardHeight)
         assertTrue(view.descendants().filterIsInstance<KeyCap>().all {
             it.width >= keyboard.dp(48) && it.height >= keyboard.dp(48)

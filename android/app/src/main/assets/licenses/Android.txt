@@ -4,7 +4,13 @@ Kotlin standard library 2.1.10, JetBrains
 https://github.com/JetBrains/kotlin
 JetBrains Java annotations 13.0
 https://github.com/JetBrains/java-annotations
-AndroidX ExifInterface 1.4.2 and AndroidX Annotation 1.8.1, Android Open Source Project
+Kotlin Coroutines, JetBrains
+https://github.com/Kotlin/kotlinx.coroutines
+Material Symbols Rounded, Google. Adapted from SVG to Android VectorDrawable.
+https://github.com/google/material-design-icons
+AndroidX Compose Material 3, UI, Foundation, Runtime, Graphics, Animation,
+Activity, Core, Startup, ProfileInstaller, Lifecycle, SavedState, Emoji2,
+ExifInterface and associated AndroidX libraries, Android Open Source Project
 https://developer.android.com/jetpack/androidx
 JSpecify 1.0.0, The JSpecify Authors
 https://jspecify.dev/

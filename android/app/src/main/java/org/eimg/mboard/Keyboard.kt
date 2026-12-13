@@ -59,11 +59,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var lowerI = false
     private class Tap(val time: Long, val key: Key, val window: Window)
 
+    internal var panelPalette: Palette = light
+        private set
+
     override fun onEvaluateFullscreenMode() = false
     override fun onCreateInputView(): View = Keys(this, prefs, this).also {
         closePanel()
         surface?.retire()
         surface = it
+        panelPalette = resolvePalette()
         // Android 15 draws the IME behind system navigation. Inset the outer board
         // once so the emoji search keyboard and other panels share the same space.
         if (android.os.Build.VERSION.SDK_INT >= 35) {
@@ -112,6 +116,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        panelPalette = resolvePalette()
         clearInteractions()
         active = true
         editor.restart(rules.prose)

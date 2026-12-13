@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -8,24 +7,32 @@ import android.graphics.*
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import org.eimg.mboard.R
 
-class Themes : Activity() {
+class Themes : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var preview: Sample
-    private lateinit var choices: LinearLayout
+    private val selection = mutableIntStateOf(0)
+    private val hasPhoto = mutableStateOf(false)
     private lateinit var photoControls: LinearLayout
     private var photo: Bitmap? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         page("Themes") {
+            item(material { AppearancePicker(prefs, ::recreate) })
+            title("Keyboard theme")
             preview = Sample(context)
-            item(preview, 14, height = dp(188))
-            title("အရောင်ရွေးရန်")
+            item(preview, 14, height = dp(200))
             note("System ကို ရွေးလျှင် ဖုန်း၏ အလင်း၊ အမှောင်ပုံစံအတိုင်း ပြောင်းပေးပါမည်။")
-            choices = column()
-            item(choices, 0)
+            item(material {
+                KeyboardGallery(selection.intValue, hasPhoto.value) { index ->
+                    prefs.set("theme", index)
+                    update()
+                }
+            }, 12)
             title("နောက်ခံဓာတ်ပုံ")
             note("နောက်ခံဓာတ်ပုံတစ်ပုံကိုသာ ဤစက်တွင် သိမ်းပါသည်။ ဓာတ်ပုံအသစ်ရွေးလျှင် မူလနောက်ခံကို အစားထိုးပါမည်။")
             item(action("Choose photo", true) {
@@ -56,29 +63,8 @@ class Themes : Activity() {
         preview.focus = prefs.focus
         preview.contentDescription = "Keyboard preview, " + BoardStyle.names[prefs.theme]
         preview.invalidate()
-        choices.removeAllViews()
-        BoardStyle.names.forEachIndexed { i, name ->
-            if (i == BoardStyle.PHOTO && photo == null) return@forEachIndexed
-            val active = i == prefs.theme
-            val palette = BoardStyle.palette(i, night)
-            val tile = row().apply {
-                background = ripple(if (active) colors.soft else colors.card)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                val dot = View(context).apply {
-                    background = tile(palette.base, 20).apply { setStroke(dp(7), palette.accent) }
-                }
-                addView(dot, dp(34), dp(34))
-                weighted(label(name, 17f, colors.ink, active), gap = 14)
-                addView(label(if (active) "✓" else "", 21f, colors.accent, true))
-                contentDescription = name
-                isSelected = active
-                setOnClickListener {
-                    prefs.set("theme", i)
-                    update()
-                }
-            }
-            choices.item(tile)
-        }
+        selection.intValue = prefs.theme
+        hasPhoto.value = photo != null
         photoControls.removeAllViews()
         if (photo != null) with(photoControls) {
             if (prefs.theme == BoardStyle.PHOTO) {
@@ -136,6 +122,11 @@ class Themes : Activity() {
 
 private class Sample(context: Context) : View(context) {
     var style = 0
+        set(value) {
+            field = value
+            palette = BoardStyle.palette(value, context)
+        }
+    private var palette = BoardStyle.palette(0, context)
     private var backdrop: PhotoBackground? = null
     var focus = 50
         set(value) {
@@ -150,7 +141,7 @@ private class Sample(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val path = Path()
     private val toolbar = listOf(R.drawable.mboard_mark, R.drawable.ic_brush,
-        R.drawable.ic_translate, R.drawable.ic_mic).map { context.getDrawable(it)!!.mutate() }
+        R.drawable.ic_translate, R.drawable.ic_mic).map { context.applicationContext.getDrawable(it)!!.mutate() }
     private val shift = context.getDrawable(R.drawable.ic_shift_on)!!.mutate()
     private val delete = context.getDrawable(R.drawable.ic_delete)!!.mutate()
     private val letters = listOf(
@@ -158,11 +149,11 @@ private class Sample(context: Context) : View(context) {
         listOf("", "ဖ", "ထ", "ခ", "လ", "ဘ", "ည", "")
     )
     override fun onDraw(canvas: Canvas) {
-        val p = BoardStyle.palette(style, context.night)
+        val p = palette
         val unit = width / 8.4f
         val row = height / 4.1f
         path.reset()
-        path.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 30f, 30f, Path.Direction.CW)
+        path.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), context.dp(20).toFloat(), context.dp(20).toFloat(), Path.Direction.CW)
         canvas.clipPath(path)
         canvas.drawColor(p.base)
         if (style == BoardStyle.PHOTO) backdrop?.let {
@@ -184,7 +175,7 @@ private class Sample(context: Context) : View(context) {
             val active = i == 2 && j == 0
             paint.color = if (active) p.accent else if (i == 2 && j == 7) p.soft else p.card
             canvas.drawRoundRect(x - unit * 0.435f, y - row * 0.42f, x + unit * 0.435f,
-                y + row * 0.42f, row * 0.15f, row * 0.15f, paint)
+                y + row * 0.42f, row * 0.22f, row * 0.22f, paint)
             paint.color = if (active) p.onAccent else p.ink
             if (letter.isEmpty()) {
                 val icon = if (active) shift else delete

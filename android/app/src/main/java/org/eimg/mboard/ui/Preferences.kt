@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.eimg.mboard.R
 
-class Preferences : Activity() {
+class Preferences : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var soundSettings: Button
 
@@ -134,6 +133,9 @@ class Preferences : Activity() {
                 override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
                     val row = super.getView(position, recycled, parent) as TextView
                     row.setSingleLine(false)
+                    row.setTextColor(colors.ink)
+                    (row as? android.widget.CheckedTextView)?.checkMarkTintList =
+                        android.content.res.ColorStateList.valueOf(colors.accent)
                     row.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
                     row.minimumHeight = dp(52)
                     row.setPaddingRelative(dp(18), dp(10), dp(18), dp(10))
@@ -153,7 +155,7 @@ class Preferences : Activity() {
     }
 }
 
-class Learning : Activity() {
+class Learning : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val prefs = Prefs(this)

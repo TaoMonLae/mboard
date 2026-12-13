@@ -58,11 +58,15 @@ def check_product(path):
             "android:allowBackup(0x01010280)=(type 0x12)0x0" in manifest and
             manifest.count("android:exported(0x01010010)=(type 0x12)0xffffffff") == 2,
             f"Backup or component policy for {path}")
+    # AndroidX Core protects unexported runtime receivers on older Android releases.
+    require(re.search(r'E: permission .*\n +A: android:name.*"org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION".*\n'
+                      r' +A: android:protectionLevel.*=\(type 0x11\)0x2\b', manifest),
+            f"Missing signature protection in {path}")
     with zipfile.ZipFile(path) as apk:
         require(apk.testzip() is None, f"ZIP integrity for {path}")
         native = {f"lib/{abi}/lib{lib}.so": machine
                   for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
-                  for lib in ("mbtranslate", "onnxruntime", "onnxruntime4j_jni")}
+                  for lib in ("mbtranslate", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
         require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
                 f"Unexpected native code in {path}")
         for name, machine in native.items():
@@ -90,7 +94,9 @@ def main():
         tool("zipalign", "-c", "-P", "16", "4", path)
         product = path in (DEBUG, RELEASE)
         permissions = tool("aapt", "dump", "permissions", path).splitlines()[1:]
-        expected = ["uses-permission: name='android.permission.RECORD_AUDIO'"] if product else []
+        expected = ["uses-permission: name='android.permission.RECORD_AUDIO'",
+                    "permission: org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+                    "uses-permission: name='org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"] if product else []
         require(permissions == expected, f"Unexpected permissions for {path} {permissions}")
         if product:
             check_product(path)

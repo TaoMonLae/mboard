@@ -5,7 +5,6 @@ import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -86,7 +85,7 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
 
     fun option(icon: Int, title: String, action: () -> Unit) {
         val button = context.row().apply {
-            background = context.ripple(0)
+            background = context.ripple(context.colors.card, 16)
             minimumHeight = context.dp(48)
             contentDescription = title
             addView(context.iconButton(icon, title, context.colors.accent) {}.apply {
@@ -97,11 +96,11 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
             weighted(context.label(title, 16f))
             setOnClickListener { if (live) action() }
         }
-        body.item(button, 0)
+        body.item(button, 3)
     }
 
     fun paletteOption(id: Int, selected: Boolean, choose: () -> Unit) {
-        val palette = BoardStyle.palette(id, context.night)
+        val palette = BoardStyle.palette(id, context)
         body.item(context.row().apply {
             background = context.ripple(if (selected) context.colors.soft else 0)
             minimumHeight = context.dp(48)
@@ -118,15 +117,8 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
     }
 
     fun toggle(title: String, checked: Boolean, update: (Boolean) -> Unit) {
-        body.item(Switch(context).apply {
-            text = title
-            setTextColor(context.colors.ink)
-            textSize = 16f
+        body.item(context.settingSwitch(title, checked) { if (live) update(it) }.apply {
             minimumHeight = context.dp(48)
-            setPadding(context.dp(12), 0, context.dp(12), 0)
-            switchPadding = context.dp(8)
-            isChecked = checked
-            setOnCheckedChangeListener { _, enabled -> if (live) update(enabled) }
         }, 0)
     }
 

@@ -1,5 +1,8 @@
+<!-- Material Symbols Rounded: language. Google, Apache-2.0. Adapted to VectorDrawable. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#0064D2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:strokeWidth="1.9" android:pathData="M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0,-20 M2 12H22 M12 2C6 7 6 17 12 22C18 17 18 7 12 2"/>
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:strokeColor="#181C24" android:strokeWidth="80" android:fillColor="#00000000"
+            android:pathData="M120-480a360 360 0 1 0 720 0a360 360 0 1 0-720 0ZM480-120Q200-480 480-840Q760-480 480-120ZM142-360H818M142-600H818"/>
+    </group>
 </vector>

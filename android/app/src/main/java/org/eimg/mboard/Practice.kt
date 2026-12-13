@@ -1,7 +1,6 @@
 package org.eimg.mboard
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
@@ -15,10 +14,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import androidx.compose.runtime.mutableIntStateOf
 import org.eimg.mboard.speech.canRecord
 import org.eimg.mboard.ui.*
 
-class Practice : Activity() {
+class Practice : MBoardActivity() {
     lateinit var field: EditText
         private set
     companion object {
@@ -27,14 +27,12 @@ class Practice : Activity() {
     }
 
     private val prefs by lazy { Prefs(this) }
-    private lateinit var setup: LinearLayout
+    private val setup = mutableIntStateOf(0)
     private lateinit var microphone: Switch
     private lateinit var allowMicrophone: Button
     private lateinit var theme: Button
     private var syncing = false
     private val imm by lazy { getSystemService(InputMethodManager::class.java) }
-    private var expanded = false
-    private var status = -1
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -42,10 +40,16 @@ class Practice : Activity() {
             brandHeader(false) {
                 addView(iconButton(R.drawable.ic_gear, "Keyboard preferences") {
                     open(Preferences::class.java)
-                }, dp(48), dp(48))
+                }.apply { background = ripple(colors.card, 24) }, dp(48), dp(48))
             }
-            setup = column()
-            item(setup, 16)
+            item(material {
+                KeyboardSetup(setup.intValue, enable = {
+                    runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.onFailure {
+                        Toast.makeText(this@Practice, "Android Settings တွင် On-screen keyboard ကို ရှာပါ။",
+                            Toast.LENGTH_LONG).show()
+                    }
+                }, choose = { imm.showInputMethodPicker() })
+            }, 18)
             field = EditText(context).apply {
                 setHint(R.string.hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -62,13 +66,15 @@ class Practice : Activity() {
                     setStroke(dp(if (focus) 2 else 1), if (focus) this@Practice.colors.accent else this@Practice.colors.line)
                 }
                 background = border(false)
+                @Suppress("DEPRECATION")
+                (lastCustomNonConfigurationInstance as? String)?.let { setText(it) }
                 setOnFocusChangeListener { _, focus -> background = border(focus) }
             }
             item(row().apply {
                 weighted(label("စာရိုက်စမ်းရန်", 16f, colors.ink, true))
                 addView(action("Clear") { field.text.clear() }.apply {
                     textSize = 14f
-                    background = ripple(0, 10)
+                    background = ripple(0, 24)
                     contentDescription = "Clear practice text"
                     minimumHeight = dp(48)
                     setPadding(dp(10), 0, dp(10), 0)
@@ -108,6 +114,9 @@ class Practice : Activity() {
         }
     }
 
+    @Deprecated("Keep practice text in memory only")
+    override fun onRetainCustomNonConfigurationInstance() = field.text.toString()
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == MICROPHONE) showMicrophone()
@@ -133,7 +142,7 @@ class Practice : Activity() {
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
     }
 
-    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != REQUEST_AUDIO) return
         syncMicrophone()
@@ -151,13 +160,12 @@ class Practice : Activity() {
         super.onResume()
         syncMicrophone()
         theme.text = settingText("Themes", BoardStyle.names[prefs.theme])
-        status = -1
         refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ::setup.isInitialized) refresh()
+        if (hasFocus) refresh()
     }
 
     private fun refresh() {
@@ -166,37 +174,8 @@ class Practice : Activity() {
             else Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ==
                 component.flattenToShortString()
         val enabled = imm.enabledInputMethodList.any { it.component == component }
-        val step = if (selected) 2 else if (enabled) 1 else 0
-        if (step == status) return
-        status = step
-        setup.removeAllViews()
-        setup.background = tile(colors.card, 20)
-        setup.setPadding(dp(16), dp(14), dp(16), dp(16))
-        with(setup) {
-            if (selected && !expanded) {
-                item(action("✓   MBoard selected  ·  Manage") {
-                    expanded = true
-                    status = -1
-                    refresh()
-                }, 0)
-                return
-            }
-            item(label(if (selected) "ကီးဘုတ် အသင့်ဖြစ်ပါပြီ" else "Keyboard ထည့်ရန်",
-                19f, colors.ink, true), 0)
-            note(if (!enabled) "Android Settings တွင် MBoard ကို ဖွင့်ပြီး ဒီနေရာသို့ ပြန်လာပါ။"
-                else "ကီးဘုတ်စာရင်းထဲမှ MBoard ကို ရွေးပါ။")
-            item(action(if (enabled) "✓   Enabled in Settings" else "1    Enable MBoard", !enabled) {
-                runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.onFailure {
-                    android.widget.Toast.makeText(this@Practice,
-                        "Android Settings တွင် On-screen keyboard ကို ရှာပါ။",
-                        android.widget.Toast.LENGTH_LONG).show()
-                }
-            }, 14)
-            item(action(if (selected) "✓   MBoard selected" else "2    Choose keyboard", enabled) {
-                imm.showInputMethodPicker()
-            })
-        }
+        setup.intValue = if (selected) 2 else if (enabled) 1 else 0
     }
 
-    private fun open(type: Class<out Activity>) = startActivity(Intent(this, type))
+    private fun open(type: Class<out MBoardActivity>) = startActivity(Intent(this, type))
 }

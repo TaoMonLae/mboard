@@ -49,6 +49,19 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         addView(body)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateNavigationContrast()
+    }
+
+    private fun updateNavigationContrast() {
+        if (android.os.Build.VERSION.SDK_INT < 35 || !isAttachedToWindow ||
+            context !is android.inputmethodservice.InputMethodService) return
+        val flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        val light = android.graphics.Color.luminance(palette.base) > .5f
+        windowInsetsController?.setSystemBarsAppearance(if (light) flag else 0, flag)
+    }
+
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
     fun retire() {
@@ -117,8 +130,9 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val id = prefs.theme
         if (force || style != id) {
             style = id
-            palette = BoardStyle.palette(style, context.night)
+            palette = BoardStyle.palette(style, context)
             setBackgroundColor(palette.base)
+            updateNavigationContrast()
             if (tools.isNotEmpty()) toolbar(tools)
             if (style == BoardStyle.PHOTO) Photos.load(context) {
                 if (it != null && style == BoardStyle.PHOTO) background = PhotoBackground(it, prefs.focus)
@@ -196,7 +210,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(context.dp(3), 0, context.dp(3), 0)
                 gravity = Gravity.CENTER
-                background = context.ripple(0, 12)
+                background = context.ripple(if (tool.highlighted) palette.soft else 0, 24)
                 stateListAnimator = null
                 isSoundEffectsEnabled = false
                 setOnClickListener { invoke() }

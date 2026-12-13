@@ -1,5 +1,8 @@
+<!-- Material Symbols Rounded: keyboard. Google, Apache-2.0. Adapted to VectorDrawable. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#0064D2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:strokeWidth="1.9" android:pathData="M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5 M6 9h0.1 M10 9h0.1 M14 9h0.1 M18 9h0.1 M6 12h0.1 M10 12h0.1 M14 12h0.1 M18 12h0.1 M8 15h8"/>
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#181C24" android:pathData="M160-200q-33 0-56.5-23.5T80-280v-400q0-33 23.5-56.5T160-760h640q33 0 56.5 23.5T880-680v400q0 33-23.5 56.5T800-200H160Zm0-80h640v-400H160v400Zm200-40h240q17 0 28.5-11.5T640-360q0-17-11.5-28.5T600-400H360q-17 0-28.5 11.5T320-360q0 17 11.5 28.5T360-320Z"/>
+        <path android:fillColor="#181C24" android:pathData="M200 -600a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM200 -480a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM320 -600a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM320 -480a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM440 -600a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM440 -480a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM560 -600a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM560 -480a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM680 -600a40 40 0 1 0 80 0a40 40 0 1 0-80 0ZM680 -480a40 40 0 1 0 80 0a40 40 0 1 0-80 0Z"/>
+    </group>
 </vector>

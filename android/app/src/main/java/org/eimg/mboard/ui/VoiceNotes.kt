@@ -1,7 +1,6 @@
 package org.eimg.mboard.ui
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.Intent
@@ -12,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
+import androidx.activity.addCallback
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Listening
 import org.eimg.mboard.speech.Recording
@@ -23,7 +23,7 @@ import java.text.DateFormat
 import java.util.Calendar
 
 /** MSpeech Lite owns no audio files. Only finalized text goes into local history. */
-class VoiceNotes : Activity() {
+class VoiceNotes : MBoardActivity() {
     private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
     private lateinit var calendar: View
     private val prefs by lazy { Prefs(this) }
@@ -64,10 +64,7 @@ class VoiceNotes : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::leave)
-        }
+        onBackPressedDispatcher.addCallback(this) { leave() }
         calendar = iconButton(R.drawable.ic_calendar, "Choose date") { chooseDay() }.apply {
             visibility = View.GONE
         }
@@ -84,7 +81,7 @@ class VoiceNotes : Activity() {
             }
         } else page("MSpeech Lite", ::leave) { notebook() }
         @Suppress("DEPRECATION")
-        val draft = lastNonConfigurationInstance as? Draft
+        val draft = lastCustomNonConfigurationInstance as? Draft
         if (draft == null) idle() else {
             if (draft.save?.automatic == null) review(draft.note, draft.text)
             draft.save?.let { observeSave(it) }
@@ -124,7 +121,7 @@ class VoiceNotes : Activity() {
     }
 
     @Deprecated("Keep a draft in RAM only")
-    override fun onRetainNonConfigurationInstance(): Any? =
+    override fun onRetainCustomNonConfigurationInstance(): Any? =
         (pending?.automatic ?: review?.text?.toString())?.let {
             pending?.observer = null
             Draft(current, it, pending)
@@ -208,7 +205,7 @@ class VoiceNotes : Activity() {
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 30)
     }
 
-    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != 30) return
         startOnResume = canRecord() && results.singleOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -250,13 +247,13 @@ class VoiceNotes : Activity() {
             short -> 72
             else -> 112
         }
-        val ring = if (short) 4 else if (compact) 8 else 13
+        val ring = if (short) 4 else if (compact) 6 else 14
         val outer = diameter + 4 * ring
         val rings = FrameLayout(this).apply {
-            background = tile(colors.soft, outer / 2)
+            background = tile(colors.soft, if (compact) outer / 2 else outer / 3)
             val inner = diameter + 2 * ring
             addView(View(context).apply {
-                background = tile((colors.accent and 0xffffff) or 0x20000000, inner / 2)
+                background = tile((colors.accent and 0xffffff) or 0x20000000, if (compact) inner / 2 else inner / 3)
             }, FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
             val size = FrameLayout.LayoutParams(dp(diameter), dp(diameter), Gravity.CENTER)
             val inset = dp((diameter * 2) / 7)
@@ -283,6 +280,12 @@ class VoiceNotes : Activity() {
                 }, size)
             }
         }
+        if (active && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            rings.scaleX = .85f
+            rings.scaleY = .85f
+            rings.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.15f)).start()
+        }
         val padding = dp(if (short) 2 else 8)
         parent.setPadding(0, padding, 0, padding)
         parent.item(rings, 0, dp(outer), dp(outer))
@@ -292,9 +295,6 @@ class VoiceNotes : Activity() {
                 13f, colors.muted).apply { gravity = Gravity.CENTER }, 4)
         }
     }
-
-    @Deprecated("System back on Android 8 through 12")
-    override fun onBackPressed() = leave()
 
     private fun leave() {
         when {
@@ -489,10 +489,10 @@ class VoiceNotes : Activity() {
     }
 
     private fun card(record: Note): View = column().apply {
-        background = tile(colors.card)
+        background = tile(colors.card, 24)
         setPadding(dp(14), dp(2), dp(6), dp(8))
         item(row().apply {
-            weighted(label(clock.format(record.created), 14f, colors.muted))
+            weighted(label(clock.format(record.created), 14f, colors.accent, true))
             val translation = if (record.translation == null) "Translate" else "View saved translation"
             addView(iconButton(R.drawable.ic_translate, translation) {
                 startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))

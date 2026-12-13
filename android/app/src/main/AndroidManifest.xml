@@ -6,11 +6,17 @@
         android:dataExtractionRules="@xml/backup"
         android:icon="@drawable/icon" android:theme="@style/AppTheme"
         android:supportsRtl="true">
+        <!-- Keep the IME process free of automatic font provider lookups and tooling entry points. -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove"/>
+        </provider>
+        <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove"/>
         <activity android:name=".ui.Learning" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>
-        <!-- VoiceNotes also overrides legacy Back for Android 8 through 12. -->
+        <!-- ComponentActivity dispatches Back to the recording and draft guards. -->
         <activity android:name=".ui.VoiceNotes" android:exported="false" tools:targetApi="33"
             android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ui.Help" android:exported="false"/>

@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -33,7 +32,7 @@ internal fun Translation.explanation() = when {
     else -> "ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ စစ်ဆေးပြီးမှ အသုံးပြုပါ။"
 }
 
-class Translate : Activity() {
+class Translate : MBoardActivity() {
     private lateinit var field: TextView
     private lateinit var switch: Button
     private lateinit var output: LinearLayout
@@ -72,7 +71,7 @@ class Translate : Activity() {
             item(output)
         }
         @Suppress("DEPRECATION")
-        val saved = lastNonConfigurationInstance as? Draft
+        val saved = lastCustomNonConfigurationInstance as? Draft
         if (saved != null && saved.note.id == id) {
             bind(saved.note, saved.my)
             saved.review?.let { show(it, saved.saved) }
@@ -96,7 +95,7 @@ class Translate : Activity() {
     }
 
     @Deprecated("Retain the review in RAM across configuration changes")
-    override fun onRetainNonConfigurationInstance(): Any? = sourceNote?.let { Draft(it, my, last, lastSaved) }
+    override fun onRetainCustomNonConfigurationInstance(): Any? = sourceNote?.let { Draft(it, my, last, lastSaved) }
 
     override fun onStop() {
         if (request != null) resetOutput()

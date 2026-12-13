@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -17,7 +16,7 @@ import android.widget.Toast
 import java.util.concurrent.Executors
 import org.eimg.mboard.R
 
-class Help : Activity() {
+class Help : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         when (intent.getStringExtra(GUIDE)) {

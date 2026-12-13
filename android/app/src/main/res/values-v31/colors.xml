@@ -1,0 +1,9 @@
+<resources>
+    <style name="SystemColors">
+        <item name="android:colorAccent">@android:color/system_accent1_600</item>
+        <item name="android:alertDialogTheme">@style/SystemDialog</item>
+    </style>
+    <style name="SystemDialog" parent="MBoardDialog">
+        <item name="android:colorAccent">@android:color/system_accent1_600</item>
+    </style>
+</resources>

@@ -10,12 +10,14 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 
-/** Run only on a disposable test image with MBoard already selected. */
+/** Run only on a disposable test image with MBoard enabled. */
 class Smoke : Instrumentation() {
     private var suite: String? = null
+    private var selectIme = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         suite = arguments?.getString("suite")
+        selectIme = arguments?.getString("selectIme") == "true"
         start()
     }
 
@@ -210,6 +212,12 @@ class Smoke : Instrumentation() {
             if (suite == "speech") {
                 publicSpeechSample()
                 return@runCatching
+            }
+            // Selecting before am instrument can leave Android waiting for the killed IME.
+            if (selectIme) {
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
+                    "ime set org.eimg.mboard/.Keyboard"
+                )).use { it.readBytes() }
             }
             uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
                 flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or

@@ -13,26 +13,30 @@ import android.view.WindowInsets
 import android.widget.*
 
 internal fun Context.dp(n: Int) = (resources.displayMetrics.density * n + 0.5f).toInt()
-internal fun Context.tile(color: Int, radius: Int = 14) = GradientDrawable().apply {
+internal fun Context.tile(color: Int, radius: Int = 20) = GradientDrawable().apply {
     setColor(color)
     cornerRadius = dp(radius).toFloat()
 }
 
-internal fun Context.ripple(fill: Int, radius: Int = 14) =
-    RippleDrawable(ColorStateList.valueOf(0x330a84ff), tile(fill, radius), null)
+internal fun Context.ripple(fill: Int, radius: Int = 20) =
+    RippleDrawable(ColorStateList.valueOf((colors.ink and 0x00ffffff) or 0x22000000), tile(fill, radius), null)
 
 internal data class Palette(
     val base: Int, val card: Int, val ink: Int, val muted: Int, val accent: Int,
     val onAccent: Int, val soft: Int, val line: Int
 )
 
-internal val light = Palette(0xfff2f2f7.toInt(), -1, 0xff17181c.toInt(), 0xff535965.toInt(),
-    0xff0064d2.toInt(), -1, 0xffe3efff.toInt(), 0xffd1d5de.toInt())
-internal val dark = Palette(0xff101114.toInt(), 0xff1c1c1e.toInt(), 0xfff5f5f7.toInt(),
-    0xffb4bac6.toInt(), 0xff69b3ff.toInt(), 0xff001f42.toInt(), 0xff1a3555.toInt(), 0xff3a3d45.toInt())
+internal val light = Palette(0xfff3f5fc.toInt(), -1, 0xff181c24.toInt(), 0xff454b59.toInt(),
+    0xff075ac6.toInt(), -1, 0xffdbe7ff.toInt(), 0xffc3c9d6.toInt())
+internal val dark = Palette(0xff11141b.toInt(), 0xff20242d.toInt(), 0xffe2e6f0.toInt(), 0xffc3c8d6.toInt(),
+    0xffaac7ff.toInt(), 0xff002f68.toInt(), 0xff2d435f.toInt(), 0xff424753.toInt())
 internal val Context.night get() = resources.configuration.uiMode and
     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-internal val Context.colors get() = if (night) dark else light
+internal val Context.colors get() = when (this) {
+    is MBoardActivity -> palette
+    is org.eimg.mboard.Keyboard -> panelPalette
+    else -> resolvePalette()
+}
 
 internal fun Activity.edgeInsets(target: View) {
     if (android.os.Build.VERSION.SDK_INT >= 35) target.setOnApplyWindowInsetsListener { v, insets ->
@@ -59,7 +63,7 @@ internal fun Context.label(value: CharSequence, size: Float = 16f, color: Int = 
     text = value
     textSize = size
     setTextColor(color)
-    if (bold) setTypeface(typeface, Typeface.BOLD)
+    if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     setLineSpacing(dp(3).toFloat(), 1f)
 }
 
@@ -72,7 +76,8 @@ internal fun Context.action(value: String, primary: Boolean = false, tap: () -> 
         minWidth = 0
         setPadding(dp(12), dp(10), dp(12), dp(10))
         setTextColor(if (primary) colors.onAccent else colors.accent)
-        background = ripple(if (primary) colors.accent else colors.soft)
+        background = ripple(if (primary) colors.accent else colors.soft, 28)
+        letterSpacing = 0f
         stateListAnimator = null
         setOnClickListener { tap() }
     }
@@ -106,8 +111,10 @@ internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
     val top = Toolbar(this).apply {
         title = heading
         setTitleTextColor(colors.ink)
+        setTitleTextAppearance(context, android.R.style.TextAppearance_Material_Headline)
+        minimumHeight = dp(64)
         navigationIcon = context.getDrawable(org.eimg.mboard.R.drawable.ic_back)?.mutate()?.apply {
-            setTint(colors.accent)
+            setTint(colors.ink)
         }
         navigationContentDescription = "Back"
         setNavigationOnClickListener { back() }
@@ -132,7 +139,7 @@ internal fun Context.iconButton(icon: Int, name: String, color: Int = colors.acc
         setImageResource(icon)
         setColorFilter(color)
         contentDescription = name
-        background = ripple(0, 18)
+        background = ripple(0, 24)
         setPadding(dp(9), dp(9), dp(9), dp(9))
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         isSoundEffectsEnabled = false
