@@ -84,6 +84,7 @@ def main():
     for resource, digest in (
         ("test/resources/GboardBurmese.tsv", "c6247e182b7dd6bd76a2ff1f5ee6722b5a643f3f79a1286c53b8571b8588da65"),
         ("main/assets/speech/speech.ort", "8f433f1129ef220ddddc8cda5f50effc97ebf6348de08df0bb806b31b142e8da"),
+        ("main/assets/speech/silero_vad_16k_op15.onnx", "59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b"),
         ("main/assets/speech/vocab.json", "5154e188dec1e665f0d6411f003ba91bbdf62757f45c5188f39d018e058a4e8e"),
     ):
         require(sha256(Path("app/src", resource).read_bytes()).hexdigest() == digest, resource)
