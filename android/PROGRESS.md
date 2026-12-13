@@ -1,3 +1,7 @@
+# M4 checkpoint
+
+M4 includes native setup, adaptive IME, emoji, privacy and themes. The Android 8.1 software emulator installed MBoard and selected the keyboard. A System UI startup timeout interfered with initial instrumentation. No passing guest test claimed yet. The API 35 Robolectric native captures are in the handoff. Next up is M5 offline speech, then M6 translation and M7 release review. Read the current Android spec and plan. Older entries below record previous checkpoints.
+
 # M3 checkpoint
 
 Writing assistance integrated, local controls in Keyboard preferences. Both builds and 33 host tests passed. M4 covers visual polish, themes and emoji. API 35 guest has booted, Android interaction checks in progress. Earlier sections are history.

@@ -12,7 +12,7 @@ import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Layout
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
-    val highlighted: Boolean = false, val tap: () -> Unit)
+    val highlighted: Boolean = false, val icon: Int = 0, val tap: () -> Unit)
 
 @SuppressLint("ViewConstructor")
 internal class Keys(context: Context, private val prefs: Prefs, private val target: TouchTarget) :
@@ -23,6 +23,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private val rows = context.column()
     private val header = FrameLayout(context)
     private val caps = mutableListOf<KeyCap>()
+    private var tools: List<Tool> = emptyList()
+    private var style = -1
     private var current: Layout? = null
     var palette = context.colors
         private set
@@ -41,7 +43,14 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
 
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
-    fun render(layout: Layout, force: Boolean = false) {
+    fun panel(view: View?, height: Int = boardHeight) {
+        cancelTouch()
+        if (childCount > 1) removeViewAt(1)
+        body.visibility = if (view == null) VISIBLE else GONE
+        if (view != null) addView(view, -1, height)
+    }
+
+    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0) {
         if (!force && layout == current) return
         cancelTouch()
         current = layout
@@ -49,9 +58,19 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         rows.removeAllViews()
         val lines = layout.rows()
         val cfg = resources.configuration
-        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, lines.size, prefs.taller)
-        val background = if (context.night) 0xff101d1b.toInt() else 0xffdde8e5.toInt()
-        setBackgroundColor(background)
+        val ideal = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, lines.size, prefs.taller)
+        val size = if (heightLimit <= 0) ideal else ideal.copy(row =
+            ((heightLimit / resources.displayMetrics.density - ideal.toolbar - 4) / lines.size).toInt().coerceAtLeast(20))
+        val id = prefs.theme
+        if (force || style != id) {
+            style = id
+            palette = BoardStyle.palette(style, context.night)
+            setBackgroundColor(palette.base)
+            if (tools.isNotEmpty()) toolbar(tools)
+            if (style == BoardStyle.PHOTO) Photos.load(context) {
+                if (it != null && style == BoardStyle.PHOTO) background = PhotoBackground(it, prefs.focus)
+            }
+        }
         header.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
         rows.setPadding(context.dp(2), 0, context.dp(2), context.dp(4))
         val font = size.font - if (layout.my && prefs.small) 3 else 0
@@ -68,8 +87,13 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     }
 
     fun toolbar(tools: List<Tool>) {
+        this.tools = tools
         bar.removeAllViews()
         for (tool in tools) {
+            if (tool.icon != 0) {
+                bar.weighted(context.iconButton(tool.icon, tool.name, palette.ink, tool.tap), tool.weight, height = -1)
+                continue
+            }
             val button = Button(context).apply {
                 isAllCaps = false
                 contentDescription = tool.name

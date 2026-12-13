@@ -1,0 +1,89 @@
+package org.eimg.mboard
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.TextView
+import org.eimg.mboard.engine.*
+import org.eimg.mboard.ui.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h780dp-xhdpi")
+class VisualTest {
+    private fun capture(name: String, view: View, width: Int, height: Int) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val out = File("build/reports/previews")
+        out.mkdirs()
+        File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(width > 0 && height > 0 && bitmap.getPixel(4, 4) != Color.TRANSPARENT)
+        bitmap.recycle()
+    }
+
+    @Test fun setupAndPalettes() {
+        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java)) {
+            Robolectric.buildActivity(type).setup().use {
+                val main = it.get().findViewById<View>(android.R.id.content)
+                capture(type.simpleName, main, 720, 1560)
+            }
+        }
+    }
+
+    @Test fun nativeKeyboardLabelsAndGeometry() {
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val service = robot.get()
+        val prefs = Prefs(service)
+        val keys = service.onCreateInputView() as Keys
+        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        capture("Myanmar", keys, 720, keys.boardHeight)
+        val keyViews = keys.descendants().filterIsInstance<KeyCap>().toList()
+        assertTrue(keyViews.size >= 44)
+        assertTrue(keyViews.all { it.width >= 56 && it.height >= 80 && it.contentDescription.isNotBlank() })
+        prefs.set("theme", 2)
+        prefs.set("numbers", true)
+        prefs.set("hints", true)
+        keys.render(Layout(false, Layer.LETTERS, Shift.AUTO, FieldRules(), true, "Next"), true)
+        capture("English", keys, 720, keys.boardHeight)
+        keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
+        capture("Shift", keys, 640, keys.boardHeight)
+        assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
+        robot.destroy()
+    }
+
+    @Test fun palettesHaveReadableLabelsAndCropStaysInside() {
+        fun ratio(a: Int, b: Int): Float {
+            val x = Color.luminance(a or Color.BLACK)
+            val y = Color.luminance(b or Color.BLACK)
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        for (p in BoardStyle.palettes + dark) {
+            assertTrue(ratio(p.ink, p.card) >= 4.5f)
+            assertTrue(ratio(p.onAccent, p.accent) >= 4.5f)
+            assertTrue(ratio(p.ink, p.soft) >= 4.5f)
+        }
+        val photo = Bitmap.createBitmap(340, 750, Bitmap.Config.ARGB_8888)
+        val a = BoardStyle.crop(photo, 700, 240, 0)
+        val b = BoardStyle.crop(photo, 700, 240, 100)
+        assertEquals(0, a.top)
+        assertEquals(750, b.bottom)
+        assertEquals(340, b.width())
+        photo.recycle()
+    }
+}

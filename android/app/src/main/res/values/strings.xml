@@ -7,11 +7,6 @@
     </style>
     <string name="app_name">MBoard</string>
     <string name="languages">မြန်မာ • English</string>
-    <string name="enable">1    Enable MBoard in Settings</string>
-    <string name="choose">2    Choose keyboard</string>
-    <string name="practice">3    Try typing</string>
     <string name="hint">မင်္ဂလာပါ   Hello</string>
-    <string name="preferences">Keyboard preferences</string>
-    <string name="guide">Tap abc or ကခ to switch languages. Try ေ then က for ကေ. Hold ုံ for kinzi or ် for stacking.</string>
     <string name="privacy">Works offline. Personal learning is off by default. Passwords use literal key order.</string>
 </resources>

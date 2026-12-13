@@ -119,3 +119,35 @@ internal fun Activity.page(heading: String, content: LinearLayout.() -> Unit): L
     body.content()
     return body
 }
+
+internal fun Context.iconButton(icon: Int, name: String, color: Int = colors.accent, tap: () -> Unit) =
+    ImageButton(this).apply {
+        setImageResource(icon)
+        setColorFilter(color)
+        contentDescription = name
+        background = ripple(0, 18)
+        setPadding(dp(9), dp(9), dp(9), dp(9))
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        isSoundEffectsEnabled = false
+        setOnClickListener { tap() }
+    }
+
+internal fun Context.link(icon: Int, heading: String, subtitle: String, tap: () -> Unit) = row().apply {
+    background = ripple(colors.card, 16)
+    setPadding(dp(14), dp(14), dp(12), dp(14))
+    addView(ImageView(context).apply {
+        setImageResource(icon)
+        setColorFilter(colors.accent)
+        setPadding(dp(9), dp(9), dp(9), dp(9))
+        background = tile(colors.soft, 12)
+    }, dp(42), dp(42))
+    weighted(column().apply {
+        addView(label(heading, 16f, colors.ink, true))
+        addView(label(subtitle, 14f, colors.muted))
+    }, gap = 12)
+    addView(ImageView(context).apply {
+        setImageResource(org.eimg.mboard.R.drawable.ic_chevron)
+        setColorFilter(colors.muted)
+    }, dp(20), dp(20))
+    setOnClickListener { tap() }
+}

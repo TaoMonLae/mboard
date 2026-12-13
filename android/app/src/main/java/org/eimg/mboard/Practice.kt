@@ -1,88 +1,142 @@
 package org.eimg.mboard
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
-
-internal const val JADE = 0xff006856.toInt()
-internal const val INK = 0xff162e29.toInt()
-
-internal fun android.content.Context.dp(n: Int) = (resources.displayMetrics.density * n).toInt()
-internal fun android.content.Context.tile(color: Int, radius: Int) = GradientDrawable().apply {
-    setColor(color)
-    cornerRadius = dp(radius).toFloat()
-}
+import org.eimg.mboard.ui.*
 
 class Practice : Activity() {
     lateinit var field: EditText
         private set
+    private lateinit var setup: LinearLayout
+    private val imm by lazy { getSystemService(InputMethodManager::class.java) }
+    private var expanded = false
+    private var status = -1
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val scroll = ScrollView(this)
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(32))
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(colors.base)
+            isFillViewport = true
+        }
+        edgeInsets(scroll)
+        val body = column().apply {
+            setPadding(dp(20), dp(14), dp(20), dp(28))
             isFocusableInTouchMode = true
         }
-        scroll.addView(column, FrameLayout.LayoutParams(
-            minOf(dp(600), resources.displayMetrics.widthPixels), -2, Gravity.CENTER_HORIZONTAL
+        scroll.addView(body, FrameLayout.LayoutParams(
+            minOf(dp(640), resources.displayMetrics.widthPixels), -2, Gravity.CENTER_HORIZONTAL
         ))
-        if (android.os.Build.VERSION.SDK_INT >= 35) scroll.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
-                android.view.WindowInsets.Type.ime() or android.view.WindowInsets.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        fun label(id: Int, size: Float, heading: Boolean = false) {
-            column.addView(TextView(this).apply {
-                setText(id)
-                textSize = size
-                setTextColor(if (heading) JADE else INK)
-                if (heading) setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(10), 0, dp(10))
-                setLineSpacing(dp(4).toFloat(), 1f)
-            })
-        }
-        fun step(id: Int, action: () -> Unit) {
-            column.addView(Button(this).apply {
-                setText(id)
-                isAllCaps = false
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        with(body) {
+            item(row().apply {
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.icon)
+                    background = tile(colors.accent, 14)
+                    clipToOutline = true
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, dp(48), dp(48))
+                weighted(column().apply {
+                    addView(label("MBoard", 25f, colors.ink, true))
+                    addView(label(getString(R.string.languages), 14f, colors.muted))
+                }, gap = 12)
+                addView(iconButton(R.drawable.ic_gear, "Keyboard preferences") {
+                    open(Preferences::class.java)
+                }, dp(48), dp(48))
+            }, 4)
+            setup = column()
+            item(setup, 16)
+            field = EditText(context).apply {
+                setHint(R.string.hint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                isSaveEnabled = false
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                gravity = Gravity.TOP or Gravity.START
+                minLines = if (resources.configuration.screenHeightDp >= 740) 4 else 3
+                setTextColor(colors.ink)
+                setHintTextColor(colors.muted)
+                textSize = 21f
+                setLineSpacing(dp(6).toFloat(), 1f)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
-                backgroundTintList = android.content.res.ColorStateList.valueOf(JADE)
-                setTextColor(-1)
-                setOnClickListener { action() }
-            }, -1, -2)
+                fun border(focus: Boolean) = tile(colors.card, 18).apply {
+                    setStroke(dp(if (focus) 2 else 1), if (focus) this@Practice.colors.accent else this@Practice.colors.line)
+                }
+                background = border(false)
+                setOnFocusChangeListener { _, focus -> background = border(focus) }
+            }
+            item(row().apply {
+                weighted(label("Try typing", 19f, colors.ink, true))
+                addView(iconButton(R.drawable.ic_close, "Clear practice text") { field.text.clear() },
+                    dp(48), dp(48))
+            }, 12)
+            item(field, 0)
+            note("Tap abc or ကခ to switch. Try ေ then က for ကေ.")
+            title("Explore")
+            item(link(R.drawable.ic_brush, "Keyboard themes", "Colors and photo backgrounds") {
+                open(Themes::class.java)
+            })
+            item(link(R.drawable.ic_keyboard, "Typing preferences", "Layout, feedback and shortcuts") {
+                open(Preferences::class.java)
+            })
+            item(link(R.drawable.ic_help, "Tips and privacy", "Gestures, offline data and licenses") {
+                open(Help::class.java)
+            })
+            note(getString(R.string.privacy))
         }
-        label(R.string.app_name, 32f, true)
-        label(R.string.languages, 18f)
-        step(R.string.enable) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        step(R.string.choose) { getSystemService(InputMethodManager::class.java).showInputMethodPicker() }
-        step(R.string.preferences) { startActivity(Intent(this, org.eimg.mboard.ui.Preferences::class.java)) }
-        label(R.string.practice, 19f, true)
-        field = EditText(this).apply {
-            setHint(R.string.hint)
-            isSaveEnabled = false
-            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
-            gravity = Gravity.TOP or Gravity.START
-            setSingleLine(false)
-            minLines = 4
-            setTextColor(INK)
-            textSize = 21f
-            setLineSpacing(dp(8).toFloat(), 1f)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = tile(-1, 14).apply { setStroke(dp(1), JADE) }
-        }
-        column.addView(field, -1, -2)
-        label(R.string.guide, 16f)
-        label(R.string.privacy, 14f)
         setContentView(scroll)
     }
+
+    override fun onResume() {
+        super.onResume()
+        status = -1
+        refresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::setup.isInitialized) refresh()
+    }
+
+    private fun refresh() {
+        val component = ComponentName(this, Keyboard::class.java)
+        val selected = if (Build.VERSION.SDK_INT >= 34) imm.currentInputMethodInfo?.component == component
+            else Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ==
+                component.flattenToShortString()
+        val enabled = imm.enabledInputMethodList.any { it.component == component }
+        val step = if (selected) 2 else if (enabled) 1 else 0
+        if (step == status) return
+        status = step
+        setup.removeAllViews()
+        setup.background = tile(colors.card, 20)
+        setup.setPadding(dp(16), dp(14), dp(16), dp(16))
+        with(setup) {
+            if (selected && !expanded) {
+                item(action("✓   MBoard selected  ·  Manage") {
+                    expanded = true
+                    status = -1
+                    refresh()
+                }, 0)
+                return
+            }
+            item(label(if (selected) "Keyboard ready" else "Set up your keyboard",
+                19f, colors.ink, true), 0)
+            note(if (!enabled) "Enable MBoard in Android settings, then come back here."
+                else "Select MBoard from Android’s keyboard picker.")
+            item(action(if (enabled) "✓   Enabled in Settings" else "1    Enable MBoard", !enabled) {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            }, 14)
+            item(action(if (selected) "✓   MBoard selected" else "2    Choose keyboard", enabled) {
+                imm.showInputMethodPicker()
+            })
+        }
+    }
+
+    private fun open(type: Class<out Activity>) = startActivity(Intent(this, type))
 }

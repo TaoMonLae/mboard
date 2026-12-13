@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
-import android.util.TypedValue
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -28,7 +28,7 @@ internal interface TouchTarget {
 internal class KeyCap(
     context: Context, private val key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
-    palette: Palette, font: Int
+    palette: Palette, private val font: Int
 ) : Button(context) {
     private val hint = if (prefs.hints && !privateField) key.choices.firstOrNull() else null
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -58,18 +58,13 @@ internal class KeyCap(
         isAllCaps = false
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
-        text = key.label
         contentDescription = key.name
         setTextColor(if (key.active) palette.onAccent else palette.ink)
         gravity = Gravity.CENTER
         minWidth = 0
         minHeight = 0
-        setPadding(context.dp(3), if (hint != null) context.dp(6) else 0, context.dp(3), 0)
-        maxLines = 1
-        setHorizontallyScrolling(false)
-        val size = if (special && key.label.length > 1) minOf(17, font) else font
-        setAutoSizeTextTypeUniformWithConfiguration(9, size.coerceAtLeast(10), 1,
-            TypedValue.COMPLEX_UNIT_DIP)
+        // Native auto-size uses the advance, which misses overhanging Myanmar marks.
+        // Keep the Button for TalkBack and fit the actual ink inside the key face.
         background = InsetDrawable(context.ripple(face, 7), context.dp(2), context.dp(2),
             context.dp(2), context.dp(2))
         stateListAnimator = null
@@ -80,8 +75,33 @@ internal class KeyCap(
         }
     }
 
+    private val box = Rect()
+    private var centerX = 0f
+    private var baseline = 0f
+
+    override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(w, h, oldWidth, oldHeight)
+        val special = key.command != Command.TYPE
+        val size = if (special && key.label.length > 1) minOf(17, font) else font
+        val top = if (hint != null && h >= context.dp(38)) context.dp(7) else 0
+        val fitW = (w - context.dp(9)).coerceAtLeast(1)
+        val fitH = (h - context.dp(9) - top).coerceAtLeast(1)
+        paint.textSize = context.dp(size).toFloat()
+        paint.getTextBounds(key.label, 0, key.label.length, box)
+        val scale = minOf(1f, fitW / maxOf(1f, box.width().toFloat(), paint.measureText(key.label)),
+            fitH.toFloat() / box.height().coerceAtLeast(1))
+        paint.textSize *= scale
+        paint.getTextBounds(key.label, 0, key.label.length, box)
+        centerX = w * .5f - box.exactCenterX()
+        val metrics = paint.fontMetrics
+        val line = (h + top - metrics.ascent - metrics.descent) * .5f
+        baseline = if (key.label.any { it in 'က'..'႟' }) (h + top) * .5f - box.exactCenterY()
+            else line.coerceAtMost(h - context.dp(3) - box.bottom.toFloat())
+    }
+
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
+        paint.color = currentTextColor
+        canvas.drawText(key.label, centerX, baseline, paint)
         hint?.let {
             if (height >= context.dp(38)) {
                 ink.textSize = context.dp(10).toFloat()

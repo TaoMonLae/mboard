@@ -21,3 +21,9 @@ In regular text only, a 60 ms debounce feeds an ordered background dictionary wo
 The personal dictionary belongs to this installation. Store at most 128 user-created shortcut pairs. Automatic Space expansion requires a single distinct match and is off by default. Immediate Delete restores the shortcut only after checking the entire expansion and context. No expansion or learning in sensitive, URL, email, no-suggestions or numeric fields.
 
 Learning is off by default. If enabled with suggestions, store up to 256 confirmed choices or eligible complete English words entered with this keyboard, with up to six previous-word associations and a 30-day ranking half-life. Everyday words qualify after two uses, others after three, quoted spellings immediately. Forget one or clear all. Turning learning off leaves local records intact and stops use. The private file is excluded from backup. Accepted shortcuts, calculations and arbitrary editor windows do not go into learned history.
+
+## Experience
+
+The launcher explains system enablement and selection, with an unsaved practice field. Android settings remain under user control. The keyboard scales to available height. Expose named TalkBack actions on native buttons, include visual key gaps in touch bounds, and fit stacked marks by ink bounds. Offer the system palette, five fixed palettes and one cropped photo. The local picker copy is sampled and re-encoded as JPEG with no source metadata. Store only one private file, with position control and erasure.
+
+Emoji use the licensed Unicode list and CLDR Myanmar and English annotations. Skip unavailable glyphs. The catalog, ranking and search run off the UI thread. Long press to select a supported variant. Keep eight recent choices locally, with a clear action. Search is composed on a separate keyboard buffer and never goes to the editor. Omit emoji in sensitive fields.

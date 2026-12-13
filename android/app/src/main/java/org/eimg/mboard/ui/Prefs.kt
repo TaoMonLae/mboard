@@ -14,6 +14,8 @@ internal class Prefs(context: Context) {
     var myanmar: Boolean
         get() = flag("my", true)
         set(value) = set("my", value)
+    val theme get() = choice("theme", 0, BoardStyle.names.size)
+    val focus get() = choice("focus", 50, 101)
     val caps get() = Caps.entries[choice("caps", 1, Caps.entries.size)]
     val correctAA get() = flag("correctAA")
     val spacing get() = flag("spacing", true)

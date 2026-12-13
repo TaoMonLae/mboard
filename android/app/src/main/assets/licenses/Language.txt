@@ -5,3 +5,4 @@ https://downloads.tatoeba.org/exports/per_language/eng/
 CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
 
 English conversation, Burmese phrases, contractions, layout and typing rules adapted from eimg/mboard ddc30a8, MIT. The 458 recorded Android Gboard sequences are development fixtures only. Gboard is a Google trademark.
+Emoji.tsv uses Unicode Emoji 17.0 and CLDR 48 (English and Burmese), with MBoard search aliases and ordering. See Unicode-LICENSE.txt.

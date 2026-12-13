@@ -26,6 +26,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val session = Session(editor)
     private val edits = VerifiedEdits(editor)
     private val spaces = SpacePair()
+    private var emoji: EmojiPanel? = null
     private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
@@ -87,6 +88,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun clearInteractions() {
+        emoji?.dispose()
+        emoji = null
+        surface?.panel(null)
         surface?.cancelTouch()
         writing?.clear()
         spaces.clear()
@@ -126,7 +130,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
             candidatesStart, candidatesEnd)
-        if (!active) return
+        if (!active || emoji != null) return
         session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (newSelStart != newSelEnd) writing?.clear()
         writing?.request(my, shift, layer == Layer.LETTERS)
@@ -154,14 +158,29 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         toolbar()
     }
 
+    private fun openEmoji() {
+        if (!active || rules.sensitive) return
+        val board = surface ?: return
+        session.finish()
+        clearInteractions()
+        emoji = EmojiPanel(this, prefs, my, board.boardHeight, { text ->
+            active && !rules.sensitive && editor.write(text)
+        }, {
+            clearInteractions()
+            render()
+        }, { feedback(false) })
+        board.panel(emoji)
+    }
+
     private fun toolbar() {
-        val menu = Tool("⚙", "Keyboard preferences") {
+        val menu = Tool("", "Keyboard preferences", icon = R.drawable.ic_gear) {
             startActivity(Intent(this, Preferences::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        val picker = Tool("⌨", "Select keyboard") {
+        val picker = Tool("", "Select keyboard", icon = R.drawable.ic_keyboard) {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
-        val hide = Tool("⌄", "Hide keyboard") { requestHideSelf(0) }
+        val hide = Tool("", "Hide keyboard", icon = R.drawable.ic_hide) { requestHideSelf(0) }
+        val smile = Tool("", "Emoji", icon = R.drawable.ic_smile) { openEmoji() }
         val undo = Tool("Undo", "Undo edit", 1.3f, true) { undo() }
         val offers = writing?.candidates().orEmpty()
         if (offers.isNotEmpty()) {
@@ -187,7 +206,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
                 Tool("→", "Cursor right") { moveCursor(1) })
         }
-        surface?.toolbar(listOf(menu) + middle + listOf(picker, hide))
+        surface?.toolbar(listOf(menu) + (if (rules.sensitive) emptyList() else listOf(smile)) + middle + listOf(picker, hide))
     }
 
     override fun accept(key: Key, alternate: String?) {

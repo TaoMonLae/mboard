@@ -1,0 +1,32 @@
+package org.eimg.mboard.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.os.Bundle
+import android.widget.ScrollView
+
+class Help : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        page("Tips and privacy") {
+            title("မြန်မာ • Burmese")
+            note("ေ + က + ျ + ာ + ့  →  ကျော့\nက + ္ + က  →  က္က\nHold ် for stacking and ုံ for kinzi. Hold a little longer and slide to choose another alternate.")
+            title("Moving and editing")
+            note("Swipe Space to change languages. Hold, then drag it horizontally to move. Double tap Space after a word for a full stop. Tap Shift twice to lock English capitals.")
+            note("Tap a suggestion to use it or choose the quoted spelling to keep your text. Type ၃×4= for an offline answer. Undo appears only after the editor confirms a change.")
+            title("Your data")
+            note("MBoard has no internet permission. No ads, analytics or keystroke logs. Passwords, numeric and private fields use literal keys. In ordinary text the keyboard reads nearby text to compose and suggest.")
+            note("Personal learning is optional and off initially. Review and remove words and shortcuts in Keyboard preferences. The photo background is stored as a reduced copy. Remove it in Themes. App data is excluded from backups.")
+            title("Open-source licenses")
+            note("MBoard " + packageManager.getPackageInfo(packageName, 0).versionName)
+            assets.list("licenses").orEmpty().sorted().forEach { file ->
+                item(action(file.substringBeforeLast('.').replace('-', ' ')) {
+                    val full = assets.open("licenses/$file").bufferedReader().use { it.readText() }
+                    val scroll = ScrollView(this@Help)
+                    scroll.addView(label(full, 13f).apply { setPadding(dp(22), dp(16), dp(22), dp(20)) })
+                    AlertDialog.Builder(this@Help).setView(scroll).setPositiveButton("Close", null).show()
+                })
+            }
+        }
+    }
+}
