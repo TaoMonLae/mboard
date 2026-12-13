@@ -21,9 +21,10 @@ internal fun Context.groupHeading(text: String, size: Float = 15f, color: Int = 
     }
 
 /** One surface per group. Keep the whole width of each row tappable. */
-internal fun LinearLayout.group(heading: String? = null, content: LinearLayout.() -> Unit) {
+internal fun LinearLayout.group(heading: String? = null, headingSize: Float = 15f,
+    content: LinearLayout.() -> Unit) {
     val ctx = context
-    if (heading != null) item(ctx.groupHeading(heading), 22)
+    if (heading != null) item(ctx.groupHeading(heading, headingSize), 22)
     item(ctx.column().apply {
         background = ctx.tile(ctx.colors.card, 22)
         clipToOutline = true

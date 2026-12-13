@@ -291,8 +291,6 @@ class VoiceNotes : MBoardActivity() {
         parent.item(rings, 0, dp(outer), dp(outer))
         if (!active && !compact) {
             parent.item(label("တို့ပြီး ပြောပါ", 21f, colors.ink, true), 18, -2)
-            parent.item(label("ပြောပြီး ခဏနားလျှင် စာကို ဤစက်တွင် အလိုအလျောက် သိမ်းပါမည်။",
-                13f, colors.muted).apply { gravity = Gravity.CENTER }, 4)
         }
     }
 

@@ -105,6 +105,7 @@ internal fun LinearLayout.weighted(view: View, width: Float = 1f, gap: Int = 0, 
 
 /** A centered, scrollable, keyboard-resizing native screen. */
 internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
+    titleAppearance: Int = android.R.style.TextAppearance_Material_Headline,
     content: LinearLayout.() -> Unit): LinearLayout {
     val outer = column()
     outer.setBackgroundColor(colors.base)
@@ -112,7 +113,7 @@ internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
     val top = Toolbar(this).apply {
         title = heading
         setTitleTextColor(colors.ink)
-        setTitleTextAppearance(context, android.R.style.TextAppearance_Material_Headline)
+        setTitleTextAppearance(context, titleAppearance)
         minimumHeight = dp(64)
         navigationIcon = context.getDrawable(org.eimg.mboard.R.drawable.ic_back)?.mutate()?.apply {
             setTint(colors.ink)

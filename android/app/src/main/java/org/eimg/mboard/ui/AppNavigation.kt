@@ -72,10 +72,8 @@ internal fun LinearLayout.brandHeader(speech: Boolean, actions: LinearLayout.() 
     with(ctx) {
         item(row().apply {
             addView(brandBadge(speech), dp(48), dp(48))
-            weighted(column().apply {
-                addView(label(if (speech) "MSpeech Lite" else "MBoard", if (speech) 23f else 26f, colors.ink, true))
-                if (!speech) addView(label(getString(R.string.languages), 14f, colors.muted))
-            }, gap = 12)
+            weighted(label(if (speech) "MSpeech Lite" else "MBoard",
+                if (speech) 23f else 26f, colors.ink, true), gap = 12)
             actions()
         }, 0)
     }
