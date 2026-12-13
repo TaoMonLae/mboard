@@ -12,6 +12,10 @@ import android.widget.EditText
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
 import org.eimg.mboard.ui.Prefs
+import org.eimg.mboard.ui.Keys
+import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.VoiceUpdate
+import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +60,135 @@ class KeyboardTest {
                 ?: error("Missing key $key")
             assertTrue(button.performClick())
         }
+    }
+
+    @Test fun toolbarOffersThemesAndLeavesSystemNavigationToAndroid() {
+        val field = start(text = "sample")
+        fun has(name: String) = view.descendants().any { it.contentDescription == name }
+        assertFalse(has("Emoji"))
+        assertFalse(has("Hide keyboard"))
+        tap("Keyboard themes", "Lilac")
+        assertEquals(3, prefs.theme)
+        assertEquals("sample", field.text.toString())
+        tap("Keyboard tools")
+        assertFalse(has("Select keyboard"))
+        assertFalse(has("Hide keyboard"))
+        assertTrue(has("Emoji"))
+    }
+
+    @Test fun quickSettingsUseTheSamePreferencesAndRespectPrivateFields() {
+        start()
+        assertTrue(view.descendants().any { it.contentDescription == "Set up dictation" })
+        assertTrue(prefs.keyboardDictation)
+        assertFalse(view.descendants().any { it.contentDescription == "Select keyboard" })
+        tap("Keyboard tools")
+        val toggles = view.descendants().filterIsInstance<android.widget.Switch>().toList()
+        assertEquals(listOf("Word suggestions", "Auto text replacement"), toggles.map { it.text })
+        toggles.forEach { it.performClick() }
+        assertFalse(prefs.suggest)
+        assertTrue(prefs.autoReplace)
+        tap("Text editing")
+        assertTrue(view.descendants().filterIsInstance<android.widget.Button>().any { it.text == "Cursor left" })
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        toggles.forEach { it.performClick() }
+        assertFalse(prefs.suggest)
+        assertTrue(prefs.autoReplace)
+        tap("Keyboard tools")
+        assertTrue(view.descendants().none { it is android.widget.Switch ||
+            it.contentDescription in listOf("Set up dictation", "Burmese dictation", "Translate draft") })
+    }
+
+    @Test fun keyboardMicOpensSetupWithoutPermissionOrAfterExplicitOptOut() {
+        service.createRecording = { _, _ -> error("Setup must never start recording") }
+        val app = activity.application
+        shadowOf(app).denyPermissions(android.Manifest.permission.RECORD_AUDIO)
+        fun checkSetup() {
+            start()
+            tap("Set up dictation")
+            val intent = shadowOf(app).nextStartedActivity
+            assertEquals(Practice.MICROPHONE, intent.action)
+            assertEquals(Practice::class.java.name, intent.component?.className)
+        }
+        checkSetup()
+        assertTrue(prefs.keyboardDictation)
+        prefs.keyboardDictation = false
+        shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        checkSetup()
+        assertFalse(prefs.keyboardDictation)
+    }
+
+    @Test fun inlineDictationRequiresReviewAndRejectsLateResults() {
+        shadowOf(activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        assertFalse(prefs.data.contains("voice"))
+        val callbacks = mutableListOf<(VoiceUpdate) -> Unit>()
+        service.createRecording = { _, update ->
+            callbacks += update
+            object : Recording {
+                override fun start() = update(VoiceUpdate.Meter(1, 45))
+                override fun stop() = update(VoiceUpdate.Reading)
+                override fun cancel() = Unit
+            }
+        }
+        val field = start()
+        val board = view as Keys
+        val height = board.boardHeight
+        tap("Burmese dictation")
+        assertTrue(board.showingStrip)
+        tap("က")
+        callbacks.last()(VoiceUpdate.Result("late"))
+        assertEquals("က", field.text.toString())
+        assertFalse(board.showingStrip)
+        tap("Burmese dictation")
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        assertEquals("က", field.text.toString())
+        assertTrue(board.showingStrip)
+        assertEquals(height, board.boardHeight)
+        fun insert() = board.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Insert" }
+        val stale = insert()
+        tap("Review dictation, ခ")
+        assertFalse(board.showingStrip)
+        insert().performClick()
+        assertEquals("ကခ", field.text.toString())
+        tap("Undo edit")
+        assertEquals("က", field.text.toString())
+        tap("Burmese dictation")
+        field.setSelection(0)
+        service.onUpdateSelection(1, 1, 0, 0, -1, -1)
+        assertFalse(board.showingStrip)
+        callbacks.last()(VoiceUpdate.Result("late"))
+        tap("Burmese dictation")
+        val next = start()
+        callbacks.last()(VoiceUpdate.Result("another field"))
+        stale.performClick()
+        assertEquals("", next.text.toString())
+        assertEquals("က", field.text.toString())
+        assertFalse(board.showingStrip)
+    }
+
+    @Test fun typingDuringTranslationCancelsWithoutLosingTheKey() {
+        prefs.myanmar = false
+        val field = start(text = "hello")
+        tap("Translate draft")
+        assertTrue((view as Keys).showingStrip)
+        tap("a")
+        assertEquals("helloa", field.text.toString())
+        assertFalse((view as Keys).showingStrip)
+    }
+
+    @Test fun shiftAndCapsLockExposeDistinctStates() {
+        prefs.myanmar = false
+        start()
+        fun state() = view.descendants().first { it.contentDescription == "Shift" }
+            .createAccessibilityNodeInfo().stateDescription
+        assertEquals("Off", state())
+        tap("Shift")
+        assertEquals("On", state())
+        tap("Shift")
+        assertEquals("Locked", state())
+        tap("A")
+        assertEquals("Locked", state())
+        tap("Shift")
+        assertEquals("Off", state())
     }
 
     @Test fun overlappingFingerReleasesUseCurrentCase() {
@@ -197,12 +330,12 @@ class KeyboardTest {
 
     @Test fun mixedTypingSelectionAndLanguage() {
         val field = start()
-        tap("ေ", "က", "Delete", "abc", "a")
+        tap("ေ", "က", "Delete", "Switch to English", "a")
         assertEquals("က a", field.text.toString())
         field.setSelection(0, 1)
         tap("b")
         assertEquals("b a", field.text.toString())
-        tap("ကခ", "ခ")
+        tap("Switch to Burmese", "ခ")
         assertEquals("b ခ a", field.text.toString())
     }
 
@@ -211,13 +344,13 @@ class KeyboardTest {
         prefs.set("suggest", false)
         WordStore.saveShortcuts(prefs, listOf(Shortcut("brb", "Be right back")))
         val normal = start()
-        tap("abc", "b", "r", "b", "Space")
+        tap("Switch to English", "b", "r", "b", "Space")
         assertEquals("Be right back ", normal.text.toString())
         tap("Delete", "Space")
         assertEquals("brb ", normal.text.toString())
         service.onFinishInputView(true)
         val password = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
-        tap("b", "r", "b", "Space", "ကခ", "ေ", "က")
+        tap("b", "r", "b", "Space", "Switch to Burmese", "ေ", "က")
         assertEquals("brb ေက", password.text.toString())
         assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
     }

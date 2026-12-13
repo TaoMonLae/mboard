@@ -10,7 +10,9 @@ python3 ci/check_reports.py
 test -s app/build/reports/previews/Myanmar.png
 mkdir "$out"
 out=$(realpath "$out")
-git archive --format=zip --output="$out/android-source.zip" HEAD -- .
+mark=../Shared/Brand.xcassets/MBoardMark.imageset
+git archive --format=zip --output="$out/android-source.zip" --prefix=brand/ \
+    --add-file="$mark/Light.png" --add-file="$mark/Dark.png" --prefix= HEAD -- .
 git bundle create "$out/mboard.bundle" refs/heads/codex/android-rc2
 git bundle verify "$out/mboard.bundle"
 cp app/build/outputs/apk/debug/app-debug.apk "$out/MBoard-debug.apk"

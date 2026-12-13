@@ -3,9 +3,36 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Read the same marks as UIKit. Standalone exports carry these two files in brand/.
+def marks = rootProject.file('brand')
+if (!marks.isDirectory()) marks = rootProject.file('../Shared/Brand.xcassets/MBoardMark.imageset')
+def brandRes = layout.buildDirectory.dir('generated/mboardBrand/res')
+def copyMarks = tasks.register('copyMBoardMarks', Copy) {
+    from(new File(marks, 'Light.png')) { into 'drawable-nodpi' }
+    from(new File(marks, 'Dark.png')) { into 'drawable-night-nodpi' }
+    rename { 'mboard_mark.png' }
+    into brandRes
+    doLast {
+        // Android's themed launcher needs an alpha mask. The white mark on the
+        // blue light tile carries that coverage in its red channel.
+        def folder = new File(destinationDir, 'drawable-nodpi')
+        def light = javax.imageio.ImageIO.read(new File(folder, 'mboard_mark.png'))
+        def mask = new java.awt.image.BufferedImage(light.width, light.height,
+            java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        for (int y = 0; y < light.height; y++) {
+            for (int x = 0; x < light.width; x++) {
+                int alpha = (light.getRGB(x, y) >>> 16) & 255
+                mask.setRGB(x, y, (alpha << 24) | 0xffffff)
+            }
+        }
+        javax.imageio.ImageIO.write(mask, 'png', new File(folder, 'mboard_mask.png'))
+    }
+}
+
 android {
     namespace 'org.eimg.mboard'
     compileSdk 35
+    sourceSets.main.res.srcDir(brandRes)
     defaultConfig {
         applicationId 'org.eimg.mboard'
         minSdk 26
@@ -22,6 +49,7 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
 }
+tasks.named('preBuild').configure { dependsOn copyMarks }
 dependencies {
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.2'

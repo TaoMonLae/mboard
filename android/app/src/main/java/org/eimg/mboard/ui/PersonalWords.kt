@@ -8,6 +8,7 @@ import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
 
 class PersonalWords : Activity() {
+    companion object { internal const val LEARNED = "learned" }
     private val prefs by lazy { Prefs(this) }
     private val saved by lazy { WordStore.shortcuts(prefs).toMutableList() }
     private lateinit var entries: LinearLayout
@@ -16,25 +17,33 @@ class PersonalWords : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        page("Personal dictionary") {
-            title("Text replacements")
-            note("Use a shortcut without spaces. A single matching expansion can also be applied on Space in preferences.")
-            item(action("Add shortcut", true) { edit(null) })
-            entries = column()
-            item(entries)
-            title("Learned words")
-            note("Only on this device. Tap a word to forget it. Disabling learning stops its use and leaves the list here.")
-            item(action("Clear learned words") {
-                AlertDialog.Builder(this@PersonalWords).setTitle("Clear all learned words?")
-                    .setMessage("This leaves your shortcuts in place.")
-                    .setPositiveButton("Clear") { _, _ -> load(clear = true) }
-                    .setNegativeButton("Cancel", null).show()
+        if (!intent.getBooleanExtra(LEARNED, false)) {
+            shortcuts()
+            return
+        }
+        page("မှတ်သားထားသော စာလုံးများ") {
+            note("မမှတ်ထားလိုသော စာလုံးကို နှိပ်ပြီး ဖျက်နိုင်ပါသည်။")
+            item(action("စာလုံးအားလုံး ဖျက်ရန်") {
+                AlertDialog.Builder(this@PersonalWords).setTitle("မှတ်သားထားသော စာလုံးအားလုံးကို ဖျက်မလား။")
+                    .setMessage("ကိုယ်ပိုင်အဘိဓာန်မှ အတိုကောက်များကို မဖျက်ပါ။")
+                    .setPositiveButton("ဖျက်မည်") { _, _ -> load(clear = true) }
+                    .setNegativeButton("မဖျက်ပါ", null).show()
             })
             history = column()
             item(history)
         }
-        display()
         load()
+    }
+
+    private fun shortcuts() {
+        page("ကိုယ်ပိုင်အဘိဓာန်") {
+            title("အတိုကောက်များ")
+            note("အတိုကောက်ကို Space မခြားဘဲ ရေးပါ။ အစားထိုးစာတစ်ခုတည်း ရှိလျှင် Space နှိပ်ရုံဖြင့် အစားထိုးနိုင်ရန် Keyboard Preferences တွင် ဖွင့်ထားပါ။")
+            item(action("Add shortcut", true) { edit(null) })
+            entries = column()
+            item(entries)
+        }
+        display()
     }
 
     private fun display() {
@@ -59,8 +68,8 @@ class PersonalWords : Activity() {
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
             fields.item(this)
         }
-        val key = input("Shortcut", pair?.key, true)
-        val value = input("Expansion", pair?.value, false)
+        val key = input("အတိုကောက်", pair?.key, true)
+        val value = input("အစားထိုးမည့်စာ", pair?.value, false)
         val builder = AlertDialog.Builder(this).setTitle("Text replacement").setView(fields)
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null)
         if (pair != null) builder.setNeutralButton("Delete") { _, _ ->
@@ -75,7 +84,7 @@ class PersonalWords : Activity() {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val item = Shortcut(key.text.toString(), value.text.toString())
             when {
-                !item.valid() -> value.error = "Use 1–64 shortcut characters without spaces and a different expansion of up to 4,096 units."
+                !item.valid() -> value.error = "Space မပါသော အတိုကောက် ၁ လုံးမှ ၆၄ လုံးအထိ ရေးပါ။ အစားထိုးစာသည် မူရင်းနှင့် မတူရပါ။ စာလုံးရေ ၄၀၉၆ အထိ ရေးနိုင်ပါသည်။"
                 pair == null && saved.size >= 128 -> key.error = "Remove a shortcut first (128 limit)."
                 saved.any { it !== pair && it.key == item.key && it.value == item.value } ->
                     key.error = "Already saved"
@@ -95,7 +104,7 @@ class PersonalWords : Activity() {
             if (isFinishing || isDestroyed) return@edit
             history.removeAllViews()
             if (!ok) history.note("Storage unavailable. Please retry.")
-            if (words.isEmpty()) history.note("No words saved")
+            if (words.isEmpty()) history.note("မှတ်သားထားသော စာလုံး မရှိသေးပါ။")
             words.forEach { word -> history.item(action(word) {
                 AlertDialog.Builder(this).setTitle("Forget this word?")
                     .setPositiveButton("Forget") { _, _ -> load(word) }

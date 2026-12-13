@@ -6,8 +6,12 @@ import android.widget.EditText
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.speech.Notebook
+import org.eimg.mboard.ui.Help
+import org.eimg.mboard.ui.Translate
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.VoiceNotes
+import org.eimg.mboard.ui.SPEECH_TAB
+import android.content.Intent
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +21,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowPopupMenu
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -33,6 +38,93 @@ class PrivateDataTest {
         error(description)
     }
 
+    @Test fun speechTabRemembersSelectionAndGuardsAnEditedNote() {
+        val launcher = Intent(app, Practice::class.java).setAction(Intent.ACTION_MAIN)
+        val intent = Robolectric.buildActivity(Practice::class.java, launcher).setup().use {
+            val first = it.get()
+            assertNull(shadowOf(first).nextStartedActivity)
+            first.window.decorView.descendants().single { v -> v.contentDescription == "MSpeech" }.performClick()
+            shadowOf(first).nextStartedActivity
+        }
+        assertTrue(intent.getBooleanExtra(SPEECH_TAB, false))
+        Notebook(app).use { it.save(null, "Original") }
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use {
+            val screen = it.get()
+            val root = screen.window.decorView
+            assertTrue(Prefs(app).flag(SPEECH_TAB))
+            assertTrue(Prefs(app).keyboardDictation)
+            assertTrue(root.descendants().any { v -> v.contentDescription == "Record Burmese" })
+            await("calendar") { root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown } }
+            root.descendants().single { v -> v.contentDescription == "Note options" }.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
+            val draft = root.descendants().filterIsInstance<EditText>().single()
+            draft.setText("Keep this")
+            val home = root.descendants().single { v -> v.contentDescription == "MBoard" }
+            home.performClick()
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(screen.isFinishing)
+            assertEquals("Keep this", draft.text.toString())
+            home.performClick()
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(screen.isFinishing)
+            assertFalse(Prefs(app).flag(SPEECH_TAB))
+        }
+        Prefs(app).set(SPEECH_TAB, true)
+        Robolectric.buildActivity(Practice::class.java, launcher).setup().use {
+            assertTrue(shadowOf(it.get()).nextStartedActivity.getBooleanExtra(SPEECH_TAB, false))
+        }
+    }
+
+    @Test fun clearHistoryIsAlwaysListedAndRequiresConfirmation() {
+        Notebook(app).use { it.save(null, "Original") }
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use {
+            val root = it.get().window.decorView
+            fun clearAction(enabled: Boolean) {
+                root.descendants().single { it.contentDescription == "MSpeech options" }.performClick()
+                val popup = ShadowPopupMenu.getLatestPopupMenu()
+                val item = (0 until popup.menu.size()).map { popup.menu.getItem(it) }
+                    .single { it.title.toString().startsWith("Clear History") }
+                assertEquals(enabled, item.isEnabled)
+                if (enabled) assertTrue(popup.menu.performIdentifierAction(item.itemId, 0))
+                popup.dismiss()
+            }
+            await("History") { root.descendants().any { it.contentDescription == "Note options" } }
+            clearAction(true)
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            Notebook(app).use { assertEquals("Original", it.list().single().body) }
+            clearAction(true)
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Empty recorder") { root.descendants().none { it.contentDescription == "Note options" } }
+            clearAction(false)
+            assertTrue(root.descendants().any { it.contentDescription == "Record Burmese" && it.isShown })
+            Notebook(app).use { assertTrue(it.list().isEmpty()) }
+        }
+    }
+
+    @Test fun savedNoteTranslationRemainsAvailableWithoutFreeTextInput() {
+        Notebook(app).use {
+            it.save(null, "Hello")
+            assertTrue(it.attach(it.list().single(), "my", "မင်္ဂလာပါ"))
+        }
+        val intent = Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
+            val root = it.get().window.decorView
+            await("Note actions") { root.descendants().any { it.contentDescription == "View saved translation" } }
+            root.descendants().single { it.contentDescription == "View saved translation" }.performClick()
+            shadowOf(it.get()).nextStartedActivity
+        }
+        Robolectric.buildActivity(Translate::class.java, intent).setup().use {
+            val root = it.get().window.decorView
+            await("Saved translation") { root.descendants().filterIsInstance<TextView>().any { it.text.toString() == "မင်္ဂလာပါ" } }
+            assertTrue(root.descendants().none { it is EditText })
+            assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text.toString() == "Hello" })
+        }
+    }
+
     @Test fun noteEditCanBeKeptDiscardedOrExplicitlySaved() {
         Notebook(app).use { it.save(null, "Original") }
         Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
@@ -42,8 +134,8 @@ class PrivateDataTest {
                 it.isClickable && it.text.toString() == text
             }
             fun edit(): EditText {
-                await("Saved card") { action("More") != null }
-                action("More")!!.performClick()
+                await("Saved card") { root.descendants().any { it.contentDescription == "Note options" } }
+                root.descendants().single { it.contentDescription == "Note options" }.performClick()
                 val dialog = ShadowAlertDialog.getLatestAlertDialog()
                 assertTrue(dialog.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
                 val list = dialog.listView
@@ -91,12 +183,12 @@ class PrivateDataTest {
             fun root() = controller.get().window.decorView
             fun action(text: String) = root().descendants().filterIsInstance<TextView>()
                 .firstOrNull { it.isClickable && it.text.toString() == text }
-            await("Saved card") { action("More") != null }
-            action("Open")!!.performClick()
+            await("Saved card") { action("Version one") != null }
+            action("Version one")!!.performClick()
             val reader = ShadowAlertDialog.getLatestAlertDialog()
             assertTrue(reader.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
             reader.dismiss()
-            action("More")!!.performClick()
+            root().descendants().single { it.contentDescription == "Note options" }.performClick()
             val list = ShadowAlertDialog.getLatestAlertDialog().listView
             list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
             fun field() = root().descendants().filterIsInstance<EditText>().singleOrNull()
@@ -114,8 +206,36 @@ class PrivateDataTest {
         }
     }
 
+    @Test fun typingTipsLinkToTheSameTranslationGuideAsHelp() {
+        fun follow(page: Intent, title: String): Intent =
+            Robolectric.buildActivity(Help::class.java, page).setup().use { controller ->
+                controller.get().window.decorView.descendants().filterIsInstance<TextView>().single {
+                    it.isClickable && it.text.toString() == title
+                }.performClick()
+                shadowOf(controller.get()).nextStartedActivity
+            }
+
+        val home = Intent(app, Help::class.java)
+        val tips = follow(home, "Typing Tips")
+        val guide = follow(tips, Help.TRANSLATION)
+        assertEquals(Help.TRANSLATION, guide.getStringExtra(Help.GUIDE))
+        assertEquals(guide.getStringExtra(Help.GUIDE), follow(home, Help.TRANSLATION).getStringExtra(Help.GUIDE))
+        Robolectric.buildActivity(Help::class.java, guide).setup().use { controller ->
+            assertTrue(controller.get().window.decorView.descendants().filterIsInstance<TextView>().any {
+                it.text.contains("Add below") && it.text.contains("Undo")
+            })
+        }
+    }
+
     @Test fun largeNoticesKeepEveryLineWithoutOneHugeLayout() {
-        Robolectric.buildActivity(org.eimg.mboard.ui.Help::class.java).setup().use { controller ->
+        val help = Help::class.java
+        val credits = Robolectric.buildActivity(help).setup().use { main ->
+            main.get().window.decorView.descendants().filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == "Credits and Licenses"
+            }.performClick()
+            shadowOf(main.get()).nextStartedActivity
+        }
+        Robolectric.buildActivity(help, credits).setup().use { controller ->
             val root = controller.get().window.decorView
             val button = root.descendants().filterIsInstance<TextView>().single {
                 it.isClickable && it.text.toString() == "Runtime Notices"

@@ -120,18 +120,16 @@ class ReviewTest {
 
     @Test fun contextMenuPasteAndCopyFollowTheSamePrivacyRules() {
         val board = activity.getSystemService(ClipboardManager::class.java)
-        Robolectric.buildActivity(Translate::class.java).setup().use {
-            val input = it.get().window.decorView.descendants().filterIsInstance<EditText>().single()
-            input.setText("undo")
-            input.selectAll()
-            board.setPrimaryClip(ClipData.newPlainText("", "One").apply { addItem(ClipData.Item("Two")) })
-            assertTrue(input.onTextContextMenuItem(android.R.id.paste))
-            assertEquals("undo", input.text.toString())
-            input.selectAll()
-            assertTrue(input.onTextContextMenuItem(android.R.id.copy))
-            assertTrue(board.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
-            assertEquals("undo", activity.explicitPaste())
-        }
+        val input = activity.reviewField("Draft", 10000)
+        input.setText("undo")
+        input.selectAll()
+        board.setPrimaryClip(ClipData.newPlainText("", "One").apply { addItem(ClipData.Item("Two")) })
+        assertTrue(input.onTextContextMenuItem(android.R.id.paste))
+        assertEquals("undo", input.text.toString())
+        input.selectAll()
+        assertTrue(input.onTextContextMenuItem(android.R.id.copy))
+        assertTrue(board.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
+        assertEquals("undo", activity.explicitPaste())
     }
 
     @Test fun pasteOnlyAcceptsSinglePlainTextAndReviewNeverAutoPastes() {
@@ -144,12 +142,34 @@ class ReviewTest {
         assertTrue(clipboard.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
         assertEquals("One", activity.explicitPaste())
         Robolectric.buildActivity(Translate::class.java).setup().use {
-            val body = it.get().window.decorView
-            val input = body.descendants().filterIsInstance<EditText>().single()
-            assertTrue(input.text.isEmpty())
-            body.descendants().filterIsInstance<Button>().first { b -> b.text == "Paste clipboard" }.performClick()
-            assertEquals("One", input.text.toString())
-            assertFalse(input.isSaveEnabled)
+            assertTrue(it.get().isFinishing)
+        }
+    }
+
+    @Test fun homeTranslationOpensModelSetupAndGuideWithoutAnEditor() {
+        val intent = Robolectric.buildActivity(Practice::class.java).setup().use {
+            it.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { v -> v.text.toString() == "Translation" }.performClick()
+            org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity
+        }
+        assertEquals(Models::class.java.name, intent.component?.className)
+        Robolectric.buildActivity(Models::class.java, intent).setup().use {
+            val views = it.get().window.decorView.descendants()
+            assertTrue(views.none { v -> v is EditText })
+            val buttons = views.filterIsInstance<Button>()
+            assertTrue(buttons.any { v -> v.text.toString() == "Import model ZIP" })
+            buttons.single { v -> v.text.startsWith("Individual model files") }.performClick()
+            val files = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            val list = files.listView
+            assertEquals(4, list.count)
+            assertEquals("Import tokenizer.model", list.adapter.getItem(0).toString())
+            list.performItemClick(list.adapter.getView(0, null, list), 0, list.getItemIdAtPosition(0))
+            val picker = org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.action)
+            assertTrue(picker.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
+            buttons.single { v -> v.text.toString() == Help.TRANSLATION }.performClick()
+            val guide = org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity
+            assertEquals(Help.TRANSLATION, guide.getStringExtra(Help.GUIDE))
         }
     }
 

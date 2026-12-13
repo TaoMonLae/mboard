@@ -15,7 +15,8 @@ internal class TranslationReview(
     private val panel: Tray, private val at: Window, private val source: String,
     private val clipboard: Boolean, private val setup: () -> Unit,
     private val apply: (Window, Int, String) -> Unit,
-    private val translator: Translator = Translator(Offline::translate)
+    private val translator: Translator = Translator(Offline::translate),
+    private val progress: ((String?) -> Unit)? = null
 ) {
     private var generation = 0
     private var job: TranslationJob? = null
@@ -28,17 +29,22 @@ internal class TranslationReview(
         job = null
     }
 
+    private fun pending(message: String) {
+        if (progress != null) progress.invoke(message) else panel.message(message)
+    }
+
     fun begin() {
         dispose()
         val token = generation
         panel.heading.text = direction(my)
         panel.buttons.removeAllViews()
-        panel.message("Preparing translation…")
+        pending("Preparing translation…")
         job = translator.request(ctx, source, my) { result ->
             if (token != generation) return@request
             when (result) {
-                is Status.Reading -> panel.message(result.message)
+                is Status.Reading -> pending(result.message)
                 is Status.Failure -> {
+                    progress?.invoke(null)
                     panel.message(result.message)
                     if (result.setup) panel.button("Model setup", true) {
                         if (token == generation) setup()
@@ -50,6 +56,7 @@ internal class TranslationReview(
     }
 
     private fun show(result: Translation, token: Int) {
+        progress?.invoke(null)
         val body = panel.body
         body.removeAllViews()
         body.item(ctx.label(result.text, 20f).apply {

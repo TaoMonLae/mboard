@@ -1,8 +1,12 @@
 package org.eimg.mboard
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -11,46 +15,35 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
+import org.eimg.mboard.speech.canRecord
 import org.eimg.mboard.ui.*
 
 class Practice : Activity() {
     lateinit var field: EditText
         private set
+    companion object {
+        internal const val MICROPHONE = "org.eimg.mboard.KEYBOARD_MICROPHONE"
+        private const val REQUEST_AUDIO = 31
+    }
+
+    private val prefs by lazy { Prefs(this) }
     private lateinit var setup: LinearLayout
+    private lateinit var microphone: Switch
+    private lateinit var allowMicrophone: Button
+    private lateinit var theme: Button
+    private var syncing = false
     private val imm by lazy { getSystemService(InputMethodManager::class.java) }
     private var expanded = false
     private var status = -1
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(colors.base)
-            isFillViewport = true
-        }
-        edgeInsets(scroll)
-        val body = column().apply {
-            setPadding(dp(20), dp(14), dp(20), dp(28))
-            isFocusableInTouchMode = true
-        }
-        scroll.addView(body, FrameLayout.LayoutParams(
-            minOf(dp(640), resources.displayMetrics.widthPixels), -2, Gravity.CENTER_HORIZONTAL
-        ))
-        with(body) {
-            item(row().apply {
-                addView(ImageView(context).apply {
-                    setImageResource(R.drawable.icon)
-                    background = tile(colors.accent, 14)
-                    clipToOutline = true
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, dp(48), dp(48))
-                weighted(column().apply {
-                    addView(label("MBoard", 25f, colors.ink, true))
-                    addView(label(getString(R.string.languages), 14f, colors.muted))
-                }, gap = 12)
+        tabPage(false, ::openSpeechTab) {
+            brandHeader(false) {
                 addView(iconButton(R.drawable.ic_gear, "Keyboard preferences") {
                     open(Preferences::class.java)
                 }, dp(48), dp(48))
-            }, 4)
+            }
             setup = column()
             item(setup, 16)
             field = EditText(context).apply {
@@ -62,8 +55,8 @@ class Practice : Activity() {
                 minLines = if (resources.configuration.screenHeightDp >= 740) 4 else 3
                 setTextColor(colors.ink)
                 setHintTextColor(colors.muted)
-                textSize = 21f
-                setLineSpacing(dp(6).toFloat(), 1f)
+                textSize = 16f
+                setLineSpacing(dp(4).toFloat(), 1f)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 fun border(focus: Boolean) = tile(colors.card, 18).apply {
                     setStroke(dp(if (focus) 2 else 1), if (focus) this@Practice.colors.accent else this@Practice.colors.line)
@@ -72,35 +65,92 @@ class Practice : Activity() {
                 setOnFocusChangeListener { _, focus -> background = border(focus) }
             }
             item(row().apply {
-                weighted(label("Try typing", 19f, colors.ink, true))
-                addView(iconButton(R.drawable.ic_close, "Clear practice text") { field.text.clear() },
-                    dp(48), dp(48))
-            }, 12)
+                weighted(label("စာရိုက်စမ်းရန်", 16f, colors.ink, true))
+                addView(action("Clear") { field.text.clear() }.apply {
+                    textSize = 14f
+                    background = ripple(0, 10)
+                    contentDescription = "Clear practice text"
+                    minimumHeight = dp(48)
+                    setPadding(dp(10), 0, dp(10), 0)
+                })
+            }, 8)
             item(field, 0)
-            note("Tap abc or ကခ to switch. Try ေ then က for ကေ.")
-            title("Explore")
-            item(link(R.drawable.ic_mic, "MSpeech Lite", "Burmese voice notes and dictation") {
-                open(VoiceNotes::class.java)
-            })
-            item(link(R.drawable.ic_globe, "Translation", "English ↔ မြန်မာ and offline model") {
-                open(Translate::class.java)
-            })
-            item(link(R.drawable.ic_brush, "Keyboard themes", "Colors and photo backgrounds") {
-                open(Themes::class.java)
-            })
-            item(link(R.drawable.ic_keyboard, "Typing preferences", "Layout, feedback and shortcuts") {
-                open(Preferences::class.java)
-            })
-            item(link(R.drawable.ic_help, "Tips and privacy", "Gestures, offline data and licenses") {
-                open(Help::class.java)
-            })
-            note(getString(R.string.privacy))
+            microphone = settingSwitch(getString(R.string.mic_toggle), prefs.keyboardDictation) { enabled ->
+                if (!syncing) {
+                    prefs.keyboardDictation = enabled
+                    syncMicrophone()
+                    if (enabled && !canRecord()) requestMicrophone()
+                }
+            }
+            allowMicrophone = settingRow(getString(R.string.mic_allow), icon = R.drawable.ic_mic) {
+                requestMicrophone()
+            }
+            group {
+                item(microphone, 0)
+                item(allowMicrophone, 0)
+            }
+            group {
+                item(settingRow("Translation", icon = R.drawable.ic_translate, kind = RowKind.PAGE) {
+                    open(Models::class.java)
+                }, 0)
+                theme = settingRow("Themes", icon = R.drawable.ic_brush, kind = RowKind.PAGE) {
+                    open(Themes::class.java)
+                }
+                item(theme, 0)
+                item(settingRow("Help & Info", icon = R.drawable.ic_help, kind = RowKind.PAGE) {
+                    open(Help::class.java)
+                }, 0)
+            }
         }
-        setContentView(scroll)
+        if (intent.action == MICROPHONE) showMicrophone()
+        if (state == null && intent.action == Intent.ACTION_MAIN && prefs.flag(SPEECH_TAB)) {
+            openSpeechTab()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == MICROPHONE) showMicrophone()
+    }
+
+    private fun showMicrophone() {
+        field.clearFocus()
+        microphone.post {
+            val group = microphone.parent as View
+            group.requestRectangleOnScreen(Rect(0, 0, group.width, group.height), true)
+        }
+    }
+
+    private fun syncMicrophone() {
+        syncing = true
+        microphone.isChecked = prefs.keyboardDictation
+        syncing = false
+        allowMicrophone.visibility = if (microphone.isChecked && !canRecord()) View.VISIBLE else View.GONE
+    }
+
+    private fun requestMicrophone() {
+        if (!prefs.keyboardDictation || canRecord()) return
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != REQUEST_AUDIO) return
+        syncMicrophone()
+        if (prefs.keyboardDictation && !canRecord() && results.isNotEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုအပ်ပါသည်")
+                .setMessage("Settings တွင် MBoard → Permissions → Microphone ကို ဖွင့်ပါ။")
+                .setPositiveButton("Settings") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }.setNegativeButton("ပိတ်ရန်", null).show()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        syncMicrophone()
+        theme.text = settingText("Themes", BoardStyle.names[prefs.theme])
         status = -1
         refresh()
     }
@@ -131,14 +181,14 @@ class Practice : Activity() {
                 }, 0)
                 return
             }
-            item(label(if (selected) "Keyboard ready" else "Set up your keyboard",
+            item(label(if (selected) "ကီးဘုတ် အသင့်ဖြစ်ပါပြီ" else "Keyboard ထည့်ရန်",
                 19f, colors.ink, true), 0)
-            note(if (!enabled) "Enable MBoard in Android settings, then come back here."
-                else "Select MBoard from Android’s keyboard picker.")
+            note(if (!enabled) "Android Settings တွင် MBoard ကို ဖွင့်ပြီး ဒီနေရာသို့ ပြန်လာပါ။"
+                else "ကီးဘုတ်စာရင်းထဲမှ MBoard ကို ရွေးပါ။")
             item(action(if (enabled) "✓   Enabled in Settings" else "1    Enable MBoard", !enabled) {
                 runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.onFailure {
                     android.widget.Toast.makeText(this@Practice,
-                        "Open Android Settings and search for On-screen keyboard.",
+                        "Android Settings တွင် On-screen keyboard ကို ရှာပါ။",
                         android.widget.Toast.LENGTH_LONG).show()
                 }
             }, 14)

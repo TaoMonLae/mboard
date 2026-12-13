@@ -5,7 +5,8 @@ internal enum class Shift { OFF, AUTO, ONCE, LOCKED }
 internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE }
 internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
-    val name: String = label, val weight: Float = 1f, val active: Boolean = false
+    val name: String = label, val weight: Float = 1f, val active: Boolean = false,
+    val locked: Boolean = false, val emojiShortcut: Boolean = false
 )
 
 internal data class Layout(
@@ -20,9 +21,9 @@ internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int) {
     companion object {
         fun forWindow(width: Int, height: Int, rows: Int, taller: Boolean): Dimensions {
             val scale = ((width - 480) / 35).coerceIn(0, 14)
-            val bar = (height / 12).coerceIn(34, 46) + scale / 3
-            val desired = 52 + scale + if (taller) 9 else 0
-            val budget = height * (if (height < 500) 62 else 49) / 100
+            val bar = (height / 12).coerceIn(34, 40) + scale / 2
+            val desired = 44 + scale + if (taller) 8 else 0
+            val budget = height * (if (height < 500) 62 else if (taller) 49 else 43) / 100
             val size = minOf(desired, (budget - bar - 8) / rows).coerceAtLeast(27)
             return Dimensions(size, bar, minOf(21 + scale / 2, size * 52 / 100))
         }
@@ -40,6 +41,9 @@ internal object Layouts {
         "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဏ္ဌ", "ဇ ဌ ဃ ဠ ဎ ဉ ဦ ဧ"
     ).map { it.split(' ') }
     private val holds = "ဍ္ဎ ကျပ် ဋ္ဌ င်္ ေါ ဩ ၒ ၔ ၐ".split(" ")
+    // Include shifted compounds when sizing the base layer so switching Shift cannot move its baseline.
+    val burmeseLegends = (base.flatten() + upper.flatten() + holds).distinct()
+
     private val stacks = mapOf(
         "ဈ" to "ဍ္ဍ", "ဋ" to "ဋ္ဋ", "ဂ" to "ဂ္ဂ ဂ္ဃ", "ဆ" to "ဍ္ဍ ဍ္ဎ",
         "တ" to "တ္တ တ္ထ", "န" to "န္တ န္ထ န္ဒ န္ဓ န္န", "မ" to "မ္ပ မ္ဗ မ္ဘ မ္မ",
@@ -123,8 +127,8 @@ internal object Layouts {
             else -> english(shift != Shift.OFF)
         }
         rows += lines.dropLast(1)
-        val modifier = if (letters) command(Command.SHIFT,
-            if (shift == Shift.LOCKED) "⇪" else "⇧", "Shift", 1.35f, shift != Shift.OFF)
+        val modifier = if (letters) Key("Shift", command = Command.SHIFT, weight = 1.35f,
+            active = shift != Shift.OFF, locked = shift == Shift.LOCKED)
             else command(Command.MORE, if (more) "123" else "÷×", "More symbols", 1.4f)
         rows += listOf(modifier) + lines.last() + erase
         val punctuation = when {
@@ -143,8 +147,9 @@ internal object Layouts {
         rows += listOf(
             command(Command.SYMBOLS, if (letters) "?123" else if (my) "ကခဂ" else "ABC",
                 if (letters) "Symbols" else "Letters", 1.5f),
-            Key(punctuation), command(Command.LANGUAGE, if (my) "abc" else "ကခ",
-                if (my) "abc" else "ကခ", 1.4f, true),
+            Key(punctuation, emojiShortcut = letters && !field.sensitive),
+            Key(if (my) "Switch to English" else "Switch to Burmese",
+                command = Command.LANGUAGE, weight = 1.4f, active = true),
             command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", 3.6f),
             end, enter(action)
         )

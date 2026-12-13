@@ -2,95 +2,185 @@ package org.eimg.mboard.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.media.AudioManager
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.Switch
+import android.widget.TextView
+import org.eimg.mboard.R
 
 class Preferences : Activity() {
     private val prefs by lazy { Prefs(this) }
+    private lateinit var soundSettings: Button
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page("Keyboard preferences") {
-            title("Typing • စာရိုက်ရန်")
-            toggle("correctAA", "ရွေးချယ်ထားသော ာ / ါ ကို ပြင်ပေးရန်\nCorrect aa after consonants")
-            toggle("spacing", "Space between languages", true)
-            toggle("doubleSpace", "Double Space for . or ။", true)
-            choose("caps", "English capitals", 1, "Off", "Sentence starts",
-                "First word after Burmese", "Every English word in mixed text")
-            note("Capitalization follows the editor’s request. Passwords are always literal.")
-            title("Writing assistance")
-            toggle("suggest", "Offline word suggestions", true)
-            toggle("learn", "Learn words on this device")
-            note("Off by default. With suggestions enabled, save confirmed words and typed English words with one preceding word. Skips private fields.")
-            toggle("autoReplace", "Expand shortcuts on Space")
-            item(action("Shortcuts and learned words") {
-                startActivity(android.content.Intent(this@Preferences, PersonalWords::class.java))
-            })
-            title("Emoji")
-            toggle("rememberEmoji", "Remember recent emoji", true)
-            item(action("Clear recent emoji") {
-                prefs.data.edit().remove("recents").apply()
-                android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
-            })
-            title("Keys • ခလုတ်များ")
-            toggle("numbers", "Number row • ဂဏန်းတန်း")
-            toggle("hints", "Show alternate hints")
-            toggle("taller", "Taller keyboard")
-            toggle("small", "Smaller Burmese letters")
-            choose("alternates", "Double tap for alternate", 0, "Off", "Burmese", "Both languages")
-            choose("hold", "Hold delay", 1, "Short", "Normal", "Long")
-            title("Dictation")
-            item(action("MSpeech Lite and microphone") {
-                startActivity(android.content.Intent(this@Preferences, VoiceNotes::class.java))
-            })
-            note("Optional offline Burmese recognition. Turn on Keyboard microphone in MSpeech Lite.")
-            title("Feedback")
-            choose("haptic", "Haptic feedback", 0, "Off", "Alternates", "Every tap")
-            if (Build.VERSION.SDK_INT >= 27) {
-                choose("hapticStrength", "Haptic strength • တုန်ခါမှုအား", 0,
-                    "Gentle • ညင်သာမည်", "Normal • ပုံမှန်") { button ->
-                    prefs.hapticEffect(alternate = true)?.let { button.performHapticFeedback(it) }
-                }
-                note("Strength varies by device. Some phones use the same vibration for both settings.")
+        page("Keyboard Preferences") {
+            group("စာရိုက်ရန်") {
+                choose("caps", "အင်္ဂလိပ်စာလုံးကြီးနှင့်စခြင်း", prefs.caps.ordinal,
+                    "ပိတ်ထားမည်", "စာကြောင်းအစတွင်သာ", "မြန်မာစာနောက် ပထမဆုံးအင်္ဂလိပ်စာလုံး",
+                    "မြန်မာစာလုံးနောက် အင်္ဂလိပ်စာလုံးတိုင်း",
+                    examples = listOf("hello. see you soon.", "The team meets today.",
+                        "ဒီနေ့ Team meeting", "ဒီနေ့ Team Meeting"))
+                toggle("correctAA", "◌ာ / ◌ါ ကို အလိုအလျောက်ပြင်ရန်")
+                toggle("spacing", "နှစ်ဘာသာကြား Space ခြားရန်", true)
+                toggle("doubleSpace", "Space နှစ်ချက်ဖြင့် ပုဒ်မထည့်ရန်", true)
             }
-            toggle("sound", "Key sounds")
-            note("System sound and vibration settings still apply.")
+            group("ကီးဘုတ်ပုံစံ") {
+                toggle("numbers", "၁၂၃ ဂဏန်းတန်း")
+                toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
+                choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
+                    "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")
+                size("taller", "ကီးဘုတ်အမြင့်", "ပုံမှန်အတိုင်းထားမည်", "ပိုမြှင့်ထားမည်")
+                size("small", "မြန်မာကီးစာလုံးအရွယ်အစား", "ကြီးမည်", "သေးမည်")
+            }
+            group("အသံနှင့် တုန်ခါမှု") {
+                item(settingSwitch("ခလုတ်နှိပ်သံ", prefs.sound) {
+                    prefs.set("sound", it)
+                    updateSoundStatus()
+                }, 0)
+                soundSettings = settingRow("Android အသံဆက်တင်", kind = RowKind.PAGE) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+                    } catch (_: ActivityNotFoundException) {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                }
+                item(soundSettings, 0)
+                choose("haptic", "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)", prefs.hapticMode,
+                    "ပိတ်ထားမည်", "ဖိ၍ရွေးချိန်တွင်သာ", "နှိပ်လိုက်တိုင်း")
+                if (Build.VERSION.SDK_INT >= 27) {
+                    choose("hapticStrength", "တုန်ခါမှုအား (Haptic Strength)", prefs.hapticStrength,
+                        "ညင်သာမည် (Gentle)", "ပုံမှန် (Normal)") { view ->
+                        prefs.hapticEffect(alternate = true)?.let { view.performHapticFeedback(it) }
+                    }
+                }
+                choose("hold", "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)", prefs.holdIndex, "တို", "ပုံမှန်", "ရှည်")
+            }
+            group("စာရိုက်အကူအညီ") {
+                toggle("suggest", "စာလုံးအကြံပြုရန်", true)
+                toggle("autoReplace", "အတိုကောက် အစားထိုးရန် (Space)")
+                item(settingRow("ကိုယ်ပိုင်အဘိဓာန်", kind = RowKind.PAGE) {
+                    startActivity(Intent(this@Preferences, PersonalWords::class.java))
+                }, 0)
+                item(settingRow("စာလုံးမှတ်သားမှုနှင့် မှတ်တမ်း", kind = RowKind.PAGE) {
+                    startActivity(Intent(this@Preferences, Learning::class.java))
+                }, 0)
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateSoundStatus()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::soundSettings.isInitialized) updateSoundStatus()
+    }
+
+    private fun updateSoundStatus() {
+        if (!prefs.sound) {
+            soundSettings.visibility = View.GONE
+            return
+        }
+        val audio = getSystemService(AudioManager::class.java)
+        val reasons = buildList {
+            when (audio.ringerMode) {
+                AudioManager.RINGER_MODE_SILENT -> add("Silent mode")
+                AudioManager.RINGER_MODE_VIBRATE -> add("Vibrate mode")
+                else -> if (audio.isStreamMute(AudioManager.STREAM_SYSTEM) ||
+                    audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0) add("System အသံပိတ်ထားသည်")
+            }
+            if (Settings.System.getInt(contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) == 0)
+                add("Touch sounds ပိတ်ထားသည်")
+        }
+        soundSettings.visibility = if (reasons.isEmpty()) View.GONE else View.VISIBLE
+        soundSettings.text = settingText("Android အသံဆက်တင်", reasons.joinToString(" · "))
     }
 
     private fun LinearLayout.toggle(key: String, caption: String, default: Boolean = false) {
-        item(Switch(context).apply {
-            text = caption
-            setTextColor(colors.ink)
-            textSize = 16f
-            isChecked = prefs.flag(key, default)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            switchPadding = dp(12)
-            minimumHeight = dp(56)
-            background = ripple(colors.card)
-            setOnCheckedChangeListener { _, checked -> prefs.set(key, checked) }
-        })
+        item(settingSwitch(caption, prefs.flag(key, default)) { prefs.set(key, it) }, 0)
     }
 
-    private fun LinearLayout.choose(key: String, caption: String, initial: Int,
-                                    vararg choices: String, onSelected: ((View) -> Unit)? = null) {
-        fun index() = prefs.choice(key, initial, choices.size)
-        fun description() = caption + "\n" + choices[index()]
-        val button = action(description()) {}
-        button.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-        button.background = ripple(colors.card)
-        button.setOnClickListener {
-            AlertDialog.Builder(this@Preferences).setTitle(caption)
-                .setSingleChoiceItems(choices, index()) { dialog, which ->
-                    prefs.set(key, which)
-                    button.text = description()
-                    dialog.dismiss()
-                    onSelected?.invoke(button)
-                }.setNegativeButton("Cancel", null).show()
+    // Height and type size retain the existing Boolean storage used by installed keyboards.
+    private fun LinearLayout.size(key: String, caption: String, normal: String, alternative: String) {
+        choice(caption, listOf(normal, alternative), if (prefs.flag(key)) 1 else 0) { index, _ ->
+            prefs.set(key, index == 1)
         }
-        item(button)
+    }
+
+    private fun LinearLayout.choose(key: String, caption: String, initial: Int, vararg choices: String,
+        examples: List<String>? = null, preview: ((View) -> Unit)? = null) {
+        choice(caption, choices.toList(), initial, examples) { index, view ->
+            prefs.set(key, index)
+            preview?.invoke(view)
+        }
+    }
+
+    private fun LinearLayout.choice(caption: String, values: List<String>, initial: Int,
+        examples: List<String>? = null, save: (Int, View) -> Unit) {
+        var selected = initial
+        item(settingRow(caption, values[selected], kind = RowKind.CHOICE) { view ->
+            val rows = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_single_choice, values) {
+                override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
+                    val row = super.getView(position, recycled, parent) as TextView
+                    row.setSingleLine(false)
+                    row.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    row.minimumHeight = dp(52)
+                    row.setPaddingRelative(dp(18), dp(10), dp(18), dp(10))
+                    row.setLineSpacing(dp(3).toFloat(), 1f)
+                    row.text = settingText(values[position], examples?.get(position))
+                    return row
+                }
+            }
+            AlertDialog.Builder(this@Preferences).setTitle(caption)
+                .setSingleChoiceItems(rows, selected) { dialog, which ->
+                    selected = which
+                    save(which, view)
+                    (view as Button).text = settingText(caption, values[which], colors.accent)
+                    dialog.dismiss()
+                }.setNegativeButton("ပိတ်ရန်", null).show()
+        }, 0)
+    }
+}
+
+class Learning : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val prefs = Prefs(this)
+        page("စာလုံးမှတ်သားမှုနှင့် မှတ်တမ်း") {
+            group("စာလုံးမှတ်သားမှု") {
+                item(settingSwitch("ဤစက်တွင် စာလုံးများ မှတ်သားရန်", prefs.flag("learn")) {
+                    prefs.set("learn", it)
+                }, 0)
+                item(settingRow("မှတ်သားထားသော စာလုံးများ", kind = RowKind.PAGE) {
+                    startActivity(Intent(this@Learning, PersonalWords::class.java)
+                        .putExtra(PersonalWords.LEARNED, true))
+                }, 0)
+            }
+            note("စာလုံးအကြံပြုမှုကို ဖွင့်ထားမှသာ မှတ်သားပေးပါမည်။ ရွေးထားသော စာလုံးများနှင့် ရိုက်ထားသော အင်္ဂလိပ်စာလုံးများကို ရှေ့စာလုံးတစ်လုံးနှင့်အတူ ဤစက်တွင်သာ သိမ်းပါမည်။ ပိတ်လိုက်လျှင် မှတ်သားထားသော စာလုံးများကို မသုံးတော့ပါ။")
+            group("Emoji") {
+                item(settingSwitch("နောက်ဆုံးသုံးထားသော Emoji များကို မှတ်ထားရန်",
+                    prefs.flag("rememberEmoji", true)) { prefs.set("rememberEmoji", it) }, 0)
+                item(settingRow("Emoji မှတ်တမ်း ဖျက်ရန်", icon = R.drawable.ic_trash) {
+                    AlertDialog.Builder(this@Learning).setTitle("Emoji မှတ်တမ်းကို ဖျက်မလား။")
+                        .setNegativeButton("မဖျက်ပါ", null)
+                        .setPositiveButton("ဖျက်မည်") { _, _ ->
+                            prefs.data.edit().remove("recents").apply()
+                            android.widget.Toast.makeText(context, "Emoji မှတ်တမ်းကို ဖျက်ပြီးပါပြီ။",
+                                android.widget.Toast.LENGTH_SHORT).show()
+                        }.show()
+                }, 0)
+            }
+        }
     }
 }

@@ -2,39 +2,148 @@ package org.eimg.mboard.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 import java.util.concurrent.Executors
+import org.eimg.mboard.R
 
 class Help : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page("Tips and privacy") {
-            title("မြန်မာ • Burmese")
-            note("ေ + က + ျ + ာ + ့  →  ကျော့\nက + ္ + က  →  က္က\nHold ် for stacking and ုံ for kinzi. Hold a little longer and slide to choose another alternate.")
-            title("Moving and editing")
-            note("Swipe Space to change languages. Hold, then drag it horizontally to move. Double tap Space after a word for a full stop. Tap Shift twice to lock English capitals.")
-            note("Tap a suggestion to use it or choose the quoted spelling to keep your text. Type ၃×4= for an offline answer. Undo appears only after the editor confirms a change.")
-            title("Your data")
-            note("MBoard has no internet permission. No ads, analytics or keystroke logs. Passwords, numeric and private fields use literal keys. In ordinary text the keyboard reads nearby text to compose and suggest.")
-            note("Personal learning is optional and off initially. Review and remove words and shortcuts in Keyboard preferences. Turn off or clear recent emoji in Keyboard preferences. The photo background is stored as a reduced copy. Remove it in Themes. App data is excluded from backups.")
-            title("Voice notes and dictation")
-            note("Allow the microphone in MSpeech Lite. To dictate in the keyboard, also enable Keyboard microphone. Android may mute other apps or block recording during calls. Stop to review a phrase. Tap Insert only when ready.")
-            note("Freococo works offline. The microphone closes before recognition. Audio is never saved. Only explicitly saved text enters MSpeech Lite history. Copy and Share send the selected text outside MBoard.")
-            title("Translation")
-            note("Import the optional English ↔ Burmese model in Translation. To translate a draft, place the cursor at the end, tap the globe or Keyboard tools and review the result. Replace or Add below only if it looks right.")
-            note("Translate clipboard reads plain text only when tapped. The model may echo words or change meaning. Check important translations with a speaker. Save a translation with a voice note to keep it after model removal.")
-            title("Open-source licenses")
-            note("MBoard " + packageManager.getPackageInfo(packageName, 0).versionName)
-            assets.list("licenses").orEmpty().sorted().forEach { file ->
-                item(action(file.substringBeforeLast('.').replace('-', ' ')) {
-                    openNotice(file)
+        when (intent.getStringExtra(GUIDE)) {
+            TYPING -> page(TYPING) { typingTips() }
+            TRANSLATION -> page(TRANSLATION) { translationTips() }
+            PRIVACY -> page(PRIVACY) { privacy() }
+            CREDITS -> page(CREDITS) { credits() }
+            else -> page("Help & Info") { contents() }
+        }
+    }
+
+    private fun LinearLayout.contents() {
+        val mark = ImageView(context).apply {
+            setImageResource(R.drawable.mboard_mark)
+            background = tile(colors.base, 16)
+            clipToOutline = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        item(mark, 12, dp(68), dp(68))
+        (mark.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
+        item(label("MBoard", 22f, colors.ink, true).apply { gravity = Gravity.CENTER })
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        item(label("Version $version", 14f, colors.muted).apply { gravity = Gravity.CENTER }, 2)
+        group {
+            guideRow(TRANSLATION, R.drawable.ic_translate)
+            guideRow(TYPING, R.drawable.ic_keyboard)
+        }
+        group("Support") {
+            val email = "eimg@fairwayweb.com"
+            item(row().apply {
+                weighted(settingRow(email) { external(Intent.ACTION_SENDTO, "mailto:$email") })
+                addView(action("Copy") { copyPrivate(email) }.apply {
+                    contentDescription = "Copy email address"
+                    background = ripple(0)
                 })
-            }
+            }, 0)
+            item(settingRow("GitHub Issues  ↗") {
+                external(Intent.ACTION_VIEW, "https://github.com/eimg/mboard/issues")
+            }, 0)
+        }
+        note("GitHub တွင် ရေးထားသော အကြောင်းအရာကို လူတိုင်း ဖတ်နိုင်ပါသည်။ ကိုယ်ရေးအချက်အလက်များ မထည့်ပါနှင့်။")
+        group {
+            guideRow(PRIVACY)
+            guideRow(CREDITS)
+        }
+    }
+
+    private fun external(action: String, uri: String) {
+        runCatching { startActivity(Intent(action, Uri.parse(uri))) }.onFailure {
+            Toast.makeText(this, "ဖွင့်နိုင်သော app မရှိပါ။", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun LinearLayout.guideRow(name: String, icon: Int = 0) {
+        item(settingRow(name, icon = icon, kind = RowKind.PAGE) {
+            startActivity(Intent(context, Help::class.java).putExtra(GUIDE, name))
+        }, 0)
+    }
+
+    private fun LinearLayout.step(heading: String, detail: String, vararg examples: String) {
+        item(column().apply {
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = tile(colors.card, 16)
+            item(label(heading, 17f, colors.ink, true), 0)
+            item(label(detail, 16f).apply { setLineSpacing(dp(7).toFloat(), 1f) })
+            for (example in examples) item(label(example, 16f, colors.accent))
+        }, 12)
+    }
+
+    private fun LinearLayout.typingTips() {
+        step("အစားထိုးအက္ခရာ",
+            "ခလုတ်ကို ခဏဖိထားပြီး လွှတ်ရင် အစားထိုးအက္ခရာ ရပါမယ်။ ကြာကြာဖိထားရင် ရွေးချယ်စရာတွေ ပေါ်လာပါမယ်။ လိုချင်တဲ့ အက္ခရာပေါ်ကို ဆွဲပြီး လွှတ်ပါ။",
+            "က → ဥ")
+        step("ပါဌ်ဆင့် ရိုက်ရန်",
+            "အသတ် ( ် ) ၏ အစားထိုးအက္ခရာဖြစ်သော ( ္ ) ကိုသုံးပါ။ Shift + ် ကို နှိပ်ပါ။ ဒါမှမဟုတ် ် ကို ခဏဖိပြီး လွှတ်ပါ။",
+            "က + ◌္ + က → က္က", "ေ + က + ျ + ာ + ့ → ကျော့", "ုံ ကို ဖိပြီးလွှတ်ပါ → င်္")
+        step("Cursor ရွှေ့ရန်", "Space ကို ဖိထားပြီး ဘယ်ညာ ရွှေ့ပါ။", "← Space →")
+        step("Double-tap Space",
+            "စာလုံးတစ်လုံးရိုက်ပြီး Space ကို နှစ်ချက်နှိပ်လျှင် အင်္ဂလိပ်စာအတွက် Full Stop နှင့် Space၊ မြန်မာစာအတွက် ပုဒ်မနှင့် Space ကို ရရှိပါမည်။",
+            "Hello → Hello. ␣", "ဟုတ်ကဲ့ → ဟုတ်ကဲ့။ ␣")
+        step("အသံဖြင့် စာရေးရန်",
+            "မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုပါက MBoard တွင် “မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးရန်” ကို နှိပ်ပါ။ ကီးဘုတ်၏ မိုက်ခရိုဖုန်းခလုတ်ကို နှိပ်၍ ပြောပါ။ ခဏနားလျှင် သို့မဟုတ် Stop ကို နှိပ်လျှင် ရပ်ပါမည်။ စာအပြည့်အစုံကို ကြည့်ရန် စာပေါ်ကို နှိပ်ပါ။ စစ်ဆေးပြီးမှ Insert ကို နှိပ်ပါ။ အခြားစာရိုက်လျှင် ထိုစာကို ထည့်ပေးတော့မည် မဟုတ်ပါ။")
+        step("ကီးဘုတ်မှ ဘာသာပြန်ရန်",
+            "MBoard → Translation တွင် မော်ဒယ်ကို ပြင်ဆင်ပါ။ စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပြီး မိုက်ခရိုဖုန်းဘေးမှ Translate ကို နှိပ်ပါ။ ဘာသာပြန်ချက်ကို စစ်ဆေးပြီး Replace သို့မဟုတ် Add below ကို နှိပ်ပါ။")
+        guideRow(TRANSLATION, R.drawable.ic_translate)
+        step("ဘာသာစကားပြောင်းရန်",
+            "ကမ္ဘာလုံးပုံကို နှိပ်ပါ။ ဒါမှမဟုတ် Space ပေါ်တွင် ဘယ်ညာ အမြန်ဆွဲပါ။ အခြားကီးဘုတ် ရွေးရန် ကမ္ဘာလုံးပုံကို ဖိထားပါ။ အင်္ဂလိပ်စာလုံးကြီး ဆက်တိုက်ရိုက်ရန် Shift ကို နှစ်ချက်နှိပ်ပါ။")
+        step("Emoji နှင့် Themes",
+            "ပုဒ်ဖြတ်ခလုတ် (၊ သို့မဟုတ် ,) ကို ဖိပြီးလွှတ်လျှင် Emoji ပွင့်လာပါမည်။ ကီးဘုတ်အရောင် ပြောင်းရန် စုတ်တံပုံကို နှိပ်ပါ။ စာပြင်ရန်နှင့် ကီးဘုတ်ဆက်တင်များအတွက် MBoard လိုဂိုကို နှိပ်ပါ။")
+        step("စာလုံးအကြံပြုမှု",
+            "အကြံပြုထားသော စာလုံးကို နှိပ်၍ ရွေးပါ။ မူလစာလုံးပေါင်းအတိုင်း ထားလိုလျှင် မျက်တောင်အတွင်းရှိ စာလုံးကို ရွေးပါ။ တွက်ချက်ရန် ညီမျှခြင်းအမှတ်အသားအထိ ရိုက်ပါ။",
+            "၃×4=")
+        step("ခလုတ်နှိပ်သံနှင့် တုန်ခါမှု",
+            "MBoard → Keyboard Preferences တွင် ဖွင့်ပါ။ ဖုန်း၏ အသံနှင့် တုန်ခါမှု ဆက်တင်များကိုလည်း စစ်ဆေးပါ။ တချို့ဖုန်းများတွင် Gentle နှင့် Normal တုန်ခါမှုအား တူနိုင်ပါသည်။")
+    }
+
+    private fun LinearLayout.translationTips() {
+        step("English ဘာသာပြန်စနစ်",
+            "MBoard → Translation တွင် Import model ZIP ကို နှိပ်ပြီး MBoard-English-Myanmar.zip ကို ရွေးပါ။ ZIP မရှိလျှင် Individual model files ကို နှိပ်ပါ။ Get ဖြင့် Hugging Face မှ ဖိုင်နှစ်ခုကို ရယူပြီး Import ဖြင့် တစ်ခုချင်း ထည့်ပါ။ မော်ဒယ်အတွက် နေရာလွတ် 425 MB ခန့် လိုပါသည်။")
+        step("ဘာသာပြန်ခြင်း",
+            "အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ စာမရွေးဘဲ စာအဆုံးတွင် မိုက်ခရိုဖုန်းဘေးမှ Translate ကို နှိပ်ပါ။ MSpeech တွင် သိမ်းထားသော စာကိုလည်း Translate နှိပ်ပြီး ဘာသာပြန်နိုင်ပါသည်။")
+        step("မြန်မာလို ဖတ်ရန်",
+            "ဖတ်လိုသည့်စာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ Translate clipboard ကို ရွေးပါ။ မူရင်းဘာသာစကား မှားနေလျှင် Switch direction ကို နှိပ်ပါ။")
+        step("ကန့်သတ်ချက်", "တစ်ကြိမ်လျှင် စာလုံးရေ ၂၀၀၀ နှင့် ဖိုင်အရွယ်အစား 32 KiB အထိသာ လက်ခံပါသည်။")
+        step("သတိပြုရန်", "ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ ဖတ်ရှုစစ်ဆေးပြီးမှသာ အသုံးပြုသင့်ပါသည်။")
+        step("စာဆုံးရှုံးမှု",
+            "Add below ကို နှိပ်လျှင် မူရင်းစာအောက်တွင် တစ်ကြောင်းခြား၍ ထည့်ပေးပါမည်။ Replace ဖြင့် အစားထိုးပြီးနောက် Undo ပေါ်လာလျှင် မူလစာကို ပြန်ယူနိုင်ပါသည်။ Undo မရနိုင်သည့်အခါ မူရင်းစာ ဆုံးရှုံးနိုင်ပါသည်။")
+    }
+
+    private fun LinearLayout.privacy() {
+        step("စာရိုက်ခြင်း",
+            "MBoard သည် အင်တာနက်အသုံးပြုခွင့် မတောင်းပါ။ ကြော်ငြာ၊ အသုံးပြုမှုဆိုင်ရာ စာရင်းကောက်ယူခြင်းနှင့် ခလုတ်နှိပ်မှတ်တမ်း သိမ်းခြင်း မရှိပါ။ သာမန်စာရိုက်ကွက်တွင် စာလုံးစီရန်နှင့် အကြံပြုရန် အနီးရှိစာကို ဖတ်ပါသည်။ Android က စကားဝှက် သို့မဟုတ် သီးသန့်စာရိုက်ကွက်ဟု သတ်မှတ်ထားလျှင် စာကို မဖတ်ပါ။")
+        step("ဤစက်တွင် သိမ်းထားသော အချက်အလက်များ",
+            "စာလုံးမှတ်သားမှုကို မူလက ပိတ်ထားပါသည်။ Keyboard Preferences မှတစ်ဆင့် အတိုကောက်များ၊ မှတ်သားထားသော စာလုံးများနှင့် Emoji မှတ်တမ်းကို ဖျက်နိုင်ပါသည်။ နောက်ခံဓာတ်ပုံကို အရွယ်လျှော့၍ သိမ်းထားပါသည်။ Themes တွင် ဖျက်နိုင်ပါသည်။ App အချက်အလက်များကို Android backup တွင် မထည့်ပါ။")
+        step("အသံဖြင့် စာရေးခြင်း",
+            "အသံမှ စာပြောင်းမီ မိုက်ခရိုဖုန်းကို ပိတ်ပါသည်။ အသံဖိုင် မသိမ်းပါ။ MSpeech တွင် Save နှိပ်ထားသော စာများသာ မှတ်တမ်းတွင် ပေါ်ပါမည်။ ကီးဘုတ်မှ အသံဖြင့် ရေးသောစာကို ဤမှတ်တမ်းတွင် မသိမ်းပါ။")
+        step("ဘာသာပြန်ခြင်းနှင့် မျှဝေခြင်း",
+            "ဘာသာပြန်စနစ်သည် ဤစက်ပေါ်တွင်သာ အလုပ်လုပ်ပါသည်။ Paste သို့မဟုတ် Translate clipboard ကို နှိပ်မှသာ ကူးထားသည့်စာကို ဖတ်ပါသည်။ Copy နှင့် Share ကို သုံးလျှင် ရွေးထားသောစာကို MBoard ပြင်ပသို့ ပို့ပေးပါသည်။")
+    }
+
+    private fun LinearLayout.credits() {
+        title("Freococo MyanmarTranslator 210M Pro")
+        note("Revision  " + org.eimg.mboard.translation.ModelPack.REVISION.take(12) + "  ·  Apache 2.0")
+        title("Open-source licenses")
+        assets.list("licenses").orEmpty().sorted().forEach { file ->
+            item(action(file.substringBeforeLast('.').replace('-', ' ')) { openNotice(file) })
         }
     }
 
@@ -68,5 +177,12 @@ class Help : Activity() {
         }
     }
 
-    companion object { private val reader = Executors.newSingleThreadExecutor() }
+    companion object {
+        internal const val GUIDE = "guide"
+        internal const val TRANSLATION = "ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"
+        private const val TYPING = "Typing Tips"
+        private const val PRIVACY = "Privacy"
+        private const val CREDITS = "Credits and Licenses"
+        private val reader = Executors.newSingleThreadExecutor()
+    }
 }

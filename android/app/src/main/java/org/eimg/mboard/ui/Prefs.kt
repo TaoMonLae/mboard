@@ -18,7 +18,7 @@ internal class Prefs(context: Context) {
         set(value) = set("my", value)
     val theme get() = choice("theme", 0, BoardStyle.names.size)
     val focus get() = choice("focus", 50, 101)
-    val caps get() = Caps.entries[choice("caps", 1, Caps.entries.size)]
+    val caps get() = Caps.entries[choice("caps", Caps.MIXED.ordinal, Caps.entries.size)]
     val correctAA get() = flag("correctAA")
     val spacing get() = flag("spacing", true)
     val doubleSpace get() = flag("doubleSpace", true)
@@ -27,17 +27,23 @@ internal class Prefs(context: Context) {
     val hints get() = flag("hints")
     val taller get() = flag("taller")
     val small get() = flag("small")
-    val hold get() = listOf(210L, 335L, 500L)[choice("hold", 1, 3)]
+    val holdIndex get() = choice("hold", 0, 3)
+    val hold get() = listOf(210L, 335L, 500L)[holdIndex]
+    val hapticMode get() = choice("haptic", 2, 3)
+    val hapticStrength get() = choice("hapticStrength", 0, 2)
     fun hapticEffect(alternate: Boolean, maxApi: Int = Int.MAX_VALUE): Int? {
-        when (choice("haptic", 0, 3)) {
+        when (hapticMode) {
             0 -> return null
             1 -> if (!alternate) return null
         }
         // Request the system's keyboard tick. The device controls the actual intensity.
-        return if (Build.VERSION.SDK_INT >= 27 && maxApi >= 27 && choice("hapticStrength", 0, 2) == 0)
+        return if (Build.VERSION.SDK_INT >= 27 && maxApi >= 27 && hapticStrength == 0)
             HapticFeedbackConstants.KEYBOARD_RELEASE
         else HapticFeedbackConstants.KEYBOARD_TAP
     }
+    var keyboardDictation: Boolean
+        get() = flag("voice", true)
+        set(value) = set("voice", value)
     val sound get() = flag("sound")
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")

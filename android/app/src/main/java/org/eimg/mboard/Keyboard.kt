@@ -6,9 +6,9 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.EditorInfo.*
-import android.view.inputmethod.InputMethodManager
 import org.eimg.mboard.editor.AndroidEditor
 import org.eimg.mboard.editor.Writing
 import org.eimg.mboard.editor.fieldRules
@@ -16,6 +16,9 @@ import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
 import org.eimg.mboard.ui.*
 import org.eimg.mboard.speech.canRecord
+import org.eimg.mboard.speech.Listening
+import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.VoiceUpdate
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
@@ -28,6 +31,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val spaces = SpacePair()
     private var emoji: EmojiPanel? = null
     private var tray: Tray? = null
+    internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
     private var translation: TranslationReview? = null
@@ -52,6 +56,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         closePanel()
         surface?.retire()
         surface = it
+        // Android 15 draws the IME behind system navigation. Inset the outer board
+        // once so the emoji search keyboard and other panels share the same space.
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            it.setOnApplyWindowInsetsListener { board, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.navigationBars() or
+                    WindowInsets.Type.displayCutout())
+                board.setPadding(bars.left, 0, bars.right, bars.bottom)
+                insets
+            }
+        }
         render(true)
     }
 
@@ -214,7 +228,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         toolbar()
     }
 
-    private fun openEmoji() {
+    override fun openEmoji() {
         if (!active || rules.sensitive) return
         val board = surface ?: return
         session.finish()
@@ -251,18 +265,40 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         with(panel("MBoard")) {
             if (!rules.sensitive) option(R.drawable.ic_smile, "Emoji") { openEmoji() }
             if (rules.assist) {
-                option(R.drawable.ic_globe, "Translate draft") { translate(false) }
-                option(R.drawable.ic_globe, "Translate clipboard") { translate(true) }
+                option(R.drawable.ic_translate, "Translate draft") { translate(false) }
+                option(R.drawable.ic_translate, "Translate clipboard") { translate(true) }
             }
-            if (rules.assist) option(R.drawable.ic_mic, if (prefs.flag("voice") && canRecord())
-                "Dictate in Burmese" else "Set up dictation") { dictate() }
+            option(R.drawable.ic_edit, "Text editing") { editing() }
+            option(R.drawable.ic_brush, "Keyboard themes") { themes() }
+            if (rules.assist) {
+                toggle("Word suggestions", prefs.suggest) {
+                    prefs.set("suggest", it)
+                    writing?.clear()
+                }
+                toggle("Auto text replacement", prefs.autoReplace) { prefs.set("autoReplace", it) }
+            }
             option(R.drawable.ic_gear, "Keyboard preferences") { openScreen(Preferences::class.java) }
-            option(R.drawable.ic_brush, "Keyboard themes") { openScreen(Themes::class.java) }
-            option(R.drawable.ic_keyboard, "Select keyboard") {
-                dismiss()
-                getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        }
+    }
+
+    private fun themes() {
+        if (!active) return
+        val picker = panel("Keyboard themes")
+        for (id in 0 until BoardStyle.PHOTO) {
+            picker.paletteOption(id, prefs.theme == id) {
+                prefs.set("theme", id)
+                closePanel()
+                render(true)
             }
-            option(R.drawable.ic_hide, "Hide keyboard") { requestHideSelf(0) }
+        }
+        picker.button("Photo and preview") { openScreen(Themes::class.java) }
+    }
+
+    private fun editing() {
+        with(panel("Text editing")) {
+            message("Cursor ကို တစ်နေရာစီ ရွှေ့ရန် အောက်ပါခလုတ်များကို နှိပ်ပါ။ Space ကို ဖိထားပြီး ဘယ်ညာ ရွှေ့၍လည်း ရပါသည်။")
+            button("Cursor left") { moveCursor(-1) }
+            button("Cursor right") { moveCursor(1) }
         }
     }
 
@@ -271,47 +307,60 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val panel = panel(if (clipboard) "Clipboard" else "Translate draft")
         val at = if (clipboard) editor.read(256) else editor.draft()
         if (at == null || !at.collapsed) {
-            panel.message(if (clipboard) "Place the cursor in a readable field without selecting text."
-                else "Place the cursor at the end of your draft. The editor must share the full text.")
+            panel.message(if (clipboard) "စာမရွေးဘဲ စာရေးလိုသည့်နေရာတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာဖတ်ခွင့်ပြုရန် လိုပါသည်။"
+                else "စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
             return
         }
         val text = if (clipboard) explicitPaste() else at.left
         if (text.isNullOrBlank()) {
-            panel.message(if (clipboard) "Choose a single plain text item up to 2,000 units and 32 KiB."
-                else "Type an English or Burmese draft first, or translate a copied passage.")
+            panel.message(if (clipboard) "စာသားတစ်ခုတည်းကိုသာ ရွေးပါ။ စာလုံးရေ ၂၀၀၀ နှင့် 32 KiB အထိ လက်ခံပါသည်။"
+                else "မြန်မာ သို့မဟုတ် အင်္ဂလိပ်စာ ရိုက်ပါ။ ကူးထားသည့်စာကို ဘာသာပြန်ရန် Translate clipboard ကို နှိပ်ပါ။")
             if (!clipboard) panel.button("Translate clipboard", true) { if (tray === panel) translate(true) }
             return
         }
         anchored = at
         translation = TranslationReview(panel, at, text, clipboard, {
             openScreen(Models::class.java)
-        }, ::applyReviewed).also { it.begin() }
+        }, ::applyReviewed, progress = { status ->
+            if (tray === panel && active) {
+                if (status == null) surface?.panel(panel)
+                else surface?.strip(panel.updateProgress(status))
+            }
+        }).also { it.begin() }
     }
 
     private fun dictate() {
         if (!active || !rules.assist) return
-        if (!prefs.flag("voice") || !canRecord()) return openScreen(VoiceNotes::class.java)
+        if (!prefs.keyboardDictation || !canRecord()) {
+            closePanel()
+            requestHideSelf(0)
+            startActivity(Intent(this, Practice::class.java).setAction(Practice.MICROPHONE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            return
+        }
         val panel = panel("Burmese dictation")
         val at = editor.read(256)
         if (at == null || !at.collapsed) {
-            panel.message("Place the cursor in a readable field without selecting text.")
+            panel.message("စာမရွေးဘဲ စာရေးလိုသည့်နေရာတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာဖတ်ခွင့်ပြုရန် လိုပါသည်။")
             return
         }
         anchored = at
-        val controls = VoiceControls(this, ::dismiss) { text ->
-            if (tray === panel && active && prefs.flag("voice")) {
+        val controls = VoiceControls(this, { if (tray === panel) dismiss() }, createRecording, compact = true) { text ->
+            if (tray === panel && active && prefs.keyboardDictation) {
                 panel.heading.setText(R.string.mic_review)
                 panel.message(text)
                 panel.button("Cancel", tap = ::dismiss)
-                panel.button("Insert", true) {
-                    if (panel === tray && prefs.flag("voice")) {
+                fun insert() {
+                    if (panel === tray && prefs.keyboardDictation) {
                         applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing))
                     } else dismiss()
                 }
+                panel.button("Insert", true, ::insert)
+                surface?.strip(panel.strip(text, ::dismiss, { surface?.panel(panel) }, ::insert))
             }
         }
         listening = controls
-        panel.body.item(controls, 0)
+        surface?.strip(controls)
         controls.listen()
     }
 
@@ -327,6 +376,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 dismiss()
             }
             else -> {
+                if (surface?.showingStrip == true) surface?.panel(tray)
                 tray?.buttons?.removeAllViews()
                 tray?.message(if (result == STALE) "The editor changed. No text was sent."
                     else "The editor could not confirm the change. Check your text before trying again.")
@@ -335,24 +385,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun toolbar() {
-        val menu = Tool("", "Keyboard tools", icon = R.drawable.ic_tools) { tools() }
-        val globe = if (rules.assist)
-            listOf(Tool("", "Translate draft", icon = R.drawable.ic_globe) { translate(false) })
-        else emptyList()
-        val voice = if (rules.assist && prefs.flag("voice"))
-            listOf(Tool("", "Burmese dictation", icon = R.drawable.ic_mic) { dictate() })
-        else emptyList()
-        val picker = Tool("", "Select keyboard", icon = R.drawable.ic_keyboard) {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        }
-        val hide = Tool("", "Hide keyboard", icon = R.drawable.ic_hide) { requestHideSelf(0) }
-        val smile = Tool("", "Emoji", icon = R.drawable.ic_smile) { openEmoji() }
-        val undo = Tool("Undo", "Undo edit", 1.3f, true) { undo() }
         val offers = writing?.candidates().orEmpty()
-        if (offers.isNotEmpty()) {
-            // Strongest match in the center, exact spelling last.
-            val buttons = offers.map { option ->
-                Tool(option.title.take(32), option.title, 2f) {
+        val compact = offers.isNotEmpty() || edits.canUndo
+        val width = if (compact) 0f else 1f
+        val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mark) { tools() })
+        if (compact) {
+            // Keep the strongest match in the center and the literal spelling last.
+            if (edits.canUndo) tools += Tool("Undo", "Undo edit", highlighted = true) { undo() }
+            val order = when {
+                edits.canUndo -> offers.take(2)
+                offers.size == 3 -> listOf(offers[1], offers[0], offers[2])
+                else -> offers
+            }
+            for (option in order) {
+                tools += Tool(option.title.take(32), option.title) {
                     if (active && writing?.accept(option, my) == true) {
                         lowerI = true
                         spaces.clear()
@@ -362,21 +408,24 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                     }
                 }
             }
-            val order = if (buttons.size == 3) listOf(buttons[1], buttons[0], buttons[2]) else buttons
-            surface?.toolbar(listOf(menu) + order + voice + if (edits.canUndo) undo else hide)
-            return
+        } else {
+            tools += Tool("", "Keyboard themes", icon = R.drawable.ic_brush) { themes() }
         }
-        val middle = when {
-            edits.canUndo -> listOf(undo)
-            else -> listOf(Tool("←", "Cursor left") { moveCursor(-1) },
-                Tool("→", "Cursor right") { moveCursor(1) })
+        if (rules.assist) {
+            tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate) { translate(false) }
+            val name = if (prefs.keyboardDictation && canRecord()) "Burmese dictation" else "Set up dictation"
+            tools += Tool("", name, width, icon = R.drawable.ic_mic) { dictate() }
         }
-        surface?.toolbar(listOf(menu) + (if (rules.sensitive) emptyList() else listOf(smile)) +
-            middle + globe + voice + listOf(picker, hide))
+        surface?.toolbar(tools)
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || tray != null || emoji != null) return
+        if (!active || emoji != null) return
+        if (tray != null) {
+            if (surface?.showingStrip != true) return
+            // Revoke the pending job and cursor snapshot before committing a manual key.
+            closePanel()
+        }
         if (!editor.usable) {
             editor.finish()
             if (!editor.usable) return
@@ -527,6 +576,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun moveCursor(steps: Int) {
         if (!active || steps == 0) return
+        if (surface?.showingStrip == true) closePanel()
         session.finish()
         writing?.clear()
         spaces.clear()
@@ -551,7 +601,4 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
-    override fun preview(choices: List<String>, selected: Int) {
-        surface?.preview(choices, selected)
-    }
 }

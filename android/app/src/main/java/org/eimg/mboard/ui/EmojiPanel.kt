@@ -252,6 +252,6 @@ internal class EmojiPanel(
         update()
     }
     override fun feedback(alternate: Boolean) = tick(alternate)
-    override fun preview(choices: List<String>, selected: Int) { keys?.preview(choices, selected) }
+    override fun openEmoji() { if (!disposed && searching) back() }
     override fun moveCursor(steps: Int) = Unit
 }

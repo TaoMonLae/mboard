@@ -41,6 +41,26 @@ class LayoutsTest {
         assertTrue(email.rows().last().any { it.label == "@" })
     }
 
+    @Test fun compactDefaultAndExplicitTallerSetting() {
+        val normal = Dimensions.forWindow(360, 800, 5, false)
+        val taller = Dimensions.forWindow(360, 800, 5, true)
+        assertEquals(264, 5 * normal.row + normal.toolbar + 4)
+        assertEquals(52, taller.row)
+        assertEquals(normal.toolbar, taller.toolbar)
+        assertEquals(normal.font, taller.font)
+    }
+
+    @Test fun emojiHoldOnlyOnEligibleLetterLayouts() {
+        for (my in listOf(true, false)) {
+            val layout = normal.copy(my = my)
+            assertEquals(if (my) "၊" else ",", layout.rows().flatten().single { it.emojiShortcut }.label)
+            for (restricted in listOf(layout.copy(layer = Layer.SYMBOLS), layout.copy(layer = Layer.MORE),
+                layout.copy(field = FieldRules(Field.PASSWORD, true)))) {
+                assertFalse(restricted.rows().flatten().any { it.emojiShortcut })
+            }
+        }
+    }
+
     @Test fun adaptiveBounds() {
         for (height in listOf(320, 390, 480, 730, 960, 1440)) {
             for (count in 4..6) {

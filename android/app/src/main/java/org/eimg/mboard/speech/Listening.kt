@@ -39,17 +39,17 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
     @Volatile private var finish = false
 
     override fun start() {
-        if (!app.canRecord()) return report(VoiceUpdate.Problem("Microphone permission is off"))
+        if (!app.canRecord()) return report(VoiceUpdate.Problem("မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးပါ။"))
         if (!occupied.compareAndSet(false, true)) {
-            return report(VoiceUpdate.Problem("Microphone is busy. Try again in a moment."))
+            return report(VoiceUpdate.Problem("မိုက်ခရိုဖုန်း အသုံးပြုနေပါသည်။ ခဏနေ ပြန်စမ်းပါ။"))
         }
         worker.execute {
             val result = try {
                 capture()
             } catch (_: SecurityException) {
-                VoiceUpdate.Problem("Microphone permission is off")
+                VoiceUpdate.Problem("မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးပါ။")
             } catch (_: Throwable) {
-                VoiceUpdate.Problem("Could not record or recognize speech. Check your audio input and try again.")
+                VoiceUpdate.Problem("အသံကို စာအဖြစ် ပြောင်း၍ မရပါ။ မိုက်ခရိုဖုန်းကို စစ်ပြီး ပြန်စမ်းပါ။")
             } finally {
                 occupied.set(false)
             }
@@ -117,10 +117,10 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                 try { mic.release() } finally { scratch?.fill(0) }
             }
             stop.checkActive()
-            if (!phrase.ready) return VoiceUpdate.Problem("No clear speech. Speak a little longer.")
+            if (!phrase.ready) return VoiceUpdate.Problem("စကားသံ မကြားရပါ။ နည်းနည်းကြာကြာ ပြောကြည့်ပါ။")
             val memory = android.app.ActivityManager.MemoryInfo()
             app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-            if (memory.lowMemory) return VoiceUpdate.Problem("Low memory. Close other apps and try again.")
+            if (memory.lowMemory) return VoiceUpdate.Problem("မှတ်ဉာဏ် မလုံလောက်ပါ။ အခြား app များ ပိတ်ပြီး ပြန်စမ်းပါ။")
             update(VoiceUpdate.Reading)
             val buffer = ByteBuffer.allocateDirect(Phrase.HZ * Phrase.SECONDS * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -128,7 +128,7 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
                 phrase.export(buffer)
                 phrase.close()
                 val text = Freococo.recognize(app, buffer, stop)
-                return if (text.isBlank()) VoiceUpdate.Problem("No speech recognized. Try again.")
+                return if (text.isBlank()) VoiceUpdate.Problem("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။")
                     else VoiceUpdate.Result(text)
             } finally {
                 buffer.clear()

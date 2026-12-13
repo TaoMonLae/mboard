@@ -83,7 +83,7 @@ class Smoke : Instrumentation() {
 
     private fun noPrivateTools() {
         val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
-        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft"))
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Set up dictation", "Translate draft"))
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
@@ -96,7 +96,7 @@ class Smoke : Instrumentation() {
         tap("ေ")
         tap("က")
         checkText("prose", "ကေ")
-        tap("abc")
+        tap("Switch to English")
         tap("Space")
         tap("a")
         checkText("prose", "ကေ a")
@@ -132,7 +132,7 @@ class Smoke : Instrumentation() {
         }
         field("private_field", "a")
         noPrivateTools()
-        tap("ကခ")
+        tap("Switch to Burmese")
         tap("ေ")
         tap("က")
         checkText("private_field", "ေက")
@@ -240,7 +240,7 @@ class Smoke : Instrumentation() {
                     return@runCatching
                 }
                 if (suite == "assist") {
-                    tap("abc")
+                    tap("Switch to English")
                     tap("Symbols")
                     for (c in "3+4=") tap(c.toString())
                     expect("3+4=")
@@ -267,14 +267,14 @@ class Smoke : Instrumentation() {
                 expect("ကေ")
                 tap("Delete")
                 expect("က")
-                tap("abc")
+                tap("Switch to English")
                 tap("Space")
                 tap("a")
                 expect("က a")
                 runOnMainSync { activity.field.setSelection(0, 1) }
                 tap("b")
                 expect("b a")
-                tap("ကခ")
+                tap("Switch to Burmese")
                 tap("ခ")
                 expect("b ခ a")
             } finally {

@@ -38,10 +38,10 @@ internal class Writing(
     private var expanded = false
     private var learningEnabled = prefs.learn
 
-    fun invalidate() {
+    private fun invalidate(keepLabels: Boolean = false) {
         revision++
         main.removeCallbacksAndMessages(null)
-        offers = emptyList()
+        if (!keepLabels) offers = emptyList()
         shownAt = null
     }
 
@@ -56,15 +56,22 @@ internal class Writing(
     }
 
     fun request(my: Boolean, shift: Shift, letters: Boolean) {
-        invalidate()
+        // Leave the row in place during debounce, but revoke every old tap immediately.
+        invalidate(keepLabels = prefs.suggest)
         if (!prefs.suggest) return
         val id = revision
         main.postDelayed({
-            val at = editor.read(320)?.takeIf { it.collapsed && it.left.isNotEmpty() } ?: return@postDelayed
-            if (keep?.matches(at) == true && deferred == null) return@postDelayed
+            val at = editor.read(320)
+            if (at == null || !at.collapsed || at.left.isEmpty() ||
+                keep?.matches(at) == true && deferred == null) {
+                if (offers.isNotEmpty()) {
+                    offers = emptyList()
+                    redraw()
+                }
+                return@postDelayed
+            }
             WordStore.lookup(context, at, my, shift, saved, deferred?.matches(at) == true,
                 valid = { revision == id }) { list ->
-                if (list.isEmpty()) return@lookup
                 offers = list.filter { letters || it.kind != Offer.NEXT }
                 shownAt = at
                 redraw()

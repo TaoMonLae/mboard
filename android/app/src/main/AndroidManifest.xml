@@ -6,6 +6,7 @@
         android:dataExtractionRules="@xml/backup"
         android:icon="@drawable/icon" android:theme="@style/AppTheme"
         android:supportsRtl="true">
+        <activity android:name=".ui.Learning" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>

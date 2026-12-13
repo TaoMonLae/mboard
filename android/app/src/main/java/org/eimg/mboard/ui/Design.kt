@@ -19,28 +19,33 @@ internal fun Context.tile(color: Int, radius: Int = 14) = GradientDrawable().app
 }
 
 internal fun Context.ripple(fill: Int, radius: Int = 14) =
-    RippleDrawable(ColorStateList.valueOf(0x4428aa94), tile(fill, radius), null)
+    RippleDrawable(ColorStateList.valueOf(0x330a84ff), tile(fill, radius), null)
 
 internal data class Palette(
     val base: Int, val card: Int, val ink: Int, val muted: Int, val accent: Int,
     val onAccent: Int, val soft: Int, val line: Int
 )
 
-internal val light = Palette(0xfff4f7f5.toInt(), -1, 0xff112d28.toInt(), 0xff49665e.toInt(),
-    0xff006653.toInt(), -1, 0xffd5f0e7.toInt(), 0xffd2e1dc.toInt())
-internal val dark = Palette(0xff0f1a19.toInt(), 0xff1e2c2b.toInt(), 0xffedf7f4.toInt(),
-    0xffadc6bd.toInt(), 0xff7ce4c2.toInt(), 0xff00382b.toInt(), 0xff22483f.toInt(), 0xff39504c.toInt())
+internal val light = Palette(0xfff2f2f7.toInt(), -1, 0xff17181c.toInt(), 0xff535965.toInt(),
+    0xff0064d2.toInt(), -1, 0xffe3efff.toInt(), 0xffd1d5de.toInt())
+internal val dark = Palette(0xff101114.toInt(), 0xff1c1c1e.toInt(), 0xfff5f5f7.toInt(),
+    0xffb4bac6.toInt(), 0xff69b3ff.toInt(), 0xff001f42.toInt(), 0xff1a3555.toInt(), 0xff3a3d45.toInt())
 internal val Context.night get() = resources.configuration.uiMode and
     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 internal val Context.colors get() = if (night) dark else light
 
 internal fun Activity.edgeInsets(target: View) {
     if (android.os.Build.VERSION.SDK_INT >= 35) target.setOnApplyWindowInsetsListener { v, insets ->
-        val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or
-            WindowInsets.Type.displayCutout())
-        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        v.padSystemBars(insets)
         insets
     }
+}
+
+@android.annotation.TargetApi(30)
+internal fun View.padSystemBars(insets: WindowInsets) {
+    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or
+        WindowInsets.Type.displayCutout())
+    setPadding(bars.left, bars.top, bars.right, bars.bottom)
 }
 
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -98,13 +103,14 @@ internal fun Activity.page(heading: String, back: () -> Unit = { finish() },
     val outer = column()
     outer.setBackgroundColor(colors.base)
     edgeInsets(outer)
-    val top = row().apply {
-        setPadding(dp(12), dp(6), dp(16), dp(6))
-        addView(action("‹", tap = back).apply {
-            textSize = 24f
-            contentDescription = "Back"
-        }, dp(48), dp(48))
-        weighted(label(heading, 21f, colors.ink, true), gap = 14)
+    val top = Toolbar(this).apply {
+        title = heading
+        setTitleTextColor(colors.ink)
+        navigationIcon = context.getDrawable(org.eimg.mboard.R.drawable.ic_back)?.mutate()?.apply {
+            setTint(colors.accent)
+        }
+        navigationContentDescription = "Back"
+        setNavigationOnClickListener { back() }
     }
     outer.item(top, 0)
     val body = column().apply {
@@ -132,23 +138,3 @@ internal fun Context.iconButton(icon: Int, name: String, color: Int = colors.acc
         isSoundEffectsEnabled = false
         setOnClickListener { tap() }
     }
-
-internal fun Context.link(icon: Int, heading: String, subtitle: String, tap: () -> Unit) = row().apply {
-    background = ripple(colors.card, 16)
-    setPadding(dp(14), dp(14), dp(12), dp(14))
-    addView(ImageView(context).apply {
-        setImageResource(icon)
-        setColorFilter(colors.accent)
-        setPadding(dp(9), dp(9), dp(9), dp(9))
-        background = tile(colors.soft, 12)
-    }, dp(42), dp(42))
-    weighted(column().apply {
-        addView(label(heading, 16f, colors.ink, true))
-        addView(label(subtitle, 14f, colors.muted))
-    }, gap = 12)
-    addView(ImageView(context).apply {
-        setImageResource(org.eimg.mboard.R.drawable.ic_chevron)
-        setColorFilter(colors.muted)
-    }, dp(20), dp(20))
-    setOnClickListener { tap() }
-}

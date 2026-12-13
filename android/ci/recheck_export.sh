@@ -35,6 +35,9 @@ for record in git("ls-tree", "-rz", "HEAD:android").decode().split("\0"):
     if kind != "blob" or mode not in ("100644", "100755"):
         raise SystemExit(f"Unexpected Git entry for {name}")
     tree[name] = (digest, mode == "100755")
+for name in ("Light.png", "Dark.png"):
+    blob = git("rev-parse", f"HEAD:Shared/Brand.xcassets/MBoardMark.imageset/{name}")
+    tree["brand/" + name] = (blob.decode().strip(), False)
 with ZipFile(argv[2]) as delivery:
     if sorted(tree) != sorted(f.filename for f in delivery.infolist() if not f.is_dir()):
         raise SystemExit("Archive file lists differ")

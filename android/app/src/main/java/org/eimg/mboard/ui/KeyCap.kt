@@ -9,10 +9,14 @@ import android.os.Bundle
 import android.graphics.Rect
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import org.eimg.mboard.R
 import org.eimg.mboard.engine.Command
 import org.eimg.mboard.engine.Key
+import org.eimg.mboard.engine.Layouts
 import kotlin.math.abs
 
 internal interface TouchTarget {
@@ -20,7 +24,7 @@ internal interface TouchTarget {
     fun feedback(alternate: Boolean)
     fun moveCursor(steps: Int)
     fun switchLanguage()
-    fun preview(choices: List<String>, selected: Int)
+    fun openEmoji()
 }
 
 /** Visual aid for combining marks. Never commit the reference circle. */
@@ -30,23 +34,60 @@ internal fun keyFace(value: String): String {
         type == Character.COMBINING_SPACING_MARK.toInt()) "◌" + value else value
 }
 
+/** Use the actual Myanmar fallback font, including the ink above and below the line. */
+internal class BurmeseMetrics(private val context: Context, private val font: Int) {
+    private val letters by lazy { measure(Layouts.burmeseLegends) }
+    private val numbers by lazy { measure(listOf("၁၂၃၄၅၆၇၈၉၀")) }
+
+    private fun measure(values: List<String>): Rect {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = context.dp(font).toFloat() }
+        val bounds = Rect()
+        return Rect().apply {
+            for (value in values) {
+                val label = keyFace(value)
+                paint.getTextBounds(label, 0, label.length, bounds)
+                union(bounds)
+            }
+        }
+    }
+
+    fun reference(label: String) = if (label.all { it in '၀'..'၉' }) numbers else letters
+}
+
 /** Per-key native accessibility node. Painted gaps stay inside its touch area. */
 @SuppressLint("ViewConstructor")
 internal class KeyCap(
     context: Context, private var key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
-    private val palette: Palette, private val font: Int
+    private val palette: Palette, private val font: Int, private val popup: KeyPopup,
+    private val metrics: BurmeseMetrics
 ) : Button(context) {
     private var legend = keyFace(key.label)
+    private fun symbol(value: Key) = when (value.command) {
+        Command.LANGUAGE -> R.drawable.ic_globe
+        Command.DELETE -> R.drawable.ic_delete
+        Command.ENTER -> if (value.label == "↵") R.drawable.ic_return else null
+        Command.SHIFT -> when {
+            value.locked -> R.drawable.ic_caps_lock
+            value.active -> R.drawable.ic_shift_on
+            else -> R.drawable.ic_shift
+        }
+        else -> null
+    }?.let { context.getDrawable(it)?.mutate() }
+    private var icon = symbol(key)
+    private val smile = if (key.emojiShortcut && !privateField)
+        context.getDrawable(R.drawable.ic_smile)?.mutate()?.apply { setTint(palette.ink) } else null
     private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
     private fun faceBackground(color: Int) =
         InsetDrawable(context.ripple(color, 7), context.dp(2))
 
     fun updateLetter(next: Key) {
+        if (held && key != next) cancelTouch()
         if (key.active != next.active) {
             setTextColor(if (next.active) palette.onAccent else palette.ink)
             background = faceBackground(if (next.active) palette.accent else palette.soft)
         }
+        if (key.command == Command.SHIFT) icon = symbol(next)
         key = next
         legend = keyFace(next.label)
         hint = if (prefs.hints && !privateField) next.choices.firstOrNull()?.let(::keyFace) else null
@@ -56,11 +97,12 @@ internal class KeyCap(
     }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = palette.muted
-        textSize = context.dp(10).toFloat()
-        textAlign = Paint.Align.RIGHT
     }
+    private var hintX = 0f
+    private var hintY = 0f
     private val delay = prefs.hold
     private val space = key.command == Command.SPACE
+    private val language = key.command == Command.LANGUAGE
     private val delete = key.command == Command.DELETE
     private var downX = 0f
     private var downY = 0f
@@ -75,8 +117,8 @@ internal class KeyCap(
     private var held = false
     private var swiped = false
     private var expanded = false
-    private var selectedIndex = 0
-    private var direction = 1
+    private var touchX = 0f
+    private var touchY = 0f
 
     init {
         val special = key.command != Command.TYPE
@@ -98,6 +140,16 @@ internal class KeyCap(
         background = faceBackground(face)
         stateListAnimator = null
         setOnClickListener { target.accept(key) }
+        if (language) setOnLongClickListener {
+            target.feedback(true)
+            context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            true
+        }
+        if (smile != null) setOnLongClickListener {
+            target.feedback(true)
+            target.openEmoji()
+            true
+        }
         if (key.choices.isNotEmpty()) setOnLongClickListener {
             target.feedback(true)
             target.accept(key, key.choices.first())
@@ -108,45 +160,88 @@ internal class KeyCap(
     private val box = Rect()
     private var centerX = 0f
     private var baseline = 0f
+    override fun getBaseline() = baseline.toInt()
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed && isPressed) cancelTouch()
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(w, h, oldWidth, oldHeight)
+        icon?.let {
+            val size = minOf(context.dp(24), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
+            val x = (w - size) / 2
+            val y = (h - size) / 2
+            it.setBounds(x, y, x + size, y + size)
+            it.setTint(currentTextColor)
+            return
+        }
         val special = key.command != Command.TYPE
         val size = if (special && key.label.length > 1) minOf(17, font) else font
-        val top = if (hint != null && h >= context.dp(38)) context.dp(7) else 0
+        val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' }
+        val top = when {
+            smile != null -> {
+                val side = minOf(context.dp(15), w / 2, h * 32 / 100)
+                val y = (h - side) * 22 / 100
+                smile.setBounds((w - side) / 2, y, (w + side) / 2, y + side)
+                y + side
+            }
+            (hint != null || burmese && prefs.hints && !privateField) && h >= context.dp(38) -> context.dp(9)
+            else -> 0
+        }
+        if (top > 0) hint?.let {
+            // Even a short hint can contain a stack or kinzi above the nominal font ascent.
+            ink.textSize = context.dp(10).toFloat()
+            ink.getTextBounds(it, 0, it.length, box)
+            ink.textSize *= minOf(1f, w * 0.52f / box.width().coerceAtLeast(1),
+                top.toFloat() / box.height().coerceAtLeast(1))
+            ink.getTextBounds(it, 0, it.length, box)
+            hintX = (w - context.dp(4) - box.right).toFloat()
+            hintY = (context.dp(4) - box.top).toFloat()
+        }
         val fitW = (w - context.dp(9)).coerceAtLeast(1)
         val fitH = (h - context.dp(9) - top).coerceAtLeast(1)
         paint.textSize = context.dp(size).toFloat()
         paint.getTextBounds(legend, 0, legend.length, box)
-        val scale = minOf(1f, fitW / maxOf(1f, box.width().toFloat(), paint.measureText(legend)),
-            fitH.toFloat() / box.height().coerceAtLeast(1))
-        paint.textSize *= scale
+        val reference = if (burmese) metrics.reference(key.label) else box
+        val scale = minOf(1f, fitH.toFloat() / reference.height().coerceAtLeast(1))
+        val fitWidth = fitW / maxOf(1f, box.width().toFloat())
+        val line = (h + top) * .5f - reference.exactCenterY() * scale
+        paint.textSize *= minOf(scale, fitWidth)
         paint.getTextBounds(legend, 0, legend.length, box)
         centerX = w * .5f - box.exactCenterX()
-        val metrics = paint.fontMetrics
-        val line = (h + top - metrics.ascent - metrics.descent) * .5f
-        baseline = if (key.label.any { it in 'က'..'႟' }) (h + top) * .5f - box.exactCenterY()
-            else line.coerceAtMost(h - context.dp(3) - box.bottom.toFloat())
+        val fm = paint.fontMetrics
+        baseline = when {
+            burmese -> line
+            smile != null || key.label.any { it in 'က'..'႟' } -> (h + top) * .5f - box.exactCenterY()
+            else -> ((h + top - fm.ascent - fm.descent) * .5f)
+                .coerceAtMost(h - context.dp(3) - box.bottom.toFloat())
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
+        icon?.let { it.draw(canvas); return }
+        smile?.draw(canvas)
         paint.color = currentTextColor
         canvas.drawText(legend, centerX, baseline, paint)
-        hint?.let {
-            if (height >= context.dp(38)) {
-                ink.textSize = context.dp(10).toFloat()
-                if (ink.measureText(it) > width * 0.52f) ink.textSize *= width * 0.52f / ink.measureText(it)
-                canvas.drawText(it, width - context.dp(5).toFloat(), context.dp(12).toFloat(), ink)
-            }
-        }
+        if (height >= context.dp(38)) hint?.let { canvas.drawText(it, hintX, hintY, ink) }
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
+        if (smile != null && !retired) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, "Emoji"))
+        }
+        if (language && !retired) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, "Select keyboard"))
+        }
         if (key.command == Command.SHIFT || space) {
             val state = when {
                 space -> key.label
-                key.label == "⇪" -> "Locked"
+                key.locked -> "Locked"
                 key.active -> "On"
                 else -> "Off"
             }
@@ -179,16 +274,23 @@ internal class KeyCap(
     private val expand = Runnable {
         if (isPressed && isShown && held && !privateField && key.choices.size > 1) {
             expanded = true
-            target.preview(key.choices, 0)
+            popup.show(this, key.choices, false, palette)
+            popup.track(touchX, touchY, touchX - downX, touchY - downY)
         }
     }
     private val hold = Runnable {
         if (isPressed && isShown && !swiped) {
+            if (language) {
+                // Consume the press before opening the system UI, including its eventual UP.
+                cancelTouch()
+                performLongClick()
+                return@Runnable
+            }
             held = true
             target.feedback(true)
             if (!space && !privateField) {
-                target.preview(key.choices.take(1), 0)
-                postDelayed(expand, delay)
+                popup.show(this, key.choices.take(1), smile != null, palette)
+                if (key.choices.size > 1) postDelayed(expand, delay)
             }
         }
     }
@@ -198,11 +300,10 @@ internal class KeyCap(
         removeCallbacks(expand)
         removeCallbacks(repeat)
         isPressed = false
-        if (held && !space && !privateField) target.preview(emptyList(), 0)
+        popup.dismiss(this)
         held = false
         swiped = false
         expanded = false
-        selectedIndex = 0
     }
 
     override fun onDetachedFromWindow() {
@@ -219,40 +320,38 @@ internal class KeyCap(
                 cancelTouch()
                 isPressed = true
                 drawableHotspotChanged(event.x, event.y)
-                downX = event.rawX
+                downX = event.x
+                downY = event.y
+                touchX = downX
+                touchY = downY
                 origin = downX
-                downY = event.rawY
-                direction = if (downX > resources.displayMetrics.widthPixels / 2) -1 else 1
                 if (delete) {
                     performClick()
                     postDelayed(repeat, delay + 120)
-                } else if (space || key.choices.isNotEmpty()) postDelayed(hold, delay)
+                } else if (language) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
+                else if (space || smile != null || key.choices.isNotEmpty()) postDelayed(hold, delay)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!isPressed) return true
-                val dx = event.rawX - downX
-                val dy = event.rawY - downY
+                touchX = event.x
+                touchY = event.y
+                val dx = touchX - downX
+                val dy = touchY - downY
                 when {
                     space && abs(dy) > maxOf(context.dp(22).toFloat(), abs(dx)) -> cancelTouch()
                     space && held -> {
-                        val steps = ((event.rawX - origin) / context.dp(13)).toInt()
+                        val steps = ((touchX - origin) / context.dp(13)).toInt()
                         if (steps != 0) {
                             target.moveCursor(steps.coerceIn(-8, 8))
                             origin += steps * context.dp(13)
                         }
                     }
                     space -> if (abs(dx) >= context.dp(34)) swiped = true
-                    abs(dy) > height * 1.4f -> cancelTouch()
-                    expanded -> {
-                        val step = minOf(context.dp(32), resources.displayMetrics.widthPixels /
-                            (key.choices.size * 2)).coerceAtLeast(context.dp(13))
-                        val index = ((direction * dx + step / 2) / step).toInt()
-                            .coerceIn(key.choices.indices)
-                        if (index != selectedIndex) {
-                            selectedIndex = index
-                            target.preview(key.choices, index)
-                        }
+                    held && !space && !privateField -> {
+                        if (event.y > height + context.dp(32) || event.y < -context.dp(184)) cancelTouch()
+                        else if (expanded) popup.track(touchX, touchY, dx, dy)
                     }
+                    abs(dy) > height * 1.4f -> cancelTouch()
                     !held && (event.x < -width / 2f || event.x > width * 1.5f ||
                         abs(dy) > height * 0.8f) -> cancelTouch()
                 }
@@ -261,11 +360,13 @@ internal class KeyCap(
                 if (!isPressed) return true
                 val swipe = swiped
                 val long = held
-                val choice = selectedIndex
+                if (expanded) popup.track(event.x, event.y, event.x - downX, event.y - downY)
+                val choice = if (expanded) popup.selected else 0
                 cancelTouch()
                 when {
                     delete -> Unit
                     swipe -> target.switchLanguage()
+                    long && smile != null -> target.openEmoji()
                     long && !space -> target.accept(key, key.choices[choice])
                     !long -> performClick()
                 }

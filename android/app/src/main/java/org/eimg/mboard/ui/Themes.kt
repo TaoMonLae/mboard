@@ -8,6 +8,7 @@ import android.graphics.*
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import org.eimg.mboard.R
 
 class Themes : Activity() {
     private val prefs by lazy { Prefs(this) }
@@ -18,15 +19,15 @@ class Themes : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page("Keyboard themes") {
+        page("Themes") {
             preview = Sample(context)
-            item(preview, 14, height = dp(164))
-            title("Palette")
-            note("System follows light and dark mode. Your choice applies immediately.")
+            item(preview, 14, height = dp(188))
+            title("အရောင်ရွေးရန်")
+            note("System ကို ရွေးလျှင် ဖုန်း၏ အလင်း၊ အမှောင်ပုံစံအတိုင်း ပြောင်းပေးပါမည်။")
             choices = column()
             item(choices, 0)
-            title("Photo • ဓာတ်ပုံ")
-            note("Keep one cropped background on this device. Picking a new photo replaces the previous copy.")
+            title("နောက်ခံဓာတ်ပုံ")
+            note("နောက်ခံဓာတ်ပုံတစ်ပုံကိုသာ ဤစက်တွင် သိမ်းပါသည်။ ဓာတ်ပုံအသစ်ရွေးလျှင် မူလနောက်ခံကို အစားထိုးပါမည်။")
             item(action("Choose photo", true) {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -81,7 +82,7 @@ class Themes : Activity() {
         photoControls.removeAllViews()
         if (photo != null) with(photoControls) {
             if (prefs.theme == BoardStyle.PHOTO) {
-                note("Crop position")
+                note("နောက်ခံဓာတ်ပုံ နေရာချရန်")
                 item(SeekBar(context).apply {
                     contentDescription = "Photo crop position"
                     max = 100
@@ -148,11 +149,18 @@ private class Sample(context: Context) : View(context) {
         }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val path = Path()
-    private val letters = listOf("ဆ တ န မ အ ပ က င", "ေ ျ ိ ် ါ ့ ြ ု", "⇧ ဖ ထ ခ လ ဘ ည ⌫").map { it.split(' ') }
+    private val toolbar = listOf(R.drawable.mboard_mark, R.drawable.ic_brush,
+        R.drawable.ic_translate, R.drawable.ic_mic).map { context.getDrawable(it)!!.mutate() }
+    private val shift = context.getDrawable(R.drawable.ic_shift_on)!!.mutate()
+    private val delete = context.getDrawable(R.drawable.ic_delete)!!.mutate()
+    private val letters = listOf(
+        "ဆ တ န မ အ ပ က င".split(' '), "ေ ျ ိ ် ါ ့ ြ ု".split(' '),
+        listOf("", "ဖ", "ထ", "ခ", "လ", "ဘ", "ည", "")
+    )
     override fun onDraw(canvas: Canvas) {
         val p = BoardStyle.palette(style, context.night)
         val unit = width / 8.4f
-        val row = height / 3.45f
+        val row = height / 4.1f
         path.reset()
         path.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 30f, 30f, Path.Direction.CW)
         canvas.clipPath(path)
@@ -161,16 +169,29 @@ private class Sample(context: Context) : View(context) {
             it.setBounds(0, 0, width, height)
             it.draw(canvas)
         }
+        val half = context.dp(10)
+        toolbar.forEachIndexed { i, icon ->
+            val x = (width * (i + 0.5f) / toolbar.size).toInt()
+            val y = (row * 0.5f).toInt()
+            icon.setBounds(x - half, y - half, x + half, y + half)
+            if (i != 0) icon.setTint(p.ink)
+            icon.draw(canvas)
+        }
         paint.textSize = minOf(unit, row) * 0.45f
         letters.forEachIndexed { i, line -> line.forEachIndexed { j, letter ->
             val x = (j + 0.7f) * unit
-            val y = (i + 0.72f) * row
+            val y = (i + 1.56f) * row
             val active = i == 2 && j == 0
             paint.color = if (active) p.accent else if (i == 2 && j == 7) p.soft else p.card
             canvas.drawRoundRect(x - unit * 0.435f, y - row * 0.42f, x + unit * 0.435f,
                 y + row * 0.42f, row * 0.15f, row * 0.15f, paint)
             paint.color = if (active) p.onAccent else p.ink
-            canvas.drawText(keyFace(letter), x, y - (paint.ascent() + paint.descent()) / 2, paint)
+            if (letter.isEmpty()) {
+                val icon = if (active) shift else delete
+                icon.setTint(paint.color)
+                icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)
+                icon.draw(canvas)
+            } else canvas.drawText(keyFace(letter), x, y - (paint.ascent() + paint.descent()) / 2, paint)
         } }
     }
 }

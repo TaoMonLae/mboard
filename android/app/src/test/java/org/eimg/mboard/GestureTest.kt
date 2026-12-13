@@ -28,26 +28,32 @@ class GestureTest {
     private val text = mutableListOf<String>()
     private var language = 0
     private var cursor = 0
-    private var visible: List<String> = emptyList()
-    private var index = -1
+    private lateinit var popup: KeyPopup
+    private val visible get() = popup.choices
+    private val index get() = popup.selected
+    private var emoji = 0
     private var ticks = 0
     private val listener = object : TouchTarget {
         override fun accept(key: Key, alternate: String?) { text.add(alternate ?: key.label) }
         override fun switchLanguage() { language++ }
         override fun moveCursor(steps: Int) { cursor += steps }
-        override fun preview(choices: List<String>, selected: Int) {
-            visible = choices
-            index = selected
-        }
+        override fun openEmoji() { emoji++ }
         override fun feedback(alternate: Boolean) { ticks++ }
     }
 
     private val choice = Key("က", listOf("၌", "က္က", "က္ခ"))
     private val space = Key("မြန်မာ", command = Command.SPACE)
     private fun key(value: Key, secret: Boolean = false): KeyCap {
-        val cap = KeyCap(activity, value, listener, Prefs(activity), secret, light, 20)
-        activity.setContentView(cap, FrameLayout.LayoutParams(110, 55))
-        cap.layout(0, 0, 110, 55)
+        popup = KeyPopup(activity)
+        val cap = KeyCap(activity, value, listener, Prefs(activity), secret, light, 20, popup,
+            BurmeseMetrics(activity, 20))
+        val root = FrameLayout(activity)
+        root.addView(cap, FrameLayout.LayoutParams(36, 44).apply { topMargin = 150 })
+        root.addView(popup, -1, -1)
+        activity.setContentView(root, FrameLayout.LayoutParams(360, 264))
+        root.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(264, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, 360, 264)
         return cap
     }
     private fun waitFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
@@ -57,22 +63,48 @@ class GestureTest {
         try { assertTrue(dispatchTouchEvent(event)) } finally { event.recycle() }
     }
 
+    @Test fun globeHoldAndCancellationNeverTriggerALanguageTap() {
+        val globe = key(Key("Switch to English", command = Command.LANGUAGE))
+        val timeout = android.view.ViewConfiguration.getLongPressTimeout().toLong() + 10
+        val node = globe.createAccessibilityNodeInfo()
+        assertTrue(node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK &&
+            it.label == "Select keyboard" })
+        var opens = 0
+        globe.setOnLongClickListener { opens++; true }
+        globe.touch(ACTION_DOWN)
+        globe.touch(ACTION_CANCEL)
+        waitFor(timeout)
+        assertEquals(0, opens)
+        globe.touch(ACTION_DOWN)
+        waitFor(timeout)
+        globe.touch(ACTION_UP)
+        assertEquals(1, opens)
+        assertTrue(text.isEmpty())
+        globe.touch(ACTION_DOWN)
+        globe.touch(ACTION_UP)
+        waitFor(timeout)
+        assertEquals(listOf("Switch to English"), text)
+        assertEquals(1, opens)
+    }
+
     @Test fun quickTapHoldSlideAndCancellation() {
         val cap = key(choice)
         cap.touch(ACTION_DOWN)
         cap.touch(ACTION_UP)
         assertEquals(listOf("က"), text)
         cap.touch(ACTION_DOWN)
-        waitFor(345)
+        waitFor(209)
+        assertTrue(visible.isEmpty())
+        waitFor(1)
         assertEquals(listOf("၌"), visible)
         cap.touch(ACTION_UP)
         assertEquals("၌", text.last())
         cap.touch(ACTION_DOWN)
         waitFor(690)
         assertEquals(choice.choices, visible)
-        cap.touch(ACTION_MOVE, 92)
+        cap.touch(ACTION_MOVE, 125)
         assertEquals(2, index)
-        cap.touch(ACTION_UP, 92)
+        cap.touch(ACTION_UP, 125)
         assertEquals("က္ခ", text.last())
         assertTrue(visible.isEmpty())
         cap.touch(ACTION_DOWN)
@@ -85,6 +117,60 @@ class GestureTest {
         cap.touch(ACTION_UP)
         assertEquals(3, text.size)
         assertEquals(3, ticks)
+    }
+
+    @Test fun holdCommaOpensOnlyOnReleaseAndPreservesPunctuation() {
+        val cap = key(Key("၊", emojiShortcut = true))
+        cap.touch(ACTION_DOWN)
+        cap.touch(ACTION_UP)
+        assertEquals(listOf("၊"), text)
+        cap.touch(ACTION_DOWN)
+        waitFor(350)
+        assertEquals(0, emoji)
+        cap.touch(ACTION_CANCEL)
+        cap.touch(ACTION_UP)
+        assertEquals(0, emoji)
+        cap.touch(ACTION_DOWN)
+        waitFor(350)
+        cap.touch(ACTION_UP)
+        assertEquals(1, emoji)
+        assertEquals(listOf("၊"), text)
+        assertTrue(cap.createAccessibilityNodeInfo().actionList.any {
+            it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK && it.label == "Emoji" })
+        assertTrue(cap.performLongClick())
+        assertEquals(2, emoji)
+    }
+
+    @Test fun slideUpToSecondRowAndCancelOnResize() {
+        val values = listOf("ဣ", "န္တ", "န္ထ", "န္ဒ", "န္ဓ", "န္န")
+        val cap = key(Key("န", values))
+        cap.touch(ACTION_DOWN)
+        waitFor(350)
+        cap.touch(ACTION_MOVE, 75, -74)
+        waitFor(340)
+        assertEquals(4, index)
+        cap.touch(ACTION_UP, 75, -74)
+        assertEquals(listOf("န္ဓ"), text)
+        cap.touch(ACTION_DOWN)
+        waitFor(690)
+        popup.layout(0, 0, 320, 248)
+        assertTrue(visible.isEmpty())
+        cap.touch(ACTION_UP)
+        assertEquals(1, text.size)
+    }
+
+    @Test fun rightEdgeMenuTracksActualCellsTowardTheLeft() {
+        val cap = key(Key("။", listOf(".", ",", "?", "!", ":", ";")))
+        val params = cap.layoutParams as FrameLayout.LayoutParams
+        params.leftMargin = 324
+        cap.layoutParams = params
+        waitFor(30)
+        cap.touch(ACTION_DOWN)
+        waitFor(700)
+        cap.touch(ACTION_MOVE, -40)
+        assertEquals(1, index)
+        cap.touch(ACTION_UP, -40)
+        assertEquals(listOf(","), text)
     }
 
     @Test fun quickSwipeHeldMovementAndVerticalDriftAreDistinct() {

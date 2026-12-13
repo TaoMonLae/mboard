@@ -1,22 +1,25 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#006856</item>
-        <item name="android:windowBackground">#F4F8F6</item>
+        <item name="android:colorAccent">#007AFF</item>
+        <item name="android:windowBackground">#F2F2F7</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F4F8F6</item>
+        <item name="android:statusBarColor">#F2F2F7</item>
     </style>
+    <color name="mark_background">#007AFF</color>
     <string name="app_name">MBoard</string>
     <string name="languages">မြန်မာ • English</string>
-    <string name="hint">မင်္ဂလာပါ   Hello</string>
-    <string name="privacy">Works offline. Personal learning is off by default. Passwords use literal key order.</string>
+    <string name="hint">ဒီနေရာမှာ စာရိုက်စမ်းကြည့်ပါ။</string>
     <string name="translate">Translate offline</string>
     <string name="cancel">Cancel</string>
-    <string name="mic_start">Starting microphone…</string>
-    <string name="mic_toggle">Keyboard microphone</string>
+    <string name="mic_start">မိုက်ခရိုဖုန်း ဖွင့်နေသည်…</string>
+    <string name="mic_toggle">ကီးဘုတ်တွင် အသံဖြင့် စာရေးရန်</string>
+    <string name="mic_allow">မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးရန်</string>
     <string name="mic_stop">Stop</string>
-    <string name="mic_reading">Recognizing offline…</string>
+    <string name="mic_reading">စာပြောင်းနေသည်…</string>
     <string name="mic_working">Working…</string>
-    <string name="mic_recording">Listening  ·  %1$d / 20 s</string>
+    <string name="mic_recording">နားထောင်နေသည်…  %1$d / 20 s</string>
     <string name="mic_review">Review dictation</string>
     <string name="retry">Retry</string>
+    <color name="speech_background">#0076FE</color>
+    <color name="speech_foreground">#FFFFFF</color>
 </resources>

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import org.eimg.mboard.R
 import org.eimg.mboard.translation.ModelPack
 import org.eimg.mboard.translation.ModelStatus
 import org.eimg.mboard.translation.Offline
@@ -21,9 +22,9 @@ class Models : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page("Translation model") {
+        page("Translation") {
             title("English ↔ မြန်မာ")
-            note("Freococo MyanmarTranslator 210M Pro  ·  424 MB")
+            note("Freococo 210M Pro  ·  424 MB")
             val card = column().apply {
                 background = tile(colors.card)
                 setPadding(dp(16), dp(14), dp(16), dp(16))
@@ -39,21 +40,33 @@ class Models : Activity() {
                 item(actionArea)
             }
             item(card, 14)
-            title("Local installation")
-            note("Choose MBoard-English-Myanmar.zip from Files, or import both originals below. Allow about 425 MB of free space in addition to your downloaded files.")
-            note("MBoard verifies file sizes and SHA-256 checksums. Only a complete verified pair replaces an installed model. The keyboard and voice notes use the same private copy.")
-            title("Get files in your browser")
-            note("These links open the model publisher on Hugging Face. Your browser handles the download. MBoard sends no drafts or notes.")
-            for (part in ModelPack.RELEASE) {
-                item(action("Open ${part.name}  ↗") {
+            group {
+                item(settingRow(Help.TRANSLATION, icon = R.drawable.ic_help, kind = RowKind.PAGE) {
+                    startActivity(Intent(context, Help::class.java).putExtra(Help.GUIDE, Help.TRANSLATION))
+                }, 0)
+            }
+        }
+    }
+
+    private fun individualFiles() {
+        val parts = ModelPack.RELEASE
+        val imports = parts.map { part ->
+            val verb = if (part.name in last?.staged.orEmpty()) "Replace staged" else "Import"
+            "$verb ${part.name}"
+        }
+        val links = parts.map { "Get ${it.name}  ↗" }
+        AlertDialog.Builder(this).setTitle("Individual model files")
+            .setItems((imports + links).toTypedArray()) { _, index ->
+                if (last?.busy != null) return@setItems
+                if (index < parts.size) choose(41 + index)
+                else {
+                    val part = parts[index - parts.size]
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ModelPack.URL + part.name + "?download=true"))
                     runCatching { startActivity(intent) }.onFailure {
-                        Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show()
                     }
-                })
-            }
-            note("Revision  " + ModelPack.REVISION.take(12) + "  ·  Apache 2.0")
-        }
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     override fun onStart() {
@@ -80,9 +93,9 @@ class Models : Activity() {
         statusText.text = when {
             state.busy != null -> "${state.bytes / 1_000_000} of 424 MB checked"
             state.message != null -> state.message
-            state.ready -> "Available to the keyboard, translator and voice notes."
-            else -> "Translation is optional. Typing and dictation work without this model."
+            else -> ""
         }
+        statusText.visibility = if (statusText.text.isEmpty()) View.GONE else View.VISIBLE
         if (old != null && state.busy == old.busy && state.ready == old.ready && old.staged == state.staged && old.hasFiles == state.hasFiles) return
         with(actionArea) {
             removeAllViews()
@@ -95,14 +108,11 @@ class Models : Activity() {
             }
             if (state.ready) item(action("Verify model", true) { Offline.verify(context) })
             item(action("Import model ZIP", !state.ready) { choose(40) })
-            ModelPack.RELEASE.forEachIndexed { index, part ->
-                val verb = if (part.name in state.staged) "Replace staged" else "Import"
-                item(action("$verb ${part.name}") { choose(41 + index) })
-            }
+            item(settingRow("Individual model files…") { individualFiles() }, 0)
             if (state.hasFiles || state.ready || state.staged.isNotEmpty()) {
-                item(action("Remove all model files") {
+                item(settingRow("Remove all model files", icon = R.drawable.ic_trash) {
                     AlertDialog.Builder(this@Models).setTitle("Remove the translation model?")
-                        .setMessage("Saved notes and their translations will stay on your device.")
+                        .setMessage("သိမ်းထားသော စာများနှင့် ဘာသာပြန်ချက်များကို မဖျက်ပါ။")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Remove") { _, _ -> Offline.remove(context) }.show()
                 })

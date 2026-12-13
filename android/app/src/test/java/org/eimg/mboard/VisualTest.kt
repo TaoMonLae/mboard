@@ -9,6 +9,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.ui.*
+import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.VoiceUpdate
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,9 +42,71 @@ class VisualTest {
         bitmap.recycle()
     }
 
+    @Test fun recordingAndReviewFitTheNarrowToolbar() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            lateinit var send: (VoiceUpdate) -> Unit
+            val controls = VoiceControls(ctx, {}, { _, report ->
+                send = report
+                object : Recording {
+                    override fun start() = Unit
+                    override fun stop() = Unit
+                    override fun cancel() = Unit
+                }
+            }, compact = true) {}
+            controls.listen()
+            repeat(24) { send(VoiceUpdate.Meter(12, (it * 27) % 100)) }
+            val header = android.widget.FrameLayout(ctx).apply {
+                setBackgroundColor(BoardStyle.palette(0, false).base)
+                addView(controls, -1, -1)
+            }
+            capture("Listening", header, 640, ctx.dp(34))
+            val stop = controls.descendants().filterIsInstance<TextView>().single { it.text == "Stop" }
+            assertTrue(stop.width >= ctx.dp(48))
+            send(VoiceUpdate.Reading)
+            capture("Processing", header, 640, ctx.dp(34))
+            assertFalse(stop.isEnabled)
+            controls.dispose()
+            val tray = Tray(ctx, "Review") {}
+            val strip = tray.strip("မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။", {}, {}, {})
+            header.removeAllViews()
+            header.addView(strip, -1, -1)
+            capture("Review", header, 640, ctx.dp(34))
+            val progress = tray.updateProgress("Preparing")
+            assertSame(progress, tray.updateProgress("Translating"))
+        }
+    }
+
+    @Test fun savedNotesKeepTheMicrophoneAboveTheTabs() {
+        val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.eimg.mboard.speech.Notebook(app).use { notes ->
+            repeat(8) { notes.save(null, "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။") }
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
+            val main = it.get().findViewById<View>(android.R.id.content)
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (main.descendants().none { v -> v.contentDescription == "Note options" }) {
+                check(System.nanoTime() < deadline)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            capture("SpeechHistory", main, 720, 1560)
+            val scroll = main.descendants().filterIsInstance<android.widget.ScrollView>().first()
+            assertTrue(scroll.canScrollVertically(1))
+            val mic = main.descendants().single { v -> v.contentDescription == "Record Burmese" }
+            assertTrue(mic.isShown)
+            assertFalse(scroll.descendants().any { v -> v === mic })
+        }
+    }
+
     @Test fun setupAndPalettes() {
-        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java, VoiceNotes::class.java,
-            Translate::class.java, Models::class.java)) {
+        val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
+            capture("SpeechTab", it.get().findViewById(android.R.id.content), 720, 1560)
+        }
+        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java, Learning::class.java, Help::class.java, VoiceNotes::class.java,
+            Models::class.java)) {
             Robolectric.buildActivity(type).setup().use {
                 val main = it.get().findViewById<View>(android.R.id.content)
                 capture(type.simpleName, main, 720, 1560)
@@ -66,7 +130,7 @@ class VisualTest {
         val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
         keyboard.onStartInput(info, false)
         keyboard.onStartInputView(info, false)
-        assertEquals(dark, view.palette)
+        assertEquals(BoardStyle.palette(0, true), view.palette)
         capture("TabletKeys", view, 1600, view.boardHeight)
         assertTrue(view.descendants().filterIsInstance<KeyCap>().all {
             it.width >= keyboard.dp(48) && it.height >= keyboard.dp(48)
@@ -82,9 +146,16 @@ class VisualTest {
         val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
+        // Android measures the input view against the available screen, not a fixed height.
+        keys.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST))
+        assertEquals(keys.boardHeight, keys.measuredHeight)
         capture("Myanmar", keys, 720, keys.boardHeight)
         val keyViews = keys.descendants().filterIsInstance<KeyCap>().toList()
         assertTrue(keyViews.size >= 44)
+        val secondRow = keyViews.filter { it.contentDescription in listOf("က", "န", "တ", "စ") }
+        assertEquals(4, secondRow.size)
+        assertEquals(1, secondRow.map { it.baseline }.distinct().size)
         assertTrue(keyViews.all { it.width >= 56 && it.height >= 80 && it.contentDescription.isNotBlank() })
         val oldHeight = keys.boardHeight
         keys.render(Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done"))
@@ -98,6 +169,13 @@ class VisualTest {
         capture("English", keys, 720, keys.boardHeight)
         keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
         capture("Shift", keys, 640, keys.boardHeight)
+        keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Search"), true)
+        capture("NumberRow", keys, 640, keys.boardHeight)
+        val digits = keys.descendants().filterIsInstance<KeyCap>().filter {
+            it.contentDescription.toString().singleOrNull()?.let { c -> c in '၀'..'၉' } == true
+        }.toList()
+        assertEquals(10, digits.size)
+        assertEquals(1, digits.map { it.baseline }.distinct().size)
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
         keys.descendants().first { it.contentDescription == "Keyboard tools" }.performClick()
         capture("Tools", keys, 720, keys.boardHeight)
@@ -168,7 +246,7 @@ class VisualTest {
             val y = Color.luminance(b or Color.BLACK)
             return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
         }
-        for (p in BoardStyle.palettes + dark) {
+        for (p in BoardStyle.palettes + dark + BoardStyle.palette(0, true)) {
             assertTrue(ratio(p.ink, p.card) >= 4.5f)
             assertTrue(ratio(p.onAccent, p.accent) >= 4.5f)
             assertTrue(ratio(p.ink, p.soft) >= 4.5f)

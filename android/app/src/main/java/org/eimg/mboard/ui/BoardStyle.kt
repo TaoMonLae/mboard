@@ -16,7 +16,7 @@ internal object BoardStyle {
     val names = listOf("System", "Jade", "Night tide", "Lilac", "Sand", "Graphite", "Photo")
     const val PHOTO = 6
     val palettes = listOf(
-        light.copy(base = 0xffdce6e3.toInt(), soft = 0xffbdD6d0.toInt()),
+        light.copy(base = 0xffd6dae1.toInt(), soft = 0xffb4bdcb.toInt()),
         light.copy(base = 0xffb8dfd3.toInt(), soft = 0xff92c6b4.toInt(), accent = 0xff005541.toInt()),
         dark.copy(base = 0xff0b172b.toInt(), card = 0xff22334d.toInt(), soft = 0xff34496b.toInt(),
             accent = 0xff99d8ff.toInt(), onAccent = 0xff0c2847.toInt(), muted = 0xffc3d9f3.toInt()),
@@ -29,7 +29,9 @@ internal object BoardStyle {
         dark.copy(base = 0xff102423.toInt(), card = 0xde091b1b.toInt(), soft = 0xe22c4546.toInt(),
             ink = -1, muted = 0xffd3ebe9.toInt())
     )
-    fun palette(id: Int, night: Boolean) = if (id == 0 && night) dark else palettes[id]
+    private val nightKeys = dark.copy(base = 0xff202126.toInt(), card = 0xff484a50.toInt(),
+        soft = 0xff33353b.toInt())
+    fun palette(id: Int, night: Boolean) = if (id == 0 && night) nightKeys else palettes[id]
 
     fun crop(source: Bitmap, width: Int, height: Int, position: Int): Rect {
         val scale = max(width.toFloat() / source.width, height.toFloat() / source.height)

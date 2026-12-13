@@ -21,10 +21,15 @@ import java.util.Calendar
 
 /** MSpeech Lite owns no audio files. Save is the only path into local history. */
 class VoiceNotes : Activity() {
+    private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
+    private lateinit var calendar: View
     private val prefs by lazy { Prefs(this) }
     private lateinit var controls: LinearLayout
     private lateinit var history: LinearLayout
+    private val dock by lazy { column().apply { gravity = Gravity.CENTER } }
+    private var hasHistory = false
     private lateinit var notice: TextView
+    private val clearNotice = Runnable { message("") }
     private lateinit var options: LinearLayout
     private var recorder: VoiceControls? = null
     private var review: EditText? = null
@@ -55,27 +60,59 @@ class VoiceNotes : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::leave)
         }
-        page("MSpeech Lite", ::leave) {
-            note("မြန်မာ • Offline voice notes")
-            notice = label("", 15f, colors.accent, true).apply {
-                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                visibility = View.GONE
-            }
-            item(notice)
-            controls = column()
-            item(controls, 14)
-            note("Speak for up to 20 seconds. A pause ends the recording. Audio stays in memory. Only notes you save appear below.")
-            options = column()
-            item(options)
-            history = column()
-            item(history)
+        calendar = iconButton(R.drawable.ic_calendar, "Choose date") { chooseDay() }.apply {
+            visibility = View.GONE
         }
+        if (tab) {
+            prefs.set(SPEECH_TAB, true)
+            tabPage(true, ::home, dock) {
+                brandHeader(true) {
+                    addView(calendar, dp(48), dp(48))
+                    val menu = iconButton(R.drawable.ic_overflow, "MSpeech options") {}
+                    menu.setOnClickListener { overflow(it) }
+                    addView(menu, dp(48), dp(48))
+                }
+                notebook()
+            }
+        } else page("MSpeech Lite", ::leave) { notebook() }
         @Suppress("DEPRECATION")
         val draft = lastNonConfigurationInstance as? Draft
         if (draft == null) idle() else {
             review(draft.note, draft.text)
             draft.save?.let { observeSave(it) }
         }
+    }
+
+    private fun overflow(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Help & Info").setOnMenuItemClickListener {
+                startActivity(Intent(this@VoiceNotes, Help::class.java))
+                true
+            }
+            menu.add(0, android.view.Menu.FIRST, 0, "Clear History…").apply {
+                isEnabled = hasHistory && review == null && recorder == null && !saving
+            }.setOnMenuItemClickListener {
+                confirm(null)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun LinearLayout.notebook() {
+        options = column()
+        item(options, 0)
+        notice = label("", 15f, colors.accent, true).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        item(notice)
+        controls = column()
+        controls.gravity = Gravity.CENTER
+        addView(controls, LinearLayout.LayoutParams(-1, -2, 1f).apply { topMargin = dp(14) })
+        history = column()
+        item(history)
+        history.visibility = View.GONE
     }
 
     @Deprecated("Keep a draft in RAM only")
@@ -87,6 +124,7 @@ class VoiceNotes : Activity() {
 
     override fun onDestroy() {
         pending?.observer = null
+        notice.removeCallbacks(clearNotice)
         recorder?.dispose()
         super.onDestroy()
     }
@@ -103,8 +141,8 @@ class VoiceNotes : Activity() {
                 if (ok) {
                     idle()
                     resetFilter()
-                    message("Note saved")
-                } else message("Could not save. Copy your text or retry.")
+                    message("Note saved", temporary = true)
+                } else message("စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။")
             }
         }
         save.observer?.invoke()
@@ -119,12 +157,14 @@ class VoiceNotes : Activity() {
     override fun onPause() {
         if (recorder != null) {
             idle()
-            message("Recording cancelled")
+            message("Recording cancelled", temporary = true)
         }
         super.onPause()
     }
 
-    private fun message(text: String) {
+    private fun message(text: String, temporary: Boolean = false) {
+        notice.removeCallbacks(clearNotice)
+        if (temporary) notice.postDelayed(clearNotice, 4000)
         notice.text = text
         notice.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -132,27 +172,13 @@ class VoiceNotes : Activity() {
     private fun updateOptions() {
         options.removeAllViews()
         val allowed = canRecord()
+        if (allowed || !prefs.flag("askedMic")) return
         with(options) {
-            item(Switch(context).apply {
-                setText(R.string.mic_toggle)
-                setTextColor(colors.ink)
-                textSize = 16f
-                minimumHeight = dp(52)
-                isChecked = prefs.flag("voice")
-                setOnCheckedChangeListener { _, active ->
-                    prefs.set("voice", active)
-                    if (active && !canRecord()) permission()
-                }
-            }, 0)
-            note("Off until enabled. Tap the mic in an ordinary text field to dictate. Keyboard dictation never enters voice note history.")
-            if (!allowed) {
-                item(action("Allow microphone access") { permission() })
-                if (prefs.flag("askedMic") && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-                    item(action("App permission settings") {
-                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:$packageName")))
-                    })
-                }
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                item(action("Settings") {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")))
+                })
             }
         }
     }
@@ -165,8 +191,7 @@ class VoiceNotes : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != 30) return
-        message(if (canRecord()) "Microphone ready. Tap Record to begin."
-            else "Microphone is off. Saved notes are still available.")
+        message(if (canRecord()) "" else "မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးပါ။")
         updateOptions()
     }
 
@@ -175,18 +200,48 @@ class VoiceNotes : Activity() {
         recorder = null
         review = null
         current = null
+        renderRecorder()
+    }
+
+    private fun renderRecorder() {
+        val idle = review == null && recorder == null
+        val compact = idle && hasHistory && tab
+        calendar.visibility = if (idle && hasHistory) View.VISIBLE else View.GONE
+        history.visibility = if (idle && hasHistory) View.VISIBLE else View.GONE
+        dock.visibility = if (compact) View.VISIBLE else View.GONE
+        controls.visibility = if (compact) View.GONE else View.VISIBLE
+        if (!idle) return
         controls.removeAllViews()
-        controls.background = tile(colors.card, 20)
-        controls.setPadding(dp(16), dp(18), dp(16), dp(18))
-        controls.gravity = Gravity.CENTER_HORIZONTAL
-        controls.item(iconButton(R.drawable.ic_mic, "Record Burmese", colors.onAccent) {
-            if (canRecord()) record() else permission()
-        }.apply {
-            background = ripple(colors.accent, 42)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }, 0, dp(80), dp(80))
-        controls.item(label("Record  ·  အသံသွင်းရန်", 17f, colors.ink, true), 10, -2)
+        dock.removeAllViews()
+        val parent = if (compact) dock else controls
+        val short = resources.configuration.screenHeightDp < 440
+        val diameter = when {
+            compact && short -> 48
+            compact -> 64
+            short -> 72
+            else -> 112
+        }
+        val ring = if (short) 4 else if (compact) 8 else 13
+        val outer = diameter + 4 * ring
+        val rings = FrameLayout(this).apply {
+            background = tile(colors.soft, outer / 2)
+            val inner = diameter + 2 * ring
+            addView(View(context).apply {
+                background = tile((colors.accent and 0xffffff) or 0x20000000, inner / 2)
+            }, FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
+            addView(iconButton(R.drawable.ic_mic, "Record Burmese", colors.onAccent) {
+                if (canRecord()) record() else permission()
+            }.apply {
+                background = ripple(colors.accent, diameter / 2)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val inset = dp((diameter * 2) / 7)
+                setPadding(inset, inset, inset, inset)
+            }, FrameLayout.LayoutParams(dp(diameter), dp(diameter), Gravity.CENTER))
+        }
+        val padding = dp(if (short) 2 else 8)
+        parent.setPadding(0, padding, 0, padding)
+        parent.item(rings, 0, dp(outer), dp(outer))
+        if (!compact) parent.item(label("တို့ပြီး ပြောပါ", 21f, colors.ink, true), 18, -2)
     }
 
     @Deprecated("System back on Android 8 through 12")
@@ -197,29 +252,43 @@ class VoiceNotes : Activity() {
             saving -> message("Saving note…")
             review != null -> discard()
             recorder != null -> idle()
-            else -> finish()
+            else -> home()
         }
     }
 
-    private fun discard() {
+    private fun home() {
+        if (saving) return message("Saving note…")
+        if (review != null) return discard(::home)
+        recorder?.dispose()
+        if (tab) prefs.set(SPEECH_TAB, false)
+        finish()
+    }
+
+    private fun discard(after: () -> Unit = {}) {
         if (saving) return
         val field = review ?: return
-        if (field.text.toString() == current?.body.orEmpty()) return idle()
+        fun confirmed() {
+            if (field !== review || saving) return
+            idle()
+            after()
+        }
+        if (field.text.toString() == current?.body.orEmpty()) return confirmed()
         AlertDialog.Builder(this).setTitle("Discard unsaved changes?")
-            .setMessage("Only the text you last saved will remain in your notes.")
+            .setMessage("နောက်ဆုံးသိမ်းထားသော စာသာ ကျန်ပါမည်။")
             .setNegativeButton("Keep editing", null)
             .setPositiveButton("Discard") { _, _ ->
-                if (field === review && !saving) idle()
+                confirmed()
             }.show()
     }
 
     private fun record() {
         message("")
         controls.removeAllViews()
-        recorder = VoiceControls(this, { idle() }) { review(null, it) }.also {
-            controls.item(it, 0)
-            it.listen()
-        }
+        val session = VoiceControls(this, { idle() }) { review(null, it) }
+        recorder = session
+        renderRecorder()
+        controls.item(session, 0)
+        session.listen()
     }
 
     private fun review(note: Note?, text: String) {
@@ -230,21 +299,22 @@ class VoiceNotes : Activity() {
         controls.removeAllViews()
         controls.setPadding(0, 0, 0, 0)
         controls.background = null
-        val field = reviewField("Review transcript", Notebook.LIMIT).apply {
+        val field = reviewField("ဒီနေရာမှာ စာကို စစ်ဆေးပြင်ဆင်ပါ။", Notebook.LIMIT).apply {
             setText(text)
             setSelection(text.length)
         }
         review = field
+        renderRecorder()
         with(controls) {
-            item(label(if (note == null) "Review before saving" else "Edit saved note", 18f,
+            item(label(if (note == null) "မသိမ်းမီ စစ်ဆေးပါ" else "သိမ်းထားသောစာကို ပြင်ရန်", 18f,
                 colors.ink, true), 0)
             item(field)
             item(row().apply {
-                weighted(action("Cancel", tap = ::discard))
+                weighted(action("Cancel") { discard() })
                 weighted(action("Copy") { copyPrivate(field.text.toString()) }, gap = 8)
                 weighted(action("Save", true) {
                     val body = field.text.toString()
-                    if (body.isBlank()) return@action message("Enter some text first.")
+                    if (body.isBlank()) return@action message("စာအရင်ရေးပါ။")
                     if (saving) return@action
                     val operation = Save()
                     observeSave(operation)
@@ -284,18 +354,22 @@ class VoiceNotes : Activity() {
         Notebook.run(this, { list(page, start, end) }) { result ->
             if (version != generation || isFinishing || isDestroyed) return@run
             history.removeAllViews()
-            val notes = result.getOrNull() ?: return@run message("Cannot open notes on this device.")
+            val notes = result.getOrNull()
+            if (notes == null) {
+                hasHistory = false
+                renderRecorder()
+                return@run message("Cannot open notes on this device.")
+            }
             with(history) {
-                title("Saved notes")
-                if (notes.isEmpty() && page == Long.MAX_VALUE && start == 0L) {
-                    note("Save your first recording to see it here.")
-                    return@run
-                }
-                item(row().apply {
-                    weighted(action("Choose date") { chooseDay() })
-                    if (start != 0L || page != Long.MAX_VALUE) {
-                        weighted(action("Show all") { resetFilter() }, gap = 8)
-                    } else weighted(action("Clear history") { confirm(null) }, gap = 8)
+                val filtered = start != 0L || page != Long.MAX_VALUE
+                if (!filtered) hasHistory = notes.isNotEmpty()
+                renderRecorder()
+                if (!hasHistory) return@run
+                if (start != 0L && notes.isEmpty()) note(day.format(start))
+                if (!tab || filtered) item(row().apply {
+                    if (!tab) weighted(action("Choose date") { chooseDay() })
+                    if (filtered) weighted(action("Show all") { resetFilter() }, gap = if (tab) 0 else 8)
+                    else weighted(action("Clear History…") { confirm(null) }, gap = 8)
                 })
                 if (notes.isEmpty()) note("No notes here.")
                 var last = ""
@@ -315,24 +389,26 @@ class VoiceNotes : Activity() {
 
     private fun card(record: Note): View = column().apply {
         background = tile(colors.card)
-        setPadding(dp(14), dp(12), dp(14), dp(14))
+        setPadding(dp(14), dp(2), dp(6), dp(8))
         item(row().apply {
             weighted(label(clock.format(record.created), 14f, colors.muted))
-            addView(action("More") { menu(record) }, dp(84), -2)
+            val translation = if (record.translation == null) "Translate" else "View saved translation"
+            addView(iconButton(R.drawable.ic_translate, translation) {
+                startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
+            }, dp(48), dp(48))
+            addView(iconButton(R.drawable.ic_copy, "Copy note") { copyPrivate(record.body) }, dp(48), dp(48))
+            addView(iconButton(R.drawable.ic_overflow, "Note options", colors.muted) { menu(record) },
+                dp(48), dp(48))
         }, 0)
-        val text = privateLabel(record.body, 18f).apply {
+        item(privateLabel(record.body, 18f).apply {
             maxLines = 5
+            minHeight = dp(48)
+            setPadding(0, 0, dp(8), dp(4))
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextIsSelectable(true)
-        }
-        item(text)
-        item(row().apply {
-            weighted(action("Copy") { copyPrivate(record.body) })
-            weighted(action("Open") { reader(record) }, gap = 8)
-        })
-        item(action(if (record.translation == null) "Translate" else "View saved translation") {
-            startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
-        })
+            background = ripple(0, 8)
+            isFocusable = true
+            setOnClickListener { reader(record) }
+        }, 0)
     }
 
     private fun reader(record: Note) {
@@ -352,7 +428,7 @@ class VoiceNotes : Activity() {
     private fun menu(record: Note) {
         AlertDialog.Builder(this).setItems(arrayOf("Edit", "Share text", "Delete")) { _, i ->
             when (i) {
-                0 -> if (recorder != null || review != null) message("Finish or cancel the current draft first.")
+                0 -> if (recorder != null || review != null) message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
                     else review(record, record.body)
                 1 -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -367,9 +443,9 @@ class VoiceNotes : Activity() {
     }
 
     private fun confirm(record: Note?) {
-        if (review != null || saving) return message("Finish or cancel the current draft first.")
+        if (review != null || saving || recorder != null) return message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
         AlertDialog.Builder(this).setTitle(if (record == null) "Delete all saved notes?" else "Delete this note?")
-            .setMessage("This cannot be undone. Any saved translations will also be deleted.")
+            .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များကိုလည်း ဖျက်ပါမည်။")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 Notebook.run(this, { if (record == null) clear() else check(delete(record)) }) {

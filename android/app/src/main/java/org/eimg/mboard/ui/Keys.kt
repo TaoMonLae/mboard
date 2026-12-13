@@ -8,6 +8,8 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ImageView
+import org.eimg.mboard.R
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Layout
 
@@ -17,9 +19,10 @@ internal class Tool(val caption: String, val name: String = caption, val weight:
 @SuppressLint("ViewConstructor")
 internal class Keys(context: Context, private val prefs: Prefs, private val target: TouchTarget) :
     FrameLayout(context) {
-    private val body = context.column()
+    private val body = FrameLayout(context)
     private val bar = context.row()
-    private val alternatives = context.row()
+    private val inline = FrameLayout(context)
+    private val popup = KeyPopup(context)
     private val rows = context.column()
     private val header = FrameLayout(context)
     private val caps = mutableListOf<KeyCap>()
@@ -37,10 +40,12 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     init {
         layoutDirection = LAYOUT_DIRECTION_LTR
         header.addView(bar, -1, -1)
-        header.addView(alternatives, -1, -1)
-        alternatives.visibility = GONE
-        body.addView(header)
-        body.addView(rows)
+        header.addView(inline, -1, -1)
+        body.addView(context.column().apply {
+            addView(header)
+            addView(rows)
+        })
+        body.addView(popup, -1, -1)
         addView(body)
     }
 
@@ -51,8 +56,27 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         toolbar(emptyList())
     }
 
+    val showingStrip get() = inline.childCount > 0
+
+    fun strip(view: View?) {
+        if (view != null && view.parent === inline) return
+        if (view != null && childCount > 1) {
+            removeViewAt(1)
+            body.visibility = VISIBLE
+        }
+        inline.removeAllViews()
+        if (view != null) inline.addView(view, -1, -1)
+        updateHeader()
+    }
+
+    private fun updateHeader() {
+        inline.visibility = if (showingStrip) VISIBLE else GONE
+        bar.visibility = if (showingStrip) INVISIBLE else VISIBLE
+    }
+
     fun panel(view: View?, height: Int = boardHeight) {
-        cancelTouch()
+        if (childCount > 1 || view != null) cancelTouch()
+        strip(null)
         if (childCount > 1) removeViewAt(1)
         body.visibility = if (view == null) VISIBLE else GONE
         if (view != null) addView(view, -1, height)
@@ -103,17 +127,20 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         header.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
         rows.setPadding(context.dp(2), 0, context.dp(2), context.dp(4))
         val font = size.font - if (layout.my && prefs.small) 3 else 0
+        val metrics = BurmeseMetrics(context, font)
         for ((index, line) in lines.withIndex()) {
             val strip = context.row()
             val height = content * (index + 1) / lines.size - content * index / lines.size
             rows.addView(strip, -1, height)
             for (key in line) {
-                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font)
+                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }
         }
         boardHeight = fixed + content
+        // A full-size drawing layer must never claim the IME window's entire height.
+        body.layoutParams = LayoutParams(-1, boardHeight)
     }
 
     fun toolbar(tools: List<Tool>) {
@@ -133,10 +160,28 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         for ((index, tool) in tools.withIndex()) {
             val invoke = {
                 val live = this.tools.getOrNull(index)
-                if (token == toolbarVersion && live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
+                if (!showingStrip && body.visibility == VISIBLE && token == toolbarVersion && live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
             }
             if (tool.icon != 0) {
-                bar.weighted(context.iconButton(tool.icon, tool.name, palette.ink, invoke), tool.weight, height = -1)
+                val button = if (tool.icon == R.drawable.mboard_mark) context.row().apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = tool.name
+                    isFocusable = true
+                    isSoundEffectsEnabled = false
+                    background = context.ripple(0, 16)
+                    addView(ImageView(context).apply {
+                        setImageResource(tool.icon)
+                        background = context.tile(palette.base, 6)
+                        clipToOutline = true
+                    }, context.dp(26), context.dp(26))
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_down)
+                        setColorFilter(palette.ink)
+                    }, context.dp(14), context.dp(14))
+                    setOnClickListener { invoke() }
+                } else context.iconButton(tool.icon, tool.name, palette.ink, invoke)
+                if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
+                else bar.weighted(button, tool.weight, height = -1)
                 continue
             }
             val button = Button(context).apply {
@@ -144,10 +189,11 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 contentDescription = tool.name
                 text = tool.caption
                 setTextColor(if (tool.highlighted) palette.accent else palette.ink)
-                setAutoSizeTextTypeUniformWithConfiguration(10, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
+                setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
                 minWidth = 0
                 minHeight = 0
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(context.dp(3), 0, context.dp(3), 0)
                 gravity = Gravity.CENTER
                 background = context.ripple(0, 12)
@@ -156,22 +202,6 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 setOnClickListener { invoke() }
             }
             bar.weighted(button, tool.weight, height = -1)
-        }
-    }
-
-    fun preview(choices: List<String>, index: Int) {
-        alternatives.removeAllViews()
-        alternatives.visibility = if (choices.isEmpty()) GONE else VISIBLE
-        bar.visibility = if (choices.isEmpty()) VISIBLE else INVISIBLE
-        choices.forEachIndexed { i, label ->
-            val selected = i == index
-            alternatives.weighted(context.label(keyFace(label), 18f,
-                if (selected) palette.onAccent else palette.ink).apply {
-                gravity = Gravity.CENTER
-                setAutoSizeTextTypeUniformWithConfiguration(9, 20, 1, TypedValue.COMPLEX_UNIT_DIP)
-                maxLines = 1
-                if (selected) background = context.tile(palette.accent, 10)
-            }, height = -1)
         }
     }
 }

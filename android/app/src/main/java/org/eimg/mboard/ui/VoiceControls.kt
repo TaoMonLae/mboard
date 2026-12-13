@@ -3,6 +3,8 @@ package org.eimg.mboard.ui
 import android.annotation.SuppressLint
 import android.content.*
 import android.os.PersistableBundle
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -41,7 +43,7 @@ internal fun Context.privateLabel(value: String, size: Float) = object : TextVie
     setLineSpacing(dp(3).toFloat(), 1f)
 }
 
-internal fun Context.privateInput(limit: Int, translation: Boolean = false): EditText = object : EditText(this) {
+internal fun Context.privateInput(limit: Int): EditText = object : EditText(this) {
     override fun onTextContextMenuItem(id: Int): Boolean {
         val start = minOf(selectionStart, selectionEnd)
         val end = maxOf(selectionStart, selectionEnd)
@@ -54,9 +56,9 @@ internal fun Context.privateInput(limit: Int, translation: Boolean = false): Edi
             }
             android.R.id.paste, android.R.id.pasteAsPlainText -> {
                 if (keyListener == null || start < 0) return false
-                val plain = context.explicitPaste(if (translation) null else limit)
+                val plain = context.explicitPaste(limit)
                 if (plain == null || text.length - (end - start) + plain.length > limit) {
-                    Toast.makeText(context, "Choose one shorter plain text item.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "စာသားတစ်ခုတည်းကို အတိုချုံ့၍ ကူးပြီး ပြန်စမ်းပါ။", Toast.LENGTH_SHORT).show()
                 } else text.replace(start, end, plain)
                 return true
             }
@@ -65,8 +67,8 @@ internal fun Context.privateInput(limit: Int, translation: Boolean = false): Edi
     }
 }
 
-internal fun Context.reviewField(prompt: String, limit: Int, translation: Boolean = false) =
-    privateInput(limit, translation).apply {
+internal fun Context.reviewField(prompt: String, limit: Int) =
+    privateInput(limit).apply {
     hint = prompt
     contentDescription = prompt
     setTextColor(colors.ink)
@@ -85,14 +87,44 @@ internal fun Context.reviewField(prompt: String, limit: Int, translation: Boolea
     importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
 }
 
+/** A short history of input levels only. No microphone samples leave the recorder. */
+private class Levels(context: Context) : View(context) {
+    private val levels = IntArray(23)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.colors.accent
+        strokeCap = Paint.Cap.ROUND
+    }
+    fun push(level: Int) {
+        levels.copyInto(levels, endIndex = levels.size, startIndex = 1)
+        levels[levels.lastIndex] = level
+        invalidate()
+    }
+    fun reset() {
+        levels.fill(0)
+        invalidate()
+    }
+    override fun onDraw(canvas: Canvas) {
+        val space = width.toFloat() / levels.size
+        paint.strokeWidth = minOf(space * 0.55f, height / 3f)
+        val mid = height / 2f
+        for (i in levels.indices) {
+            val x = (i + 0.5f) * space
+            val h = 0.5f + levels[i] * (mid - paint.strokeWidth).coerceAtLeast(0f) / 100f
+            canvas.drawLine(x, mid - h, x, mid + h, paint)
+        }
+    }
+}
+
 @SuppressLint("ViewConstructor")
 internal class VoiceControls(
     context: Context, private val cancel: () -> Unit,
     private val create: (Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening,
+    private val compact: Boolean = false,
     private val ready: (String) -> Unit
 ) : LinearLayout(context) {
     private val label = context.label(context.getString(R.string.mic_start), 17f, context.colors.ink, true)
-    private val meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
+    private val meter = Levels(context)
+    private val spinner = ProgressBar(context).apply { visibility = GONE }
     private val control = context.action(context.getString(R.string.mic_stop), true) {
         session?.stop()
         reading()
@@ -101,23 +133,47 @@ internal class VoiceControls(
     private var generation = 0L
 
     init {
-        orientation = VERTICAL
         gravity = Gravity.CENTER
         background = context.tile(context.colors.card)
-        setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(12))
         label.gravity = Gravity.CENTER
-        item(label, 0)
-        item(meter, 4, height = context.dp(16))
-        item(context.row().apply {
-            weighted(context.action("Cancel") { dispose(); cancel() })
-            weighted(control, gap = 10)
-        })
+        if (compact) {
+            orientation = HORIZONTAL
+            addView(context.iconButton(R.drawable.ic_close, "Cancel dictation") {
+                dispose()
+                cancel()
+            }, context.dp(46), -1)
+            addView(spinner, context.dp(24), context.dp(24))
+            weighted(context.column().apply {
+                gravity = Gravity.CENTER
+                addView(label.apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                }, LayoutParams(-1, 0, 1f))
+                addView(meter, context.dp(108), context.dp(13))
+            }, height = -1)
+            control.minHeight = 0
+            control.setPadding(0, 0, 0, 0)
+            control.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+            addView(control, context.dp(76), -1)
+        } else {
+            orientation = VERTICAL
+            item(label, 0)
+            item(meter, 10, context.dp(184), context.dp(72))
+            item(spinner, 10, context.dp(48), context.dp(72))
+            item(context.row().apply {
+                weighted(context.action("Cancel") { dispose(); cancel() })
+                weighted(control, gap = 10)
+            }, 16)
+        }
     }
+
     fun listen() {
         dispose()
         label.setText(R.string.mic_start)
-        meter.isIndeterminate = false
-        meter.progress = 0
+        spinner.visibility = GONE
+        meter.visibility = VISIBLE
+        meter.reset()
         control.isEnabled = true
         control.setText(R.string.mic_stop)
         control.setOnClickListener { session?.stop(); reading() }
@@ -130,7 +186,8 @@ internal class VoiceControls(
     }
     private fun reading() {
         label.setText(R.string.mic_reading)
-        meter.isIndeterminate = true
+        meter.visibility = GONE
+        spinner.visibility = VISIBLE
         control.isEnabled = false
         control.setText(R.string.mic_working)
     }
@@ -138,7 +195,7 @@ internal class VoiceControls(
         when (event) {
             is VoiceUpdate.Meter -> if (control.isEnabled) {
                 label.text = context.getString(R.string.mic_recording, event.seconds)
-                meter.progress = event.level
+                meter.push(event.level)
             }
             VoiceUpdate.Reading -> reading()
             is VoiceUpdate.Problem -> {
@@ -146,8 +203,8 @@ internal class VoiceControls(
                 label.announceForAccessibility(event.description)
                 control.setText(R.string.retry)
                 control.isEnabled = true
-                meter.isIndeterminate = false
-                meter.progress = 0
+                meter.visibility = GONE
+                spinner.visibility = GONE
                 control.setOnClickListener { listen() }
             }
             is VoiceUpdate.Result -> {
