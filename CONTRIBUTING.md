@@ -1,5 +1,7 @@
 # Contributing to MBoard
 
+For Android, follow the [Android build and test guide](android/README.md#build) from `android/`. The instructions below cover the iOS app and keyboard extension.
+
 ## Build from source
 
 1. Install Xcode with an iOS simulator runtime, CMake, Ninja, and [uv](https://docs.astral.sh/uv/). Select the full Xcode developer directory with `xcode-select` if necessary. The preparation script uses uv to provide Python 3.12 and its conversion/build dependencies; alternatively set `ORT_PYTHON` to a Python 3.12 environment with ONNX Runtime 1.24.2, onnx 1.23.2, onnx-ir 1.2.0, numpy 2.5.5, packaging and flatbuffers installed.

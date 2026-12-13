@@ -1,5 +1,11 @@
 # Android handoff · release candidate
 
+## Integration with iOS
+
+The repository includes the original Android RC1 through `0d36f84` and the iOS haptic strength change from `e2b39a3`. Builds from the integrated source add Gentle and Normal on Android 8.1+ and retain the existing feedback mode. The original cloud APK and visual guide predate this setting. See [Android behavior](ANDROID_SPEC.md#typing) and [device checks](DEVICE_CHECKLIST.md).
+
+## Original cloud handoff
+
 Local branch **codex/android-native**. M1 checkpoint **522ba2f**. The candidate application and instrumentation are at **b0f5462**, version 7 (1.0.0-rc1). The export's revision.txt identifies its documentation and verification checkpoint. Only android/ changed. No remote push, merge, PR, published build, external CI run or production signing.
 
 ## Status

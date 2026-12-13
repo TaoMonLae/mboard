@@ -1,5 +1,7 @@
 # MBoard product specification
 
+This document covers iOS and iPadOS. See the [Android specification](android/ANDROID_SPEC.md) for the native Android keyboard and its platform-specific behavior.
+
 MBoard is a native, offline English and Burmese keyboard for iPhone and iPad running iOS or iPadOS 16 or later. The containing app provides keyboard setup, a practice field, Keyboard Preferences, offline MSpeech Lite voice notes and shared Help & Info. The UIKit keyboard extension handles typing in apps that permit third-party keyboards.
 
 This specification covers the 0.4.1 release candidate (build 27) and the unreleased changes below. The [changelog](CHANGELOG.md) records which changes are unreleased, submitted or available on the App Store.

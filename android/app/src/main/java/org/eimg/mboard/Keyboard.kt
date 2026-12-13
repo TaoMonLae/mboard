@@ -4,7 +4,6 @@ import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -507,9 +506,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun feedback(alternate: Boolean) {
-        if (prefs.haptic == 2 || alternate && prefs.haptic == 1) {
-            surface?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        }
+        prefs.hapticEffect(alternate)?.let { surface?.performHapticFeedback(it) }
         if (prefs.sound && !alternate) {
             getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
         }

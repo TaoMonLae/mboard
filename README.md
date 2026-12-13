@@ -2,6 +2,10 @@
 
 <img src="Shared/Brand.xcassets/MBoardMark.imageset/Light.png" alt="MBoard icon" width="80" height="80">
 
+MBoard has two native keyboards. The iOS project lives at the repository root. The [Android release candidate](android/README.md) has its own Gradle project, [specification](android/ANDROID_SPEC.md) and [device checklist](android/DEVICE_CHECKLIST.md).
+
+## iPhone and iPad
+
 MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhone and iPad. You can switch languages without leaving the keyboard, complete a Burmese word in the middle of an unspaced sentence, and search emoji in either language.
 
 The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a short voice note on the **MSpeech** tab. Tap **Translate** beside the microphone to translate Burmese offline after a one-time model download. Standalone MSpeech also provides continuous dictation and translation shortcuts.

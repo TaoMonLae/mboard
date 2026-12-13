@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.*
@@ -21,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
 
 @RunWith(RobolectricTestRunner::class)
 class BoundaryTest {
@@ -124,6 +126,44 @@ class BoundaryTest {
                 v.text.contains("Microphone is off") && v.visibility == View.VISIBLE
             })
             assertFalse(Prefs(app).flag("voice"))
+        }
+    }
+
+    @Test fun hapticStrengthPersistsIndependentlyOfFeedbackMode() {
+        val prefs = Prefs(activity)
+        assertNull(prefs.hapticEffect(false))
+        assertNull(prefs.hapticEffect(true))
+        prefs.set("haptic", 1)
+        assertNull(prefs.hapticEffect(false))
+        assertEquals(HapticFeedbackConstants.KEYBOARD_RELEASE, prefs.hapticEffect(true))
+        Robolectric.buildActivity(Preferences::class.java).setup().use {
+            val strength = it.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { button -> button.text.startsWith("Haptic strength") }
+            assertTrue(strength.text.contains("Gentle"))
+            strength.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(null, 1, list.getItemIdAtPosition(1))
+            assertTrue(strength.text.contains("Normal"))
+            assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, shadowOf(strength).lastHapticFeedbackPerformed())
+        }
+        val reopened = Prefs(activity)
+        assertNull(reopened.hapticEffect(false))
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, reopened.hapticEffect(true))
+        reopened.set("haptic", 2)
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, reopened.hapticEffect(false))
+        reopened.set("haptic", 0)
+        assertNull(reopened.hapticEffect(true))
+        Robolectric.buildActivity(Preferences::class.java).setup().use {
+            val strength = it.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { button -> button.text.startsWith("Haptic strength") }
+            assertTrue(strength.text.contains("Normal"))
+            val before = shadowOf(strength).lastHapticFeedbackPerformed()
+            strength.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(null, 0, list.getItemIdAtPosition(0))
+            assertTrue(strength.text.contains("Gentle"))
+            assertEquals(before, shadowOf(strength).lastHapticFeedbackPerformed())
+            assertNull(reopened.hapticEffect(true))
         }
     }
 
