@@ -117,7 +117,7 @@ class KeyboardTest {
         assertFalse(prefs.keyboardDictation)
     }
 
-    @Test fun inlineDictationRequiresReviewAndRejectsLateResults() {
+    private fun voice(): MutableList<(VoiceUpdate) -> Unit> {
         shadowOf(activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         assertFalse(prefs.data.contains("voice"))
         val callbacks = mutableListOf<(VoiceUpdate) -> Unit>()
@@ -129,24 +129,43 @@ class KeyboardTest {
                 override fun cancel() = Unit
             }
         }
+        return callbacks
+    }
+
+    @Test fun inlineDictationInsertsOnlyTheFinalPhraseOnceWithUndo() {
+        val callbacks = voice()
         val field = start()
         val board = view as Keys
         val height = board.boardHeight
         tap("Burmese dictation")
         assertTrue(board.showingStrip)
-        tap("က")
-        callbacks.last()(VoiceUpdate.Result("late"))
-        assertEquals("က", field.text.toString())
+        callbacks.last()(VoiceUpdate.Draft("မင်္ဂလာ"))
+        assertTrue(view.descendants().filterIsInstance<android.widget.TextView>().any { it.text == "မင်္ဂလာ" })
+        assertEquals("", field.text.toString())
+        callbacks.last()(VoiceUpdate.Reading)
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        callbacks.last()(VoiceUpdate.Result("duplicate"))
+        assertEquals("ခ", field.text.toString())
         assertFalse(board.showingStrip)
-        tap("Burmese dictation")
+        assertEquals(height, board.boardHeight)
+        tap("Undo edit")
+        assertEquals("", field.text.toString())
+        tap("Burmese dictation", "Stop")
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        assertEquals("ခ", field.text.toString())
+        org.eimg.mboard.speech.Notebook(activity).use { assertTrue(it.list().isEmpty()) }
+    }
+
+    private fun insert() = view.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Insert" }
+
+    @Test fun typingOrMovingAwayAndBackRequiresExplicitInsertionAtACollapsedCursor() {
+        val callbacks = voice()
+        val field = start()
+        tap("Burmese dictation", "က")
         callbacks.last()(VoiceUpdate.Result("ခ"))
         assertEquals("က", field.text.toString())
-        assertTrue(board.showingStrip)
-        assertEquals(height, board.boardHeight)
-        fun insert() = board.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Insert" }
         val stale = insert()
         tap("Review dictation, ခ")
-        assertFalse(board.showingStrip)
         insert().performClick()
         assertEquals("ကခ", field.text.toString())
         tap("Undo edit")
@@ -154,15 +173,93 @@ class KeyboardTest {
         tap("Burmese dictation")
         field.setSelection(0)
         service.onUpdateSelection(1, 1, 0, 0, -1, -1)
-        assertFalse(board.showingStrip)
+        field.setSelection(1)
+        service.onUpdateSelection(0, 0, 1, 1, -1, -1)
+        callbacks.last()(VoiceUpdate.Result("ဂ"))
+        assertEquals("က", field.text.toString())
+        field.setSelection(0, 1)
+        insert().performClick()
+        assertEquals("က", field.text.toString())
+        field.setSelection(0)
+        insert().performClick()
+        stale.performClick()
+        assertEquals("ဂက", field.text.toString())
+    }
+
+    @Test fun changedContextCancelRevocationAndNewFieldBlockAutomaticWrites() {
+        val callbacks = voice()
+        val field = start(text = "က")
+        tap("Burmese dictation")
+        field.setText("ခ")
+        field.setSelection(1)
+        callbacks.last()(VoiceUpdate.Result("ဂ"))
+        assertEquals("ခ", field.text.toString())
+        val stale = insert()
+        tap("Cancel", "Burmese dictation", "Cancel dictation")
         callbacks.last()(VoiceUpdate.Result("late"))
+        tap("Burmese dictation")
+        prefs.set("voice", false)
+        callbacks.last()(VoiceUpdate.Result("disabled"))
+        prefs.set("voice", true)
+        service.onStartInputView(EditorInfo(), true)
         tap("Burmese dictation")
         val next = start()
         callbacks.last()(VoiceUpdate.Result("another field"))
         stale.performClick()
         assertEquals("", next.text.toString())
-        assertEquals("က", field.text.toString())
-        assertFalse(board.showingStrip)
+        assertEquals("ခ", field.text.toString())
+        assertFalse((view as Keys).showingStrip)
+    }
+
+    @Test fun retryUsesFreshCursorAndExpiredInsertCannotWrite() {
+        val callbacks = voice()
+        val field = start()
+        tap("Burmese dictation", "က")
+        callbacks.last()(VoiceUpdate.Problem("No speech"))
+        view.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Retry" }.performClick()
+        callbacks.first()(VoiceUpdate.Result("obsolete"))
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        assertEquals("ကခ", field.text.toString())
+        tap("Burmese dictation", "ဂ")
+        callbacks.last()(VoiceUpdate.Result("မင်္ဂလာပါ"))
+        val button = insert()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(120, java.util.concurrent.TimeUnit.SECONDS)
+        button.performClick()
+        assertEquals("ကခဂ", field.text.toString())
+        assertFalse((view as Keys).showingStrip)
+    }
+
+    @Test fun automaticInsertionKeepsBothNeighborsAndUndoesOnlyThePhrase() {
+        val callbacks = voice()
+        val field = start(text = "HelloWorld")
+        field.setSelection(5)
+        tap("Burmese dictation")
+        callbacks.last()(VoiceUpdate.Result("မင်္ဂလာပါ"))
+        assertEquals("Hello မင်္ဂလာပါ World", field.text.toString())
+        tap("Undo edit")
+        assertEquals("HelloWorld", field.text.toString())
+        assertEquals(5, field.selectionStart)
+    }
+
+    @Test fun uncertainAutomaticWriteIsNeverRepeated() {
+        val callbacks = voice()
+        var writes = 0
+        val field = start { host ->
+            object : InputConnectionWrapper(host, false) {
+                override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                    writes++
+                    super.commitText(text, newCursorPosition)
+                    return false
+                }
+            }
+        }
+        tap("Burmese dictation")
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        assertEquals(1, writes)
+        assertEquals("ခ", field.text.toString())
+        assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
+        assertTrue(view.descendants().filterIsInstance<android.widget.Button>().none { it.text == "Insert" })
     }
 
     @Test fun typingDuringTranslationCancelsWithoutLosingTheKey() {

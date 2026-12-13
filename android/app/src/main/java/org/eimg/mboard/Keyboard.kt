@@ -31,7 +31,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val spaces = SpacePair()
     private var emoji: EmojiPanel? = null
     private var tray: Tray? = null
-    internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening
+    internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording =
+        { context, report -> Listening(context, Phrase.KEYBOARD_SECONDS, report) }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val expirePhrase = Runnable { dismiss() }
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
     private var translation: TranslationReview? = null
@@ -114,6 +117,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun closePanel() {
         translation?.dispose()
         translation = null
+        main.removeCallbacks(expirePhrase)
         listening?.dispose()
         listening = null
         anchored = null
@@ -181,9 +185,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active || emoji != null) return
         if (tray != null) {
             anchored?.let {
-                if (newSelStart != it.position || newSelEnd != it.position) dismiss()
+                if (newSelStart != it.position || newSelEnd != it.position) {
+                    if (listening != null) anchored = null else dismiss()
+                }
             }
-            return
+            if (listening == null) return
         }
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
         val checkCaps = changed && !my && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
@@ -340,23 +346,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
         val panel = panel("Burmese dictation")
         val at = editor.read(256)
-        if (at == null || !at.collapsed) {
+        if (at == null || !at.collapsed || !editor.usable) {
             panel.message("စာမရွေးဘဲ စာရေးလိုသည့်နေရာတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာဖတ်ခွင့်ပြုရန် လိုပါသည်။")
             return
         }
         anchored = at
-        val controls = VoiceControls(this, { if (tray === panel) dismiss() }, createRecording, compact = true) { text ->
-            if (tray === panel && active && prefs.keyboardDictation) {
-                panel.heading.setText(R.string.mic_review)
-                panel.message(text)
-                panel.button("Cancel", tap = ::dismiss)
-                fun insert() {
-                    if (panel === tray && prefs.keyboardDictation) {
-                        applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing))
-                    } else dismiss()
+        val controls = VoiceControls(this, { if (tray === panel) dismiss() }, createRecording,
+            retryCapture = { if (tray === panel) dictate() }) { text ->
+            if (tray === panel && active) {
+                when {
+                    !voiceAllowed() || text.isBlank() -> dismiss()
+                    anchored === at && at.matches(editor.read(256)) ->
+                        applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing), automatic = true)
+                    else -> offerPhrase(panel, text)
                 }
-                panel.button("Insert", true, ::insert)
-                surface?.strip(panel.strip(text, ::dismiss, { surface?.panel(panel) }, ::insert))
             }
         }
         listening = controls
@@ -364,15 +367,44 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         controls.listen()
     }
 
-    private fun applyReviewed(at: Window, before: Int, text: String) {
-        if (!active || !rules.assist || anchored !== at) return
-        // Consume the review before calling the host. Never retry uncertain edits.
+    private fun voiceAllowed() = active && rules.assist && prefs.keyboardDictation && canRecord()
+
+    private fun offerPhrase(panel: Tray, text: String) {
         anchored = null
+        panel.heading.setText(R.string.mic_review)
+        panel.message(text)
+        panel.button("Cancel", tap = ::dismiss)
+        fun insert() {
+            if (tray !== panel) return
+            if (!voiceAllowed()) return dismiss()
+            session.finish()
+            val here = editor.read(256)
+            if (here == null || !here.collapsed || !editor.usable) {
+                surface?.announceForAccessibility("Place the cursor without selecting text.")
+                return
+            }
+            anchored = here
+            applyReviewed(here, 0, Transcript.insertion(here, text, prefs.spacing))
+        }
+        panel.button("Insert", true, ::insert)
+        surface?.strip(panel.strip(text, ::dismiss, { surface?.panel(panel) }, ::insert))
+        main.postDelayed(expirePhrase, 120_000L)
+    }
+
+    private fun applyReviewed(at: Window, before: Int, text: String, automatic: Boolean = false) {
+        if (!active || !rules.assist || anchored !== at) return
+        // Consume once before calling the host. Never retry uncertain edits.
+        main.removeCallbacks(expirePhrase)
+        anchored = null
+        listening = null
+        writing?.clear()
+        spaces.clear()
+        previousTap = null
         val result = if (at.whole && at.atEnd && !at.matches(editor.draft())) STALE
             else edits.apply(at, before, text)
         when (result) {
             VerifiedEdits.Result.VERIFIED -> {
-                feedback(false)
+                if (!automatic) feedback(false)
                 dismiss()
             }
             else -> {
@@ -423,8 +455,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active || emoji != null) return
         if (tray != null) {
             if (surface?.showingStrip != true) return
-            // Revoke the pending job and cursor snapshot before committing a manual key.
-            closePanel()
+            // A manual edit permanently disarms automatic insertion for this phrase.
+            if (listening != null) anchored = null else closePanel()
         }
         if (!editor.usable) {
             editor.finish()
@@ -576,7 +608,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun moveCursor(steps: Int) {
         if (!active || steps == 0) return
-        if (surface?.showingStrip == true) closePanel()
+        if (surface?.showingStrip == true) {
+            if (listening != null) anchored = null else closePanel()
+        }
         session.finish()
         writing?.clear()
         spaces.clear()

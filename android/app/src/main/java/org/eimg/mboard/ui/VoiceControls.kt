@@ -88,10 +88,12 @@ internal fun Context.reviewField(prompt: String, limit: Int) =
 }
 
 /** A short history of input levels only. No microphone samples leave the recorder. */
-private class Levels(context: Context) : View(context) {
-    private val levels = IntArray(23)
+internal class Levels(context: Context, tint: Int) : View(context) {
+    constructor(context: Context) : this(context, context.colors.accent)
+    override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
+    private val levels = IntArray(11)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.colors.accent
+        color = tint
         strokeCap = Paint.Cap.ROUND
     }
     fun push(level: Int) {
@@ -104,12 +106,12 @@ private class Levels(context: Context) : View(context) {
         invalidate()
     }
     override fun onDraw(canvas: Canvas) {
-        val space = width.toFloat() / levels.size
+        val space = (width - paddingLeft - paddingRight).toFloat() / levels.size
         paint.strokeWidth = minOf(space * 0.55f, height / 3f)
         val mid = height / 2f
         for (i in levels.indices) {
-            val x = (i + 0.5f) * space
-            val h = 0.5f + levels[i] * (mid - paint.strokeWidth).coerceAtLeast(0f) / 100f
+            val x = paddingLeft + (i + 0.5f) * space
+            val h = 0.5f + levels[i] * (mid - paddingTop - paint.strokeWidth).coerceAtLeast(0f) / 100f
             canvas.drawLine(x, mid - h, x, mid + h, paint)
         }
     }
@@ -119,64 +121,59 @@ private class Levels(context: Context) : View(context) {
 internal class VoiceControls(
     context: Context, private val cancel: () -> Unit,
     private val create: (Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening,
-    private val compact: Boolean = false,
+    private val retryCapture: (() -> Unit)? = null,
     private val ready: (String) -> Unit
 ) : LinearLayout(context) {
-    private val label = context.label(context.getString(R.string.mic_start), 17f, context.colors.ink, true)
-    private val meter = Levels(context)
+    private val label = context.label("", 16f).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.START
+    }
+    private val meter = Levels(context).apply {
+        contentDescription = context.getString(R.string.mic_stop)
+        isFocusable = true
+        background = context.ripple(0)
+        setPadding(context.dp(10), context.dp(5), context.dp(10), context.dp(5))
+        setOnClickListener {
+            val active = session ?: return@setOnClickListener
+            reading()
+            active.stop()
+        }
+    }
     private val spinner = ProgressBar(context).apply { visibility = GONE }
-    private val control = context.action(context.getString(R.string.mic_stop), true) {
-        session?.stop()
-        reading()
+    private val retry = context.action(context.getString(R.string.retry)) {
+        if (retryCapture == null) listen() else retryCapture.invoke()
+    }.apply {
+        visibility = GONE
+        minHeight = 0
+        setPadding(0, 0, 0, 0)
     }
     private var session: Recording? = null
     private var generation = 0L
+    private var draft = false
 
     init {
         gravity = Gravity.CENTER
         background = context.tile(context.colors.card)
-        label.gravity = Gravity.CENTER
-        if (compact) {
-            orientation = HORIZONTAL
-            addView(context.iconButton(R.drawable.ic_close, "Cancel dictation") {
-                dispose()
-                cancel()
-            }, context.dp(46), -1)
-            addView(spinner, context.dp(24), context.dp(24))
-            weighted(context.column().apply {
-                gravity = Gravity.CENTER
-                addView(label.apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
-                }, LayoutParams(-1, 0, 1f))
-                addView(meter, context.dp(108), context.dp(13))
-            }, height = -1)
-            control.minHeight = 0
-            control.setPadding(0, 0, 0, 0)
-            control.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
-            addView(control, context.dp(76), -1)
-        } else {
-            orientation = VERTICAL
-            item(label, 0)
-            item(meter, 10, context.dp(184), context.dp(72))
-            item(spinner, 10, context.dp(48), context.dp(72))
-            item(context.row().apply {
-                weighted(context.action("Cancel") { dispose(); cancel() })
-                weighted(control, gap = 10)
-            }, 16)
-        }
+        addView(context.iconButton(R.drawable.ic_close, "Cancel dictation") {
+            dispose()
+            cancel()
+        }, context.dp(46), -1)
+        weighted(label, height = -1)
+        addView(meter, context.dp(60), -1)
+        addView(spinner, context.dp(32), context.dp(28))
+        addView(retry, context.dp(76), -1)
     }
 
     fun listen() {
         dispose()
+        draft = false
         label.setText(R.string.mic_start)
+        label.ellipsize = android.text.TextUtils.TruncateAt.START
         spinner.visibility = GONE
+        retry.visibility = GONE
         meter.visibility = VISIBLE
         meter.reset()
-        control.isEnabled = true
-        control.setText(R.string.mic_stop)
-        control.setOnClickListener { session?.stop(); reading() }
         val token = generation
         val recording = create(context) { event ->
             if (token == generation) status(event)
@@ -185,27 +182,29 @@ internal class VoiceControls(
         recording.start()
     }
     private fun reading() {
-        label.setText(R.string.mic_reading)
+        if (!draft) label.setText(R.string.mic_reading)
         meter.visibility = GONE
         spinner.visibility = VISIBLE
-        control.isEnabled = false
-        control.setText(R.string.mic_working)
     }
     private fun status(event: VoiceUpdate) {
         when (event) {
-            is VoiceUpdate.Meter -> if (control.isEnabled) {
-                label.text = context.getString(R.string.mic_recording, event.seconds)
+            is VoiceUpdate.Meter -> if (meter.visibility == VISIBLE) {
+                if (!draft) label.setText(R.string.mic_recording)
                 meter.push(event.level)
+            }
+            is VoiceUpdate.Draft -> if (meter.visibility == VISIBLE) {
+                draft = true
+                label.text = event.text
             }
             VoiceUpdate.Reading -> reading()
             is VoiceUpdate.Problem -> {
+                dispose()
+                label.ellipsize = android.text.TextUtils.TruncateAt.END
                 label.text = event.description
                 label.announceForAccessibility(event.description)
-                control.setText(R.string.retry)
-                control.isEnabled = true
                 meter.visibility = GONE
                 spinner.visibility = GONE
-                control.setOnClickListener { listen() }
+                retry.visibility = VISIBLE
             }
             is VoiceUpdate.Result -> {
                 dispose()
@@ -215,7 +214,6 @@ internal class VoiceControls(
     }
     fun dispose() {
         generation++
-        control.setOnClickListener(null)
         session?.cancel()
         session = null
     }

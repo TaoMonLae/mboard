@@ -24,7 +24,7 @@ class SpeechTest {
         assertFalse(p.ready)
         repeat(4) { p.push(loud, 1600) }
         assertTrue(p.ready)
-        repeat(17) { p.push(quiet, 1600) }
+        repeat(16) { p.push(quiet, 1600) }
         assertFalse(p.finished)
         p.push(quiet, 1600)
         assertTrue(p.finished)
@@ -39,6 +39,42 @@ class SpeechTest {
         assertEquals(320000, result.remaining())
         assertEquals(-1f, result.get(), 0f)
         p.close()
+    }
+
+    @Test fun previewNeedsFreshVoiceAndSilenceTimesOutOnBothRoutes() {
+        for (rate in listOf(16000, 48000)) {
+            val chunk = rate / 100
+            val voice = ShortArray(chunk) { 1500 }
+            val quiet = ShortArray(chunk) { 150 }
+            Phrase(rate).use { p ->
+                repeat(599) { p.push(quiet, chunk) }
+                assertFalse(p.finished)
+                p.push(quiet, chunk)
+                assertTrue(p.finished)
+                assertFalse(p.ready)
+            }
+            Phrase(rate, Phrase.KEYBOARD_SECONDS).use { p ->
+                repeat(12) { p.push(voice, chunk) }
+                repeat(57) { p.push(quiet, chunk) }
+                assertFalse(p.takePreview())
+                p.push(quiet, chunk)
+                assertTrue(p.takePreview())
+                repeat(70) { p.push(quiet, chunk) }
+                assertFalse(p.takePreview())
+                p.push(voice, chunk)
+                assertTrue(p.takePreview())
+                repeat(169) { p.push(quiet, chunk) }
+                assertFalse(p.finished)
+                p.push(quiet, chunk)
+                assertTrue(p.finished)
+            }
+            Phrase(rate, Phrase.KEYBOARD_SECONDS).use { p ->
+                repeat(1499) { p.push(voice, chunk) }
+                assertFalse(p.finished)
+                p.push(voice, chunk)
+                assertTrue(p.finished)
+            }
+        }
     }
 
     @Test fun decimationAndSpacing() {

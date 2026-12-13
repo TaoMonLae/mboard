@@ -53,7 +53,7 @@ class VisualTest {
                     override fun stop() = Unit
                     override fun cancel() = Unit
                 }
-            }, compact = true) {}
+            }) {}
             controls.listen()
             repeat(24) { send(VoiceUpdate.Meter(12, (it * 27) % 100)) }
             val header = android.widget.FrameLayout(ctx).apply {
@@ -61,11 +61,13 @@ class VisualTest {
                 addView(controls, -1, -1)
             }
             capture("Listening", header, 640, ctx.dp(34))
-            val stop = controls.descendants().filterIsInstance<TextView>().single { it.text == "Stop" }
+            send(VoiceUpdate.Draft("ဒီနေ့ မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။"))
+            capture("LiveDraft", header, 640, ctx.dp(34))
+            val stop = controls.descendants().single { it.contentDescription == "Stop" }
             assertTrue(stop.width >= ctx.dp(48))
             send(VoiceUpdate.Reading)
             capture("Processing", header, 640, ctx.dp(34))
-            assertFalse(stop.isEnabled)
+            assertEquals(android.view.View.GONE, stop.visibility)
             controls.dispose()
             val tray = Tray(ctx, "Review") {}
             val strip = tray.strip("မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။", {}, {}, {})
@@ -97,6 +99,23 @@ class VisualTest {
             val mic = main.descendants().single { v -> v.contentDescription == "Record Burmese" }
             assertTrue(mic.isShown)
             assertFalse(scroll.descendants().any { v -> v === mic })
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+            it.get().createRecording = { _, report ->
+                object : Recording {
+                    override fun start() {
+                        repeat(20) { report(VoiceUpdate.Meter(2, (it * 29) % 100)) }
+                        report(VoiceUpdate.Draft("မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။"))
+                    }
+                    override fun stop() = report(VoiceUpdate.Reading)
+                    override fun cancel() = Unit
+                }
+            }
+            mic.performClick()
+            capture("NoteDraft", main, 720, 1560)
+            val stop = main.descendants().single { v -> v.contentDescription == "Stop" }
+            assertTrue(stop.isShown && !scroll.descendants().any { v -> v === stop })
+            stop.performClick()
+            capture("NoteProcessing", main, 720, 1560)
         }
     }
 

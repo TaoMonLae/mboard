@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 internal data class Note(val id: Long, val created: Long, val body: String, val translation: String?,
                          val language: String?)
 
-/** Only explicitly saved text. Use the original id and text for conflict detection. */
+/** MSpeech notes only. Use the original id and text for conflict detection. */
 internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE notes(

@@ -150,7 +150,7 @@ keys("Keyboard tools", "Tools",
 phone("Preferences", "Colors and photos", "Themes",
       "Follow the system, choose a fixed palette or select one photo. MBoard stores a resized copy without the original metadata. You can remove the copy.")
 phone("Speech", "MSpeech Lite", "VoiceNotes",
-      "Record up to 20 seconds of Burmese. Review the text before saving. Audio stays in memory. Dictation in the keyboard needs separate opt-in.")
+      "Record up to 20 seconds of Burmese. Pause to save the text locally. Audio stays in memory. Keyboard dictation inserts at the unchanged cursor and offers Undo.")
 phone("Translation", "Review before editing", "Translate",
       "Use either language. Paste only when you want to use the clipboard. In the keyboard, place the cursor at the end of your draft, then choose Translate draft.")
 phone("Translation", "Import the model", "Models",

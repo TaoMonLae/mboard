@@ -13,13 +13,16 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.*
 import org.eimg.mboard.R
+import org.eimg.mboard.speech.Listening
+import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.speech.canRecord
 import java.text.DateFormat
 import java.util.Calendar
 
-/** MSpeech Lite owns no audio files. Save is the only path into local history. */
+/** MSpeech Lite owns no audio files. Only finalized text goes into local history. */
 class VoiceNotes : Activity() {
     private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
     private lateinit var calendar: View
@@ -31,7 +34,12 @@ class VoiceNotes : Activity() {
     private lateinit var notice: TextView
     private val clearNotice = Runnable { message("") }
     private lateinit var options: LinearLayout
-    private var recorder: VoiceControls? = null
+    internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening
+    private var recorder: Recording? = null
+    private var processing = false
+    private var startOnResume = false
+    private val waveform by lazy { Levels(this, colors.onAccent) }
+    private val live by lazy { privateLabel("", 21f) }
     private var review: EditText? = null
     private var current: Note? = null
     private var before = Long.MAX_VALUE
@@ -41,7 +49,7 @@ class VoiceNotes : Activity() {
     private var pending: Save? = null
     private val saving get() = pending != null
     // The worker owns only the data. All observer changes and delivery happen on main.
-    private class Save {
+    private class Save(val automatic: String? = null) {
         var complete: Boolean? = null
         var observer: (() -> Unit)? = null
         fun finish(success: Boolean) {
@@ -78,7 +86,7 @@ class VoiceNotes : Activity() {
         @Suppress("DEPRECATION")
         val draft = lastNonConfigurationInstance as? Draft
         if (draft == null) idle() else {
-            review(draft.note, draft.text)
+            if (draft.save?.automatic == null) review(draft.note, draft.text)
             draft.save?.let { observeSave(it) }
         }
     }
@@ -117,20 +125,24 @@ class VoiceNotes : Activity() {
 
     @Deprecated("Keep a draft in RAM only")
     override fun onRetainNonConfigurationInstance(): Any? =
-        review?.let {
+        (pending?.automatic ?: review?.text?.toString())?.let {
             pending?.observer = null
-            Draft(current, it.text.toString(), pending)
+            Draft(current, it, pending)
         }
 
     override fun onDestroy() {
         pending?.observer = null
         notice.removeCallbacks(clearNotice)
-        recorder?.dispose()
+        recorder?.cancel()
         super.onDestroy()
     }
 
     private fun observeSave(save: Save) {
         pending = save
+        if (save.automatic != null) {
+            live.text = save.automatic
+            renderRecorder()
+        }
         review?.isEnabled = false
         save.observer = {
             val ok = save.complete
@@ -141,8 +153,12 @@ class VoiceNotes : Activity() {
                 if (ok) {
                     idle()
                     resetFilter()
+                    history.post { (history.parent?.parent as? ScrollView)?.scrollTo(0, 0) }
                     message("Note saved", temporary = true)
-                } else message("စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။")
+                } else {
+                    save.automatic?.let { review(null, it) }
+                    message("စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။")
+                }
             }
         }
         save.observer?.invoke()
@@ -152,6 +168,10 @@ class VoiceNotes : Activity() {
         super.onResume()
         updateOptions()
         listNotes()
+        if (startOnResume) {
+            startOnResume = false
+            if (canRecord()) record()
+        }
     }
 
     override fun onPause() {
@@ -191,28 +211,37 @@ class VoiceNotes : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != 30) return
+        startOnResume = canRecord() && results.singleOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
         message(if (canRecord()) "" else "မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးပါ။")
         updateOptions()
     }
 
     private fun idle() {
-        recorder?.dispose()
+        val previous = recorder
         recorder = null
+        previous?.cancel()
+        processing = false
+        live.text = ""
         review = null
         current = null
         renderRecorder()
     }
 
     private fun renderRecorder() {
-        val idle = review == null && recorder == null
-        val compact = idle && hasHistory && tab
-        calendar.visibility = if (idle && hasHistory) View.VISIBLE else View.GONE
-        history.visibility = if (idle && hasHistory) View.VISIBLE else View.GONE
-        dock.visibility = if (compact) View.VISIBLE else View.GONE
-        controls.visibility = if (compact) View.GONE else View.VISIBLE
-        if (!idle) return
+        val active = recorder != null || saving
+        val compact = tab && (hasHistory || active)
+        calendar.visibility = if (!active && review == null && hasHistory) View.VISIBLE else View.GONE
+        history.visibility = if (review == null && hasHistory) View.VISIBLE else View.GONE
+        dock.visibility = if (review == null && compact) View.VISIBLE else View.GONE
+        controls.visibility = if (review == null && compact && !active) View.GONE else View.VISIBLE
+        if (review != null) return
         controls.removeAllViews()
         dock.removeAllViews()
+        (waveform.parent as? android.view.ViewGroup)?.removeView(waveform)
+        if (active) {
+            controls.item(live, 10)
+            revealDraft()
+        }
         val parent = if (compact) dock else controls
         val short = resources.configuration.screenHeightDp < 440
         val diameter = when {
@@ -229,19 +258,39 @@ class VoiceNotes : Activity() {
             addView(View(context).apply {
                 background = tile((colors.accent and 0xffffff) or 0x20000000, inner / 2)
             }, FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
-            addView(iconButton(R.drawable.ic_mic, "Record Burmese", colors.onAccent) {
-                if (canRecord()) record() else permission()
-            }.apply {
-                background = ripple(colors.accent, diameter / 2)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                val inset = dp((diameter * 2) / 7)
-                setPadding(inset, inset, inset, inset)
-            }, FrameLayout.LayoutParams(dp(diameter), dp(diameter), Gravity.CENTER))
+            val size = FrameLayout.LayoutParams(dp(diameter), dp(diameter), Gravity.CENTER)
+            val inset = dp((diameter * 2) / 7)
+            when {
+                processing || saving -> addView(ProgressBar(context).apply {
+                    background = tile(colors.accent, diameter / 2)
+                    indeterminateTintList = android.content.res.ColorStateList.valueOf(colors.onAccent)
+                    setPadding(inset, inset, inset, inset)
+                    contentDescription = if (saving) "Saving note" else getString(R.string.mic_reading)
+                }, size)
+                recorder != null -> addView(waveform.apply {
+                    background = ripple(colors.accent, diameter / 2)
+                    setPadding(inset / 2, inset / 2, inset / 2, inset / 2)
+                    contentDescription = getString(R.string.mic_stop)
+                    isFocusable = true
+                    setOnClickListener { stopRecording() }
+                }, size)
+                else -> addView(iconButton(R.drawable.ic_mic, "Record Burmese", colors.onAccent) {
+                    if (canRecord()) record() else permission()
+                }.apply {
+                    background = ripple(colors.accent, diameter / 2)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(inset, inset, inset, inset)
+                }, size)
+            }
         }
         val padding = dp(if (short) 2 else 8)
         parent.setPadding(0, padding, 0, padding)
         parent.item(rings, 0, dp(outer), dp(outer))
-        if (!compact) parent.item(label("တို့ပြီး ပြောပါ", 21f, colors.ink, true), 18, -2)
+        if (!active && !compact) {
+            parent.item(label("တို့ပြီး ပြောပါ", 21f, colors.ink, true), 18, -2)
+            parent.item(label("ပြောပြီး ခဏနားလျှင် စာကို ဤစက်တွင် အလိုအလျောက် သိမ်းပါမည်။",
+                13f, colors.muted).apply { gravity = Gravity.CENTER }, 4)
+        }
     }
 
     @Deprecated("System back on Android 8 through 12")
@@ -259,7 +308,8 @@ class VoiceNotes : Activity() {
     private fun home() {
         if (saving) return message("Saving note…")
         if (review != null) return discard(::home)
-        recorder?.dispose()
+        recorder?.cancel()
+        recorder = null
         if (tab) prefs.set(SPEECH_TAB, false)
         finish()
     }
@@ -281,18 +331,69 @@ class VoiceNotes : Activity() {
             }.show()
     }
 
+    private fun revealDraft() {
+        live.post {
+            if (live.isShown) live.requestRectangleOnScreen(
+                android.graphics.Rect(0, maxOf(0, live.height - dp(64)), live.width, live.height))
+        }
+    }
+
     private fun record() {
+        if (recorder != null || review != null || saving || isFinishing) return
         message("")
-        controls.removeAllViews()
-        val session = VoiceControls(this, { idle() }) { review(null, it) }
+        waveform.reset()
+        live.setText(R.string.mic_recording)
+        lateinit var session: Recording
+        session = createRecording(this) { event ->
+            if (recorder === session && !isDestroyed && !isFinishing) {
+                when (event) {
+                    is VoiceUpdate.Meter -> waveform.push(event.level)
+                    is VoiceUpdate.Draft -> if (!processing) {
+                        live.text = event.text
+                        revealDraft()
+                    }
+                    VoiceUpdate.Reading -> showProcessing()
+                    is VoiceUpdate.Problem -> {
+                        idle()
+                        message(event.description, temporary = true)
+                    }
+                    is VoiceUpdate.Result -> {
+                        recorder = null
+                        processing = false
+                        if (event.text.isBlank() || !canRecord()) {
+                            idle()
+                            message("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။", temporary = true)
+                        } else {
+                            val operation = Save(event.text)
+                            observeSave(operation)
+                            Notebook.run(applicationContext, { save(null, event.text) }) {
+                                operation.finish(it.isSuccess)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         recorder = session
         renderRecorder()
-        controls.item(session, 0)
-        session.listen()
+        session.start()
+    }
+
+    private fun showProcessing() {
+        if (processing) return
+        processing = true
+        renderRecorder()
+    }
+
+    private fun stopRecording() {
+        val session = recorder ?: return
+        if (processing) return
+        showProcessing()
+        session.stop()
     }
 
     private fun review(note: Note?, text: String) {
-        recorder?.dispose()
+        recorder?.cancel()
         recorder = null
         current = note
         message("")
@@ -306,7 +407,7 @@ class VoiceNotes : Activity() {
         review = field
         renderRecorder()
         with(controls) {
-            item(label(if (note == null) "မသိမ်းမီ စစ်ဆေးပါ" else "သိမ်းထားသောစာကို ပြင်ရန်", 18f,
+            item(label(if (note == null) "မသိမ်းရသေးသော စာ" else "သိမ်းထားသောစာကို ပြင်ရန်", 18f,
                 colors.ink, true), 0)
             item(field)
             item(row().apply {
