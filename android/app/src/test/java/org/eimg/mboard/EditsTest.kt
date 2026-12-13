@@ -86,6 +86,19 @@ class EditsTest {
         assertEquals(0, writes)
     }
 
+    @Test fun rejectPartialClustersAndMalformedOutput() {
+        for (sequence in listOf("e\u0301", "✈️", "👍🏽", "🇲🇲", "👩‍💻", "က္က", "ကေ", "\r\n")) {
+            for (cut in 1 until sequence.length) {
+                val field = Buffer(sequence, cut)
+                assertEquals(STALE, VerifiedEdits(field).apply(field.read(64), cut, "x"))
+                assertEquals(0, field.writes)
+            }
+        }
+        val field = Buffer("intact")
+        assertEquals(STALE, VerifiedEdits(field).apply(field.read(64), 3, "\uD83D"))
+        assertEquals(0, field.writes)
+    }
+
     @Test fun exactFullLengthTransaction() = with(Buffer("က".repeat(4096))) {
         val edits = VerifiedEdits(this)
         assertEquals(VERIFIED, edits.apply(read(8192), 4096, "transcript"))

@@ -27,12 +27,18 @@ internal sealed interface VoiceUpdate {
 }
 
 /** One foreground owner across the launcher and IME. Never queue a future recording. */
-internal class Listening(context: Context, private val report: (VoiceUpdate) -> Unit) {
+internal interface Recording {
+    fun start()
+    fun cancel()
+    fun stop()
+}
+
+internal class Listening(context: Context, private val report: (VoiceUpdate) -> Unit) : Recording {
     private val app = context.applicationContext
     private val stop = SpeechStop()
     @Volatile private var finish = false
 
-    fun start() {
+    override fun start() {
         if (!app.canRecord()) return report(VoiceUpdate.Problem("Microphone permission is off"))
         if (!occupied.compareAndSet(false, true)) {
             return report(VoiceUpdate.Problem("Microphone is busy. Try again in a moment."))
@@ -50,8 +56,8 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
             update(result)
         }
     }
-    fun stop() { finish = true }
-    fun cancel() { stop.cancel() }
+    override fun stop() { finish = true }
+    override fun cancel() { stop.cancel() }
 
     private fun update(value: VoiceUpdate) {
         if (!stop.cancelled) main.post { if (!stop.cancelled) report(value) }
@@ -110,6 +116,9 @@ internal class Listening(context: Context, private val report: (VoiceUpdate) -> 
             }
             stop.checkActive()
             if (!phrase.ready) return VoiceUpdate.Problem("No clear speech. Speak a little longer.")
+            val memory = android.app.ActivityManager.MemoryInfo()
+            app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+            if (memory.lowMemory) return VoiceUpdate.Problem("Low memory. Close other apps and try again.")
             update(VoiceUpdate.Reading)
             val buffer = ByteBuffer.allocateDirect(Phrase.HZ * Phrase.SECONDS * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer()

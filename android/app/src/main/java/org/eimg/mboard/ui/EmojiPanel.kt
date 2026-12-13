@@ -27,6 +27,9 @@ private object EmojiData {
     }
 }
 
+internal fun searchNumbers(context: Context, prefs: Prefs, height: Int) =
+    prefs.numbers && height >= context.dp(48 + 46 + 4 + 6 * 27)
+
 @SuppressLint("ViewConstructor")
 internal class EmojiPanel(
     context: Context, private val prefs: Prefs, private var my: Boolean, private val baseHeight: Int,
@@ -200,7 +203,7 @@ internal class EmojiPanel(
         val row = strip ?: return
         val current = query.text
         val token = ++generation
-        val numbers = prefs.numbers && baseHeight >= context.dp(48 + 46 + 4 + 6 * 27)
+        val numbers = searchNumbers(context, prefs, baseHeight)
         keys?.render(Layout(my, layer, shift, FieldRules(), numbers, "Done"),
             heightLimit = baseHeight - context.dp(48))
         keys?.toolbar(listOf(

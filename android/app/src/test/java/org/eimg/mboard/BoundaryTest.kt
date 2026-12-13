@@ -143,6 +143,28 @@ class BoundaryTest {
         }
     }
 
+    @Test fun lateOrDuplicateSpeechCannotCrossAPanelOrRetry() {
+        val events = mutableListOf<(VoiceUpdate) -> Unit>()
+        val results = mutableListOf<String>()
+        var cancels = 0
+        val view = VoiceControls(activity, {}, { _, callback ->
+            events += callback
+            object : org.eimg.mboard.speech.Recording {
+                override fun start() = Unit
+                override fun stop() = Unit
+                override fun cancel() { cancels++ }
+            }
+        }) { results.add(it) }
+        view.listen()
+        view.dispose()
+        view.listen()
+        events[0](VoiceUpdate.Result("late"))
+        events[1](VoiceUpdate.Result("current"))
+        events[1](VoiceUpdate.Result("duplicate"))
+        assertEquals(listOf("current"), results)
+        assertEquals(2, cancels)
+    }
+
     @Test fun hapticStrengthPersistsIndependentlyOfFeedbackMode() {
         val prefs = Prefs(activity)
         assertNull(prefs.hapticEffect(false))

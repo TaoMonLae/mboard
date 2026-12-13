@@ -6,9 +6,9 @@ import java.util.Random
 
 /** Seed N runs independently. Reproduce with -PstressStart=N -PstressSeeds=1. */
 class EditorStressTest {
-    private val first = System.getProperty("stressStart", "0").toLong()
-    private val count = System.getProperty("stressSeeds", "160").toInt().also { require(it > 0) }
-    private val samples = listOf("A", "xy", "မြန်မာ", "င်္က", "e\u0301", "✈️", "😀", "👨‍👩‍👧", "🇲🇲", " ", "\n", "ျ")
+    private val first = (System.getProperty("stressStart") ?: "0").toLong()
+    private val count = (System.getProperty("stressSeeds") ?: "160").toInt().also { require(it > 0) }
+    private val samples = listOf("A", "xy", "မြန်မာ", "င်္က", "e\u0301", "✈️", "😀", "👨‍👩‍👧", "🇲🇲", " ", "\n", "ကျ")
     private fun Random.token() = samples[nextInt(samples.size)]
     private fun exercise(run: (Random, Long) -> Unit) {
         repeat(count) {

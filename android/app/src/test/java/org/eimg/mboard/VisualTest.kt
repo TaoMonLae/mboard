@@ -26,6 +26,11 @@ class VisualTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
+        if (name == "Feedback") {
+            val scroll = view.descendants().filterIsInstance<android.widget.ScrollView>().first()
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
+            assertTrue(scroll.scrollY > 0)
+        }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val out = File("build/reports/previews")
@@ -41,6 +46,7 @@ class VisualTest {
             Robolectric.buildActivity(type).setup().use {
                 val main = it.get().findViewById<View>(android.R.id.content)
                 capture(type.simpleName, main, 720, 1560)
+                if (type == Preferences::class.java) capture("Feedback", main, 720, 1560)
             }
         }
     }
@@ -93,10 +99,11 @@ class VisualTest {
         keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
         capture("Shift", keys, 640, keys.boardHeight)
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
+        keys.descendants().first { it.contentDescription == "Keyboard tools" }.performClick()
+        capture("Tools", keys, 720, keys.boardHeight)
         keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Done"),
             heightLimit = 295)
         assertEquals(295, keys.boardHeight)
-        capture("LandscapeSearch", keys, 1160, 295)
         val pad = EditorInfo().apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             imeOptions = EditorInfo.IME_ACTION_DONE
@@ -114,6 +121,45 @@ class VisualTest {
         capture("Password", keys, 720, keys.boardHeight)
         assertTrue(keys.descendants().none { it.contentDescription == "Emoji" })
         robot.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun actualCompactSearchBudget() {
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val service = robot.get()
+        val keys = service.onCreateInputView() as Keys
+        val prefs = Prefs(service)
+        prefs.set("theme", 2)
+        prefs.set("numbers", true)
+        val base = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Done")
+        keys.render(base, true)
+        val available = keys.boardHeight - service.dp(48)
+        val layout = base.copy(numberRow = searchNumbers(service, prefs, keys.boardHeight))
+        assertFalse(layout.numberRow)
+        keys.render(layout, heightLimit = available)
+        assertEquals(available, keys.boardHeight)
+        capture("LandscapeSearch", keys, 1280, available)
+        assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.height >= service.dp(22) })
+        robot.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h680dp-xhdpi")
+    fun narrowLargeTextSetup() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.45f)
+        try {
+            Robolectric.buildActivity(Practice::class.java).setup().use {
+                val root = it.get().findViewById<View>(android.R.id.content)
+                capture("LargeText", root, 640, 1360)
+                assertTrue(it.get().field.width > 0)
+                val buttons = root.descendants().filterIsInstance<android.widget.Button>().toList()
+                assertTrue(buttons.isNotEmpty())
+                assertTrue(buttons.all { b -> b.height >= b.context.dp(48) })
+            }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
     }
 
     @Test fun palettesHaveReadableLabelsAndCropStaysInside() {

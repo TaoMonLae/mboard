@@ -22,11 +22,12 @@ import java.util.concurrent.TimeUnit
 class EmojiPanelTest {
     private val app by lazy { Robolectric.buildActivity(Activity::class.java).setup().get() }
     private var closed = 0
+    private val ticks = mutableListOf<Boolean>()
     private val inserted = mutableListOf<String>()
     private val prefs by lazy { Prefs(app) }
 
     private fun open(): EmojiPanel {
-        val panel = EmojiPanel(app, prefs, false, 620, { inserted.add(it) }, { closed++ }, {})
+        val panel = EmojiPanel(app, prefs, false, 620, { inserted.add(it) }, { closed++ }, { ticks.add(it) })
         app.setContentView(panel)
         return panel
     }
@@ -39,6 +40,16 @@ class EmojiPanelTest {
             Thread.sleep(10)
         } while (System.nanoTime() < timeout)
         error("Button $key unavailable")
+    }
+
+    @Test fun alternateFeedbackAndAccessibleQueryAreIsolated() {
+        val panel = open()
+        panel.awaitButton("Search emoji").performClick()
+        panel.awaitButton("a").performLongClick()
+        assertEquals(listOf(true), ticks)
+        panel.awaitButton("Clear emoji search, à")
+        assertTrue(inserted.isEmpty())
+        panel.dispose()
     }
 
     @Test fun nativeSearchDoesNotLeakIntoTheEditorAndHonorsRecents() {

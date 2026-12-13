@@ -60,8 +60,9 @@ internal class VerifiedEdits(private val port: EditPort) {
         val prefix = expected.left.dropLast(before)
         val suffix = expected.right.drop(after)
         val original = expected.left.takeLast(before) + expected.right.take(after)
-        if (prefix.lastOrNull()?.isHighSurrogate() == true ||
-            suffix.firstOrNull()?.isLowSurrogate() == true) return Result.STALE
+        if (!wellFormed(value) || !wellFormed(original) ||
+            splitsCluster(prefix, original + suffix) || splitsCluster(prefix + original, suffix))
+            return Result.STALE
 
         val radius = maxOf(128, expected.left.length, expected.right.length, value.length + 64)
         val anchor = prefix.takeLast(48)
@@ -98,6 +99,37 @@ internal class VerifiedEdits(private val port: EditPort) {
             port.select(edit.cursor, edit.cursor)
         }
         return result
+    }
+
+    // Guard automatic edits at common cluster boundaries. Normal Delete stays host-native.
+    private fun wellFormed(value: String): Boolean {
+        var index = 0
+        while (index < value.length) {
+            val point = value.codePointAt(index)
+            if (point in 0xd800..0xdfff) return false
+            index += Character.charCount(point)
+        }
+        return true
+    }
+
+    private fun splitsCluster(left: String, right: String): Boolean {
+        if (left.lastOrNull()?.isHighSurrogate() == true ||
+            right.firstOrNull()?.isLowSurrogate() == true) return true
+        if (left.isEmpty() || right.isEmpty()) return false
+        val prev = left.codePointBefore(left.length)
+        val next = right.codePointAt(0)
+        if (prev == 0x200d || next == 0x200d || prev == 0x1039 ||
+            next in 0x1f3fb..0x1f3ff || next in 0xe0020..0xe007f ||
+            prev == 13 && next == 10) return true
+        if (next in 0x1f1e6..0x1f1ff) {
+            var index = left.length
+            while (index >= 2 && left.codePointBefore(index) in 0x1f1e6..0x1f1ff) index -= 2
+            if ((left.length - index) % 4 != 0) return true
+        }
+        return when (Character.getType(next).toByte()) {
+            Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+            else -> false
+        }
     }
 
     companion object { const val MAX = 32768 }

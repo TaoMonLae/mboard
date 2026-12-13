@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.*
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Listening
+import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 
 internal fun Context.copyPrivate(text: String): Boolean {
@@ -83,7 +84,9 @@ internal fun Context.reviewField(prompt: String, limit: Int): EditText = object 
 
 @SuppressLint("ViewConstructor")
 internal class VoiceControls(
-    context: Context, private val cancel: () -> Unit, private val ready: (String) -> Unit
+    context: Context, private val cancel: () -> Unit,
+    private val create: (Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening,
+    private val ready: (String) -> Unit
 ) : LinearLayout(context) {
     private val label = context.label(context.getString(R.string.mic_start), 17f, context.colors.ink, true)
     private val meter = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
@@ -91,7 +94,8 @@ internal class VoiceControls(
         session?.stop()
         reading()
     }
-    private var session: Listening? = null
+    private var session: Recording? = null
+    private var generation = 0L
 
     init {
         orientation = VERTICAL
@@ -114,7 +118,12 @@ internal class VoiceControls(
         control.isEnabled = true
         control.setText(R.string.mic_stop)
         control.setOnClickListener { session?.stop(); reading() }
-        session = Listening(context, ::status).also { it.start() }
+        val token = generation
+        val recording = create(context) { event ->
+            if (token == generation) status(event)
+        }
+        session = recording
+        recording.start()
     }
     private fun reading() {
         label.setText(R.string.mic_reading)
@@ -138,10 +147,15 @@ internal class VoiceControls(
                 meter.progress = 0
                 control.setOnClickListener { listen() }
             }
-            is VoiceUpdate.Result -> ready(event.text)
+            is VoiceUpdate.Result -> {
+                dispose()
+                ready(event.text)
+            }
         }
     }
     fun dispose() {
+        generation++
+        control.setOnClickListener(null)
         session?.cancel()
         session = null
     }
