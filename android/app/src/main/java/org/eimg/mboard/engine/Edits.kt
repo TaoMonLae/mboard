@@ -37,11 +37,12 @@ internal class VerifiedEdits(private val port: EditPort) {
 
     private class Restore(
         val expected: Window, val inserted: Int, val original: String,
-        val cursor: Int, val backspace: Boolean
+        val cursor: Int, val backspace: Boolean, val dictation: Boolean
     )
 
     private var restore: Restore? = null
     val canUndo get() = restore != null
+    val dictationUndo get() = restore?.dictation == true
     val onDelete get() = restore?.backspace == true
     val undoPosition get() = restore?.expected?.position
 
@@ -49,7 +50,7 @@ internal class VerifiedEdits(private val port: EditPort) {
 
     fun apply(
         expected: Window, before: Int, value: String, after: Int = 0,
-        backspace: Boolean = false, remember: Boolean = true
+        backspace: Boolean = false, remember: Boolean = true, dictation: Boolean = false
     ): Result {
         forget()
         if (!expected.collapsed || before !in 0..expected.left.length ||
@@ -88,7 +89,7 @@ internal class VerifiedEdits(private val port: EditPort) {
             port.endBatch()
         }
         if (!result.matches(port.read(radius))) return Result.UNCONFIRMED
-        if (remember) restore = Restore(result, value.length, original, expected.position, backspace)
+        if (remember) restore = Restore(result, value.length, original, expected.position, backspace, dictation)
         return Result.VERIFIED
     }
 

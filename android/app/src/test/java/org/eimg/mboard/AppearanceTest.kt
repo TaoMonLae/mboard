@@ -18,15 +18,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /** Use the merged semantics that expose the navigation label and action to TalkBack. */
-internal fun View.clickMaterial(label: String) {
+internal fun View.materialAction(label: String): SemanticsNode {
     fun SemanticsNode.tree(): Sequence<SemanticsNode> = sequence {
         yield(this@tree)
         children.forEach { yieldAll(it.tree()) }
     }
-    val node = descendants().filterIsInstance<RootForTest>().flatMap {
+    return descendants().filterIsInstance<RootForTest>().flatMap {
         it.semanticsOwner.rootSemanticsNode.tree()
     }.single { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true &&
         SemanticsActions.OnClick in it.config }
+}
+
+internal fun View.clickMaterial(label: String) {
+    val node = materialAction(label)
+    assertFalse(SemanticsProperties.Disabled in node.config)
     assertTrue(node.config[SemanticsActions.OnClick].action!!.invoke())
 }
 

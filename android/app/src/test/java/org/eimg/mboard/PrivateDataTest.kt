@@ -23,7 +23,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
-import org.robolectric.shadows.ShadowPopupMenu
+import android.view.View
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.semantics.SemanticsProperties
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -38,6 +41,25 @@ class PrivateDataTest {
             Thread.sleep(10)
         } while (System.nanoTime() < deadline)
         error(description)
+    }
+
+    private fun View.openMenu(name: String): View {
+        // Compose polls its anchor once per frame while a popup is visible.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        descendants().first { it.contentDescription == name }.performClick()
+        repeat(24) { shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS) }
+        val popup = WindowInspector.getGlobalWindowViews().single {
+            (it.layoutParams as? WindowManager.LayoutParams)?.type == WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
+        }
+        assertTrue((popup.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        return popup
+    }
+
+    private fun View.chooseMenu(label: String) {
+        clickMaterial(label)
+        repeat(24) { shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS) }
+        assertFalse(WindowInspector.getGlobalWindowViews().contains(this))
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false)
     }
 
     private fun VoiceNotes.startNote(): (VoiceUpdate) -> Unit {
@@ -119,9 +141,7 @@ class PrivateDataTest {
             assertTrue(Prefs(app).keyboardDictation)
             assertTrue(root.descendants().any { v -> v.contentDescription == "Record Burmese" })
             await("calendar") { root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown } }
-            root.descendants().single { v -> v.contentDescription == "Note options" }.performClick()
-            val list = ShadowAlertDialog.getLatestAlertDialog().listView
-            list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
+            root.openMenu("Note options").chooseMenu("Edit")
             val draft = root.descendants().filterIsInstance<EditText>().single()
             draft.setText("Keep this")
             root.clickMaterial("MBoard")
@@ -147,13 +167,11 @@ class PrivateDataTest {
         Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use {
             val root = it.get().window.decorView
             fun clearAction(enabled: Boolean) {
-                root.descendants().single { it.contentDescription == "MSpeech options" }.performClick()
-                val popup = ShadowPopupMenu.getLatestPopupMenu()
-                val item = (0 until popup.menu.size()).map { popup.menu.getItem(it) }
-                    .single { it.title.toString().startsWith("Clear History") }
-                assertEquals(enabled, item.isEnabled)
-                if (enabled) assertTrue(popup.menu.performIdentifierAction(item.itemId, 0))
-                popup.dismiss()
+                val popup = root.openMenu("MSpeech options")
+                val item = popup.materialAction("Clear History…")
+                assertEquals(enabled, SemanticsProperties.Disabled !in item.config)
+                if (enabled) popup.chooseMenu("Clear History…")
+                else popup.chooseMenu("Help & Info")
             }
             await("History") { root.descendants().any { it.contentDescription == "Note options" } }
             clearAction(true)
@@ -166,6 +184,52 @@ class PrivateDataTest {
             clearAction(false)
             assertTrue(root.descendants().any { it.contentDescription == "Record Burmese" && it.isShown })
             Notebook(app).use { assertTrue(it.list().isEmpty()) }
+        }
+    }
+
+    @Test fun calendarSelectsOnlySavedDaysAndRestoresFloatingMic() {
+        val zone = java.time.ZoneId.systemDefault()
+        val first = java.time.LocalDate.of(2026, 12, 3)
+        val second = first.plusDays(9)
+        Notebook(app).use { notes ->
+            notes.save(null, "Older day", first.atStartOfDay(zone).toInstant().toEpochMilli())
+            repeat(31) { notes.save(null, "Latest day", second.atStartOfDay(zone).toInstant().toEpochMilli()) }
+            assertEquals(setOf(first, second), notes.savedDays(zone))
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
+            val root = it.get().window.decorView
+            fun micVisible() = root.descendants().any { v -> v.contentDescription == "Record Burmese" && v.isShown }
+            await("Notes loaded") { root.descendants().any { v -> v.contentDescription == "Note options" } }
+            root.descendants().single { v -> v.contentDescription == "Choose date" }.performClick()
+            await("Calendar window") {
+                shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
+                !micVisible() && WindowInspector.getGlobalWindowViews().any { v -> v !== root }
+            }
+            val picker = WindowInspector.getGlobalWindowViews().single { v -> v !== root }
+            assertTrue((picker.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            picker.clickMaterial("3")
+            await("Date filtered") { micVisible() && root.descendants().filterIsInstance<TextView>().any { v -> v.text == "Older day" } }
+            assertEquals(1, root.descendants().count { v -> v.contentDescription == "Note options" })
+            root.descendants().filterIsInstance<TextView>().single { v -> v.text == "Show all" }.performClick()
+            await("All notes") { root.descendants().count { v -> v.contentDescription == "Note options" } == 30 }
+        }
+    }
+
+    @Test fun noteMenuConfirmsDeletionOfOnlyTheChosenNote() {
+        Notebook(app).use { notes ->
+            notes.save(null, "Keep")
+            notes.save(null, "Remove")
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
+            val root = it.get().window.decorView
+            await("Notes") { root.descendants().count { v -> v.contentDescription == "Note options" } == 2 }
+            val menu = root.openMenu("Note options")
+            menu.materialAction("Share text")
+            menu.chooseMenu("Delete")
+            Notebook(app).use { notes -> assertEquals(2, notes.list().size) }
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Note removed") { root.descendants().count { v -> v.contentDescription == "Note options" } == 1 }
+            Notebook(app).use { notes -> assertEquals("Keep", notes.list().single().body) }
         }
     }
 
@@ -198,11 +262,7 @@ class PrivateDataTest {
             }
             fun edit(): EditText {
                 await("Saved card") { root.descendants().any { it.contentDescription == "Note options" } }
-                root.descendants().single { it.contentDescription == "Note options" }.performClick()
-                val dialog = ShadowAlertDialog.getLatestAlertDialog()
-                assertTrue(dialog.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
-                val list = dialog.listView
-                list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
+                root.openMenu("Note options").chooseMenu("Edit")
                 return root.descendants().filterIsInstance<EditText>().single()
             }
             val draft = edit()
@@ -251,9 +311,7 @@ class PrivateDataTest {
             val reader = ShadowAlertDialog.getLatestAlertDialog()
             assertTrue(reader.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
             reader.dismiss()
-            root().descendants().single { it.contentDescription == "Note options" }.performClick()
-            val list = ShadowAlertDialog.getLatestAlertDialog().listView
-            list.performItemClick(list.adapter.getView(0, null, list), 0, 0)
+            root().openMenu("Note options").chooseMenu("Edit")
             fun field() = root().descendants().filterIsInstance<EditText>().singleOrNull()
             field()!!.setText("Unsaved edit")
             Notebook(app).use { it.save(it.list().single(), "Other edit") }

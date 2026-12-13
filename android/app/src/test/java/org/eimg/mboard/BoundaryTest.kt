@@ -148,7 +148,7 @@ class BoundaryTest {
                 intArrayOf(PackageManager.PERMISSION_GRANTED))
             assertTrue(mic.isChecked)
             assertEquals(View.GONE, allow.visibility)
-            assertTrue(root.descendants().none { it is VoiceControls })
+            assertTrue(root.descendants().none { it.contentDescription == "Finish dictation" })
             mic.performClick()
             assertFalse(prefs.keyboardDictation)
             assertTrue(screen.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -209,7 +209,7 @@ class BoundaryTest {
             val screen = it.get()
             val root = screen.window.decorView
             assertTrue(screen.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
-            assertTrue(root.descendants().none { view -> view is VoiceControls })
+            assertTrue(root.descendants().none { view -> view.contentDescription == "Finish dictation" })
             screen.onRequestPermissionsResult(30, arrayOf(Manifest.permission.RECORD_AUDIO),
                 intArrayOf(PackageManager.PERMISSION_DENIED))
             assertTrue(root.descendants().filterIsInstance<TextView>().any { v ->
@@ -244,7 +244,7 @@ class BoundaryTest {
                 override fun stop() = Unit
                 override fun cancel() { cancels++ }
             }
-        }) { results.add(it) }
+        }, problem = { fail(it) }) { results.add(it) }
         view.listen()
         view.dispose()
         view.listen()

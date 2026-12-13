@@ -39,7 +39,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording =
         { context, report -> Listening(context, Phrase.KEYBOARD_SECONDS, report) }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private val expirePhrase = Runnable { dismiss() }
+    private class PendingPhrase(val text: String) {
+        companion object { const val LIFETIME = 120_000L }
+        val expires = SystemClock.elapsedRealtime() + LIFETIME
+    }
+    private var pendingPhrase: PendingPhrase? = null
+    private var voiceNotice: View? = null
+    private val expirePhrase = Runnable { if (pendingPhrase != null) dismiss() }
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
     private var translation: TranslationReview? = null
@@ -128,6 +134,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         translation?.dispose()
         translation = null
         main.removeCallbacks(expirePhrase)
+        pendingPhrase = null
+        voiceNotice = null
         listening?.dispose()
         listening = null
         anchored = null
@@ -147,8 +155,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
-    private fun clearInteractions() {
-        closePanel()
+    private fun clearInteractions(keepSpeech: Boolean = false) {
+        if (!keepSpeech) closePanel()
         surface?.cancelTouch()
         writing?.clear()
         spaces.clear()
@@ -202,15 +210,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             it.selectionChanged(hasSelection)
             return
         }
-        if (tray != null) {
-            anchored?.let {
-                if (newSelStart != it.position || newSelEnd != it.position) {
-                    if (listening != null) anchored = null else dismiss()
-                }
+        anchored?.let {
+            if (newSelStart != it.position || newSelEnd != it.position) {
+                if (listening != null) anchored = null else return dismiss()
             }
-            if (listening == null) return
         }
+        if (tray != null) return
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
+        if (changed) voiceNotice = null
         val checkCaps = changed && !my && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
             shift != Shift.ONCE && layer == Layer.LETTERS
         val disputed = session.composing &&
@@ -366,79 +373,116 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }).also { it.begin() }
     }
 
+    private fun showVoiceNotice(message: String, setup: Boolean = false) {
+        closePanel()
+        voiceNotice = label(message, 14f, surface?.palette?.ink ?: panelPalette.ink).apply {
+            setPadding(dp(5), 0, dp(5), 0)
+            gravity = android.view.Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            if (setup) {
+                contentDescription = "Open dictation setup"
+                isSoundEffectsEnabled = false
+                setOnClickListener {
+                    if (voiceNotice !== it || !active || !rules.assist) return@setOnClickListener
+                    closePanel()
+                    requestHideSelf(0)
+                    startActivity(Intent(this@Keyboard, Practice::class.java).setAction(Practice.MICROPHONE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+            }
+        }
+        toolbar()
+    }
+
     private fun dictate() {
         if (!active || !rules.assist) return
+        session.finish()
+        clearInteractions()
         if (!prefs.keyboardDictation || !canRecord()) {
-            closePanel()
-            requestHideSelf(0)
-            startActivity(Intent(this, Practice::class.java).setAction(Practice.MICROPHONE)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            return
+            return showVoiceNotice(getString(R.string.mic_setup), setup = true)
         }
-        val panel = panel("Burmese dictation")
         val at = editor.read(256)
         if (at == null || !at.collapsed || !editor.usable) {
-            panel.message("စာမရွေးဘဲ စာရေးလိုသည့်နေရာတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာဖတ်ခွင့်ပြုရန် လိုပါသည်။")
-            return
+            return showVoiceNotice("စာမရွေးဘဲ တစ်ချက်တို့ပါ။")
         }
         anchored = at
-        val controls = VoiceControls(this, { if (tray === panel) dismiss() }, createRecording,
-            retryCapture = { if (tray === panel) dictate() }) { text ->
-            if (tray === panel && active) {
-                when {
-                    !voiceAllowed() || text.isBlank() -> dismiss()
-                    anchored === at && at.matches(editor.read(256)) ->
-                        applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing), automatic = true)
-                    else -> offerPhrase(panel, text)
+        val controls = VoiceControls(this, ::dismiss, createRecording, surface?.palette ?: panelPalette,
+            feedback = { feedback(false) }, problem = { showVoiceNotice(it.substringBefore("။ ")) }) { text ->
+            when {
+                !voiceAllowed() || text.isBlank() -> dismiss()
+                anchored === at && at.matches(editor.read(256)) ->
+                    applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing),
+                        automatic = true, dictation = true)
+                else -> {
+                    listening = null
+                    anchored = null
+                    pendingPhrase = PendingPhrase(text)
+                    main.postDelayed(expirePhrase, PendingPhrase.LIFETIME)
+                    toolbar()
                 }
             }
         }
         listening = controls
-        surface?.strip(controls)
+        toolbar()
+        feedback(false)
         controls.listen()
     }
 
     private fun voiceAllowed() = active && rules.assist && prefs.keyboardDictation && canRecord()
 
-    private fun offerPhrase(panel: Tray, text: String) {
-        anchored = null
-        panel.heading.setText(R.string.mic_review)
-        panel.message(text)
-        panel.button("Cancel", tap = ::dismiss)
-        fun insert() {
-            if (tray !== panel) return
-            if (!voiceAllowed()) return dismiss()
-            session.finish()
-            val here = editor.read(256)
-            if (here == null || !here.collapsed || !editor.usable) {
-                surface?.announceForAccessibility("Place the cursor without selecting text.")
-                return
-            }
-            anchored = here
-            applyReviewed(here, 0, Transcript.insertion(here, text, prefs.spacing))
-        }
-        panel.button("Insert", true, ::insert)
-        surface?.strip(panel.strip(text, ::dismiss, { surface?.panel(panel) }, ::insert))
-        main.postDelayed(expirePhrase, 120_000L)
+    private fun canInsert(phrase: PendingPhrase): Boolean {
+        if (pendingPhrase !== phrase) return false
+        if (voiceAllowed() && SystemClock.elapsedRealtime() < phrase.expires) return true
+        dismiss()
+        return false
     }
 
-    private fun applyReviewed(at: Window, before: Int, text: String, automatic: Boolean = false) {
+    private fun reviewPhrase(phrase: PendingPhrase) {
+        if (!canInsert(phrase)) return
+        val review = Tray(this, getString(R.string.mic_review), ::dismiss)
+        tray = review
+        review.message(phrase.text)
+        review.button("Cancel") { if (tray === review) dismiss() }
+        review.button("Insert", true) { if (tray === review) insertPhrase(phrase) }
+        surface?.panel(review)
+    }
+
+    private fun insertPhrase(phrase: PendingPhrase) {
+        if (!canInsert(phrase)) return
+        session.finish()
+        val here = editor.read(256)
+        if (here == null || !here.collapsed || !editor.usable) {
+            surface?.announceForAccessibility("Place the cursor without selecting text.")
+            return
+        }
+        anchored = here
+        applyReviewed(here, 0, Transcript.insertion(here, phrase.text, prefs.spacing), dictation = true)
+    }
+
+    private fun applyReviewed(at: Window, before: Int, text: String, automatic: Boolean = false,
+        dictation: Boolean = false) {
         if (!active || !rules.assist || anchored !== at) return
         // Consume once before calling the host. Never retry uncertain edits.
         main.removeCallbacks(expirePhrase)
         anchored = null
+        pendingPhrase = null
         listening = null
         writing?.clear()
         spaces.clear()
         previousTap = null
         val result = if (at.whole && at.atEnd && !at.matches(editor.draft())) STALE
-            else edits.apply(at, before, text)
+            else edits.apply(at, before, text, dictation = dictation)
         when (result) {
             VerifiedEdits.Result.VERIFIED -> {
                 if (!automatic) feedback(false)
                 dismiss()
             }
             else -> {
+                if (dictation) return showVoiceNotice(if (result == STALE) "စာပြောင်းသွား၍ မထည့်ပါ။"
+                    else "ထည့်ထားသည့်စာကို စစ်ဆေးပါ။")
                 if (surface?.showingStrip == true) surface?.panel(tray)
                 tray?.buttons?.removeAllViews()
                 tray?.message(if (result == STALE) "The editor changed. No text was sent."
@@ -449,10 +493,22 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun toolbar() {
         val offers = writing?.candidates().orEmpty()
-        val compact = offers.isNotEmpty() || edits.canUndo
+        val voice = listening
+        val pending = pendingPhrase
+        val notice = voiceNotice
+        val compact = voice != null || pending != null || notice != null || offers.isNotEmpty() || edits.canUndo
         val width = if (compact) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
-        if (compact) {
+        if (voice != null) {
+            tools += Tool("", content = voice.preview)
+        } else if (pending != null) {
+            tools += Tool(getString(R.string.mic_insert), "Insert dictation", enabled = !hasSelection,
+                hold = { reviewPhrase(pending) }) { insertPhrase(pending) }
+        } else if (notice != null) {
+            tools += Tool("", content = notice)
+        } else if (edits.dictationUndo) {
+            tools += Tool("Undo", "Undo dictation", voice = true) { feedback(false); undo() }
+        } else if (compact) {
             // Keep the strongest match in the center and the literal spelling last.
             if (edits.canUndo) tools += Tool("Undo", "Undo edit", highlighted = true) { undo() }
             val order = when {
@@ -475,9 +531,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             tools += Tool("", "Keyboard themes", icon = R.drawable.ic_brush) { themes() }
         }
         if (rules.assist) {
-            tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate) { translate(false) }
-            val name = if (prefs.keyboardDictation && canRecord()) "Burmese dictation" else "Set up dictation"
-            tools += Tool("", name, width, icon = R.drawable.ic_mic) { dictate() }
+            tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
+                enabled = voice == null) { translate(false) }
+            if (voice != null) {
+                tools += Tool("", weight = 0f, content = voice.microphone)
+            } else {
+                val name = if (prefs.keyboardDictation && canRecord()) "Burmese dictation" else "Set up dictation"
+                tools += Tool("", name, width, icon = R.drawable.ic_mic) { dictate() }
+            }
         }
         surface?.toolbar(tools)
     }
@@ -486,9 +547,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active || emoji != null) return
         if (tray != null) {
             if (surface?.showingStrip != true) return
-            // A manual edit permanently disarms automatic insertion for this phrase.
-            if (listening != null) anchored = null else closePanel()
+            closePanel()
         }
+        // Even if typing returns to exactly the same context, require an explicit Insert.
+        if (listening != null) anchored = null
+        voiceNotice = null
         if (!editor.usable) {
             editor.finish()
             if (!editor.usable) return
@@ -628,7 +691,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     override fun switchLanguage() {
         if (!active || rules.numeric) return
         session.finish()
-        clearInteractions()
+        if (listening != null) anchored = null
+        clearInteractions(keepSpeech = listening != null || pendingPhrase != null)
         my = !my
         if (rules.prose) prefs.myanmar = my
         shift = Shift.OFF
@@ -639,9 +703,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun moveCursor(steps: Int) {
         if (!active || steps == 0) return
-        if (surface?.showingStrip == true) {
-            if (listening != null) anchored = null else closePanel()
-        }
+        if (surface?.showingStrip == true) closePanel()
+        if (listening != null) anchored = null
+        voiceNotice = null
         session.finish()
         writing?.clear()
         spaces.clear()

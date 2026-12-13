@@ -25,7 +25,7 @@ internal fun Activity.openSpeechTab() {
 }
 
 /** Each destination owns its window. Only MSpeech needs a secure window and draft lifecycle. */
-internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer: View? = null,
+internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, floating: View? = null,
     content: LinearLayout.() -> Unit) {
     val outer = column().apply { setBackgroundColor(colors.base) }
     val scroll = ScrollView(this).apply {
@@ -36,8 +36,11 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, footer:
             content()
         }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
     }
-    outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-    if (footer != null) outer.item(footer, 0)
+    val viewport = if (floating == null) scroll else FrameLayout(this).apply {
+        addView(scroll, -1, -1)
+        addView(floating, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+    }
+    outer.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))
     val tabColor = colors.card
     val nav = material {
         NavigationBar(containerColor = Color(tabColor), windowInsets = ComposeInsets(0, 0, 0, 0)) {

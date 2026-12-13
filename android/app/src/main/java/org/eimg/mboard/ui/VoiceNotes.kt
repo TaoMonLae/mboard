@@ -2,7 +2,6 @@ package org.eimg.mboard.ui
 
 import android.Manifest
 import android.app.AlertDialog
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,6 +11,9 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.*
 import androidx.activity.addCallback
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Listening
 import org.eimg.mboard.speech.Recording
@@ -20,33 +22,36 @@ import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.speech.canRecord
 import java.text.DateFormat
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 
 /** MSpeech Lite owns no audio files. Only finalized text goes into local history. */
 class VoiceNotes : MBoardActivity() {
     private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
     private lateinit var calendar: View
+    private val calendarHost by lazy { FrameLayout(this) }
+    private lateinit var bottomSpace: View
     private val prefs by lazy { Prefs(this) }
     private lateinit var controls: LinearLayout
     private lateinit var history: LinearLayout
     private val dock by lazy { column().apply { gravity = Gravity.CENTER } }
-    private var hasHistory = false
+    private var hasHistory by mutableStateOf(false)
     private lateinit var notice: TextView
     private val clearNotice = Runnable { message("") }
     private lateinit var options: LinearLayout
     internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening
-    private var recorder: Recording? = null
+    private var recorder by mutableStateOf<Recording?>(null)
     private var processing = false
     private var startOnResume = false
     private val waveform by lazy { Levels(this, colors.onAccent) }
-    private val live by lazy { privateLabel("", 21f) }
-    private var review: EditText? = null
+    private val live by lazy { privateLabel("", 21f).apply { gravity = Gravity.CENTER } }
+    private var review by mutableStateOf<EditText?>(null)
     private var current: Note? = null
     private var before = Long.MAX_VALUE
     private var from = 0L
     private var to = Long.MAX_VALUE
     private var generation = 0
-    private var pending: Save? = null
+    private var pending by mutableStateOf<Save?>(null)
     private val saving get() = pending != null
     // The worker owns only the data. All observer changes and delivery happen on main.
     private class Save(val automatic: String? = null) {
@@ -72,10 +77,19 @@ class VoiceNotes : MBoardActivity() {
             prefs.set(SPEECH_TAB, true)
             tabPage(true, ::home, dock) {
                 brandHeader(true) {
-                    addView(calendar, dp(48), dp(48))
-                    val menu = iconButton(R.drawable.ic_overflow, "MSpeech options") {}
-                    menu.setOnClickListener { overflow(it) }
-                    addView(menu, dp(48), dp(48))
+                    addView(row().apply {
+                        background = tile(colors.card, 24)
+                        addView(calendar, dp(48), dp(48))
+                        addView(speechMenu("MSpeech options", colors.accent) {
+                            listOf(
+                                SpeechAction("Help & Info", R.drawable.ic_help) {
+                                    startActivity(Intent(this@VoiceNotes, Help::class.java))
+                                },
+                                SpeechAction("Clear History…", R.drawable.ic_trash,
+                                    enabled = hasHistory && canModify, destructive = true) { confirm(null) }
+                            )
+                        }, dp(48), dp(48))
+                    })
                 }
                 notebook()
             }
@@ -88,21 +102,7 @@ class VoiceNotes : MBoardActivity() {
         }
     }
 
-    private fun overflow(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add("Help & Info").setOnMenuItemClickListener {
-                startActivity(Intent(this@VoiceNotes, Help::class.java))
-                true
-            }
-            menu.add(0, android.view.Menu.FIRST, 0, "Clear History…").apply {
-                isEnabled = hasHistory && review == null && recorder == null && !saving
-            }.setOnMenuItemClickListener {
-                confirm(null)
-                true
-            }
-            show()
-        }
-    }
+    private val canModify get() = review == null && recorder == null && !saving
 
     private fun LinearLayout.notebook() {
         options = column()
@@ -118,6 +118,9 @@ class VoiceNotes : MBoardActivity() {
         history = column()
         item(history)
         history.visibility = View.GONE
+        bottomSpace = View(context)
+        addView(bottomSpace, -1, 0)
+        addView(calendarHost, 0, 0)
     }
 
     @Deprecated("Keep a draft in RAM only")
@@ -228,8 +231,13 @@ class VoiceNotes : MBoardActivity() {
         val active = recorder != null || saving
         val compact = tab && (hasHistory || active)
         calendar.visibility = if (!active && review == null && hasHistory) View.VISIBLE else View.GONE
-        history.visibility = if (review == null && hasHistory) View.VISIBLE else View.GONE
-        dock.visibility = if (review == null && compact) View.VISIBLE else View.GONE
+        history.visibility = if (canModify && hasHistory) View.VISIBLE else View.GONE
+        dock.visibility = when {
+            review != null || !compact -> View.GONE
+            calendarHost.childCount > 0 -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
+        bottomSpace.visibility = if (review == null && compact) View.VISIBLE else View.GONE
         controls.visibility = if (review == null && compact && !active) View.GONE else View.VISIBLE
         if (review != null) return
         controls.removeAllViews()
@@ -247,13 +255,13 @@ class VoiceNotes : MBoardActivity() {
             short -> 72
             else -> 112
         }
-        val ring = if (short) 4 else if (compact) 6 else 14
+        val ring = if (short) 4 else if (compact) 8 else 13
         val outer = diameter + 4 * ring
         val rings = FrameLayout(this).apply {
-            background = tile(colors.soft, if (compact) outer / 2 else outer / 3)
+            background = tile((colors.accent and 0xffffff) or 0x0f000000, outer / 2)
             val inner = diameter + 2 * ring
             addView(View(context).apply {
-                background = tile((colors.accent and 0xffffff) or 0x20000000, if (compact) inner / 2 else inner / 3)
+                background = tile((colors.accent and 0xffffff) or 0x1a000000, inner / 2)
             }, FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
             val size = FrameLayout.LayoutParams(dp(diameter), dp(diameter), Gravity.CENTER)
             val inset = dp((diameter * 2) / 7)
@@ -286,8 +294,14 @@ class VoiceNotes : MBoardActivity() {
             rings.animate().scaleX(1f).scaleY(1f).setDuration(260)
                 .setInterpolator(android.view.animation.OvershootInterpolator(1.15f)).start()
         }
-        val padding = dp(if (short) 2 else 8)
-        parent.setPadding(0, padding, 0, padding)
+        val bottom = if (short || resources.configuration.screenWidthDp >= 600) 12 else 24
+        if (compact) {
+            // Keep the last line clear of the floating control without painting a footer.
+            dock.setPadding(0, 0, 0, dp(bottom))
+            bottomSpace.layoutParams = LinearLayout.LayoutParams(-1, dp(outer + bottom + 12))
+        } else {
+            controls.setPadding(0, dp(8), 0, dp(8))
+        }
         parent.item(rings, 0, dp(outer), dp(outer))
         if (!active && !compact) {
             parent.item(label("တို့ပြီး ပြောပါ", 21f, colors.ink, true), 18, -2)
@@ -331,8 +345,10 @@ class VoiceNotes : MBoardActivity() {
 
     private fun revealDraft() {
         live.post {
-            if (live.isShown) live.requestRectangleOnScreen(
-                android.graphics.Rect(0, maxOf(0, live.height - dp(64)), live.width, live.height))
+            if (live.isShown) {
+                val scroll = controls.parent.parent as? ScrollView ?: return@post
+                scroll.scrollTo(0, scroll.getChildAt(0).height)
+            }
         }
     }
 
@@ -431,18 +447,30 @@ class VoiceNotes : MBoardActivity() {
         listNotes()
     }
 
+    private fun dismissCalendar() {
+        calendarHost.removeAllViews()
+        if (tab && hasHistory && review == null) dock.visibility = View.VISIBLE
+    }
+
     private fun chooseDay() {
-        val c = Calendar.getInstance()
-        if (from != 0L) c.timeInMillis = from
-        DatePickerDialog(this, { _, y, m, d ->
-            c.clear()
-            c.set(y, m, d)
-            from = c.timeInMillis
-            c.add(Calendar.DATE, 1)
-            to = c.timeInMillis
-            before = Long.MAX_VALUE
-            listNotes()
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DATE)).show()
+        val version = generation
+        val zone = ZoneId.systemDefault()
+        Notebook.run(this, { savedDays(zone) }) { result ->
+            if (version != generation || isFinishing || isDestroyed || !canModify || calendarHost.childCount > 0) return@run
+            val dates = result.getOrNull()
+            if (dates.isNullOrEmpty()) return@run message("No saved dates available.", temporary = true)
+            val selected = if (from == 0L) null else Instant.ofEpochMilli(from).atZone(zone).toLocalDate()
+            dock.visibility = View.INVISIBLE
+            calendarHost.addView(material {
+                HistoryCalendar(dates, selected, ::dismissCalendar) { date ->
+                    dismissCalendar()
+                    from = date.atStartOfDay(zone).toInstant().toEpochMilli()
+                    to = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                    before = Long.MAX_VALUE
+                    listNotes()
+                }
+            })
+        }
     }
 
     private fun listNotes() {
@@ -496,8 +524,7 @@ class VoiceNotes : MBoardActivity() {
                 startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
             }, dp(48), dp(48))
             addView(iconButton(R.drawable.ic_copy, "Copy note") { copyPrivate(record.body) }, dp(48), dp(48))
-            addView(iconButton(R.drawable.ic_overflow, "Note options", colors.muted) { menu(record) },
-                dp(48), dp(48))
+            addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
         }, 0)
         item(privateLabel(record.body, 18f).apply {
             maxLines = 5
@@ -524,25 +551,23 @@ class VoiceNotes : MBoardActivity() {
             }
     }
 
-    private fun menu(record: Note) {
-        AlertDialog.Builder(this).setItems(arrayOf("Edit", "Share text", "Delete")) { _, i ->
-            when (i) {
-                0 -> if (recorder != null || review != null) message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
-                    else review(record, record.body)
-                1 -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, record.body)
-                }, "Share note"))
-                2 -> confirm(record)
-            }
-        }.create().apply {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            show()
+    private fun noteActions(record: Note) = listOf(
+        SpeechAction("Edit", R.drawable.ic_edit, enabled = canModify) {
+            if (canModify) review(record, record.body)
+        },
+        SpeechAction("Share text", R.drawable.ic_share) {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, record.body)
+            }, "Share note"))
+        },
+        SpeechAction("Delete", R.drawable.ic_trash, enabled = canModify, destructive = true) {
+            confirm(record)
         }
-    }
+    )
 
     private fun confirm(record: Note?) {
-        if (review != null || saving || recorder != null) return message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
+        if (!canModify) return message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
         AlertDialog.Builder(this).setTitle(if (record == null) "Delete all saved notes?" else "Delete this note?")
             .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များကိုလည်း ဖျက်ပါမည်။")
             .setNegativeButton("Cancel", null)

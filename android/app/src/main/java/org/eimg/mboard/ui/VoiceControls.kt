@@ -1,6 +1,5 @@
 package org.eimg.mboard.ui
 
-import android.annotation.SuppressLint
 import android.content.*
 import android.os.PersistableBundle
 import android.graphics.Canvas
@@ -11,6 +10,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.*
+import android.view.View.GONE
+import android.view.View.VISIBLE
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Listening
 import org.eimg.mboard.speech.Recording
@@ -117,63 +120,81 @@ internal class Levels(context: Context, tint: Int) : View(context) {
     }
 }
 
-@SuppressLint("ViewConstructor")
+/** The microphone and dictation Undo use the same blue on the actual keyboard backdrop. */
+internal val Palette.voiceTint: Int
+    get() = if (android.graphics.Color.luminance(base) > .4f) 0xff074caa.toInt() else 0xffadd8ff.toInt()
+
+/** The two views live in the normal suggestion and microphone slots, never over the keys. */
 internal class VoiceControls(
-    context: Context, private val cancel: () -> Unit,
+    private val context: Context, private val cancel: () -> Unit,
     private val create: (Context, (VoiceUpdate) -> Unit) -> Recording = ::Listening,
-    private val retryCapture: (() -> Unit)? = null,
+    palette: Palette = context.colors,
+    private val feedback: () -> Unit = {},
+    private val problem: (String) -> Unit,
     private val ready: (String) -> Unit
-) : LinearLayout(context) {
-    private val label = context.label("", 16f).apply {
-        gravity = Gravity.CENTER
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.START
-    }
-    private val meter = Levels(context).apply {
-        contentDescription = context.getString(R.string.mic_stop)
-        isFocusable = true
-        background = context.ripple(0)
-        setPadding(context.dp(10), context.dp(5), context.dp(10), context.dp(5))
-        setOnClickListener {
-            val active = session ?: return@setOnClickListener
-            reading()
-            active.stop()
-        }
-    }
-    private val spinner = ProgressBar(context).apply { visibility = GONE }
-    private val retry = context.action(context.getString(R.string.retry)) {
-        if (retryCapture == null) listen() else retryCapture.invoke()
-    }.apply {
-        visibility = GONE
-        minHeight = 0
-        setPadding(0, 0, 0, 0)
-    }
+) {
+    private enum class Phase { IDLE, STARTING, LISTENING, READING }
+    private var phase = Phase.IDLE
     private var session: Recording? = null
     private var generation = 0L
     private var draft = false
-
-    init {
+    val preview = context.label("", 16f, palette.ink).apply {
+        setPadding(context.dp(5), 0, context.dp(5), 0)
         gravity = Gravity.CENTER
-        background = context.tile(context.colors.card)
-        addView(context.iconButton(R.drawable.ic_close, "Cancel dictation") {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.START
+        isSaveEnabled = false
+        setAutoSizeTextTypeUniformWithConfiguration(15, 17, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+    }
+    private val spinner = ProgressBar(context, null, android.R.attr.progressBarStyleSmall).apply {
+        indeterminateTintList = android.content.res.ColorStateList.valueOf(palette.voiceTint)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val wave = SpeechWaveform(context, palette.voiceTint).apply {
+        contentDescription = "Finish dictation"
+        isFocusable = true
+        isSoundEffectsEnabled = false
+        background = context.ripple(0)
+        setOnClickListener {
+            if (phase != Phase.LISTENING) return@setOnClickListener
+            feedback()
+            reading()
+            session?.stop()
+        }
+        setOnLongClickListener {
+            if (phase == Phase.LISTENING) cancelPhrase()
+            true
+        }
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_LONG_CLICK,
+            "Cancel dictation") { _, _ -> performLongClick() }
+    }
+    val microphone = object : FrameLayout(context) {
+        override fun onDetachedFromWindow() {
             dispose()
-            cancel()
-        }, context.dp(46), -1)
-        weighted(label, height = -1)
-        addView(meter, context.dp(60), -1)
-        addView(spinner, context.dp(32), context.dp(28))
-        addView(retry, context.dp(76), -1)
+            super.onDetachedFromWindow()
+        }
+    }.apply {
+        isSoundEffectsEnabled = false
+        addView(wave, -1, -1)
+        addView(spinner, FrameLayout.LayoutParams(context.dp(20), context.dp(20), Gravity.CENTER))
+    }
+
+    private fun cancelPhrase() {
+        feedback()
+        dispose()
+        cancel()
     }
 
     fun listen() {
         dispose()
+        phase = Phase.STARTING
         draft = false
-        label.setText(R.string.mic_start)
-        label.ellipsize = android.text.TextUtils.TruncateAt.START
-        spinner.visibility = GONE
-        retry.visibility = GONE
-        meter.visibility = VISIBLE
-        meter.reset()
+        preview.setText(R.string.mic_start)
+        wave.visibility = GONE
+        wave.reset()
+        spinner.visibility = VISIBLE
+        microphone.contentDescription = "Starting dictation, cancel"
+        microphone.setOnClickListener { if (phase == Phase.STARTING) cancelPhrase() }
         val token = generation
         val recording = create(context) { event ->
             if (token == generation) status(event)
@@ -181,30 +202,43 @@ internal class VoiceControls(
         session = recording
         recording.start()
     }
-    private fun reading() {
-        if (!draft) label.setText(R.string.mic_reading)
-        meter.visibility = GONE
-        spinner.visibility = VISIBLE
+
+    private fun recording() {
+        if (phase != Phase.STARTING) return
+        phase = Phase.LISTENING
+        microphone.setOnClickListener(null)
+        microphone.isClickable = false
+        microphone.contentDescription = null
+        spinner.visibility = GONE
+        wave.visibility = VISIBLE
+        preview.setText(R.string.mic_recording)
     }
+
+    private fun reading() {
+        phase = Phase.READING
+        if (!draft) preview.setText(R.string.mic_reading)
+        wave.visibility = GONE
+        spinner.visibility = VISIBLE
+        microphone.setOnClickListener(null)
+        microphone.isClickable = false
+        microphone.contentDescription = "Transcribing"
+    }
+
     private fun status(event: VoiceUpdate) {
         when (event) {
-            is VoiceUpdate.Meter -> if (meter.visibility == VISIBLE) {
-                if (!draft) label.setText(R.string.mic_recording)
-                meter.push(event.level)
+            is VoiceUpdate.Meter -> if (phase != Phase.READING) {
+                recording()
+                wave.push(event.level)
             }
-            is VoiceUpdate.Draft -> if (meter.visibility == VISIBLE) {
+            is VoiceUpdate.Draft -> if (phase != Phase.READING && event.text.isNotBlank()) {
+                recording()
                 draft = true
-                label.text = event.text
+                preview.text = event.text
             }
             VoiceUpdate.Reading -> reading()
             is VoiceUpdate.Problem -> {
                 dispose()
-                label.ellipsize = android.text.TextUtils.TruncateAt.END
-                label.text = event.description
-                label.announceForAccessibility(event.description)
-                meter.visibility = GONE
-                spinner.visibility = GONE
-                retry.visibility = VISIBLE
+                problem(event.description)
             }
             is VoiceUpdate.Result -> {
                 dispose()
@@ -212,13 +246,67 @@ internal class VoiceControls(
             }
         }
     }
+
     fun dispose() {
         generation++
+        phase = Phase.IDLE
         session?.cancel()
         session = null
     }
-    override fun onDetachedFromWindow() {
-        dispose()
-        super.onDetachedFromWindow()
+}
+
+/** A 26 × 18 dp trace, sampled by elapsed time so redraws never speed it up. */
+private class SpeechWaveform @JvmOverloads constructor(
+    context: Context, tint: Int = context.colors.voiceTint
+) : View(context) {
+    override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = tint
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = .9f
+    }
+    private val levels = FloatArray(13)
+    private val taper = FloatArray(levels.size) { (.45 + .55 * kotlin.math.sin(Math.PI * it / levels.lastIndex)).toFloat() }
+    private var sampledAt = -1L
+    private var motion = true
+
+    fun reset() {
+        sampledAt = -1L
+        levels.fill(0f)
+        motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+    }
+
+    fun push(level: Int) {
+        if (!motion) return
+        val now = android.os.SystemClock.uptimeMillis()
+        val sample = level.coerceIn(0, 100) * .08f
+        if (sampledAt < 0) {
+            levels.fill(sample)
+            sampledAt = now
+        } else {
+            val steps = ((now - sampledAt) / 150).coerceAtMost(levels.size.toLong()).toInt()
+            if (steps > 0) {
+                val last = levels.last()
+                levels.copyInto(levels, 0, steps)
+                levels.fill(last, levels.size - steps)
+                sampledAt = now
+            }
+            levels[levels.lastIndex] = sample
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.save()
+        canvas.translate(width / 2f, height / 2f)
+        val scale = resources.displayMetrics.density
+        canvas.scale(scale, scale)
+        if (!motion) canvas.drawRoundRect(-7f, -7f, 7f, 7f, 2f, 2f, paint)
+        else for (i in levels.indices) {
+            val half = .25f + levels[i] * taper[i]
+            val x = 2f * i - 12f
+            canvas.drawLine(x, -half, x, half, paint)
+        }
+        canvas.restore()
     }
 }

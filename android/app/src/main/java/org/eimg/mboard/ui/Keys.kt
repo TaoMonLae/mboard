@@ -10,11 +10,15 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
 import org.eimg.mboard.R
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Layout
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
-    val highlighted: Boolean = false, val icon: Int = 0, val tap: () -> Unit)
+    val highlighted: Boolean = false, val icon: Int = 0, val content: View? = null,
+    val enabled: Boolean = true, val voice: Boolean = false, val hold: (() -> Unit)? = null,
+    val tap: () -> Unit = {})
 
 @SuppressLint("ViewConstructor")
 internal class Keys(context: Context, private val prefs: Prefs, private val target: TouchTarget) :
@@ -180,7 +184,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             val a = this.tools[i]
             val b = tools[i]
             a.caption == b.caption && a.name == b.name && a.icon == b.icon &&
-                a.weight == b.weight && a.highlighted == b.highlighted
+                a.weight == b.weight && a.highlighted == b.highlighted && a.content === b.content &&
+                a.enabled == b.enabled && a.voice == b.voice && (a.hold == null) == (b.hold == null)
         }
         this.tools = tools
         if (same) return
@@ -188,10 +193,16 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val token = ++toolbarVersion
         bar.removeAllViews()
         for ((index, tool) in tools.withIndex()) {
-            val invoke = {
-                val live = this.tools.getOrNull(index)
-                if (!showingStrip && body.visibility == VISIBLE && token == toolbarVersion && live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
+            if (tool.content != null) {
+                if (tool.weight == 0f) bar.addView(tool.content, context.dp(46), -1)
+                else bar.weighted(tool.content, tool.weight, height = -1)
+                continue
             }
+            fun currentTool(): Tool? {
+                if (showingStrip || body.visibility != VISIBLE || token != toolbarVersion) return null
+                return this.tools.getOrNull(index)?.takeIf { it.enabled }
+            }
+            val invoke: () -> Unit = { currentTool()?.tap?.invoke() }
             if (tool.icon != 0) {
                 val button = if (tool.icon == R.drawable.mboard_mask) context.row().apply {
                     gravity = Gravity.CENTER
@@ -213,9 +224,11 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                         marginStart = -context.dp(5)
                     })
                     setOnClickListener { invoke() }
-                } else context.iconButton(tool.icon, tool.name, palette.ink, invoke).apply {
+                } else context.iconButton(tool.icon, tool.name, if (tool.icon == R.drawable.ic_mic) palette.voiceTint else palette.ink, invoke).apply {
                     if (tablet) scaleType = ImageView.ScaleType.FIT_CENTER
                 }
+                button.isEnabled = tool.enabled
+                if (!tool.enabled) button.alpha = .38f
                 if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
                 else bar.weighted(button, tool.weight, height = -1)
                 continue
@@ -224,7 +237,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 isAllCaps = false
                 contentDescription = tool.name
                 text = tool.caption
-                setTextColor(if (tool.highlighted) palette.accent else palette.ink)
+                setTextColor(if (tool.voice) palette.voiceTint else if (tool.highlighted) palette.accent else palette.ink)
                 setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
                 minWidth = 0
                 minHeight = 0
@@ -235,7 +248,18 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 background = context.ripple(if (tool.highlighted) palette.soft else 0, 24)
                 stateListAnimator = null
                 isSoundEffectsEnabled = false
+                isEnabled = tool.enabled
+                if (!tool.enabled) alpha = .45f
                 setOnClickListener { invoke() }
+                if (tool.hold != null) {
+                    setOnLongClickListener {
+                        // Consume stale holds too. Android otherwise asks the detached view for a context menu.
+                        currentTool()?.hold?.invoke()
+                        true
+                    }
+                    ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_LONG_CLICK,
+                        "Review dictation") { _, _ -> performLongClick() }
+                }
             }
             bar.weighted(button, tool.weight, height = -1)
         }

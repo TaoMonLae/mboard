@@ -47,33 +47,20 @@ internal class Tray(context: Context, title: String, private val close: () -> Un
             current.text = text
             return current.parent as View
         }
-        return strip(text, close)
-    }
-
-    /** Share review actions between the compact strip and its expanded, scrollable view. */
-    fun strip(text: String, cancel: () -> Unit, expand: (() -> Unit)? = null,
-        insert: (() -> Unit)? = null) = context.row().apply {
-        background = context.tile(context.colors.card, 12)
-        addView(context.iconButton(R.drawable.ic_close, "Cancel") {
-            if (live) cancel()
-        }, context.dp(46), -1)
-        if (insert == null) addView(ProgressBar(context), context.dp(24), context.dp(24))
-        weighted(context.label(text, 16f).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            if (insert == null) progress = this
-            if (expand != null) {
-                contentDescription = "Review dictation, $text"
-                background = context.ripple(0)
-                setOnClickListener { if (live) expand() }
-            }
-        }, gap = 6, height = -1)
-        if (insert != null) addView(context.action("Insert", true) { if (live) insert() }.apply {
-            minHeight = 0
-            setPadding(0, 0, 0, 0)
-        }, context.dp(76), -1)
+        return context.row().apply {
+            background = context.tile(context.colors.card, 12)
+            addView(context.iconButton(R.drawable.ic_close, "Cancel") {
+                if (live) close()
+            }, context.dp(46), -1)
+            addView(ProgressBar(context), context.dp(24), context.dp(24))
+            weighted(context.label(text, 16f).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                progress = this
+            }, gap = 6, height = -1)
+        }
     }
 
     fun message(text: String) {

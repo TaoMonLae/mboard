@@ -24,5 +24,6 @@
     <string name="mic_reading">စာပြောင်းနေသည်…</string>
     <string name="mic_recording">နားထောင်နေသည်…</string>
     <string name="mic_review">Review dictation</string>
-    <string name="retry">Retry</string>
+    <string name="mic_insert">စာထည့်ရန်</string>
+    <string name="mic_setup">MBoard တွင် မိုက်ဖွင့်ရန် နှိပ်ပါ</string>
 </resources>

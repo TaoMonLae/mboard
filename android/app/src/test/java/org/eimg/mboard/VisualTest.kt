@@ -46,34 +46,47 @@ class VisualTest {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()
             lateinit var send: (VoiceUpdate) -> Unit
-            val controls = VoiceControls(ctx, {}, { _, report ->
+            org.robolectric.Shadows.shadowOf(ctx.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+            val service = Robolectric.buildService(Keyboard::class.java).create().get()
+            val field = android.widget.EditText(ctx)
+            ctx.setContentView(field)
+            field.requestFocus()
+            val info = EditorInfo()
+            val ic = field.onCreateInputConnection(info)!!
+            val input = service.onCreateInputMethodInterface()
+            input.bindInput(android.view.inputmethod.InputBinding(ic, null, 0, 0))
+            input.startInput(ic, info)
+            val board = service.onCreateInputView() as Keys
+            service.onStartInputView(info, false)
+            service.createRecording = { _, report ->
                 send = report
                 object : Recording {
                     override fun start() = Unit
                     override fun stop() = Unit
                     override fun cancel() = Unit
                 }
-            }) {}
-            controls.listen()
-            repeat(24) { send(VoiceUpdate.Meter(12, (it * 27) % 100)) }
-            val header = android.widget.FrameLayout(ctx).apply {
-                setBackgroundColor(BoardStyle.palette(0, false).base)
-                addView(controls, -1, -1)
             }
-            capture("Listening", header, 640, ctx.dp(34))
-            send(VoiceUpdate.Draft("ဒီနေ့ မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။"))
-            capture("LiveDraft", header, 640, ctx.dp(34))
-            val stop = controls.descendants().single { it.contentDescription == "Stop" }
-            assertTrue(stop.width >= ctx.dp(48))
+            fun snapshot(name: String) = capture(name, board, 640, board.boardHeight)
+            fun action(name: String) = board.descendants().single { it.contentDescription == name }
+            action("Burmese dictation").performClick()
+            snapshot("Starting")
+            send(VoiceUpdate.Meter(1, 66))
+            snapshot("Listening")
+            val stop = action("Finish dictation")
+            assertTrue(stop.width >= ctx.dp(46))
+            send(VoiceUpdate.Draft("ဒီနေ့ မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။ ဒီနေ့ မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။"))
+            snapshot("LiveDraft")
+            action("က").performClick()
             send(VoiceUpdate.Reading)
-            capture("Processing", header, 640, ctx.dp(34))
-            assertEquals(android.view.View.GONE, stop.visibility)
-            controls.dispose()
+            snapshot("Processing")
+            assertEquals(View.GONE, stop.visibility)
+            send(VoiceUpdate.Result("မင်္ဂလာပါ။"))
+            snapshot("Review")
+            action("Insert dictation").performClick()
+            snapshot("DictationUndo")
+            action("Undo dictation").performClick()
+            service.onFinishInputView(true)
             val tray = Tray(ctx, "Review") {}
-            val strip = tray.strip("မင်္ဂလာပါ။ ကျေးဇူးတင်ပါတယ်။", {}, {}, {})
-            header.removeAllViews()
-            header.addView(strip, -1, -1)
-            capture("Review", header, 640, ctx.dp(34))
             val progress = tray.updateProgress("Preparing")
             assertSame(progress, tray.updateProgress("Translating"))
         }
@@ -99,6 +112,18 @@ class VisualTest {
             val mic = main.descendants().single { v -> v.contentDescription == "Record Burmese" }
             assertTrue(mic.isShown)
             assertFalse(scroll.descendants().any { v -> v === mic })
+            val rings = mic.parent as View
+            assertEquals(it.get().dp(96), rings.width)
+            assertEquals(null, (rings.parent as View).background)
+            assertTrue(scroll.bottom > rings.height + (rings.parent as View).top)
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
+            val lastCard = scroll.descendants().last { v -> v.contentDescription == "Note options" }
+                .parent.parent.parent as View
+            val bounds = android.graphics.Rect()
+            lastCard.getDrawingRect(bounds)
+            scroll.offsetDescendantRectToMyCoords(lastCard, bounds)
+            assertTrue(bounds.bottom - scroll.scrollY <= (rings.parent as View).top)
+            scroll.scrollTo(0, 0)
             org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
             it.get().createRecording = { _, report ->
                 object : Recording {
@@ -112,10 +137,19 @@ class VisualTest {
             }
             mic.performClick()
             capture("NoteDraft", main, 720, 1560)
+            fun checkDraft() {
+                val draft = main.descendants().filterIsInstance<TextView>()
+                    .single { v -> v.isShown && v.text.startsWith("မင်္ဂလာပါ။") }
+                assertEquals(android.view.Gravity.CENTER_HORIZONTAL,
+                    draft.gravity and android.view.Gravity.HORIZONTAL_GRAVITY_MASK)
+                assertEquals(main.width - it.get().dp(32), draft.width)
+            }
+            checkDraft()
             val stop = main.descendants().single { v -> v.contentDescription == "Stop" }
             assertTrue(stop.isShown && !scroll.descendants().any { v -> v === stop })
             stop.performClick()
             capture("NoteProcessing", main, 720, 1560)
+            checkDraft()
         }
     }
 

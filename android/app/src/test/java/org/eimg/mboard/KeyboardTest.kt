@@ -171,13 +171,15 @@ class KeyboardTest {
             it.contentDescription in listOf("Set up dictation", "Burmese dictation", "Translate draft") })
     }
 
-    @Test fun keyboardMicOpensSetupWithoutPermissionOrAfterExplicitOptOut() {
+    @Test fun keyboardMicOffersSetupWithoutPermissionOrAfterExplicitOptOut() {
         service.createRecording = { _, _ -> error("Setup must never start recording") }
         val app = activity.application
         shadowOf(app).denyPermissions(android.Manifest.permission.RECORD_AUDIO)
         fun checkSetup() {
             start()
             tap("Set up dictation")
+            assertNull(shadowOf(app).nextStartedActivity)
+            tap("Open dictation setup")
             val intent = shadowOf(app).nextStartedActivity
             assertEquals(Practice.MICROPHONE, intent.action)
             assertEquals(Practice::class.java.name, intent.component?.className)
@@ -211,25 +213,38 @@ class KeyboardTest {
         val board = view as Keys
         val height = board.boardHeight
         tap("Burmese dictation")
-        assertTrue(board.showingStrip)
+        assertFalse(board.showingStrip)
+        val tools = view.descendants().single { it.contentDescription == "Keyboard tools" }
+        val translate = view.descendants().single { it.contentDescription == "Translate draft" }
+        assertFalse(translate.isEnabled)
+        assertSame(tools.parent, translate.parent)
         callbacks.last()(VoiceUpdate.Draft("မင်္ဂလာ"))
-        assertTrue(view.descendants().filterIsInstance<android.widget.TextView>().any { it.text == "မင်္ဂလာ" })
+        val draft = view.descendants().filterIsInstance<android.widget.TextView>().single { it.text == "မင်္ဂလာ" }
+        assertSame(tools.parent, draft.parent)
+        assertEquals(android.view.Gravity.CENTER, draft.gravity)
+        assertNull(draft.background)
         assertEquals("", field.text.toString())
         callbacks.last()(VoiceUpdate.Reading)
+        callbacks.last()(VoiceUpdate.Draft("late"))
+        assertEquals("မင်္ဂလာ", draft.text.toString())
+        assertTrue(view.descendants().any { it.contentDescription == "Transcribing" })
         callbacks.last()(VoiceUpdate.Result("ခ"))
         callbacks.last()(VoiceUpdate.Result("duplicate"))
         assertEquals("ခ", field.text.toString())
         assertFalse(board.showingStrip)
         assertEquals(height, board.boardHeight)
-        tap("Undo edit")
+        tap("Undo dictation")
         assertEquals("", field.text.toString())
-        tap("Burmese dictation", "Stop")
+        tap("Burmese dictation", "Finish dictation")
         callbacks.last()(VoiceUpdate.Result("ခ"))
         assertEquals("ခ", field.text.toString())
         org.eimg.mboard.speech.Notebook(activity).use { assertTrue(it.list().isEmpty()) }
     }
 
-    private fun insert() = view.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Insert" }
+    private fun insert() = view.descendants().single { it.contentDescription == "Insert dictation" }
+
+    private fun reviewAction(label: String) =
+        view.descendants().filterIsInstance<android.widget.Button>().single { it.text == label }.performClick()
 
     @Test fun typingOrMovingAwayAndBackRequiresExplicitInsertionAtACollapsedCursor() {
         val callbacks = voice()
@@ -238,10 +253,10 @@ class KeyboardTest {
         callbacks.last()(VoiceUpdate.Result("ခ"))
         assertEquals("က", field.text.toString())
         val stale = insert()
-        tap("Review dictation, ခ")
-        insert().performClick()
+        assertTrue(stale.performLongClick())
+        reviewAction("Insert")
         assertEquals("ကခ", field.text.toString())
-        tap("Undo edit")
+        tap("Undo dictation")
         assertEquals("က", field.text.toString())
         tap("Burmese dictation")
         field.setSelection(0)
@@ -268,7 +283,10 @@ class KeyboardTest {
         callbacks.last()(VoiceUpdate.Result("ဂ"))
         assertEquals("ခ", field.text.toString())
         val stale = insert()
-        tap("Cancel", "Burmese dictation", "Cancel dictation")
+        assertTrue(stale.performLongClick())
+        reviewAction("Cancel")
+        tap("Burmese dictation")
+        assertTrue(view.descendants().single { it.contentDescription == "Finish dictation" }.performLongClick())
         callbacks.last()(VoiceUpdate.Result("late"))
         tap("Burmese dictation")
         prefs.set("voice", false)
@@ -284,12 +302,40 @@ class KeyboardTest {
         assertFalse((view as Keys).showingStrip)
     }
 
+    @Test fun startingAndPendingSpeechCanBeSupersededWithoutReplayingTheOldPhrase() {
+        val callbacks = voice()
+        val field = start()
+        val create = service.createRecording
+        service.createRecording = { ctx, send ->
+            val actual = create(ctx, send)
+            object : Recording by actual {
+                override fun start() = Unit
+            }
+        }
+        tap("Burmese dictation", "Starting dictation, cancel")
+        callbacks.last()(VoiceUpdate.Result("late"))
+        assertEquals("", field.text.toString())
+        service.createRecording = create
+        tap("Burmese dictation", "က")
+        callbacks.last()(VoiceUpdate.Result("ခ"))
+        val old = insert()
+        tap("Burmese dictation")
+        old.performClick()
+        assertTrue(old.performLongClick())
+        assertTrue(view.descendants().none { it.contentDescription == "Close panel" })
+        callbacks.last()(VoiceUpdate.Problem("No speech"))
+        tap("ဂ")
+        assertEquals("ကဂ", field.text.toString())
+        assertTrue(view.descendants().filterIsInstance<android.widget.TextView>().none { it.text == "No speech" })
+    }
+
     @Test fun retryUsesFreshCursorAndExpiredInsertCannotWrite() {
         val callbacks = voice()
         val field = start()
         tap("Burmese dictation", "က")
         callbacks.last()(VoiceUpdate.Problem("No speech"))
-        view.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Retry" }.performClick()
+        assertTrue(view.descendants().filterIsInstance<android.widget.TextView>().any { it.text == "No speech" })
+        tap("Burmese dictation")
         callbacks.first()(VoiceUpdate.Result("obsolete"))
         callbacks.last()(VoiceUpdate.Result("ခ"))
         assertEquals("ကခ", field.text.toString())
@@ -309,7 +355,7 @@ class KeyboardTest {
         tap("Burmese dictation")
         callbacks.last()(VoiceUpdate.Result("မင်္ဂလာပါ"))
         assertEquals("Hello မင်္ဂလာပါ World", field.text.toString())
-        tap("Undo edit")
+        tap("Undo dictation")
         assertEquals("HelloWorld", field.text.toString())
         assertEquals(5, field.selectionStart)
     }
@@ -331,8 +377,8 @@ class KeyboardTest {
         callbacks.last()(VoiceUpdate.Result("ခ"))
         assertEquals(1, writes)
         assertEquals("ခ", field.text.toString())
-        assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
-        assertTrue(view.descendants().filterIsInstance<android.widget.Button>().none { it.text == "Insert" })
+        assertTrue(view.descendants().none { it.contentDescription == "Undo dictation" })
+        assertTrue(view.descendants().none { it.contentDescription == "Insert dictation" })
     }
 
     @Test fun typingDuringTranslationCancelsWithoutLosingTheKey() {

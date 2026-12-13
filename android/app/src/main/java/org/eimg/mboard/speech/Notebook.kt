@@ -6,6 +6,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.Handler
 import android.os.Looper
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.Executors
 
 internal data class Note(val id: Long, val created: Long, val body: String, val translation: String?,
@@ -52,6 +55,14 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
         return writableDatabase.update("notes", values, "id=? AND body=?",
             arrayOf(note.id.toString(), note.body)) == 1
     }
+
+    // Include older pages without loading note bodies or translations into the picker.
+    fun savedDays(zone: ZoneId): Set<LocalDate> =
+        readableDatabase.rawQuery("SELECT stamp FROM notes", null).use { rows ->
+            buildSet {
+                while (rows.moveToNext()) add(Instant.ofEpochMilli(rows.getLong(0)).atZone(zone).toLocalDate())
+            }
+        }
 
     fun find(id: Long): Note? {
         if (id <= 0) return null
