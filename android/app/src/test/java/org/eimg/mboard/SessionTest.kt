@@ -1,5 +1,6 @@
 package org.eimg.mboard
 
+import org.eimg.mboard.engine.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

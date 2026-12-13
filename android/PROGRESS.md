@@ -11,3 +11,7 @@ Local implementation checkpoint b1568a1. Export verified outside the clone. The 
 ## Release candidate work
 
 Full milestones 2–7 authorized after 522ba2f. The original exports remain in /workspace/handoff and passed their SHA-256 checks. Pinned ONNX, translation weights and tokenizer passed upstream checks, example.mp3 matched the upstream Git blob. Isolated temporary tools and assets live in /tmp/mb/rc. Read IMPLEMENTATION_PLAN.md for acceptance gates.
+
+### M2 logic checkpoint
+
+Separated engine/ (pure Kotlin) and editor/ (InputConnection). Added ownership, guarded transactions, mixed casing, spacing, optional AA, numeric and symbol layouts, holds and compact sizing. JVM suite green including all 458 original records. UI integration follows. API 35 x86_64 AOSP guest is starting in TCG mode, no KVM. Cloud-only adb commands must source /tmp/mb/rc/emenv and use emulator-5560.

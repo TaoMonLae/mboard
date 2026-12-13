@@ -1,0 +1,105 @@
+package org.eimg.mboard.engine
+
+internal interface Editor {
+    fun mark(value: String): Boolean
+    fun finish()
+    fun commit(value: String)
+    fun delete()
+}
+
+/** Own only the active marked syllable. Never replay an uncertain write. */
+internal class Session(private val editor: Editor) {
+    private var text = ""
+    private var start = -1
+    private var literal = true
+    private var prior = ""
+    private var preceding = ""
+    private val pendingEnds = mutableSetOf<Int>()
+    val composing get() = text.isNotEmpty()
+    val segment get() = text
+
+    fun begin(cursor: Int, privateField: Boolean) {
+        reset()
+        start = cursor
+        literal = privateField
+    }
+
+    private fun reset() {
+        pendingEnds.clear()
+        text = ""
+        prior = ""
+        preceding = ""
+    }
+
+    fun finish() {
+        if (composing) {
+            if (start >= 0) start += text.length
+            reset()
+            editor.finish()
+        }
+    }
+
+    /** A confirmed live selection wins over any delayed callback. */
+    fun align(at: Window?) {
+        at ?: return
+        if (composing && (!at.collapsed || !at.left.endsWith(text) ||
+                start >= 0 && at.position != start + text.length)) finish()
+        start = at.position - text.length
+    }
+
+    fun selection(left: Int, right: Int, from: Int, to: Int) {
+        if (composing) {
+            val sameSpan = left == right && right == to && from >= 0 && (start < 0 || start == from)
+            if (sameSpan && to - from == text.length) {
+                pendingEnds.clear()
+            } else if (sameSpan && pendingEnds.remove(to)) {
+                // Acknowledgement for an earlier edit delivered after the next tap.
+                return
+            } else finish()
+        }
+        start = if (composing) from else minOf(left, right)
+    }
+
+    fun type(key: String, correctAA: Boolean = false, context: String = "") {
+        if (key.isEmpty()) return
+        if (literal || !Burmese.accepts(key)) {
+            finish()
+            editor.commit(key)
+            if (start >= 0) start += key.length
+            return
+        }
+        if (Burmese.boundary(text, key) || text.length >= 64) finish()
+        if (!composing) preceding = context.takeLast(32)
+        prior = text
+        update(Burmese.append(text, key, correctAA, preceding))
+    }
+
+    /** Revise the previous tap from its original input, including reordered vowels. */
+    fun revise(at: Window, alternate: String, correctAA: Boolean): Boolean {
+        if (!composing || !at.collapsed || start < 0 || at.position != start + text.length ||
+            !at.left.endsWith(text) || !Burmese.accepts(alternate)) return false
+        update(Burmese.append(prior, alternate, correctAA, preceding))
+        return true
+    }
+
+    fun backspace() {
+        if (!composing) {
+            start = -1
+            editor.delete()
+        } else update(text.dropLast(1))
+    }
+
+    private fun update(next: String) {
+        if (composing && start >= 0) pendingEnds.add(start + text.length)
+        text = next
+        if (!editor.mark(next)) {
+            reset()
+            start = -1
+            editor.finish()
+            literal = true
+        } else if (next.isEmpty()) {
+            reset()
+            editor.finish()
+        }
+    }
+}

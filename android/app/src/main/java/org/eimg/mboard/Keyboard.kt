@@ -1,5 +1,6 @@
 package org.eimg.mboard
 
+import org.eimg.mboard.engine.*
 import android.inputmethodservice.InputMethodService
 import android.text.InputType.*
 import android.view.KeyEvent

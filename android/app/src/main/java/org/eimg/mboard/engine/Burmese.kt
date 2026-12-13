@@ -1,4 +1,4 @@
-package org.eimg.mboard
+package org.eimg.mboard.engine
 
 /** Port of MBoard Core/BurmeseComposition.swift (MIT). All keys are BMP. */
 internal object Burmese {
@@ -16,11 +16,38 @@ internal object Burmese {
         it.length == 4 && it.startsWith(E) && it[2].base() && it.last() == '္'
     }
 
-    fun append(text: String, key: String): String = when {
+    fun append(text: String, key: String, correctAA: Boolean = false, preceding: String = ""): String = when {
         key == "ေ" -> text + E
         key.length > 1 && text == E && key.first().base() -> key + "ေ"
         key.length > 1 && pending(text) -> text + key
-        else -> key.fold(text, ::insert)
+        else -> key.fold(text) { state, c ->
+            val next = insert(state, c)
+            if (correctAA && (c in "ါာ" || c in 'ျ'..'ှ')) correct(next, preceding) else next
+        }
+    }
+
+    // Kinzi is separated by asat. A normal stack follows its upper consonant.
+    private fun correct(next: String, preceding: String): String {
+        val vowel = next.indexOfLast { it !in "့း်" }
+        if (vowel < 0 || next[vowel] !in "ါာ") return next
+        val prefix = next.take(vowel)
+        val left = if (prefix.firstOrNull()?.base() == true) prefix else preceding + prefix
+        var index = left.lastIndex
+        if (left.getOrNull(index) == 'ေ') index--
+        val end = index + 1
+        while (index >= 0 && left[index] in 'ျ'..'ှ') index--
+        if (index < 0) return next
+        val medials = left.substring(index + 1, end)
+        var base = left[index]
+        if (base !in 'က'..'အ' && base !in "ဿဩ") return next
+        while (index >= 2 && left[index - 1] == '္' && left[index - 2].base()) {
+            val upper = left[index - 2]
+            if (upper == 'ပ' && base == 'ပ' || upper == 'ဏ' && base == 'ဍ') return next
+            base = upper
+            index -= 2
+        }
+        val tall = if (medials.isEmpty()) base in "ခဂငဒပဝ" else base == 'ဒ' && medials == "ွ"
+        return next.replaceRange(vowel, vowel + 1, if (tall) "ါ" else "ာ")
     }
 
     private fun insert(s: String, c: Char): String {
