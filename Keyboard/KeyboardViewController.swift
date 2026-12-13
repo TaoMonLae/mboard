@@ -290,10 +290,8 @@ final class KeyboardViewController: UIInputViewController {
     private var recentTap: RecentLetterTap?
     private var recentTapTimer: Timer?
     private var longPressDelay = LongPressDelay.short
-    private lazy var keyFeedback: UIImpactFeedbackGenerator = {
-        if #available(iOS 17.5, *) { return UIImpactFeedbackGenerator(style: .light, view: board) }
-        return UIImpactFeedbackGenerator(style: .light)
-    }()
+    private lazy var keyFeedback = KeyboardHaptics(view: board)
+    private var hapticStrength = HapticStrength.gentle
     private var numberRow = false
     private var keyboardHeight = KeyboardHeight.default
     private var keycapFontSize = KeycapFontSize.default
@@ -554,6 +552,7 @@ final class KeyboardViewController: UIInputViewController {
         correctsAA = choices.correctsAA
         alternateGesture = choices.alternateGesture
         hapticMode = choices.haptics
+        hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
         numberRow = choices.numberRow
         keyboardHeight = choices.keyboardHeight
@@ -585,6 +584,7 @@ final class KeyboardViewController: UIInputViewController {
         correctsAA = choices.correctsAA
         alternateGesture = choices.alternateGesture
         hapticMode = choices.haptics
+        hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
         let savedHeight = choices.keyboardHeight
         keycapFontSize = choices.keycapFontSize
@@ -996,7 +996,7 @@ final class KeyboardViewController: UIInputViewController {
         let vibrate = hapticMode == mode && KeyboardHaptics.isSupported
         guard click || vibrate, hasFullAccess else { return }
         if click { UIDevice.current.playInputClick() }
-        if vibrate { keyFeedback.impactOccurred() }
+        if vibrate { keyFeedback.play(hapticStrength) }
     }
 
     private func command(_ title: String, symbol: String? = nil, action: @escaping () -> Void) -> KeyButton {

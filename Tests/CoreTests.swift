@@ -283,6 +283,23 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testHapticStrengthIsIndependentOfFeedbackMode() throws {
+        XCTAssertEqual(HapticStrength.gentle.lightImpactIntensity, 0.65)
+        XCTAssertNil(HapticStrength.normal.lightImpactIntensity)
+        for mode in HapticMode.allCases {
+            var preferences = KeyboardPreferences(haptics: mode)
+            XCTAssertEqual(preferences.activeChoices(legacy: nil).hapticStrength, .gentle)
+            for strength in HapticStrength.allCases {
+                preferences.hapticFeedbackStrength = strength
+                let data = try JSONEncoder().encode(preferences)
+                let saved = try JSONDecoder().decode(KeyboardPreferences.self, from: data)
+                let choices = saved.activeChoices(legacy: nil)
+                XCTAssertEqual(choices.haptics, mode)
+                XCTAssertEqual(choices.hapticStrength, strength)
+            }
+        }
+    }
+
     func testChosenCapitalizationStyleInProse() {
         let mode = EnglishCapitalization.sentences
         for style in [CapitalizationStyle.sentenceStarts, .firstEnglishWord, .everyEnglishWord] {
@@ -405,6 +422,7 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(fresh.themeBehindToolbar)
         XCTAssertEqual(fresh.alternateGesture, .longPress)
         XCTAssertEqual(fresh.haptics, .everyKeypress)
+        XCTAssertEqual(fresh.hapticStrength, .gentle)
         XCTAssertFalse(fresh.tapSound)
         XCTAssertEqual(fresh.longPressDelay, .short)
         XCTAssertFalse(fresh.numberRow)
@@ -429,6 +447,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(choices.keyboardHeight, .taller)
 
         XCTAssertEqual(choices.haptics, .off)
+        XCTAssertEqual(choices.hapticStrength, .gentle)
+        preferences.hapticFeedbackStrength = .normal
         XCTAssertEqual(choices.longPressDelay, .long)
         XCTAssertEqual(choices.alternateGesture, .longPress)
         XCTAssertFalse(choices.correctsAA)
@@ -444,6 +464,7 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(choices.numberRow)
         XCTAssertEqual(choices.keyboardHeight, .taller)
         XCTAssertEqual(choices.haptics, .alternatesOnly)
+        XCTAssertEqual(choices.hapticStrength, .normal)
         XCTAssertTrue(choices.tapSound)
         XCTAssertEqual(choices.keycapFontSize, .smaller)
         XCTAssertTrue(choices.correctsAA)

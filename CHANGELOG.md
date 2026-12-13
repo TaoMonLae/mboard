@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keyboard vibrations now default to Gentle. Choose Normal in Keyboard Preferences → Haptic Strength for the previous feel. Your existing feedback mode stays the same.
+
 ## 0.4.1 (build 27, release candidate · December 11, 2026)
 
 - Reopening the keyboard releases the previous key layout to reduce memory use. Switching apps no longer lets the previous app disable translation or dictation in the new field.

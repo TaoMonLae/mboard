@@ -3,11 +3,13 @@ import UIKit
 final class KeyboardPreferencesController: UIViewController, UITableViewDataSource, UITableViewDelegate {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let file = KeyboardPreferences.sharedFile
+    private lazy var hapticPreview = KeyboardHaptics(view: view)
     private var preferences = KeyboardPreferences()
     private var activeChoices = KeyboardPreferences.Choices()
 
     private enum Section: Int, CaseIterable {
-        case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize, haptics, tapSound, longPressDelay, aaCorrection
+        case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
+        case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection
 
         var title: String {
             switch self {
@@ -19,6 +21,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             case .keyboardHeight: return "ကီးဘုတ်အမြင့်"
             case .keycapFontSize: return "မြန်မာကီးစာလုံးအရွယ်အစား"
             case .haptics: return "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)"
+            case .hapticStrength: return "တုန်ခါမှုအား (Haptic Strength)"
             case .tapSound: return "ခလုတ်နှိပ်သံ"
             case .longPressDelay: return "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)"
             }
@@ -31,7 +34,9 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let example: String?
     }
 
-    private let sections = Section.allCases.filter { $0 != .haptics || KeyboardHaptics.isSupported }
+    private let sections = Section.allCases.filter {
+        KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength)
+    }
     private let capitalizationStyles = CapitalizationStyle.allCases
     private let enabledStates = [true, false]
 
@@ -85,6 +90,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .keyAlternatives, .numberRow, .aaCorrection: return enabledStates.count
         case .tapSound: return enabledStates.count + 1
         case .haptics: return HapticMode.allCases.count + 1
+        case .hapticStrength: return HapticStrength.allCases.count
         case .longPressDelay: return LongPressDelay.allCases.count
         case .keyboardHeight: return KeyboardHeight.allCases.count
         case .keycapFontSize: return KeycapFontSize.allCases.count
@@ -150,6 +156,11 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             return (Choice(id: "keycapFontSize." + size.rawValue,
                            title: size == .default ? "ကြီးမည်" : "သေးမည်", example: nil),
                     size == activeChoices.keycapFontSize)
+        case .hapticStrength:
+            let strength = HapticStrength.allCases[indexPath.row]
+            let title = strength == .gentle ? "ညင်သာမည် (Gentle)" : "ပုံမှန် (Normal)"
+            return (Choice(id: "hapticStrength." + strength.rawValue, title: title, example: nil),
+                    strength == activeChoices.hapticStrength)
         case .haptics:
             if isNavigationRow(indexPath) {
                 return (Choice(id: "haptics.openFullAccess", title: "Full Access Setting ဖွင့်ရန်", example: nil), false)
@@ -260,6 +271,10 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .keyAlternatives: updated.keyAlternatives = enabledStates[indexPath.row]
         case .numberRow: updated.numberRow = enabledStates[indexPath.row]
         case .haptics: updated.haptics = HapticMode.allCases[indexPath.row]
+        case .hapticStrength:
+            let strength = HapticStrength.allCases[indexPath.row]
+            if activeChoices.haptics != .off { hapticPreview.play(strength) }
+            updated.hapticFeedbackStrength = strength
         case .longPressDelay: updated.longPressDelay = LongPressDelay.allCases[indexPath.row]
         case .tapSound: updated.tapSound = indexPath.row == 1
         case .keyboardHeight: updated.keyboardHeight = KeyboardHeight.allCases[indexPath.row]

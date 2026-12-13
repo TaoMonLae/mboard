@@ -196,6 +196,18 @@ enum LongPressDelay: String, CaseIterable, Codable {
     }
 }
 
+enum HapticStrength: String, CaseIterable, Codable {
+    case gentle, normal
+
+    /// Normal keeps UIKit's default light impact.
+    var lightImpactIntensity: CGFloat? {
+        switch self {
+        case .gentle: return 0.65
+        case .normal: return nil
+        }
+    }
+}
+
 enum HapticMode: String, CaseIterable, Codable {
     case everyKeypress, alternatesOnly, off
 
@@ -219,6 +231,7 @@ struct KeyboardPreferences: Codable, Equatable {
         var keyboardHeight = KeyboardHeight.default
         var keycapFontSize = KeycapFontSize.default
         var haptics = HapticMode.everyKeypress
+        var hapticStrength = HapticStrength.gentle
         var tapSound = false
         var longPressDelay = LongPressDelay.short
         var themeBehindToolbar = false
@@ -241,6 +254,7 @@ struct KeyboardPreferences: Codable, Equatable {
     var keyboardHeight: KeyboardHeight?
     var keycapFontSize: KeycapFontSize?
     var haptics: HapticMode?
+    var hapticFeedbackStrength: HapticStrength?
     var tapSound: Bool?
     var longPressDelay: LongPressDelay?
     var themeBehindToolbar: Bool?
@@ -265,6 +279,7 @@ struct KeyboardPreferences: Codable, Equatable {
                 keyboardHeight: keyboardHeight ?? legacy?.keyboardHeight ?? .default,
                 keycapFontSize: keycapFontSize ?? .default,
                 haptics: haptics ?? legacy?.haptics ?? .everyKeypress,
+                hapticStrength: hapticFeedbackStrength ?? .gentle,
                 tapSound: tapSound ?? false,
                 longPressDelay: longPressDelay ?? legacy?.longPressDelay ?? .short,
                 themeBehindToolbar: themeBehindToolbar ?? false)

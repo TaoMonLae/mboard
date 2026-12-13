@@ -2994,6 +2994,33 @@ final class TypingTests: XCTestCase {
     }
     #endif
 
+    func testHapticStrengthPersistsAcrossRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openKeyboardPreferences(in: app)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            _ = preferenceChoice("tapSound.on", in: app)
+            XCTAssertFalse(app.cells["hapticStrength.gentle"].exists)
+            XCTAssertFalse(app.cells["hapticStrength.normal"].exists)
+            return
+        }
+        let gentle = "hapticStrength.gentle"
+        let normal = "hapticStrength.normal"
+        let initial = preferenceChoice(gentle, in: app).isSelected ? gentle : normal
+        let other = initial == gentle ? normal : gentle
+        XCTAssertTrue(preferenceChoice(initial, in: app).isSelected)
+        preferenceChoice(other, in: app).tap()
+        XCTAssertTrue(preferenceChoice(other, in: app).isSelected)
+        XCTAssertFalse(preferenceChoice(initial, in: app).isSelected)
+        app.terminate()
+        app.launch()
+        openKeyboardPreferences(in: app)
+        XCTAssertTrue(preferenceChoice(other, in: app).isSelected)
+        preferenceChoice(initial, in: app).tap()
+        XCTAssertTrue(preferenceChoice(initial, in: app).isSelected)
+    }
+
     func testHapticModesPersistAcrossLanguagesAndRelaunch() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -4276,6 +4303,9 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(preferenceChoice("haptics.alternatesOnly", in: app).label, "ဖိ၍ရွေးချိန်တွင်သာ")
             XCTAssertEqual(preferenceChoice("haptics.openFullAccess", in: app).label, "Full Access Setting ဖွင့်ရန်")
             captureComposition(app, "Full Access system settings link")
+            XCTAssertEqual(preferenceChoice("hapticStrength.gentle", in: app).label, "ညင်သာမည် (Gentle)")
+            XCTAssertEqual(preferenceChoice("hapticStrength.normal", in: app).label, "ပုံမှန် (Normal)")
+            XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.7"].label, "တုန်ခါမှုအား (Haptic Strength)")
         }
         XCTAssertEqual(preferenceChoice("tapSound.off", in: app).label, "ပိတ်ထားမည်")
         XCTAssertEqual(preferenceChoice("tapSound.on", in: app).label, "ဖွင့်ထားမည်")
@@ -4283,12 +4313,12 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(soundLink.label, "ခလုတ်နှိပ်သံ ဖွင့်နည်း")
         XCTAssertGreaterThan(soundLink.frame.midY, app.cells["tapSound.on"].frame.midY)
         captureComposition(app, "Tap sound guide row")
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.7"].label, "ခလုတ်နှိပ်သံ")
+        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.8"].label, "ခလုတ်နှိပ်သံ")
         XCTAssertEqual(preferenceChoice("longPressDelay.long", in: app).label, "ရှည်")
         captureComposition(app, "Burmese touch and feedback choices")
         XCTAssertEqual(preferenceChoice("aaCorrection.on", in: app).label, "ပြင်ပါ")
         XCTAssertEqual(preferenceChoice("aaCorrection.off", in: app).label, "မပြင်ပါနှင့်")
-        let header = table.descendants(matching: .any)["keyboardPreferences.header.9"]
+        let header = table.descendants(matching: .any)["keyboardPreferences.header.10"]
         XCTAssertEqual(header.label, "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်")
         captureComposition(app, "Burmese vowel correction")
     }
