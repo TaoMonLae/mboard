@@ -41,6 +41,90 @@ class Smoke : Instrumentation() {
         waitForIdleSync()
     }
 
+    private fun editor(name: String): AccessibilityNodeInfo? {
+        val id = "org.eimg.mboard.probe:id/$name"
+        return uiAutomation.windows.firstOrNull {
+            it.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                it.root?.packageName == "org.eimg.mboard.probe"
+        }?.root?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()
+    }
+
+    private fun field(name: String, expectedKey: String) {
+        awaitResult("Focus $name") {
+            editor(name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+        awaitResult("Layout for $name") {
+            val root = uiAutomation.windows.firstOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }?.root ?: return@awaitResult false
+            editor(name)?.isFocused == true &&
+                root.findAccessibilityNodeInfosByText(expectedKey).any {
+                    it.packageName == targetContext.packageName && it.contentDescription == expectedKey
+                }
+        }
+    }
+
+    private fun checkText(name: String, expected: String) {
+        awaitResult("Text in $name") { editor(name)?.text?.toString() == expected }
+    }
+
+    private fun noPrivateTools() {
+        val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft"))
+            check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
+    }
+
+    private fun externalEditors() {
+        // Instrumentation restarts the IME process. Bind the editor only after it is up.
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
+            "am start -S -W -n org.eimg.mboard.probe/.Editors"
+        )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
+        field("prose", "က")
+        tap("ေ")
+        tap("က")
+        checkText("prose", "ကေ")
+        tap("abc")
+        tap("Space")
+        tap("a")
+        checkText("prose", "ကေ a")
+        tap("Space")
+        for (key in "helo") tap(key.toString())
+        tap("hello")
+        checkText("prose", "ကေ a hello")
+        tap("Undo edit")
+        checkText("prose", "ကေ a helo")
+        tap("Done")
+        checkText("result", "Action received")
+
+        field("amount", "1")
+        noPrivateTools()
+        for (key in "-12.3") tap(key.toString())
+        checkText("amount", "-12.3")
+        tap("Delete")
+        checkText("amount", "-12.")
+        field("email", "@")
+        for (key in "a@b.c") tap(key.toString())
+        checkText("email", "a@b.c")
+        field("secret", "a")
+        awaitResult("Password layout") {
+            val ime = uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ime?.root?.findAccessibilityNodeInfosByText("Emoji")?.isEmpty() == true
+        }
+        noPrivateTools()
+        tap("a")
+        tap("b")
+        awaitResult("Masked characters") {
+            val value = editor("secret")
+            value?.isPassword == true && value.text?.length == 2
+        }
+        field("private_field", "a")
+        noPrivateTools()
+        tap("ကခ")
+        tap("ေ")
+        tap("က")
+        checkText("private_field", "ေက")
+    }
+
     /** Public upstream fixture only. Never record or inspect microphone input. */
     private fun publicSpeechSample() {
         val file = targetContext.cacheDir.resolve("mboard-public.pcm")
@@ -102,7 +186,12 @@ class Smoke : Instrumentation() {
                 return@runCatching
             }
             uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+            if (suite == "editors") {
+                externalEditors()
+                return@runCatching
             }
             val activity = startActivitySync(Intent(targetContext, Practice::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as Practice
