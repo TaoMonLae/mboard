@@ -1,12 +1,18 @@
-# Inactive proposal for .github/workflows after runner and SDK terms review.
-name: Android IME smoke
+# Inactive. Review runner permissions and SDK terms before copying to .github/workflows/.
+name: Android MBoard checks
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      ANDROID_SERIAL: emulator-5554
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,21 +21,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check, build and package
-        working-directory: android
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
-      - name: Start disposable emulator and exercise the selected IME
-        working-directory: android
-        shell: bash
+      - name: Prepare the authorized SDK and check both builds
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" </dev/null
+          bash ci/check.sh
+      - name: Test the selected system IME and an external editor
         run: |
           set -euo pipefail
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          image='system-images;android-35;google_apis;x86_64'
+          image='system-images;android-35;default;x86_64'
           sdkmanager "emulator" "$image" </dev/null
           echo no | avdmanager create avd -n smoke -k "$image" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+          "$ANDROID_HOME/emulator/emulator" -avd smoke -port 5554 -no-metrics -no-window \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
           trap 'adb emu kill || true' EXIT
           timeout 240 adb wait-for-device
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
           bash ci/smoke.sh
+          bash ci/smoke.sh assist
+          bash ci/editors.sh

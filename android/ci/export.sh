@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 [[ $(git branch --show-current) == codex/android-native && -z $(git status --porcelain) ]]
 [[ ${1:-} =~ ^[a-zA-Z0-9._-]+$ ]]
 out=${2:-/workspace/handoff}/"$1-$(git rev-parse --short HEAD)"
+python3 ci/check_apks.py
+test -s app/build/test-results/testDebugUnitTest/TEST-org.eimg.mboard.SessionTest.xml
+test -s app/build/reports/previews/Myanmar.png
 mkdir "$out"
 out=$(realpath "$out")
 git archive --format=zip --output="$out/android-source.zip" HEAD -- .
@@ -12,12 +15,17 @@ git bundle create "$out/mboard.bundle" refs/heads/codex/android-native
 git bundle verify "$out/mboard.bundle"
 cp app/build/outputs/apk/debug/app-debug.apk "$out/MBoard-debug.apk"
 cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$out/MBoard-smoke.apk"
+cp app/build/outputs/apk/release/app-release-unsigned.apk "$out/MBoard-release-unsigned.apk"
+cp probe/build/outputs/apk/debug/probe-debug.apk "$out/MBoard-editor-test.apk"
 cp -r app/build/reports/previews "$out/"
-cp PROGRESS.md RESULTS.md README.md ANDROID_SPEC.md IMPLEMENTATION_PLAN.md "$out/"
+cp PROGRESS.md RESULTS.md README.md ANDROID_SPEC.md DEVICE_CHECKLIST.md IMPLEMENTATION_PLAN.md "$out/"
 cp app/build/reports/lint-results-debug.txt "$out/lint.txt"
+cp app/build/reports/lint-results-release.txt "$out/lint-release.txt"
+cp probe/build/reports/lint-results-debug.txt "$out/lint-editor-test.txt"
 mkdir "$out/tests"
 cp app/build/test-results/testDebugUnitTest/TEST-*.xml "$out/tests/"
 git log -1 --format='%H %s' > "$out/revision.txt"
+unzip -tq "$out/android-source.zip"
 if [[ -n ${EVIDENCE_DIR:-} ]]; then
     mkdir "$out/verification"
     cp -r "$EVIDENCE_DIR"/. "$out/verification/"

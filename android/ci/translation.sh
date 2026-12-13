@@ -2,7 +2,10 @@
 # Optional large-model test. Requires a disposable emulator with 1.1 GB free.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') = 1 ]] || exit 1
+[[ ${ANDROID_SERIAL:-} =~ ^emulator-[0-9]+$ && $(adb shell getprop ro.kernel.qemu | tr -d '\r') = 1 ]] || {
+    echo 'Name a disposable emulator with ANDROID_SERIAL' >&2
+    exit 1
+}
 archive=${1:?Path to the MBoard-English-Myanmar.zip release pack}
 suite=${2:-translation}
 [[ "$suite" = translation || "$suite" = review ]] || exit 2

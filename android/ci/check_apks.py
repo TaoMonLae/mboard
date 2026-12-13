@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Inspect the assembled candidate without a signing key or a connected Android device."""
+from hashlib import sha256
+from pathlib import Path
+import os
+import re
+import struct
+import subprocess
+import zipfile
+
+os.chdir(Path(__file__).resolve().parent.parent)
+TOOLS = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0"
+APKS = Path("app/build/outputs/apk")
+DEBUG = APKS / "debug/app-debug.apk"
+RELEASE = APKS / "release/app-release-unsigned.apk"
+SMOKE = APKS / "androidTest/debug/app-debug-androidTest.apk"
+PROBE = Path("probe/build/outputs/apk/debug/probe-debug.apk")
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def tool(name, *args):
+    return subprocess.check_output([TOOLS / name, *args], text=True)
+
+
+def inspect_elf(name, data, machine):
+    require(data[:6] == b"\x7fELF\x02\x01" and
+            struct.unpack_from("<H", data, 18)[0] == machine, f"ABI mismatch {name}")
+    offset, = struct.unpack_from("<Q", data, 32)
+    size, count = struct.unpack_from("<HH", data, 54)
+    alignments = []
+    for i in range(count):
+        header = offset + i * size
+        if struct.unpack_from("<I", data, header)[0] != 1:  # PT_LOAD
+            continue
+        file_offset, virtual = struct.unpack_from("<QQ", data, header + 8)
+        alignment, = struct.unpack_from("<Q", data, header + 48)
+        require(alignment >= 16384 and alignment & (alignment - 1) == 0 and
+                (virtual - file_offset) % 16384 == 0, f"ELF page alignment {name}")
+        alignments.append(alignment)
+    require(alignments, f"No load segments in {name}")
+    print(f"  {name}  min PT_LOAD alignment {min(alignments)}")
+
+
+def check_product(path):
+    desc = tool("aapt", "dump", "badging", path)
+    for value in ("package: name='org.eimg.mboard' versionCode='7' versionName='1.0.0-rc1'",
+                  "sdkVersion:'26'", "targetSdkVersion:'35'", "provides-component:'ime'",
+                  "uses-feature-not-required: name='android.hardware.microphone'"):
+        require(value in desc, f"{path} missing {value}")
+    require(("application-debuggable" in desc) == (path == DEBUG), f"Debug flag on {path}")
+    manifest = tool("aapt", "dump", "xmltree", path, "AndroidManifest.xml")
+    require("android.permission.BIND_INPUT_METHOD" in manifest and
+            "org.eimg.mboard.Keyboard" in manifest and
+            "android:allowBackup(0x01010280)=(type 0x12)0x0" in manifest and
+            manifest.count("android:exported(0x01010010)=(type 0x12)0xffffffff") == 2,
+            f"Backup or component policy for {path}")
+    with zipfile.ZipFile(path) as apk:
+        require(apk.testzip() is None, f"ZIP integrity for {path}")
+        native = {f"lib/{abi}/lib{lib}.so": machine
+                  for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
+                  for lib in ("mbtranslate", "onnxruntime", "onnxruntime4j_jni")}
+        require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
+                f"Unexpected native code in {path}")
+        for name, machine in native.items():
+            require(apk.getinfo(name).compress_type == zipfile.ZIP_STORED, name)
+            inspect_elf(name, apk.read(name), machine)
+        for file in Path("app/src/main/assets").rglob("*"):
+            if file.is_file():
+                name = file.relative_to("app/src/main").as_posix()
+                require(name in apk.NameToInfo and apk.read(name) == file.read_bytes(), f"Changed or missing asset {name}")
+        require(apk.getinfo("assets/speech/speech.ort").compress_type == zipfile.ZIP_STORED,
+                "Speech model must be directly mappable")
+
+
+def main():
+    for resource, digest in (
+        ("test/resources/GboardBurmese.tsv", "c6247e182b7dd6bd76a2ff1f5ee6722b5a643f3f79a1286c53b8571b8588da65"),
+        ("main/assets/speech/speech.ort", "8f433f1129ef220ddddc8cda5f50effc97ebf6348de08df0bb806b31b142e8da"),
+        ("main/assets/speech/vocab.json", "5154e188dec1e665f0d6411f003ba91bbdf62757f45c5188f39d018e058a4e8e"),
+    ):
+        require(sha256(Path("app/src", resource).read_bytes()).hexdigest() == digest, resource)
+    print("Original Unicode fixture and speech assets verified")
+    certificates = set()
+    for path in (DEBUG, RELEASE, SMOKE, PROBE):
+        print(f"{path.name}  {path.stat().st_size} bytes")
+        tool("zipalign", "-c", "-P", "16", "4", path)
+        product = path in (DEBUG, RELEASE)
+        permissions = tool("aapt", "dump", "permissions", path).splitlines()[1:]
+        expected = ["uses-permission: name='android.permission.RECORD_AUDIO'"] if product else []
+        require(permissions == expected, f"Unexpected permissions for {path} {permissions}")
+        if product:
+            check_product(path)
+        if path == RELEASE:
+            result = subprocess.run([TOOLS / "apksigner", "verify", path], capture_output=True, text=True)
+            require(result.returncode != 0 and "Missing META-INF/MANIFEST.MF" in result.stderr,
+                    f"Expected unsigned release, got {result.stderr}")
+        else:
+            info = tool("apksigner", "verify", "--print-certs", path)
+            digests = re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", info)
+            require(len(digests) == 1, f"Expected one signer for {path}")
+            certificates.add(digests[0])
+    require(len(certificates) == 1, "Debug signers differ")
+    print("Debug signer SHA-256", certificates.pop())
+    print("PASS permissions, backup, IME, assets, ELF, ZIP alignment and debug signing. Release unsigned.")
+
+
+if __name__ == "__main__":
+    main()

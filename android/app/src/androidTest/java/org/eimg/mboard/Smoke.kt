@@ -20,7 +20,11 @@ class Smoke : Instrumentation() {
     }
 
     private fun awaitResult(step: String, condition: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + if (suite == "review") 720000L else 90000L
+        val deadline = SystemClock.elapsedRealtime() + when (suite) {
+            "review" -> 720000L
+            "assist" -> 180000L
+            else -> 90000L
+        }
         while (SystemClock.elapsedRealtime() < deadline) {
             if (condition()) return
             SystemClock.sleep(if (suite == "review") 400 else 80)
@@ -36,7 +40,12 @@ class Smoke : Instrumentation() {
             root.findAccessibilityNodeInfosByText(key).firstOrNull {
                 it.packageName == targetContext.packageName && it.isClickable &&
                     (it.contentDescription?.toString() == key || it.text?.toString() == key)
-            }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            }?.let {
+                // An accessibility timeout may still deliver the click on software emulation.
+                // Dispatch once. Verify the actual layout or editor text in the next assertion.
+                it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                true
+            } == true
         }
         waitForIdleSync()
     }
@@ -224,6 +233,28 @@ class Smoke : Instrumentation() {
                     expect("ကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
                     expect("Thank you.")
+                    return@runCatching
+                }
+                if (suite == "assist") {
+                    tap("abc")
+                    tap("Symbols")
+                    for (c in "3+4=") tap(c.toString())
+                    expect("3+4=")
+                    tap("3+4=7")
+                    expect("3+4=7")
+                    tap("Undo edit")
+                    expect("3+4=")
+                    tap("Letters")
+                    tap("Keyboard tools")
+                    tap("Emoji")
+                    tap("Search emoji")
+                    for (c in "heart") tap(c.toString())
+                    expect("3+4=")
+                    tap("red heart")
+                    expect("3+4=❤️")
+                    check(org.eimg.mboard.ui.Prefs(targetContext).data.getString("recents", null) == "❤️") {
+                        "Recent emoji"
+                    }
                     return@runCatching
                 }
                 tap("ေ")

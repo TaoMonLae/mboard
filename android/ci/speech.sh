@@ -2,7 +2,10 @@
 # Exercise the packaged Android ONNX Runtime with the precise, public test recording.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') = 1 ]] || exit 1
+[[ ${ANDROID_SERIAL:-} =~ ^emulator-[0-9]+$ && $(adb shell getprop ro.kernel.qemu | tr -d '\r') = 1 ]] || {
+    echo 'Name a disposable emulator with ANDROID_SERIAL' >&2
+    exit 1
+}
 sample=${1:?Path to the upstream example.mp3}
 echo "95a05898f25ec3e5a150710efe4c4032f678b6367c1236645ea057238bb3a140  $sample" | sha256sum -c -
 raw=$(mktemp)
