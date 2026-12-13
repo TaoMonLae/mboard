@@ -381,11 +381,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
             Command.DELETE -> {
-                if (edits.onDelete && edits.undo() != STALE) {
-                    writing?.afterUndo()
-                    autoShift()
-                    return render()
-                }
+                // Even a failed undo can leave a host-selected range. Never send a
+                // second, destructive key to a selection we didn't ask to erase.
+                if (edits.onDelete) return undo()
                 writing?.clear()
                 edits.forget()
                 session.align(editor.read(96))
@@ -426,12 +424,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 last.window.matches(at)) {
                 val choice = key.choices.first()
                 if (session.revise(at, choice, prefs.correctAA)) return
-                if (!session.composing && at.left.endsWith(value) &&
-                    edits.apply(at, value.length, choice, remember = false) != STALE) return
+                if (!session.composing && at.left.endsWith(value)) {
+                    edits.apply(at, value.length, choice, remember = false)
+                    return
+                }
             }
             val literal = writing?.keepSpelling(at) == true
             if (writing?.before(value, my, at) == true) {
-                if (prefs.doubleSpace) {
+                if (prefs.doubleSpace && edits.onDelete) {
                     val expanded = editor.read(96)
                     if (expanded != null) spaces.tap(now, Window(expanded.epoch, expanded.position - 1,
                         expanded.left.dropLast(1), expanded.right))
@@ -440,12 +440,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             if (value == " " && prefs.doubleSpace && spaces.tap(now, at)) {
                 session.finish()
-                if (edits.apply(at, 1, if (my) "။ " else ". ", backspace = true) != STALE) return
+                edits.apply(at, 1, if (my) "။ " else ". ", backspace = true)
+                return
             }
             if (!my && !literal && !lowerI && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
                 value in listOf(" ", ".", ",", "!", "?", ";", ":") && Typing.pronoun(at.left)) {
                 session.finish()
-                if (edits.apply(at, 1, "I" + value, backspace = true) != STALE) return
+                edits.apply(at, 1, "I" + value, backspace = true)
+                return
             }
             if (prefs.spacing && Typing.needsSpace(at, value)) {
                 session.type(" ")
@@ -462,8 +464,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun undo() {
         if (!active) return
         session.finish()
-        edits.undo()
-        writing?.afterUndo()
+        previousTap = null
+        spaces.clear()
+        if (edits.undo() == VerifiedEdits.Result.VERIFIED) {
+            writing?.afterUndo()
+        } else {
+            surface?.cancelTouch()
+            writing?.clear()
+        }
         autoShift()
         render()
     }

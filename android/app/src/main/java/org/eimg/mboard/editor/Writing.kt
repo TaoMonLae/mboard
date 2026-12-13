@@ -92,12 +92,12 @@ internal class Writing(
             if (shortcut != null) {
                 session.finish()
                 val result = edits.apply(at, shortcut.before, shortcut.input.trimEnd(' ') + " ", backspace = true)
-                if (result != STALE) {
-                    expanded = result == VERIFIED
-                    typed = ""
-                    owned = null
-                    return true
-                }
+                // A rejected selection can still move the caret or select unrelated
+                // text. Consume this key even when the expansion could not proceed.
+                expanded = result == VERIFIED
+                typed = ""
+                owned = null
+                return true
             }
         }
         if (separate) session.type(" ")
