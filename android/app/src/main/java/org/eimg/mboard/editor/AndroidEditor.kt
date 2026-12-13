@@ -46,7 +46,15 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         private set
     private var readable = false
     private var batch: InputConnection? = null
-    private val current get() = batch ?: connection()
+    private var bound: InputConnection? = null
+    private var blocked = java.lang.ref.WeakReference<InputConnection>(null)
+    private var failedRelease: InputConnection?
+        get() = blocked.get()
+        set(value) { blocked = java.lang.ref.WeakReference(value) }
+    private var marked: InputConnection? = null
+    private val current get() = connection()?.takeIf { it === bound && (batch == null || it === batch) }
+    val usable get() = current?.let { it !== failedRelease } == true
+    private val writable get() = current?.takeUnless { it === failedRelease }
 
     // A disconnected or custom editor can throw as well as return false.
     // Never replay a write whose outcome is unknown.
@@ -61,10 +69,13 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     fun restart(allowed: Boolean) {
         epoch++
         readable = allowed
+        bound = connection()
+        if (failedRelease !== bound) failedRelease = null
+        if (marked !== bound) marked = null
     }
 
     override fun beginBatch() {
-        batch = connection()
+        batch = writable
         host(false) { batch?.beginBatchEdit() == true }
     }
     override fun endBatch() {
@@ -73,12 +84,40 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         host(false) { ic?.endBatchEdit() == true }
     }
 
-    override fun mark(value: String) = host(false) { current?.setComposingText(value, 1) == true }
-    override fun finish() { host(false) { current?.finishComposingText() == true } }
+    override fun mark(value: String): Boolean {
+        val ic = writable ?: return false
+        // A remote exception can occur after a write. An absent method cannot dispatch it.
+        val old = marked
+        marked = ic
+        return try {
+            ic.setComposingText(value, 1)
+        } catch (_: AbstractMethodError) {
+            marked = old
+            false
+        } catch (_: RuntimeException) { false }
+    }
+
+    override fun finish() {
+        val ic = current ?: return
+        if (host(false) { ic.finishComposingText() }) {
+            if (marked === ic) marked = null
+            if (failedRelease === ic) failedRelease = null
+        } else if (marked === ic) {
+            // commitText can replace an old span even after setSelection succeeds.
+            failedRelease = ic
+        }
+    }
+
+    fun disconnect() {
+        epoch++
+        readable = false
+        bound = null
+        marked = null
+    }
     override fun commit(value: String) { write(value) }
-    override fun delete() { host(Unit) { erase() } }
-    override fun write(value: String) = host(false) { current?.commitText(value, 1) == true }
-    override fun select(start: Int, end: Int) = host(false) { current?.setSelection(start, end) == true }
+    override fun delete() { if (usable) host(Unit) { erase() } }
+    override fun write(value: String) = host(false) { writable?.commitText(value, 1) == true }
+    override fun select(start: Int, end: Int) = host(false) { writable?.setSelection(start, end) == true }
 
     override fun read(radius: Int): Window? {
         if (!readable) return null

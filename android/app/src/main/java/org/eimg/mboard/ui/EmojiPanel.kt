@@ -30,7 +30,7 @@ private object EmojiData {
 @SuppressLint("ViewConstructor")
 internal class EmojiPanel(
     context: Context, private val prefs: Prefs, private var my: Boolean, private val baseHeight: Int,
-    private val select: (String) -> Boolean, private val close: () -> Unit, private val tick: () -> Unit
+    private val select: (String) -> Boolean, private val close: () -> Unit, private val tick: (Boolean) -> Unit
 ) : LinearLayout(context), TouchTarget {
     private var catalog: EmojiCatalog? = null
     private val query = EmojiQuery()
@@ -38,6 +38,7 @@ internal class EmojiPanel(
     private var shift = Shift.OFF
     private var layer = Layer.LETTERS
     private var variants: List<Emoji> = emptyList()
+    private var disposed = false
     private var searching = false
     private var keys: Keys? = null
     private var strip: LinearLayout? = null
@@ -73,19 +74,20 @@ internal class EmojiPanel(
     }
 
     fun dispose() {
+        disposed = true
         generation++
         keys?.cancelTouch()
         query.clear()
     }
 
     private fun insert(emoji: Emoji) {
-        if (select(emoji.glyph)) {
+        if (!disposed && select(emoji.glyph)) {
             if (prefs.flag("rememberEmoji", true)) {
                 val old = prefs.data.getString("recents", "").orEmpty().split(' ')
                 val items = (listOf(emoji.glyph) + old).filter { it.isNotEmpty() }.distinct().take(8)
                 prefs.data.edit().putString("recents", items.joinToString(" ")).apply()
             }
-            tick()
+            tick(false)
             if (variants.isNotEmpty()) back()
             else if (searching) close()
         }
@@ -198,11 +200,12 @@ internal class EmojiPanel(
         val row = strip ?: return
         val current = query.text
         val token = ++generation
-        keys?.render(Layout(my, layer, shift, FieldRules(), prefs.numbers, "Done"),
+        val numbers = prefs.numbers && baseHeight >= context.dp(48 + 46 + 4 + 6 * 27)
+        keys?.render(Layout(my, layer, shift, FieldRules(), numbers, "Done"),
             heightLimit = baseHeight - context.dp(48))
         keys?.toolbar(listOf(
             Tool("", "Back to emoji", icon = R.drawable.ic_back) { back() },
-            Tool(current.ifEmpty { "Search emoji" }, "Clear emoji search", 4f) { query.clear(); update() },
+            Tool(current.ifEmpty { "Search emoji" }, if (current.isEmpty()) "Clear emoji search" else "Clear emoji search, $current", 4f) { query.clear(); update() },
             Tool("", "Close emoji", icon = R.drawable.ic_close) { close() }
         ))
         row.removeAllViews()
@@ -221,7 +224,8 @@ internal class EmojiPanel(
     }
 
     override fun accept(key: Key, alternate: String?) {
-        tick()
+        if (disposed) return
+        if (alternate == null) tick(false)
         when (key.command) {
             Command.TYPE -> {
                 query.input(alternate ?: key.label, prefs.correctAA)
@@ -244,7 +248,7 @@ internal class EmojiPanel(
         query.seal()
         update()
     }
-    override fun feedback(alternate: Boolean) = tick()
+    override fun feedback(alternate: Boolean) = tick(alternate)
     override fun preview(choices: List<String>, selected: Int) { keys?.preview(choices, selected) }
     override fun moveCursor(steps: Int) = Unit
 }

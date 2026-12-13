@@ -33,12 +33,24 @@ internal fun keyFace(value: String): String {
 /** Per-key native accessibility node. Painted gaps stay inside its touch area. */
 @SuppressLint("ViewConstructor")
 internal class KeyCap(
-    context: Context, private val key: Key, private val target: TouchTarget,
+    context: Context, private var key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
-    palette: Palette, private val font: Int
+    private val palette: Palette, private val font: Int
 ) : Button(context) {
-    private val legend = keyFace(key.label)
-    private val hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
+    private var legend = keyFace(key.label)
+    private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
+    fun updateLetter(next: Key) {
+        if (key.active != next.active) {
+            setTextColor(if (next.active) palette.onAccent else palette.ink)
+            background = context.ripple(if (next.active) palette.accent else palette.soft, 7)
+        }
+        key = next
+        legend = keyFace(next.label)
+        hint = if (prefs.hints && !privateField) next.choices.firstOrNull()?.let(::keyFace) else null
+        contentDescription = next.name
+        if (width > 0) onSizeChanged(width, height, width, height)
+        invalidate()
+    }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = palette.muted
         textSize = context.dp(10).toFloat()
@@ -50,6 +62,13 @@ internal class KeyCap(
     private var downX = 0f
     private var downY = 0f
     private var origin = 0f
+    private var retired = false
+    fun retire() {
+        retired = true
+        cancelTouch()
+        setOnClickListener(null)
+        setOnLongClickListener(null)
+    }
     private var held = false
     private var swiped = false
     private var expanded = false
@@ -78,6 +97,7 @@ internal class KeyCap(
         stateListAnimator = null
         setOnClickListener { target.accept(key) }
         if (key.choices.isNotEmpty()) setOnLongClickListener {
+            target.feedback(true)
             target.accept(key, key.choices.first())
             true
         }
@@ -121,13 +141,25 @@ internal class KeyCap(
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
+        if (key.command == Command.SHIFT || space) {
+            val state = when {
+                space -> key.label
+                key.label == "⇪" -> "Locked"
+                key.active -> "On"
+                else -> "Off"
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = state
+            else info.contentDescription = key.name + ", " + state
+        }
         key.choices.forEachIndexed { i, label ->
             info.addAction(AccessibilityNodeInfo.AccessibilityAction(ALTERNATE + i, label))
         }
     }
 
     override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+        if (retired) return false
         if (action - ALTERNATE in key.choices.indices) {
+            target.feedback(true)
             target.accept(key, key.choices[action - ALTERNATE])
             return true
         }
@@ -179,6 +211,7 @@ internal class KeyCap(
     override fun performClick() = super.performClick()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (retired) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelTouch()

@@ -50,7 +50,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     override fun onEvaluateFullscreenMode() = false
     override fun onCreateInputView(): View = Keys(this, prefs, this).also {
         closePanel()
-        surface?.cancelTouch()
+        surface?.retire()
         surface = it
         render(true)
     }
@@ -62,9 +62,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         writing = null
         surface?.toolbar(emptyList())
         rules = fieldRules(info.inputType, info.imeOptions)
-        if (restarting) editor.finish()
-        session.begin(minOf(info.initialSelStart, info.initialSelEnd), rules.sensitive)
         editor.restart(rules.prose)
+        if (restarting || !editor.usable) editor.finish()
+        session.begin(minOf(info.initialSelStart, info.initialSelEnd), rules.sensitive)
         my = when (rules.field) {
             Field.PASSWORD, Field.EMAIL, Field.URL -> false
             else -> prefs.myanmar
@@ -133,7 +133,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         clearInteractions()
         writing = null
         session.finish()
-        editor.restart(false)
+        editor.disconnect()
         surface?.toolbar(emptyList())
     }
 
@@ -169,7 +169,21 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             return
         }
-        session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
+        val checkCaps = changed && !my && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
+            shift != Shift.ONCE && layer == Layer.LETTERS
+        val live = if (session.composing || checkCaps) editor.read(128) else null
+        session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd, live)
+        if (live != null && (minOf(newSelStart, newSelEnd) != live.position ||
+                maxOf(newSelStart, newSelEnd) != live.position + live.selected.length)) return
+        if (checkCaps && live != null) {
+            manualLower = false
+            val next = if (Typing.upper(live, rules.capitals, prefs.caps)) Shift.AUTO else Shift.OFF
+            if (next != shift) {
+                shift = next
+                render()
+            }
+        }
         if (newSelStart != newSelEnd) writing?.clear()
         writing?.request(my, shift, layer == Layer.LETTERS)
         toolbar()
@@ -206,7 +220,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }, {
             clearInteractions()
             render()
-        }, { feedback(false) })
+        }, ::feedback)
         board.panel(emoji)
     }
 
@@ -354,7 +368,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || tray != null || emoji != null) return
+        if (!active || tray != null || emoji != null || !editor.usable) return
         if (alternate == null) feedback(false)
         val now = SystemClock.uptimeMillis()
         val last = previousTap
@@ -394,6 +408,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 writing?.clear()
                 edits.forget()
                 session.finish()
+                if (!editor.usable) return
                 val id = customAction ?: action
                 if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
                     runCatching { currentInputConnection?.performEditorAction(id) }
@@ -418,6 +433,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         edits.forget()
         val at = editor.read(160)
         session.align(at)
+        val prior = session.segment
+        var spaced = false
         if (at != null && at.collapsed) {
             if (tap && last != null && last.key == key && now - last.time in 0..290 &&
                 last.window.matches(at)) {
@@ -450,13 +467,21 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             if (prefs.spacing && Typing.needsSpace(at, value)) {
                 session.type(" ")
+                spaced = true
             }
         }
         lowerI = manualLower && value == "i"
         session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty())
         if (tap && at?.collapsed == true && key.choices.isNotEmpty() &&
             (prefs.alternates == 2 || my && prefs.alternates == 1)) {
-            editor.read(96)?.takeIf { it.collapsed }?.let { previousTap = Tap(now, key, it) }
+            // Verify the actual delta, including reordered Burmese and an inserted gap.
+            // A filtered tap can leave a pre-existing identical suffix at the caret.
+            val replaced = if (!spaced && session.composing && prior.length < 64 &&
+                !Burmese.boundary(prior, value)) prior.length else 0
+            val added = (if (spaced) " " else "") + session.segment.ifEmpty { value }
+            val expected = Window(at.epoch, at.position - replaced + added.length,
+                at.left.dropLast(replaced).takeLast(32) + added, at.right.take(48))
+            if (expected.matches(editor.read(128))) previousTap = Tap(now, key, expected)
         }
     }
 
@@ -495,6 +520,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         edits.forget()
         previousTap = null
         repeat(abs(steps)) {
+            if (!editor.usable) return
             try {
                 sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
             } catch (_: RuntimeException) {

@@ -24,6 +24,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private val header = FrameLayout(context)
     private val caps = mutableListOf<KeyCap>()
     private var tools: List<Tool> = emptyList()
+    private var toolbarVersion = 0L
     private var toolColors: Palette? = null
     private var budget = 0
     private var style = -1
@@ -45,6 +46,11 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
 
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
+    fun retire() {
+        caps.forEach { it.retire() }
+        toolbar(emptyList())
+    }
+
     fun panel(view: View?, height: Int = boardHeight) {
         cancelTouch()
         if (childCount > 1) removeViewAt(1)
@@ -54,9 +60,25 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
 
     fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0) {
         if (!force && layout == current && budget == heightLimit) return
+        val previous = current
+        // Preserve the second pointer when a sentence capital is consumed.
+        // Only normal Latin letter keys may be carried across a case change.
+        if (!force && previous != null && !layout.my && !layout.numeric &&
+            layout.layer == org.eimg.mboard.engine.Layer.LETTERS &&
+            layout == previous.copy(shift = layout.shift) && budget == heightLimit &&
+            caps.any { it.isPressed }) {
+            val next = layout.rows().flatten()
+            if (next.size == caps.size && caps.indices.all { i -> !caps[i].isPressed ||
+                    next[i].label.singleOrNull()?.lowercaseChar()?.let { it in 'a'..'z' } == true }) {
+                caps.indices.forEach { i -> caps[i].updateLetter(next[i]) }
+                current = layout
+                return
+            }
+        }
         budget = heightLimit
         cancelTouch()
         current = layout
+        caps.forEach { it.retire() }
         caps.clear()
         rows.removeAllViews()
         val lines = layout.rows()
@@ -106,11 +128,12 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         this.tools = tools
         if (same) return
         toolColors = palette
+        val token = ++toolbarVersion
         bar.removeAllViews()
         for ((index, tool) in tools.withIndex()) {
             val invoke = {
                 val live = this.tools.getOrNull(index)
-                if (live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
+                if (token == toolbarVersion && live != null && live.name == tool.name && live.icon == tool.icon) live.tap()
             }
             if (tool.icon != 0) {
                 bar.weighted(context.iconButton(tool.icon, tool.name, palette.ink, invoke), tool.weight, height = -1)

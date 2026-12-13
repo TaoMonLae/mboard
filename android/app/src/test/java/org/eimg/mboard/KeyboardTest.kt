@@ -58,6 +58,98 @@ class KeyboardTest {
         }
     }
 
+    @Test fun rejectedTapCannotArmAnAlternateOnExistingText() {
+        prefs.myanmar = false
+        prefs.set("alternates", 2)
+        val field = start(text = "a")
+        field.filters = arrayOf(android.text.InputFilter.LengthFilter(1))
+        tap("a", "a")
+        assertEquals("a", field.text.toString())
+    }
+
+    @Test fun failedFinishCannotOverwriteTheLastSyllable() {
+        val field = start { base -> object : InputConnectionWrapper(base, false) {
+            override fun finishComposingText() = false
+        } }
+        tap("က", "ခ", "Space", "Delete")
+        assertEquals("က", field.text.toString())
+    }
+
+    @Test fun oldKeyCannotSubmitAnotherField() {
+        start()
+        val old = view.descendants().first { it.contentDescription == "a" || it.contentDescription == "က" }
+        service.onFinishInputView(true)
+        val fresh = start()
+        old.performClick()
+        assertEquals("", fresh.text.toString())
+    }
+
+    @Test fun doubleTapStillWorksAfterConfirmedInsertion() {
+        prefs.myanmar = false
+        prefs.set("alternates", 2)
+        val field = start(text = "Z".repeat(300) + " ")
+        tap("a", "a")
+        assertEquals("Z".repeat(300) + " à", field.text.toString())
+    }
+
+    @Test fun delayedAckCannotBreakTheNextSyllable() {
+        val field = start()
+        tap("က", "ေ")
+        service.onUpdateSelection(0, 0, 1, 1, 0, 1)
+        tap("ခ")
+        assertEquals("ကခေ", field.text.toString())
+    }
+
+    @Test fun hostCursorChangeRefreshesCapitalization() {
+        prefs.myanmar = false
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, "hello")
+        field.setSelection(0)
+        service.onUpdateSelection(5, 5, 0, 0, -1, -1)
+        tap("A")
+        assertEquals("Ahello", field.text.toString())
+    }
+
+    @Test fun shortcutExpansionMustNeverEnterPersonalContext() {
+        prefs.myanmar = false
+        prefs.set("learn", true)
+        prefs.set("autoReplace", true)
+        WordStore.saveShortcuts(prefs, listOf(Shortcut("zz", "VioletCanary")))
+        val field = start()
+        tap("z", "z", "Space", "h", "e", "l", "l", "o", "Space")
+        assertEquals("VioletCanary hello ", field.text.toString())
+        WordStore.saveShortcuts(prefs, emptyList())
+        var words: List<String>? = null
+        WordStore.edit(activity) { items, ok -> assertTrue(ok); words = items }
+        val until = System.nanoTime() + 15_000_000_000L
+        while (words == null && System.nanoTime() < until) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertEquals(listOf("hello"), words)
+        val file = activity.noBackupFilesDir.resolve("personal-words")
+        val leaked = file.readText(Charsets.ISO_8859_1).contains("violetcanary", ignoreCase = true)
+        words = null
+        WordStore.edit(activity, clear = true) { items, ok -> assertTrue(ok); words = items }
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (words == null && System.nanoTime() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertEquals(emptyList<String>(), words)
+        assertFalse(leaked)
+    }
+
+    @Test fun overlappingSentenceCapitalKeepsTheSecondFinger() {
+        prefs.myanmar = false
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val second = view.descendants().single { it.contentDescription == "I" }
+        second.isPressed = true
+        tap("H")
+        assertTrue(second.isPressed)
+        second.performClick()
+        assertEquals("Hi", field.text.toString())
+    }
+
     @Test fun mixedTypingSelectionAndLanguage() {
         val field = start()
         tap("ေ", "က", "Delete", "abc", "a")

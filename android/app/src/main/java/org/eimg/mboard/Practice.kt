@@ -136,7 +136,11 @@ class Practice : Activity() {
             note(if (!enabled) "Enable MBoard in Android settings, then come back here."
                 else "Select MBoard from Android’s keyboard picker.")
             item(action(if (enabled) "✓   Enabled in Settings" else "1    Enable MBoard", !enabled) {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.onFailure {
+                    android.widget.Toast.makeText(this@Practice,
+                        "Open Android Settings and search for On-screen keyboard.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
             }, 14)
             item(action(if (selected) "✓   MBoard selected" else "2    Choose keyboard", enabled) {
                 imm.showInputMethodPicker()

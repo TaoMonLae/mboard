@@ -56,7 +56,7 @@ internal class History {
     }
 
     fun save(stream: DataOutputStream) = with(stream) {
-        writeInt(1)
+        writeInt(2)
         writeInt(words.size)
         for (w in words.values) {
             writeUTF(w.word)
@@ -69,12 +69,15 @@ internal class History {
     }
 
     fun load(stream: DataInputStream) = with(stream) {
-        require(readInt() == 1)
+        val version = readInt()
+        require(version in 1..2)
         val fresh = linkedMapOf<String, Word>()
         repeat(readInt().also { require(it in 0..256) }) {
             val item = Word(readUTF(), readInt(), readDouble(), readLong())
             require(item.word.length in 2..40 && item.uses > 0 && item.weight.isFinite())
             repeat(readInt().also { require(it in 0..6) }) { item.context[readUTF()] = readDouble() }
+            // Legacy associations may include automatic shortcut expansions.
+            if (version == 1) item.context.clear()
             fresh[item.word.lowercase()] = item
         }
         words.clear()

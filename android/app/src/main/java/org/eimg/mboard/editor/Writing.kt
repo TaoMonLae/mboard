@@ -19,6 +19,18 @@ internal class Writing(
     private var keep: Window? = null
     private var owned: Window? = null
     private var typed = ""
+    // A previous word must come from a confirmed manual run or a chosen word
+    // in this field. Never infer it from arbitrary text in a host window.
+    private var previous: Pair<Window, String>? = null
+
+    private fun trustedPrevious(at: Window, before: Int, my: Boolean = false): String? {
+        val (where, token) = previous ?: return null
+        val prefix = at.left.dropLast(before)
+        val spaces = prefix.length - prefix.trimEnd(' ').length
+        val boundary = Window(at.epoch, at.position - before - spaces,
+            prefix.dropLast(spaces), at.right)
+        return token.takeIf { where.matches(boundary) && Lexicon.previousWord(prefix, my) == token }
+    }
     private var offers: List<Candidate> = emptyList()
     private var shownAt: Window? = null
     private var expanded = false
@@ -37,6 +49,7 @@ internal class Writing(
         keep = null
         owned = null
         typed = ""
+        previous = null
         expanded = false
     }
 
@@ -63,7 +76,7 @@ internal class Writing(
         val at = shownAt ?: return false
         if (candidate !in offers || !prefs.suggest || !at.matches(editor.read(320))) return false
         val wasShortcut = offers.any { it.kind == Offer.SHORTCUT }
-        val previous = Lexicon.previousWord(at.left.dropLast(candidate.before), my)
+        val contextWord = trustedPrevious(at, candidate.before, my)
         session.finish()
         clear()
         edits.forget()
@@ -75,7 +88,8 @@ internal class Writing(
             result.left.lastOrNull()?.isLatinLetter() == true) deferred = result
         if (!wasShortcut && candidate.kind != Offer.CALC && learningEnabled) {
             val word = if (candidate.keep) candidate.input else candidate.title
-            WordStore.record(context, word, if (candidate.keep) null else previous, false, candidate.keep)
+            WordStore.record(context, word, if (candidate.keep) null else contextWord, false, candidate.keep)
+            if (result.atEnd && result.left.endsWith(word)) previous = result.bounded(48) to word
         }
         return true
     }
@@ -94,6 +108,7 @@ internal class Writing(
                 val result = edits.apply(at, shortcut.before, shortcut.input.trimEnd(' ') + " ", backspace = true)
                 // A rejected selection can still move the caret or select unrelated
                 // text. Consume this key even when the expansion could not proceed.
+                previous = null
                 expanded = result == VERIFIED
                 typed = ""
                 owned = null
@@ -108,7 +123,8 @@ internal class Writing(
             if (typed.isNotEmpty() && (value == " " || value in listOf(".", ",", "?", "!")) &&
                 at.atEnd && Lexicon.safeStart(prefix, at.hasStart) &&
                 Shortcuts.replacements(at, saved).isEmpty()) {
-                WordStore.record(context, typed, Lexicon.previousWord(prefix), true, false)
+                WordStore.record(context, typed, trustedPrevious(at, typed.length), true, false)
+                previous = at.bounded(48) to typed
             }
             typed = when {
                 my || !value.all(Lexicon::part) || !at.atEnd -> ""
