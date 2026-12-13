@@ -7,3 +7,7 @@ Milestone 1 implemented. Android API 35, Build Tools 35.0.0, Platform Tools 37.0
 The first fixture run found two missed ဪ contractions. Fixed the closed-spelling branch and kept all expectations unchanged. Offline rebuild, APK and lint details are in RESULTS.md. Next validation requires a disposable Android environment. No KVM in this container. Do not activate CI without approval.
 
 Local implementation checkpoint b1568a1. Export verified outside the clone. The handoff in /workspace/handoff contains the standalone source zip, matching debug and instrumentation APKs and checksums. No device tests or remote changes. Resume with the disposable emulator procedure in README.md.
+
+## Release candidate work
+
+Full milestones 2–7 authorized after 522ba2f. The original exports remain in /workspace/handoff and passed their SHA-256 checks. Pinned ONNX, translation weights and tokenizer passed upstream checks, example.mp3 matched the upstream Git blob. Isolated temporary tools and assets live in /tmp/mb/rc. Read IMPLEMENTATION_PLAN.md for acceptance gates.
