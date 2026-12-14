@@ -16,9 +16,9 @@ internal data class Translation(val text: String, val uncertain: Boolean, val re
 internal object Passage {
     const val MAX_BYTES = 32768
     const val MAX_UNITS = 2000
-    private const val MAX_PASSES = 128
+    const val MAX_PASSES = 128
     private const val TOKENS = 128
-    private const val BREAKS = "\r\n\u000b\u000c\u0085\u2028\u2029"
+    const val BREAKS = "\r\n\u000b\u000c\u0085\u2028\u2029"
     private const val END = ".!?။…"
     private const val PAUSE = ",၊:;—"
     private val lines = Regex("[$BREAKS]+")
@@ -36,7 +36,7 @@ internal object Passage {
     }
 
     /** Returns UTF-16 boundaries. Keep combining marks, selectors, flags and ZWJ chains. */
-    fun boundaries(text: String): List<Int> {
+    fun boundaries(text: String, limit: Int = MAX_UNITS): List<Int> {
         val indices = mutableListOf(0)
         var i = 0
         while (i < text.length) {
@@ -58,17 +58,21 @@ internal object Passage {
                 } else break
             }
             indices += i
-            if (indices.size > MAX_UNITS + 1) fail()
+            if (indices.size > limit + 1) fail()
         }
         return indices
     }
 
     fun validate(text: String) {
+        validateBytes(text)
+        boundaries(text)
+    }
+
+    fun validateBytes(text: String) {
         if (text.length > MAX_BYTES || text.toByteArray().size > MAX_BYTES) fail()
         if (text.isBlank() || '\u0000' in text || !text.toByteArray().decodeToString().equals(text)) {
             throw Problem("Provide text without invalid or null characters.")
         }
-        boundaries(text)
     }
 
     private data class Piece(val text: String, val translate: Boolean)

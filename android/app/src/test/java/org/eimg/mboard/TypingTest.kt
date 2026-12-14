@@ -44,6 +44,25 @@ class TypingTest {
         assertFalse(fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_NO_SUGGESTIONS, 0).assist)
     }
 
+    @Test fun plainTextUsesThePreferenceWithoutRequiringAnEditorHint() {
+        for (type in listOf(TYPE_CLASS_TEXT, TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE,
+                TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_SHORT_MESSAGE)) {
+            val request = fieldRules(type, 0).capitals
+            fun initials(mode: Caps) = listOf("ဒီနေ့", "ဒီနေ့ Team ").map { Typing.upper(at(it), request, mode) }
+            assertEquals(listOf(false, false), initials(Caps.OFF))
+            assertEquals(listOf(false, false), initials(Caps.SENTENCE))
+            assertEquals(listOf(true, false), initials(Caps.AFTER_BURMESE))
+            assertEquals(listOf(true, true), initials(Caps.MIXED))
+            assertTrue(Typing.upper(at(""), request, Caps.SENTENCE))
+        }
+        for (flag in listOf(TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                TYPE_TEXT_VARIATION_URI, TYPE_TEXT_FLAG_AUTO_COMPLETE, TYPE_TEXT_FLAG_NO_SUGGESTIONS)) {
+            assertEquals(CapitalRequest.NONE, fieldRules(TYPE_CLASS_TEXT or flag, 0).capitals)
+        }
+        assertEquals(CapitalRequest.WORDS, fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_CAP_WORDS, 0).capitals)
+        assertEquals(CapitalRequest.ALL, fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_CAP_CHARACTERS, 0).capitals)
+    }
+
     @Test fun mixedSpacingAndDoubleSpace() {
         assertTrue(Typing.needsSpace(at("အေး"), "a"))
         assertTrue(Typing.needsSpace(at("Hi"), "ေ"))

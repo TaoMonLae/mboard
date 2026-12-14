@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 · Submitted December 14, 2026
 
+### Android · Build 11
+
+- First Google Play submission with Burmese and English typing, offline Burmese dictation, MSpeech Lite voice notes and downloadable translation models.
+- English suggestions adapt to context and capitalization in mixed-language text. Long translations preserve paragraph breaks across languages.
+
+### iOS and iPadOS · Build 28
+
+- Choose Read in Burmese from the MBoard logo menu to translate copied text without editing your draft. The reader detects the source language and lets you correct it. Requires Full Access and the translation model.
+- Shift and Delete are wider.
 - Keyboard vibrations now default to Gentle. Choose Normal in Keyboard Preferences → Haptic Strength for the previous feel. Your existing feedback mode stays the same.
 
-## 0.4.1 (build 27, release candidate · December 11, 2026)
+## 0.4.1 (build 27, released on the App Store)
 
 - Reopening the keyboard releases the previous key layout to reduce memory use. Switching apps no longer lets the previous app disable translation or dictation in the new field.
 - Tap **Translate** beside Copy on a saved MSpeech Lite note or in its expanded reader. Reuse the keyboard’s English model, choose other supported languages on iOS 18 or later and copy the translation separately. Translations stay with the note on your device.

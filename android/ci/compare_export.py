@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run inside a clean source ZIP after ci/check.sh. Compare APK contents with the handoff."""
+"""Compare rebuilt APK contents with the verified export after ci/check.sh."""
 from hashlib import sha256
 from pathlib import Path
 from sys import argv

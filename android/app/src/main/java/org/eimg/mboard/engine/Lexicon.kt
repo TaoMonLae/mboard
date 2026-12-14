@@ -17,17 +17,20 @@ internal class Lexicon(read: (String) -> List<String>) {
     private val contractions = read("contractions.txt").associateBy { it.lowercase().replace("'", "") }
     private val frequent = read("english.txt")
     val common = frequent.map { it.lowercase() }.toSet() + conversational
-    private val english = (frequent + contractions.values + corpus.keys.flatMap { it.split(' ') } +
+    private val rankedSpellings = read("EnglishSpelling.txt")
+    private val english = (frequent + contractions.values + rankedSpellings + corpus.keys.flatMap { it.split(' ') } +
         corpus.values.flatten() + typos.values + phrases.flatMap { it.split(' ') })
         .filter { it.length > 1 }.distinctBy { it.lowercase() }
     private val prefixes = english.groupBy { it.first().lowercaseChar() }
-    // Frequency order breaks ties. Correction-only terms never become prefix or next-word offers.
-    private val spelling = (read("EnglishSpelling.txt") + english.map { it.lowercase() }).toSet()
+    // Retain frequency order for corrections, independently of the everyday prefix priorities.
+    private val spelling = (rankedSpellings + english.map { it.lowercase() }).toSet()
     private val lengths = spelling.groupBy { it.length }
     private val pairs = corpus.flatMap { (context, following) ->
         if (' ' in context) emptyList() else following.map { context to it }
     }.associate { (a, b) -> (a + b).lowercase() to "$a $b" }
     private val nextWords = phrases.groupBy({ it.substringBeforeLast(" ") }, { it.substringAfterLast(" ") })
+
+    private fun continuationsFor(context: String) = nextWords[context].orEmpty() + corpus[context].orEmpty()
 
     fun lookup(
         at: Window, my: Boolean, shift: Shift, history: History, day: Long,
@@ -42,8 +45,7 @@ internal class Lexicon(read: (String) -> List<String>) {
             val ranked = history.rank("", one, day, common, prediction = true)
                 .filter { it.first().isMyanmarWord() == my }
             val choices = if (my) ranked + continuations[one].orEmpty() else {
-                val pair = nextWords[two].orEmpty() + corpus[two].orEmpty()
-                ranked + pair.ifEmpty { nextWords[one].orEmpty() + corpus[one].orEmpty() }
+                ranked + continuationsFor(two).ifEmpty { continuationsFor(one) }
             }
             return choices.distinct().take(3).map {
                 val title = when {
@@ -114,8 +116,17 @@ internal class Lexicon(read: (String) -> List<String>) {
             pairs[key]?.let(::add)
             lengths[key.length].orEmpty().firstOrNull { swapped(key, it) }?.let(::add)
         }
+        // Prefer a matching continuation of the preceding phrase before general frequency.
+        if (prior != null) {
+            val context = left.trimEnd(' ').substringAfterLast('\n').lowercase().split(' ').takeLast(2)
+            for (count in context.size downTo 1) {
+                for (word in continuationsFor(context.takeLast(count).joinToString(" "))) {
+                    if (word.startsWith(key, true)) add(word)
+                }
+            }
+        }
         for (word in prefixes[key[0]].orEmpty()) {
-            if (words.size >= 2) break
+            if (words.size >= 3) break
             if (word.startsWith(key, true)) add(word)
         }
         if (correct && words.size < 2) {
@@ -135,7 +146,12 @@ internal class Lexicon(read: (String) -> List<String>) {
                 }
             }
         }
-        return words.take(2).map { Candidate(it, it, first.length, last.length) } + Candidate.keep(token)
+        // A straight completion only extends the typed prefix. Keep the exact spelling
+        // available whenever an offer would change it or fewer than three matches exist.
+        val choices = words.take(3)
+        val keep = choices.size < 3 || choices.any { !it.startsWith(token) }
+        val result = choices.take(if (keep) 2 else 3).map { Candidate(it, it, first.length, last.length) }
+        return if (keep) result + Candidate.keep(token) else result
     }
 
     private fun swapped(a: String, b: String): Boolean {

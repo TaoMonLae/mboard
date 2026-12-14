@@ -243,7 +243,7 @@ class ReviewTest {
             Translation("Thank you.", false, false)
         }, { text, from, to ->
             assertEquals(listOf("Thank you.", "en", "th"), listOf(text, from, to))
-            "ขอบคุณ"
+            Translation("ขอบคุณ", false, false)
         })
         val inbound = Direction(true, "th")
         val back = inbound.translate(result.text, { source, my ->
@@ -252,7 +252,7 @@ class ReviewTest {
             Translation(translated, false, false)
         }, { text, from, to ->
             assertEquals(listOf("ขอบคุณ", "th", "en"), listOf(text, from, to))
-            "Thank you."
+            Translation("Thank you.", false, false)
         })
         assertEquals(translated, back.text)
         for (route in listOf(inbound, outbound, Direction(true), Direction(false))) {

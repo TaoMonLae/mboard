@@ -1,0 +1,1 @@
+MBoard arrives on Android with Burmese and English typing, offline Burmese dictation and MSpeech voice notes. Download the optional translation model to review drafts in English or read copied messages in Burmese.

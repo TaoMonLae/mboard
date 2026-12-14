@@ -106,23 +106,23 @@ class Smoke : Instrumentation() {
         checkText("prose", "ကေ")
         tap("Switch to English")
         tap("Space")
-        tap("a")
-        checkText("prose", "ကေ a")
+        tap("A")
+        checkText("prose", "ကေ A")
         tap("Space")
-        for (key in "helo") tap(key.toString())
-        checkText("prose", "ကေ a helo")
+        for (key in "Helo") tap(key.toString())
+        checkText("prose", "ကေ A Helo")
         // "hello" can already be visible for an earlier prefix. Wait for the
         // literal in the refreshed row before sending the one correction tap.
         awaitResult("Suggestions for helo") {
             val root = uiAutomation.windows.firstOrNull {
                 it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
             }?.root ?: return@awaitResult false
-            root.findAccessibilityNodeInfosByText("“helo”").any {
-                it.packageName == targetContext.packageName && it.contentDescription == "“helo”"
+            root.findAccessibilityNodeInfosByText("“Helo”").any {
+                it.packageName == targetContext.packageName && it.contentDescription == "“Helo”"
             }
         }
-        tap("hello")
-        checkText("prose", "ကေ a hello")
+        tap("Hello")
+        checkText("prose", "ကေ A Hello")
         noSuggestionUndo()
         tap("Done")
         checkText("result", "Action received")
@@ -215,7 +215,7 @@ class Smoke : Instrumentation() {
     override fun onStart() {
         var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
-            if (suite == "review") {
+            if (suite == "review" || suite == "japanese") {
                 val root = targetContext.noBackupFilesDir.resolve("translator")
                 check(!root.exists()) { "Requires a new disposable test profile" }
                 installed = org.eimg.mboard.translation.ModelPack(root).also { pack ->
@@ -223,6 +223,10 @@ class Smoke : Instrumentation() {
                         pack.unpack(it, org.eimg.mboard.translation.ModelPack.Work(pack.size))
                     }
                 }
+            }
+            if (suite == "japanese") {
+                checkJapaneseDraft()
+                return@runCatching
             }
             if (suite == "downloaded") {
                 checkDownloadedTranslation()
@@ -386,14 +390,14 @@ class Smoke : Instrumentation() {
                 expect("က")
                 tap("Switch to English")
                 tap("Space")
-                tap("a")
-                expect("က a")
+                tap("A")
+                expect("က A")
                 runOnMainSync { activity.field.setSelection(0, 1) }
-                tap("b")
-                expect("b a")
+                tap("B")
+                expect("B A")
                 tap("Switch to Burmese")
                 tap("ခ")
-                expect("b ခ a")
+                expect("B ခ A")
             } finally {
                 runOnMainSync { activity.finish() }
             }

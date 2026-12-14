@@ -50,6 +50,19 @@ class LexiconTest {
         assertTrue(query("https://beuatifull").isEmpty())
     }
 
+    @Test fun frequencyAndContextCompletePrefixesWithoutCrowdingOutCorrections() {
+        assertEquals(listOf("document", "documents", "documentary"), query("docu"))
+        assertEquals(listOf("Airport", "Airplane", "“Airp”"), query("Airp"))
+        assertTrue(query("appl").containsAll(listOf("apple", "application")))
+        assertEquals("special", query("spec").first())
+        assertEquals("schedule", query("sched").first())
+        assertEquals("birthday", query("happy b").first())
+        assertEquals("Help", query("for your H").first())
+        assertEquals("“helo”", query("helo").last())
+        assertEquals("“thankyou”", query("thankyou").last())
+        assertTrue(query("name@docu").isEmpty())
+    }
+
     @Test fun predictionsAndSpacing() {
         assertEquals("you", query("how are ").first())
         assertTrue("morning" in query("good "))

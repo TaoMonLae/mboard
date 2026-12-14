@@ -2,7 +2,13 @@
 
 <img src="Shared/Brand.xcassets/MBoardMark.imageset/Light.png" alt="MBoard icon" width="80" height="80">
 
-MBoard has two native keyboards. The iOS project lives at the repository root. The [Android release candidate](android/README.md) has its own Gradle project, [specification](android/ANDROID_SPEC.md) and [device checklist](android/DEVICE_CHECKLIST.md).
+**MBoard - Burmese Keyboard** · Voice Typing & Translation
+
+MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model.
+
+## Android
+
+The first [Google Play submission](android/play/README.md) is 0.4.2 (11). It supports Android 8.0 and later on ARM64 and x86_64. [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 
 ## iPhone and iPad
 
@@ -12,7 +18,7 @@ The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictat
 
 **[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
 
-**Release candidate 0.4.1 (build 27)** translates Burmese drafts and saved MSpeech Lite notes with one shared offline English model. [Release notes](CHANGELOG.md) · [App Store preparation](APP_STORE.md)
+The 0.4.2 update (build 28) was submitted to Apple on December 14, 2026. It adds Read in Burmese for copied messages. [Release notes](CHANGELOG.md) · [App Store submission](APP_STORE.md)
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="MBoard keyboard with Translate beside the microphone"></a>
@@ -21,7 +27,7 @@ The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictat
 </p>
 
 <details>
-<summary>0.4.1 iPhone and iPad screenshots</summary>
+<summary>0.4.2 iPhone and iPad screenshots</summary>
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>

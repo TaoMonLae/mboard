@@ -15,7 +15,7 @@ class PassageTest {
                 calls++
                 Translation(if (incoming) "မြန်မာ" else "Hello", false, true)
             }
-        }, { english, _, to -> english + to })
+        }, { english, _, to -> Translation(english + to, false, false) })
         assertEquals("Hello", translate(Direction(false)).text)
         assertEquals("Helloja", translate(Direction(false, "ja")).text)
         assertTrue(translate(Direction(false, "fr")).retried)

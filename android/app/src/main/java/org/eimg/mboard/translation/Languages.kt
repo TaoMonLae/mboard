@@ -26,19 +26,17 @@ internal data class Direction(val incoming: Boolean, val language: String = "en"
     val savedCode get() = if (!incoming) language else if (extra) "$language>my" else "my"
 
     fun translate(text: String, base: (String, Boolean) -> Translation,
-                  bridge: (String, String, String) -> String): Translation {
+                  bridge: (String, String, String) -> Translation): Translation {
         if (language == "my") return Translation(text, false, false)
         if (!extra) return base(text, incoming)
         if (incoming) {
             val english = bridge(text, language, "en")
-            Passage.validate(english)
-            val result = base(english, true)
-            return result.copy(uncertain = result.uncertain || english == text)
+            val result = base(english.text, true)
+            return result.copy(uncertain = result.uncertain || english.uncertain)
         }
         val english = base(text, false)
-        Passage.validate(english.text)
         val translated = bridge(english.text, "en", language)
-        return english.copy(text = translated, uncertain = english.uncertain || translated == english.text)
+        return english.copy(text = translated.text, uncertain = english.uncertain || translated.uncertain)
     }
 
     companion object {
@@ -134,14 +132,14 @@ internal object Languages {
         task.addOnCompleteListener { done(it.isSuccessful) }
     }
 
-    fun translate(context: Context, text: String, from: String, to: String): String {
+    fun translate(context: Context, text: String, from: String, to: String,
+                  progress: (Int, Int) -> Unit): Translation {
         initialize(context)
         val options = TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()
         return GoogleTranslation.getClient(options).use { translator ->
-            val result = Tasks.await(translator.translate(text), 60, TimeUnit.SECONDS)
-            if (result.isBlank() || '\u0000' in result || result.toByteArray().size > Passage.MAX_BYTES)
-                throw Passage.Problem("No usable translation returned. Try a shorter passage.")
-            result
+            LanguagePass.translate(text, progress, toEnglish = to == "en") { part ->
+                Tasks.await(translator.translate(part), 60, TimeUnit.SECONDS)
+            }
         }
     }
 }

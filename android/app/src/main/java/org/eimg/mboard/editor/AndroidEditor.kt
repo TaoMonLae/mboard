@@ -37,7 +37,9 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
         type and TYPE_TEXT_FLAG_CAP_CHARACTERS != 0 -> CapitalRequest.ALL
         type and TYPE_TEXT_FLAG_CAP_WORDS != 0 -> CapitalRequest.WORDS
         type and TYPE_TEXT_FLAG_CAP_SENTENCES != 0 -> CapitalRequest.SENTENCE
-        else -> CapitalRequest.NONE
+        // Plain text fields (including Practice) often supply no capitalization hints.
+        hostControlled -> CapitalRequest.NONE
+        else -> CapitalRequest.SENTENCE
     }
     return FieldRules(kind, restricted, caps, type and TYPE_NUMBER_FLAG_DECIMAL != 0,
         type and TYPE_NUMBER_FLAG_SIGNED != 0, hostControlled)

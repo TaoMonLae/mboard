@@ -1,0 +1,51 @@
+# MBoard for Android · first Google Play release
+
+**0.4.2 (11) · org.eimg.mboard · December 14, 2026**
+
+Fairway Technology submitted the free app to Google Play on December 14. At submission, production showed **In review** with a full rollout to all 178 destinations, including the rest of the world. Managed publishing was off, allowing automatic publication after approval. Play App Signing is enabled. The internal test track remains a separate unpublished draft.
+
+Version code 11 replaces code 10 in production and internal testing with the latest keyboard editing, English suggestion and long translation fixes. It keeps the same package, upload certificate, SDK versions, permissions and dependencies. Play shows a nonblocking warning about a missing deobfuscation file. This release is unminified, so R8 produces no mapping file.
+
+The signed AAB has SHA-256 `5359e27849f5a12e15ab954a29a2102f1df5e90b9376c96eedd8e08bbb2bd8a4`. For this build, focus the [device pass](../DEVICE_CHECKLIST.md) on capitalization after accepting suggestions in mixed Burmese and English, literal spelling choices and paragraph breaks in long translations.
+
+## Submitted listing
+
+- The app passed Play’s automated submission checks. See [Publishing overview](https://play.google.com/console/) for live status.
+- MBoard is an independently published Tools app for ages 13 and up. The IARC questionnaire is complete. The app requires no sign-in and has no ads, advertising ID use, financial features or health features.
+- The English store listing has the icon, feature graphic and six screenshots each for phones, 7-inch tablets and 10-inch tablets. No cropping was required. Burmese copy is available locally for a separate localization.
+- The [AI asset declaration](https://support.google.com/googleplay/android-developer/answer/17262077?hl=en) identifies the original icon and feature graphic. The screenshots are unedited emulator captures with sample text.
+- [Support](https://eimg.github.io/mboard/android/) and [Privacy Policy](https://eimg.github.io/mboard/android/privacy.html) are published on GitHub Pages. The site source is the android/ folder on the gh-pages branch. Keep the four files in web/ synchronized when changing the site.
+
+The signed version 11 bundle passed bundletool validation and signature verification. The Android checks passed 193 host tests, lint and APK packaging checks. Use the local release folder `releases/Google-Play-0.4.2-11/` for the signed bundle and debug APK. The debug APK is for testing only.
+
+Seven instrumented suites passed on a disposable Android 15 ARM64 emulator using the debug APK from the same source snapshot. They covered typing, keyboard tools, editing, external editors, Burmese ↔ English translation, long Japanese translations and the translation review controls. The real models translated all 32 English lines and all 12 Burmese paragraphs into Japanese. Both Add below and Replace could be undone. Physical device testing and checks on Play-delivered builds remain separate.
+
+## Listing
+
+Open [the visual preview](preview.html). The public support contact is **eimg@fairwayweb.com**. No ads, account or in-app purchases appear in this build.
+
+| Play field | Source |
+| --- | --- |
+| English (United States) | [Title](listing/en-US/title.txt) · [Short](listing/en-US/short-description.txt) · [Full](listing/en-US/full-description.txt) · [Release notes](listing/en-US/release-notes.txt) |
+| Burmese | [Title](listing/my-MM/title.txt) · [Short](listing/my-MM/short-description.txt) · [Full](listing/my-MM/full-description.txt) · [Release notes](listing/my-MM/release-notes.txt) |
+| App icon | [512 × 512 RGBA PNG](art/icon.png), exported from the original iOS AppIcon, with square corners |
+| Feature graphic | [1024 × 500 RGB PNG](art/feature.png), bilingual for both listings |
+| Screenshots | [Phone](screenshots/phone/) · [7-inch](screenshots/tablet-7/) · [10-inch](screenshots/tablet-10/), six per set in numbered order |
+| Alt text | [English](listing/en-US/alt-text.txt) · [Burmese](listing/my-MM/alt-text.txt), icon and feature graphic followed by 01–06 |
+| App access and testing | [Reviewer instructions](REVIEW.md) |
+| App content | [Data safety worksheet](DATA-SAFETY.md) · [Privacy policy](web/privacy.html) · [Support](web/index.html) |
+
+The Android UI is bilingual in both locales. These are emulator captures of the real practice field and IME with invented text, MBoard Blue and the verified translation model. The final captures used airplane mode and Android demo status icons. The dark keyboard uses Night tide with a number row. The 10-inch set shows landscape typing and portrait theme settings. No user recordings or private notes were used. Review against the final build after any interface changes.
+
+## Future updates
+
+1. Increment the Android version code for each new upload. Update the packaging checks, run the [build and tests](../README.md#build) and complete the [device checklist](../DEVICE_CHECKLIST.md). Review the [Data safety answers](DATA-SAFETY.md) after changes to SDKs or data handling.
+2. From `android/`, run `bash ci/check.sh` and `./gradlew :app:bundleRelease`. The latter produces an unsigned bundle. Android Gradle plugin 8.8.2 warns that its tested compile SDK ends at 35. The submitted build compiles and targets SDK 36.
+3. Sign the release bundle with the registered upload key held outside Git. Verify the signature, version, permissions, model assets and native library alignment. Validate the bundle with bundletool and test Play-delivered splits before wider distribution.
+4. Recheck the listing, audience, availability and rollout settings in Play Console. Review any new policy or pre-launch findings.
+
+[Store listing setup](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en) · [Artwork rules](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) · [Localized listings](https://support.google.com/googleplay/android-developer/answer/9844778?hl=en)
+
+## Check these files locally
+
+Run `python3 play/verify.py` from android/ to check the PNG formats and dimensions, file sizes, listing lengths, screenshot order and local HTML links. Open preview.html to review the actual keyboard, sample text, translations and cropping. Keep only the files in web/ on the public support site.

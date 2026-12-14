@@ -6,11 +6,11 @@ plugins {
 // Separate UID and process. Included only with -PwithProbe for disposable guest checks.
 android {
     namespace 'org.eimg.mboard.probe'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'org.eimg.mboard.probe'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName 'test'
     }

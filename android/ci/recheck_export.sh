@@ -2,13 +2,13 @@
 # Read a trusted local export and use a fresh, empty directory. The input stays unchanged.
 set -euo pipefail
 exportDir=$(realpath "${1:?Local MBoard export directory}")
-work=$(realpath -m "${2:?New scratch directory outside the export}")
+work=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${2:?New scratch directory outside the export}")
 shift 2
 [[ "$work" != "$exportDir" && "$work" != "$exportDir/"* ]]
 mkdir "$work"
 (cd "$exportDir" && sha256sum -c --quiet SHA256SUMS)
 echo "PASS exported file hashes"
-git clone -q --no-checkout --single-branch --branch codex/android-rc2 \
+git clone -q --no-checkout --single-branch --branch main \
     "$exportDir/mboard.bundle" "$work/repository"
 (
     cd "$work/repository"

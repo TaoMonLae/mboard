@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Destructive to this test profile only. Requires the original RC1 APK pair and the same debug key.
+# Destructive to this test profile only. Requires an earlier APK pair and the same debug key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ${ANDROID_SERIAL:-} =~ ^emulator-[0-9]+$ && $(adb shell getprop ro.kernel.qemu | tr -d '\r') = 1 ]] || exit 1
-baseline=$(realpath "${1:?Path to the original RC1 export folder}")
+baseline=$(realpath "${1:?Path to the previous debug export folder}")
 candidate=app/build/outputs/apk/debug/app-debug.apk
 tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 baseApp="$baseline/MBoard-debug.apk"
@@ -16,6 +16,16 @@ key=$(signer "$baseApp")
 [[ -n "$key" && "$key" = "$(signer "$candidate")" && "$key" = "$(signer "$baseTests")" &&
    "$key" = "$(signer "$tests")" ]] || { echo "Debug certificates differ"; exit 1; }
 echo "Shared debug signer $key"
+versionCode() {
+    "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$1" |
+        sed -n "s/^package: name='org[.]eimg[.]mboard' versionCode='\\([0-9]*\\)'.*/\\1/p"
+}
+oldVersion=$(versionCode "$baseApp")
+newVersion=$(versionCode "$candidate")
+[[ -n "$oldVersion" && -n "$newVersion" && "$oldVersion" -lt "$newVersion" ]] || {
+    echo "Expected an earlier MBoard baseline and a newer candidate"
+    exit 1
+}
 baselineInstall() {
     adb install -t -r -d "$baseApp"
     adb install -t -r -d "$baseTests"
@@ -44,17 +54,17 @@ adb shell pm clear org.eimg.mboard
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell ime enable org.eimg.mboard/.Keyboard
 adb shell ime set org.eimg.mboard/.Keyboard
-checkVersion 7
+checkVersion "$oldVersion"
 smoke
 echo "Signed in-place upgrade"
 candidateInstall
-checkVersion 8
+checkVersion "$newVersion"
 smoke
 echo "Debug-only rollback"
 baselineInstall
-checkVersion 7
+checkVersion "$oldVersion"
 smoke
 echo "Restore candidate"
 candidateInstall
-checkVersion 8
+checkVersion "$newVersion"
 smoke

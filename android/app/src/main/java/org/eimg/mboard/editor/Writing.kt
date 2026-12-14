@@ -81,7 +81,7 @@ internal class Writing(
                 }
                 return@postDelayed
             }
-            WordStore.lookup(context, at, my, shift, saved, deferred?.matches(at) == true,
+            WordStore.lookup(context, at, my, shift, saved, pendingSpace(at),
                 valid = { revision == id }) { list ->
                 offers = list.filter { letters || it.kind != Offer.NEXT }
                 shownAt = at
@@ -118,7 +118,7 @@ internal class Writing(
     /** Returns true if a shortcut handled this key, including an uncertain commit. */
     fun before(value: String, my: Boolean, at: Window): Boolean {
         val literal = keep?.matches(at) == true
-        val separate = deferred?.matches(at) == true && !my && value.first().isLatinLetter()
+        val separate = pendingSpace(at) && !my && value.first().isLatinLetter()
         keep = null
         deferred = null
         expanded = false
@@ -159,6 +159,8 @@ internal class Writing(
         }
         return false
     }
+
+    fun pendingSpace(at: Window) = deferred?.matches(at) == true
 
     fun keepSpelling(at: Window) = keep?.matches(at) == true
 

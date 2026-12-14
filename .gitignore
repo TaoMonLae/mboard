@@ -6,6 +6,9 @@ xcuserdata/
 *.xcresult/
 *.ipa
 *.p12
+*.p8
+*.jks
+*.keystore
 *.mobileprovision
 /screenshots/
 /promo/

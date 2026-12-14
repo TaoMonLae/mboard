@@ -4,7 +4,7 @@ This document covers iOS and iPadOS. See the [Android specification](android/AND
 
 MBoard is a native, offline English and Burmese keyboard for iPhone and iPad running iOS or iPadOS 16 or later. The containing app provides keyboard setup, a practice field, Keyboard Preferences, offline MSpeech Lite voice notes and shared Help & Info. The UIKit keyboard extension handles typing in apps that permit third-party keyboards.
 
-This specification covers the 0.4.1 release candidate (build 27) and the unreleased changes below. The [changelog](CHANGELOG.md) records which changes are unreleased, submitted or available on the App Store.
+This specification covers the submitted 0.4.2 build 28 and the unreleased changes below. The [changelog](CHANGELOG.md) records which changes are unreleased, submitted or available on the App Store.
 
 The practice screen keeps the typing field, setup instructions and links in one centered column, capped at 760 points including the grouped table's side insets. The list adds 12 points of space above the practice heading. Setup instructions use noneditable, nonselectable, self-sizing text views so mixed Burmese, English and emoji wrap in full and follow Dynamic Type. The practice text uses eight points of extra line spacing to give tall Burmese letters and stacked marks room between lines, including wrapped text and new paragraphs. Spacious iPad windows use a deeper practice field. Narrow and short windows retain the compact field. The column scrolls within the space above the docked keyboard and keeps the same readable width when typing or rotating.
 

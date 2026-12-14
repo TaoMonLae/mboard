@@ -134,6 +134,9 @@ class Help : MBoardActivity() {
     }
 
     private fun LinearLayout.privacy() {
+        step("MBoard for Android",
+            "You do not need an account. For privacy questions or requests, email eimg@fairwayweb.com. " +
+                "We use your address and message to handle support requests. GitHub issues are public.")
         step("Typing",
             "Typing and dictation work offline. MBoard has no ads and does not log keystrokes. " +
                 "It reads nearby text to compose words and suggest completions. It skips these reads in fields the app marks as passwords or private.")
@@ -148,10 +151,14 @@ class Help : MBoardActivity() {
         step("Downloads and Google ML Kit",
             "MBoard uses internet access to download the English and Burmese model from Hugging Face and additional language packs from Google. " +
                 "ML Kit identifies copied languages and translates other languages through English on your device. " +
-                "Google receives SDK usage and diagnostic information, including device and app details, identifiers and performance metrics. Your text and translation results stay on this device.")
+                "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
+                "Your text and translation results stay on this device.")
         step("Translation and sharing",
             "Translation runs on this device. MBoard reads the clipboard only when you choose Paste or open Read in Burmese. " +
-                "Copy puts text on the system clipboard. Share sends it to the app you choose.")
+                "Copy puts text on the system clipboard. Share sends it to the app you choose. The app you type into receives inserted text.")
+        step("Keeping and deleting data",
+            "MBoard uses private Android app storage. Turning off learning keeps existing words. Deleting a note removes its translations. Removing a model keeps saved text. " +
+                "To erase all local MBoard data, clear app storage in Android Settings or uninstall MBoard. This leaves copies you shared and provider records outside the app.")
     }
 
     private fun LinearLayout.credits() {

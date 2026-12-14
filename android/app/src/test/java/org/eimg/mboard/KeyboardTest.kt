@@ -210,7 +210,7 @@ class KeyboardTest {
         assertTrue(view.descendants().none { it.contentDescription == "Switch to English" })
         tap("Keyboard tools")
         englishToggle()
-        tap("Switch to English", "a")
+        tap("Switch to English", "A")
     }
 
     @Test fun clearingWordsRequiresConfirmationAndKeepsShortcuts() {
@@ -506,6 +506,7 @@ class KeyboardTest {
     }
 
     @Test fun shiftAndCapsLockExposeDistinctStates() {
+        prefs.set("caps", org.eimg.mboard.engine.Caps.OFF.ordinal)
         prefs.myanmar = false
         start()
         fun state() = view.descendants().first { it.contentDescription == "Shift" }
@@ -565,24 +566,41 @@ class KeyboardTest {
         assertEquals("", fresh.text.toString())
     }
 
+    @Test fun acceptedWordCapitalizesPredictionsAndTheNextKeyInMixedText() {
+        prefs.myanmar = false
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, "ဒီနေ့")
+        tap("T", "h", "a", "n")
+        awaitSuggestion("Thank")
+        tap("Thank")
+        assertEquals("ဒီနေ့ Thank", field.text.toString())
+        awaitSuggestion("You")
+        tap("Y", "o", "u", "Space", "T", "e", "a", "m")
+        assertEquals("ဒီနေ့ Thank You Team", field.text.toString())
+    }
+
     @Test fun selectedSuggestionSeparatesTheNextAlternateExactlyOnce() {
         prefs.myanmar = false
         prefs.set("alternates", 2)
         val field = start()
-        tap("h", "e", "l")
+        tap("H", "e", "l")
+        awaitSuggestion("Hello")
+        tap("Hello")
+        assertEquals("Hello", field.text.toString())
+        assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
+        tap("a", "a")
+        assertEquals("Hello à", field.text.toString())
+    }
+
+    private fun awaitSuggestion(label: String) {
         val clock = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         clock.idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)
         val deadline = System.nanoTime() + 30_000_000_000L
-        while (view.descendants().none { it.contentDescription == "hello" } &&
+        while (view.descendants().none { it.contentDescription == label } &&
             System.nanoTime() < deadline) {
             Thread.sleep(10)
             clock.idle()
         }
-        tap("hello")
-        assertEquals("hello", field.text.toString())
-        assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
-        tap("a", "a")
-        assertEquals("hello à", field.text.toString())
+        assertTrue("Missing $label", view.descendants().any { it.contentDescription == label })
     }
 
     @Test fun doubleTapStillWorksAfterConfirmedInsertion() {
@@ -616,7 +634,7 @@ class KeyboardTest {
         prefs.set("autoReplace", true)
         WordStore.saveShortcuts(prefs, listOf(Shortcut("zz", "VioletCanary")))
         val field = start()
-        tap("z", "z", "Space", "h", "e", "l", "l", "o", "Space")
+        tap("Z", "z", "Space", "h", "e", "l", "l", "o", "Space")
         assertEquals("VioletCanary hello ", field.text.toString())
         WordStore.saveShortcuts(prefs, emptyList())
         var words: List<String>? = null
@@ -708,13 +726,13 @@ class KeyboardTest {
 
     @Test fun mixedTypingSelectionAndLanguage() {
         val field = start()
-        tap("ေ", "က", "Delete", "Switch to English", "a")
-        assertEquals("က a", field.text.toString())
+        tap("ေ", "က", "Delete", "Switch to English", "A")
+        assertEquals("က A", field.text.toString())
         field.setSelection(0, 1)
         tap("b")
-        assertEquals("b a", field.text.toString())
+        assertEquals("b A", field.text.toString())
         tap("Switch to Burmese", "ခ")
-        assertEquals("b ခ a", field.text.toString())
+        assertEquals("b ခ A", field.text.toString())
     }
 
     @Test fun replacementsAndSensitiveRestart() {
@@ -722,10 +740,10 @@ class KeyboardTest {
         prefs.set("suggest", false)
         WordStore.saveShortcuts(prefs, listOf(Shortcut("brb", "Be right back")))
         val normal = start()
-        tap("Switch to English", "b", "r", "b", "Space")
+        tap("Switch to English", "B", "r", "b", "Space")
         assertEquals("Be right back ", normal.text.toString())
         tap("Delete", "Space")
-        assertEquals("brb ", normal.text.toString())
+        assertEquals("Brb ", normal.text.toString())
         service.onFinishInputView(true)
         val password = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
         tap("b", "r", "b", "Space", "Switch to Burmese", "ေ", "က")

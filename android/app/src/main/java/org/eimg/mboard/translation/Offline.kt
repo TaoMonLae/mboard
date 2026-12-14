@@ -128,8 +128,10 @@ internal object Offline {
                     }
                 }, { text, from, to ->
                     if (job.stopped.get()) throw CancellationException()
-                    notify(Status.Reading("Translating with ${direction.name}…"))
-                    Languages.translate(app, text, from, to)
+                    Languages.translate(app, text, from, to) { n, total ->
+                        if (job.stopped.get()) throw CancellationException()
+                        notify(Status.Reading("Translating with ${direction.name}  ·  $n / $total"))
+                    }
                 })
                 notify(Status.Result(result, direction))
             } catch (invalid: Passage.Problem) {

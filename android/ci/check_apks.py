@@ -47,8 +47,8 @@ def inspect_elf(name, data, machine):
 
 def check_product(path):
     desc = tool("aapt", "dump", "badging", path)
-    for value in ("package: name='org.eimg.mboard' versionCode='8' versionName='1.0.0-rc2'",
-                  "sdkVersion:'26'", "targetSdkVersion:'35'", "provides-component:'ime'",
+    for value in ("package: name='org.eimg.mboard' versionCode='11' versionName='0.4.2'",
+                  "sdkVersion:'26'", "targetSdkVersion:'36'", "provides-component:'ime'",
                   "uses-feature-not-required: name='android.hardware.microphone'"):
         require(value in desc, f"{path} missing {value}")
     require(("application-debuggable" in desc) == (path == DEBUG), f"Debug flag on {path}")

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 }
 archive=${1:?Path to the MBoard-English-Myanmar.zip release pack}
 suite=${2:-translation}
-[[ "$suite" = translation || "$suite" = review ]] || exit 2
+[[ "$suite" = translation || "$suite" = review || "$suite" = japanese ]] || exit 2
 echo "9b504f46fc1b0661011b07fa09179a60c609f0940944e1a57a40d15393ff166d  $archive" | sha256sum -c -
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

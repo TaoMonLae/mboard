@@ -4,6 +4,7 @@ build/
 local.properties
 .idea/
 *.iml
-*.jks
-*.keystore
+*.aab
+*.apk
+key.properties
 __pycache__/

@@ -1,6 +1,6 @@
 # MBoard privacy policy
 
-Effective December 12, 2026. This policy covers the MBoard app and keyboard extension on iPhone and iPad.
+Effective December 12, 2026. This policy covers the MBoard app and keyboard extension on iPhone and iPad. See the separate [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html).
 
 MBoard processes typing, suggestions, emoji searches and optional offline dictation on the device. MBoard has no accounts, analytics, or service that receives keystrokes or voice recordings.
 

@@ -269,7 +269,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 maxOf(newSelStart, newSelEnd) != live.position + live.selected.length)) return
         if (checkCaps && live != null) {
             manualLower = false
-            val next = if (Typing.upper(live, rules.capitals, prefs.caps)) Shift.AUTO else Shift.OFF
+            val next = if (shouldCapitalize(live)) Shift.AUTO else Shift.OFF
             if (next != shift) {
                 shift = next
                 render()
@@ -294,10 +294,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
+    private fun shouldCapitalize(at: Window?): Boolean {
+        // The next letter and predictions share the same pending word boundary.
+        val context = if (at != null && writing?.pendingSpace(at) == true) at.afterInsertion(" ") else at
+        return Typing.upper(context, rules.capitals, prefs.caps)
+    }
+
     private fun autoShift() {
         if (my || shift == Shift.LOCKED || layer != Layer.LETTERS) return
         shift = if (!manualLower && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
-            Typing.upper(editor.read(128), rules.capitals, prefs.caps)) Shift.AUTO else Shift.OFF
+            shouldCapitalize(editor.read(128))) Shift.AUTO else Shift.OFF
     }
 
     private fun render(force: Boolean = false) {

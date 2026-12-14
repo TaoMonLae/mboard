@@ -1,0 +1,20 @@
+Write မင်္ဂလာပါ and Hello in the same message. Tap the globe or swipe the spacebar to switch between Burmese and English. MBoard works offline for typing, suggestions, emoji and Burmese speech recognition.
+
+Type and edit
+• Type ေ before or after the consonant. Hold a key for alternate letters and stacked consonants.
+• Use word suggestions, add your own shortcuts or turn on local word learning. Learning and automatic replacements start off.
+• Hold Space and drag to move the cursor. Open Text editing from the MBoard logo to select text or move by word.
+• Search emoji in Burmese or English. Choose a number row, a light or dark keyboard, a color or a photo.
+
+Speak in Burmese
+Tap the keyboard microphone and pause to insert a phrase. To keep a transcript, open MSpeech in the app to record short notes, even before setting up the keyboard. MSpeech saves the transcript on your device. You can edit, translate, copy, share or delete it. Audio is discarded after processing. Microphone permission is optional.
+
+Translate a draft
+Download the 424 MB model once in Translation. Place the cursor at the end of your Burmese draft and tap Translate. Review the English result, copy it, replace your draft or keep both versions. To read a message in Burmese, copy it and choose Read in Burmese from the keyboard menu.
+
+Additional languages use separate Google language packs and translate through English. Translation works offline after setup. Review speech and translation results before sharing them.
+
+Getting started
+Open MBoard, tap Enable MBoard and return to the app to choose the keyboard. Try it in the practice field. No account or ads.
+
+MBoard processes typing, speech and translations on your device. Model downloads need internet access. Google ML Kit processes language identification and additional languages locally and sends usage and diagnostic information to Google. See Help & Info for privacy details and support.

@@ -1,5 +1,9 @@
 # MBoard support
 
+For Android, see [MBoard for Android support](https://eimg.github.io/mboard/android/).
+
+## iPhone and iPad
+
 Open **Help & Info** below Themes on the MBoard tab or in the MSpeech Lite **…** menu. It includes email support, GitHub Issues, the privacy policy and **Credits and Licenses**.
 
 - For private support, email [eimg@fairwayweb.com](mailto:eimg@fairwayweb.com). In Help & Info, tap the address to compose an email or the copy icon beside it to copy the address.
