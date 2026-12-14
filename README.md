@@ -4,11 +4,17 @@
 
 **MBoard - Burmese Keyboard** · Voice Typing & Translation
 
+[App Store](https://apps.apple.com/app/id6839504034) · [Google Play](https://play.google.com/store/apps/details?id=org.eimg.mboard) · [Download APK](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
+
+*Android 8.0+ · ARM64 / x86_64 · Free and open source*
+
 MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model.
 
 ## Android
 
-The first [Google Play submission](android/play/README.md) is 0.4.2 (11). It supports Android 8.0 and later on ARM64 and x86_64. [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
+Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
+
+[Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 
 ## iPhone and iPad
 
@@ -16,7 +22,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a short voice note on the **MSpeech** tab. Tap **Translate** beside the microphone to translate Burmese offline after a one-time model download. Standalone MSpeech also provides continuous dictation and translation shortcuts.
 
-**[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
+Requires iOS or iPadOS 16 or later.
 
 The 0.4.2 update (build 28) was submitted to Apple on December 14, 2026. It adds Read in Burmese for copied messages. [Release notes](CHANGELOG.md) · [App Store submission](APP_STORE.md)
 
