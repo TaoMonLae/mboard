@@ -33,6 +33,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val spaces = SpacePair()
     private var emoji: EmojiPanel? = null
     private var tray: Tray? = null
+    private var resizing: Resize? = null
     private var editingPad: EditingPad? = null
     private var selectionStart = -1
     private var selectionEnd = -1
@@ -172,7 +173,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         tray = null
         emoji?.dispose()
         emoji = null
-        surface?.panel(null)
+        if (resizing != null) {
+            resizing = null
+            surface?.preview(null)
+            if (active) render(true)
+        } else surface?.panel(null)
     }
 
     private fun dismiss() {
@@ -256,7 +261,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 if (listening != null) anchored = null else return dismiss()
             }
         }
-        if (tray != null) return
+        if (tray != null || resizing != null) return
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
         if (changed) voiceNotice = null
         val checkCaps = changed && !my && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
@@ -365,6 +370,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 option(R.drawable.ic_translate, "Translate", "Translate your draft", ::translateDraft)
                 option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
+            if (rules.canDictate) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
+            option(R.drawable.ic_keyboard, "Resize keyboard", "Height and keycap text") { resize() }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
             if (rules.prose) {
@@ -392,6 +399,38 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             option(R.drawable.ic_gear, "Keyboard preferences") { openScreen(Preferences::class.java) }
         }
+    }
+
+    private fun savedText() {
+        val panel = panel("Saved Text")
+        val epoch = editor.epoch
+        savedTextPanel(panel, { active && tray === panel && editor.epoch == epoch && rules.canDictate },
+            { editor.usable && editor.write(it) }) { id ->
+            closePanel()
+            startActivity(Intent(this, SavedTextActivity::class.java).putExtra("edit", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun resize() {
+        val board = surface ?: return
+        clearInteractions()
+        val epoch = editor.epoch
+        val controls = Resize(this, prefs.size, { draft, tab ->
+            if (active && editor.epoch == epoch && resizing != null) {
+                val previewMy = if (tab == 0) my else tab == 1
+                board.render(Layout(previewMy, Layer.LETTERS, Shift.OFF, FieldRules(), prefs.numbers,
+                    returnLabel, languageSwitch = languageSwitch), draft = draft)
+            }
+        }) { draft ->
+            if (active && editor.epoch == epoch && resizing != null) {
+                if (draft != null) prefs.size = draft
+                dismiss()
+            }
+        }
+        resizing = controls
+        board.preview(controls)
+        controls.refresh()
     }
 
     private fun confirmClearWords() {
@@ -659,7 +698,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || emoji != null || tray != null) return
+        if (!active || emoji != null || tray != null || resizing != null) return
         // Even if typing returns to exactly the same context, require an explicit Insert.
         if (listening != null) anchored = null
         voiceNotice = null
@@ -818,7 +857,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun moveCursor(steps: Int) {
-        if (!active || steps == 0 || tray != null) return
+        if (!active || steps == 0 || tray != null || resizing != null) return
         lowerIAt = null
         if (listening != null) anchored = null
         voiceNotice = null

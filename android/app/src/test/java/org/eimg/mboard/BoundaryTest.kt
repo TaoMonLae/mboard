@@ -7,8 +7,6 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import android.media.AudioManager
 import android.provider.Settings
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
@@ -211,40 +209,55 @@ class BoundaryTest {
         }
     }
 
-    @Test fun sizeRowsKeepExistingFlagsAndUpdateTheirValues() {
+    @Test fun savedTextAppCreatesAndEditsAnEntryInPrivateFields() {
+        Robolectric.buildActivity(SavedTextActivity::class.java).setup().use { controller ->
+            val screen = controller.get()
+            val buttons = screen.window.decorView.descendants().filterIsInstance<Button>()
+            buttons.single { it.text == "Add text" }.performClick()
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            val fields = dialog.window!!.decorView.descendants().filterIsInstance<EditText>().toList()
+            fields.forEach {
+                assertFalse(it.isSaveEnabled)
+                assertTrue(it.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+            }
+            fields[0].setText("Greeting")
+            fields[1].setText("မင်္ဂလာပါ\nHello")
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            val store = SavedText(screen)
+            val entry = store.load()!!.single()
+            assertEquals("မင်္ဂလာပါ\nHello", entry.text)
+            buttons.single { it.text.startsWith("Greeting") }.performClick()
+            val edit = ShadowAlertDialog.getLatestAlertDialog()
+            edit.window!!.decorView.descendants().filterIsInstance<Switch>().single().performClick()
+            edit.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            assertEquals(entry.copy(pinned = true), store.load()!!.single())
+        }
+    }
+
+    @Test fun sizingMigratesOldFlagsAndCommitsOnlyOnDone() {
         val prefs = Prefs(activity)
         prefs.set("taller", true)
-        prefs.set("small", false)
+        prefs.set("small", true)
+        assertEquals(120, prefs.size.height)
+        assertEquals(85, prefs.size.burmese)
+        assertEquals(100, prefs.size.english)
         Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
-            val rows = controller.get().window.decorView.descendants().filterIsInstance<Button>()
-            fun choose(title: String, index: Int, expected: String) {
-                val row = rows.single { it.text.startsWith(title) }
+            val row = controller.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { it.text.startsWith("Resize keyboard") }
+            assertTrue(row.text.contains("120%"))
+            fun reset(end: String) {
                 row.performClick()
-                val list = ShadowAlertDialog.getLatestAlertDialog().listView
-                list.performItemClick(list.adapter.getView(index, null, list), index, list.getItemIdAtPosition(index))
-                assertTrue(row.text.contains(expected))
-                assertNotNull(row.compoundDrawablesRelative[2])
-                val text = row.text as Spanned
-                val color = text.getSpans(text.length - 1, text.length, ForegroundColorSpan::class.java).single()
-                assertEquals(row.context.colors.accent, color.foregroundColor)
+                val buttons = ShadowAlertDialog.getLatestAlertDialog().window!!.decorView.descendants()
+                    .filterIsInstance<Button>()
+                buttons.single { it.text == "Reset" }.performClick()
+                buttons.single { it.text == end }.performClick()
             }
-            choose("ကီးဘုတ်အမြင့်", 0, "ပုံမှန်")
-            choose("မြန်မာကီးစာလုံးအရွယ်အစား", 1, "သေးမည်")
-            assertFalse(prefs.taller)
-            assertTrue(prefs.small)
-        }
-        Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
-            val rows = controller.get().window.decorView.descendants().filterIsInstance<Button>()
-            fun checkChoice(title: String, value: String, index: Int) {
-                val row = rows.single { it.text.startsWith(title) }
-                assertTrue(row.text.contains(value))
-                row.performClick()
-                val dialog = ShadowAlertDialog.getLatestAlertDialog()
-                assertEquals(index, dialog.listView.checkedItemPosition)
-                dialog.dismiss()
-            }
-            checkChoice("ကီးဘုတ်အမြင့်", "ပုံမှန်", 0)
-            checkChoice("မြန်မာကီးစာလုံးအရွယ်အစား", "သေးမည်", 1)
+            reset("Cancel")
+            assertEquals(120, prefs.size.height)
+            reset("Done")
+            assertEquals(100, prefs.size.height)
+            assertEquals(100, prefs.size.burmese)
+            assertFalse(row.text.contains("120%"))
         }
     }
 

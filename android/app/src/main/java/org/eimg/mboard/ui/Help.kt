@@ -144,6 +144,9 @@ class Help : MBoardActivity() {
             "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
                 "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +
                 "You can remove the resized copy of your keyboard photo in Themes. MBoard excludes its data from Android backups.")
+        step("Saved Text",
+            "MBoard saves only the items you choose to keep on this device. Paste to save lets you review copied text first. " +
+                "Delete entries in Keyboard Preferences → Saved Text. Copies already inserted in other apps remain there.")
         step("Dictation and voice notes",
             "MBoard converts speech to text on this device and does not save audio files. " +
                 "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +

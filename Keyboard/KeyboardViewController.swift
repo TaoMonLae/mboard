@@ -257,7 +257,7 @@ final class KeyboardViewController: UIInputViewController {
     private var languageChoice = LanguageChoice.saved
     private var emojiSearchLanguage = Language.burmese
     private var language: Language {
-        isSearchingEmoji && languageChoice == .burmeseOnly ? emojiSearchLanguage : languageChoice.language
+        resizePreview?.language ?? (isSearchingEmoji && languageChoice == .burmeseOnly ? emojiSearchLanguage : languageChoice.language)
     }
     private var capitalizationStyle = KeyboardPreferences.defaultCapitalization
     private var wordSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
@@ -305,8 +305,15 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var keyFeedback = KeyboardHaptics(view: board)
     private var hapticStrength = HapticStrength.gentle
     private var numberRow = false
-    private var keyboardHeight = KeyboardHeight.default
-    private var keycapFontSize = KeycapFontSize.default
+    private var keyboardScale = KeyboardScale()
+    private struct ResizePreview {
+        let originalPage: Int?
+        var scale: KeyboardScale
+        var language: Language?
+    }
+    private var resizePreview: ResizePreview?
+    private var toolHost: UIViewController?
+    private var toolDocument: UUID?
     private var showKeyAlternatives = false
     private var publishedLegacyPreferences = false
     private var englishNumberKeys = [KeyButton]()
@@ -567,8 +574,7 @@ final class KeyboardViewController: UIInputViewController {
         hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
         numberRow = choices.numberRow
-        keyboardHeight = choices.keyboardHeight
-        keycapFontSize = choices.keycapFontSize
+        keyboardScale = .current(choices)
         themeBehindToolbar = choices.themeBehindToolbar
         primaryLanguage = language.rawValue
         updateHostLayout(document: HostContext.identifier(textDocumentProxy), rebuildKeys: true)
@@ -598,11 +604,10 @@ final class KeyboardViewController: UIInputViewController {
         hapticMode = choices.haptics
         hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
-        let savedHeight = choices.keyboardHeight
-        keycapFontSize = choices.keycapFontSize
-        if keyboardHeight != savedHeight {
+        let savedScale = KeyboardScale.current(choices)
+        if keyboardScale != savedScale {
             cancelGestures()
-            keyboardHeight = savedHeight
+            keyboardScale = savedScale
         }
         let savedDelay = choices.longPressDelay
         let savedNumberRow = choices.numberRow
@@ -700,13 +705,16 @@ final class KeyboardViewController: UIInputViewController {
         // The scene describes the available display/window, unlike view.bounds
         // whose height is the keyboard height we are currently requesting.
         let availableHeight = window.windowScene?.coordinateSpace.bounds.height ?? 0
+        let scale = resizePreview?.scale ?? keyboardScale
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
                                     numberRow: numberRow && (emojiPicker == nil || isSearchingEmoji),
-                                    heightStyle: keyboardHeight, theme: theme)
-        let fontSize: KeycapFontSize = language == .burmese ? keycapFontSize : .default
-        for key in keyArea.keys { key.updateSizing(scale: sizing.keyScale, fontSize: fontSize) }
+                                    heightPercent: scale.height, theme: theme)
+        for key in keyArea.keys {
+            key.updateSizing(scale: sizing.keyScale, burmesePercent: language == .burmese ? scale.burmese : 100,
+                             englishPercent: language == .english ? scale.english : 100)
+        }
         let inset = sizing.verticalThemeInset
         if typingRows.directionalLayoutMargins.top != inset {
             typingRows.directionalLayoutMargins = .init(top: inset, leading: 0, bottom: inset, trailing: 0)
@@ -745,6 +753,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostBecameInactive(_ notification: Notification) {
         guard isCurrentHost(notification) else { return }
         hostIsActive = false
+        if notification.name == .NSExtensionHostDidEnterBackground { closeTool() }
         // The paste permission sheet temporarily deactivates the host.
         if notification.name == .NSExtensionHostDidEnterBackground || !awaitingPastePermission {
             clearTranslation()
@@ -791,6 +800,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        closeTool()
         if let translationObserver { notify_cancel(translationObserver) }
         translationObserver = nil
         clearTranslation()
@@ -876,7 +886,108 @@ final class KeyboardViewController: UIInputViewController {
             items = [translate, read]
         }
         menuButton.accessibilityHint = items.isEmpty ? "Keyboard settings." : "Translation and keyboard settings."
-        menuButton.menu = UIMenu(children: items + [themes, english, suggestions, replacements, learned, hide])
+        let savedText = UIAction(title: "Saved Text", image: UIImage(systemName: "text.badge.plus")) { [weak self] _ in
+            self?.openSavedText()
+        }
+        if textDocumentProxy.permitsDictationInput { items.append(savedText) }
+        let resize = UIAction(title: "Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down")) { [weak self] _ in
+            self?.resizeKeyboard()
+        }
+        menuButton.menu = UIMenu(children: items + [resize, themes, english, suggestions, replacements, learned, hide])
+    }
+
+    private func presentTool<Content: View>(_ content: Content, document: UUID) {
+        cancelGestures()
+        finishComposition()
+        finishTypingHistory()
+        clearRecentTap()
+        editUndo.clear()
+        let host = UIHostingController(rootView: content)
+        toolDocument = document
+        toolHost = host
+        addChild(host)
+        host.view.backgroundColor = .clear
+        host.view.overrideUserInterfaceStyle = theme.toolbarStyle
+        host.view.accessibilityViewIsModal = true
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        board.addSubview(host.view)
+        let guide = board.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset),
+            host.view.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+            host.view.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: guide.trailingAnchor)
+        ])
+        keyArea.isUserInteractionEnabled = false
+        host.didMove(toParent: self)
+        refreshDictation()
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+    }
+
+    private func closeTool() {
+        guard let host = toolHost else { return }
+        toolHost = nil
+        toolDocument = nil
+        host.willMove(toParent: nil)
+        host.view.removeFromSuperview()
+        host.removeFromParent()
+        keyArea.isUserInteractionEnabled = true
+        if let preview = resizePreview {
+            resizePreview = nil
+            symbolPage = preview.originalPage
+            rebuild()
+        }
+        refreshDictation()
+        updateSuggestions(force: true)
+    }
+
+    private var availableToolDocument: UUID? {
+        guard toolHost == nil, hasActiveTextDocument, hostIsActive, localVoice.phase == .idle,
+              !isMovingCursor, automaticUndoTask == nil, translationCaretTask == nil,
+              translationRequest == nil, translationPanel == nil else { return nil }
+        return HostContext.identifier(textDocumentProxy)
+    }
+
+    private func resizeKeyboard() {
+        guard let document = availableToolDocument else { return }
+        resizePreview = ResizePreview(originalPage: symbolPage, scale: keyboardScale)
+        symbolPage = nil
+        rebuild()
+        let controls = ResizeKeyboard(draft: keyboardScale, preview: { [weak self] draft, part in
+            guard let self, toolDocument == document else { return }
+            resizePreview?.scale = draft
+            let previous = language
+            resizePreview?.language = part == .height ? nil : (part == .burmese ? .burmese : .english)
+            if language != previous { rebuild() } else { updateKeyboardHeight() }
+        }) { [weak self] draft in
+            guard let self, toolDocument == document else { return false }
+            if let draft {
+                guard draft.save() else { return false }
+                keyboardScale = draft
+            }
+            closeTool()
+            return true
+        }
+        presentTool(controls.frame(maxHeight: .infinity, alignment: .top), document: document)
+    }
+
+    private func openSavedText() {
+        guard let document = availableToolDocument, textDocumentProxy.permitsDictationInput else { return }
+        let current = { [weak self] in
+            guard let self else { return false }
+            return self.toolDocument == document && self.hostIsActive && self.hasActiveTextDocument
+                && self.textDocumentProxy.permitsDictationInput && HostContext.identifier(self.textDocumentProxy) == document
+        }
+        let panel = SavedTextPanel(writable: hasFullAccess, current: current, insert: { [weak self] text in
+            guard let self, current() else { return }
+            cancelAutomaticUndo()
+            caseChoice = nil
+            deferredSpace = DeferredEnglishSpace()
+            doubleSpace = DoubleSpaceShortcut()
+            textDocumentProxy.insertText(text)
+            didType()
+        }, close: { [weak self] in self?.closeTool() })
+        presentTool(panel, document: document)
     }
 
     private func hideKeyboard() {
@@ -2871,6 +2982,8 @@ private extension KeyboardViewController {
     func observeSpeechField(_ context: HostContext) {
         guard observingSpeech else { return }
         if fieldDocument != context.document || speechFieldAllowed != textDocumentProxy.permitsDictationInput {
+            closeTool()
+            configureSettingsMenu()
             speechRequest = nil
             speechAnchor = nil
             visibleSpeechContext = nil
@@ -3280,7 +3393,7 @@ private extension KeyboardViewController {
     }
 
     var canInsertDictation: Bool {
-        permitsDictation && hostIsActive && automaticUndoTask == nil && translationCaretTask == nil && !isMovingCursor
+        toolHost == nil && permitsDictation && hostIsActive && automaticUndoTask == nil && translationCaretTask == nil && !isMovingCursor
             && textDocumentProxy.selectedText?.isEmpty != false
     }
 

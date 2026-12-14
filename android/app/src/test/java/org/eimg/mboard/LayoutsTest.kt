@@ -52,6 +52,21 @@ class LayoutsTest {
         assertTrue(email.rows().last().any { it.label == "@" })
     }
 
+    @Test fun adjustableHeightReservesHostSpaceAndKeepsTheToolbarFixed() {
+        for ((width, height) in listOf(360 to 800, 480 to 320, 600 to 600, 840 to 1280)) {
+            for (rows in 5..6) {
+                val levels = (75..150 step 5).map { Dimensions.forWindow(width, height, rows, it) }
+                assertTrue(levels.zipWithNext().all { (a, b) -> b.row >= a.row })
+                assertEquals(1, levels.map { it.toolbar }.distinct().size)
+                assertEquals(1, levels.map { it.font }.distinct().size)
+                val largest = levels.last()
+                val board = largest.row * rows + largest.toolbar + 4
+                if (Dimensions.tablet(width, height)) assertTrue(board + Dimensions.SEARCH_RESULTS <= height * .55)
+                else assertTrue(board < height * .70)
+            }
+        }
+    }
+
     @Test fun compactDefaultAndExplicitTallerSetting() {
         val normal = Dimensions.forWindow(360, 800, 5, false)
         val taller = Dimensions.forWindow(360, 800, 5, true)

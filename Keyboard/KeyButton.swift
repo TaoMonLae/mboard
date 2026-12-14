@@ -47,7 +47,8 @@ final class KeyButton: UIButton {
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
     private var keyScale: CGFloat = 1
-    private var fontSize = KeycapFontSize.default
+    private var myanmarLabelScale: CGFloat = 1
+    private var englishLabelScale: CGFloat = 1
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
     private var characterGlyphMetrics: GlyphMetrics?
@@ -72,7 +73,10 @@ final class KeyButton: UIButton {
             var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
             let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
             let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-            self.width = ceil(max(width, ink.maxX))
+            // UILabel centers the typographic advance. Reserve overhang on both
+            // sides before scaling so large Myanmar glyphs retain their edges.
+            let overhang = max(0, -ink.minX, ink.maxX - width)
+            self.width = ceil(width + 2 * overhang)
             inkWidth = ink.width
             horizontalOffset = ink.midX - width / 2
             height = ceil(max(font.lineHeight, ascent + descent + leading, ink.height))
@@ -158,15 +162,23 @@ final class KeyButton: UIButton {
     }
 
     private func updatePrimaryFont() {
-        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * keyScale,
-                                      myanmarScale: (modifier ? 0.91 : Self.myanmarCharacterScale) * fontSize.scale)
+        let title = keyTitle ?? ""
+        let myanmar = title.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
+        let factor = myanmar ? myanmarLabelScale : englishLabelScale
+        let primarySize = modifier ? 16 * min(1, factor) : 23 * factor
+        keyLabel.font = Self.labelFont(for: title, size: primarySize * keyScale,
+                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
         updatePrimaryLabelMetrics()
     }
 
-    func updateSizing(scale: CGFloat, fontSize: KeycapFontSize = .default) {
-        guard keyScale != scale || self.fontSize != fontSize else { return }
+    func updateSizing(scale: CGFloat, fontSize: KeycapFontSize = .default,
+                      burmesePercent: Int? = nil, englishPercent: Int = 100) {
+        let myanmar = burmesePercent.map { CGFloat($0) / 100 } ?? fontSize.scale
+        let english = CGFloat(englishPercent) / 100
+        guard keyScale != scale || myanmarLabelScale != myanmar || englishLabelScale != english else { return }
         keyScale = scale
-        self.fontSize = fontSize
+        myanmarLabelScale = myanmar
+        englishLabelScale = english
         updatePrimaryFont()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
@@ -262,7 +274,8 @@ final class KeyButton: UIButton {
             let height = max(bounds.height, metrics.height)
             // Fit short landscape keys before expanding the drawing bounds.
             let scale = traitCollection.verticalSizeClass == .compact
-                ? max(label.minimumScaleFactor, min(1, bounds.height / metrics.height)) : 1
+                ? min(1, bounds.height / metrics.height)
+                : min(1, max(1, bounds.height - 2 * keyScale) / max(1, metrics.inkHeight))
             label.frame = CGRect(x: label.frame.minX, y: (bounds.height - height) / 2 + metrics.offset * scale,
                                  width: label.frame.width, height: height)
             label.transform = CGAffineTransform(scaleX: scale, y: scale)
@@ -283,6 +296,11 @@ final class KeyButton: UIButton {
             face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
             let textTop = face.frame.maxY
             label.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+        }
+        if !modifier, characterLabelMetrics == nil, alternativeHint == nil, label.font.lineHeight > label.bounds.height {
+            let factor = label.bounds.height / label.font.lineHeight
+            label.bounds.size.height = label.font.lineHeight
+            label.transform = CGAffineTransform(scaleX: factor, y: factor)
         }
         if let hint = alternativeHint, let metrics = hintMetrics, var main = hintedKeyMetrics {
             // UILabel's intrinsic size can omit Myanmar fallback ascenders.

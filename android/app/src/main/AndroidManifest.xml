@@ -18,6 +18,7 @@
         </provider>
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove"/>
         <activity android:name=".ui.Learning" android:exported="false"/>
+        <activity android:name=".ui.SavedTextActivity" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>

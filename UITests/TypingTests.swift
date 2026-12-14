@@ -1814,6 +1814,111 @@ final class TypingTests: XCTestCase {
         setMenuChoice("Word Suggestions", enabled: previous, in: app)
     }
 
+    func testResizePreviewCancelAndSave() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let before = field.value as? String
+        menuChoice("Resize Keyboard", in: app).tap()
+        app.buttons["Reset"].tap()
+        app.buttons["resizeDone"].tap()
+        let original = app.buttons["key.က"].frame.height
+        menuChoice("Resize Keyboard", in: app).tap()
+        let slider = app.sliders["keyboardScale"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 4))
+        slider.adjust(toNormalizedSliderPosition: 0)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["key.က"].frame.height, original, accuracy: 1)
+        menuChoice("Resize Keyboard", in: app).tap()
+        slider.adjust(toNormalizedSliderPosition: 0)
+        captureComposition(app, "Compact preview")
+        app.buttons["resizeDone"].tap()
+        XCTAssertLessThan(app.buttons["key.က"].frame.height, original)
+        menuChoice("Resize Keyboard", in: app).tap()
+        app.buttons["English"].firstMatch.tap()
+        slider.adjust(toNormalizedSliderPosition: 1)
+        app.buttons["Reset"].tap()
+        app.buttons["resizeDone"].tap()
+        XCTAssertTrue(app.buttons["key.က"].isHittable)
+        XCTAssertEqual(field.value as? String, before)
+    }
+
+    func testCustomKeycapSettingsInAppAndKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openKeyboardPreferences(in: app)
+        preferenceChoice("resizeKeyboard", in: app).tap()
+        app.buttons["Reset"].tap()
+        app.buttons["English"].firstMatch.tap()
+        let slider = app.sliders["keyboardScale"]
+        slider.adjust(toNormalizedSliderPosition: 1)
+        app.buttons["resizeDone"].tap()
+        XCTAssertTrue(preferenceChoice("resizeKeyboard", in: app).value as? String == "အမြင့် 100% · မြန်မာ 100% · English 150%")
+        returnToPractice(in: app, language: "Burmese")
+        menuChoice("Resize Keyboard", in: app).tap()
+        app.buttons["English"].firstMatch.tap()
+        XCTAssertEqual(slider.value as? String, "150%")
+        app.buttons["Reset"].tap()
+        app.buttons["resizeDone"].tap()
+    }
+
+    func testSaveInAppAndInsertTwiceFromKeyboard() throws {
+        try checkSavedText(pin: false)
+    }
+
+    func testPinSavedTextWithFullAccess() throws {
+        try checkSavedText(pin: true)
+    }
+
+    private func checkSavedText(pin: Bool) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        if pin { try enableDictationAccess(in: app) }
+        app.launch()
+        openKeyboardPreferences(in: app)
+        preferenceChoice("savedText", in: app).tap()
+        app.buttons["Add text"].tap()
+        let body = app.textViews["savedTextBody"]
+        XCTAssertTrue(body.waitForExistence(timeout: 3))
+        body.tap()
+        selectKeyboard("Burmese", in: app)
+        app.buttons["key.က"].tap()
+        app.buttons["key.ခ"].tap()
+        app.navigationBars["Add text"].buttons["Save"].tap()
+        let list = app.navigationBars["Saved Text"]
+        XCTAssertTrue(list.waitForExistence(timeout: 3))
+        list.buttons.firstMatch.tap()
+        returnToPractice(in: app, language: "Burmese")
+        menuChoice("Saved Text", in: app).tap()
+        let card = app.buttons["ကခ"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        captureComposition(app, "Saved text")
+        let before = app.textViews["practice"].value as? String
+        card.press(forDuration: 0.8)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 2))
+        XCTAssertEqual(app.textViews["practice"].value as? String, before)
+        if pin {
+            app.buttons["Pin"].tap()
+            let pinned = app.buttons.matching(NSPredicate(format: "label CONTAINS 'ကခ'")).firstMatch
+            XCTAssertTrue(pinned.waitForExistence(timeout: 2))
+            pinned.press(forDuration: 0.8)
+            app.buttons["Unpin"].tap()
+        } else { app.buttons["Back"].firstMatch.tap() }
+        card.tap()
+        card.tap()
+        app.buttons["Close panel"].tap()
+        XCTAssertEqual(app.textViews["practice"].value as? String, "ကခကခ")
+        openKeyboardPreferences(in: app)
+        preferenceChoice("savedText", in: app).tap()
+        app.buttons["ကခ"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
+    }
+
     func testFlatLogoMenuAndHideKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1865,7 +1970,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 8))
         app.buttons["MBoard Menu"].tap()
-        XCTAssertTrue(app.buttons["Word Suggestions"].waitForExistence(timeout: 3))
+        XCTAssertTrue(visibleMenuItem("Word Suggestions", in: app).isHittable)
         XCTAssertFalse(app.staticTexts["Typing"].exists)
         XCTAssertFalse(app.staticTexts["Touch & Feedback"].exists)
         XCTAssertFalse(app.buttons["Long-Press Delay"].exists)
@@ -5246,7 +5351,7 @@ final class TypingTests: XCTestCase {
         app.buttons["Delete"].firstMatch.tap()
         if !suggestions { setMenuChoice("Word Suggestions", enabled: false, in: app) }
         items[0].tap()
-        XCTAssertTrue(app.buttons["Word Suggestions"].waitForExistence(timeout: 3))
+        XCTAssertTrue(visibleMenuItem("Word Suggestions", in: app).isHittable)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Translate' OR label BEGINSWITH 'Read in Burmese'")).firstMatch.exists)
         visibleMenuItem("Hide Keyboard", in: app).tap()
         XCTAssertTrue(items[0].waitForNonExistence(timeout: 4))

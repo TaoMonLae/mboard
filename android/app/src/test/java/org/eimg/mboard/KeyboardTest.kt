@@ -18,6 +18,9 @@ import org.eimg.mboard.ui.BoardStyle
 import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
+import org.eimg.mboard.ui.KeyboardSize
+import org.eimg.mboard.ui.SavedText
+import org.eimg.mboard.ui.Snippet
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.robolectric.Shadows.shadowOf
@@ -66,6 +69,64 @@ class KeyboardTest {
                 ?: error("Missing key $key")
             assertTrue(button.performClick())
         }
+    }
+
+    @Test fun savedTextPreservesWhitespaceAndCannotFollowTheUserIntoAnotherField() {
+        val store = SavedText(activity)
+        val item = Snippet("  မင်္ဂလာပါ\nHello 👋  ", "Reply")
+        val pinned = Snippet("second", pinned = true)
+        assertTrue(store.save(emptyList(), listOf(item, pinned)))
+        assertEquals(listOf(pinned, item), store.load())
+        assertFalse(store.save(emptyList(), listOf(item)))
+        assertFalse(store.save(listOf(pinned, item), listOf(Snippet("   "))))
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, text = "ab")
+        field.setSelection(1)
+        tap("Keyboard tools", "Saved Text")
+        val card = view.descendants().filterIsInstance<TextView>().single { it.text == "Reply" }
+        card.performClick()
+        card.performClick()
+        assertEquals("a" + item.text.repeat(2) + "b", field.text.toString())
+        val password = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        card.performClick()
+        assertEquals("", password.text.toString())
+        tap("Keyboard tools")
+        assertFalse(view.descendants().any { it.contentDescription == "Saved Text" })
+    }
+
+    @Test fun explicitPasteRequiresReviewAndDoesNotChangeTheHost() {
+        val field = start(text = "sample")
+        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "hello"))
+        tap("Keyboard tools", "Saved Text")
+        fun press(text: String) = view.descendants().filterIsInstance<TextView>().single { it.text == text }.performClick()
+        press("Paste to save")
+        assertEquals(emptyList<Snippet>(), SavedText(activity).load())
+        press("Save")
+        assertEquals("hello", SavedText(activity).load()!!.single().text)
+        assertEquals("sample", field.text.toString())
+        assertEquals("hello", clipboard.primaryClip!!.getItemAt(0).text)
+    }
+
+    @Test fun resizePreviewsWithoutTypingAndCancelRestoresTheKeyboard() {
+        prefs.size = KeyboardSize(75, 80, 150)
+        val field = start()
+        val board = view as Keys
+        val original = board.boardHeight
+        fun press(text: String) = view.descendants().filterIsInstance<android.widget.Button>()
+            .single { it.text == text }.performClick()
+        tap("Keyboard tools", "Resize keyboard")
+        press("Reset")
+        assertTrue(board.boardHeight > original)
+        assertEquals(75, prefs.size.height)
+        press("Cancel")
+        assertEquals(original, board.boardHeight)
+        tap("Keyboard tools", "Resize keyboard")
+        press("English")
+        press("Reset")
+        press("Done")
+        assertEquals(KeyboardSize(), prefs.size)
+        assertTrue(board.boardHeight > original)
+        assertEquals("", field.text.toString())
     }
 
     private fun checkUndoLabel(name: String) {

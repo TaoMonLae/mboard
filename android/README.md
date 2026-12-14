@@ -6,6 +6,11 @@ Version 0.4.2 is a native system keyboard with a launcher, practice field, MSpee
 
 For 0.4.2, the direct APK (build 12) has the same features and signing certificate as the Google Play submission (build 11). It runs without the Play Store. If you install build 12, wait for a higher build number to update through Play. Keep MBoard installed to preserve local notes and preferences.
 
+## Keyboard tools
+
+- Tap the MBoard logo → **Resize keyboard**. Select **Height**, **မြန်မာ** or **English** and drag the slider. **Reset** previews the defaults. **Done** saves the changes.
+- Select **Saved Text** to insert a reusable reply, address or link. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
+
 ## First five minutes
 
 1. Open MBoard, tap **Enable MBoard**, return from Android settings and tap **Choose keyboard**. Keep another keyboard available. Android issues its standard keyboard warning.

@@ -1,4 +1,5 @@
 <resources>
+    <string name="size_percent">%1$d%%</string>
     <color name="dialog_surface">#FFFFFF</color>
     <style name="MBoardDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">#075AC6</item>

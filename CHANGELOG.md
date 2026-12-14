@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adjust keyboard height and Burmese and English keycap sizes from the MBoard menu or Keyboard Preferences on iOS and Android.
+- Save replies and other reusable text on your device. Open Saved Text from the keyboard and tap a card to insert it.
 - Use the microphone in search boxes, browser address bars and email fields. On Android, the mic stays visible but disabled in private, password and non-text fields.
 - On iOS, Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
 

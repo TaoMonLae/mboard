@@ -334,3 +334,30 @@ struct KeyboardPreferences: Codable, Equatable {
                 kSecAttrAccount as String: file.deletingLastPathComponent().lastPathComponent]
     }
 }
+
+/// A separate shared record lets the keyboard save adjustments even when the
+/// App Group preferences file is read-only. Old presets seed the first draft.
+struct KeyboardScale: Codable, Equatable {
+    var height = 100
+    var burmese = 100
+    var english = 100
+
+    var bounded: Self {
+        Self(height: min(150, max(75, height)), burmese: min(150, max(80, burmese)),
+             english: min(150, max(80, english)))
+    }
+
+    private static let service = "com.eimg.mboard.keyboard-scale"
+
+    static func current(_ choices: KeyboardPreferences.Choices, file: URL? = KeyboardPreferences.sharedFile) -> Self {
+        if let data = KeyboardPreferences.read(service: service, file: file),
+           let scale = try? JSONDecoder().decode(Self.self, from: data) { return scale.bounded }
+        return Self(height: choices.keyboardHeight == .taller ? 120 : 100,
+                    burmese: choices.keycapFontSize == .smaller ? 90 : 100)
+    }
+
+    func save(file: URL? = KeyboardPreferences.sharedFile) -> Bool {
+        guard let data = try? JSONEncoder().encode(bounded) else { return false }
+        return KeyboardPreferences.store(data, service: Self.service, file: file)
+    }
+}
