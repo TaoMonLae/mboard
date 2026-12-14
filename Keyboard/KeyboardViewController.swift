@@ -17,9 +17,21 @@ private extension EnglishFieldLayout {
 
 extension UITextInputTraits {
     var permitsPersonalSuggestions: Bool {
+        guard permitsDictationInput else { return false }
+        switch keyboardType {
+        case .emailAddress, .URL: return false
+        default: break
+        }
+        switch textContentType {
+        case .emailAddress, .URL: return false
+        default: return true
+        }
+    }
+
+    var permitsDictationInput: Bool {
         guard isSecureTextEntry != true else { return false }
         switch keyboardType {
-        case .emailAddress, .URL, .phonePad, .namePhonePad, .numbersAndPunctuation, .numberPad, .decimalPad, .asciiCapableNumberPad: return false
+        case .phonePad, .namePhonePad, .numbersAndPunctuation, .numberPad, .decimalPad, .asciiCapableNumberPad: return false
         default: break
         }
         if #available(iOS 17.0, *) {
@@ -30,7 +42,7 @@ extension UITextInputTraits {
             }
         }
         switch textContentType {
-        case .username, .password, .newPassword, .oneTimeCode, .creditCardNumber, .emailAddress, .URL, .telephoneNumber:
+        case .username, .password, .newPassword, .oneTimeCode, .creditCardNumber, .telephoneNumber:
             return false
         default: return true
         }
@@ -2858,7 +2870,7 @@ private extension KeyboardViewController {
 private extension KeyboardViewController {
     func observeSpeechField(_ context: HostContext) {
         guard observingSpeech else { return }
-        if fieldDocument != context.document || speechFieldAllowed != textDocumentProxy.permitsPersonalSuggestions {
+        if fieldDocument != context.document || speechFieldAllowed != textDocumentProxy.permitsDictationInput {
             speechRequest = nil
             speechAnchor = nil
             visibleSpeechContext = nil
@@ -2922,7 +2934,7 @@ private extension KeyboardViewController {
         observingSpeech = true
         bindDirectVoice()
         reloadKeyboardAccessPreferences()
-        speechFieldAllowed = textDocumentProxy.permitsPersonalSuggestions
+        speechFieldAllowed = textDocumentProxy.permitsDictationInput
         visibleSpeechContext = nil
         trackSpeechContext(HostContext(textDocumentProxy))
         if let token = speechObserver { notify_cancel(token) }
@@ -2971,19 +2983,20 @@ private extension KeyboardViewController {
         speechPreview.isHidden = true
     }
 
-    var permitsLocalTextActions: Bool {
-        observingSpeech && viewIfLoaded?.window != nil && emojiPicker == nil && textDocumentProxy.permitsPersonalSuggestions
+    var hasActiveTextDocument: Bool {
+        observingSpeech && viewIfLoaded?.window != nil && emojiPicker == nil
             && HostContext.identifier(textDocumentProxy) != nil
     }
 
-    var permitsDictation: Bool { hasFullAccess && permitsLocalTextActions }
+    var permitsLocalTextActions: Bool { hasActiveTextDocument && textDocumentProxy.permitsPersonalSuggestions }
+    var permitsDictation: Bool { hasFullAccess && hasActiveTextDocument && textDocumentProxy.permitsDictationInput }
 
     func refreshDictation() {
         speechTimeout?.invalidate()
         speechTimeout = nil
         guard observingSpeech else { return }
         speechAccess = hasFullAccess
-        speechFieldAllowed = textDocumentProxy.permitsPersonalSuggestions
+        speechFieldAllowed = textDocumentProxy.permitsDictationInput
         editUndo.observe(HostContext(textDocumentProxy), eligible: canUndoEdit)
         var pendingPhrase: UUID?
         let wasPreviewing = !speechPreview.isHidden
@@ -3340,7 +3353,7 @@ private extension KeyboardViewController {
     func tapDictation() {
         guard translationCaretTask == nil else { return }
         clearTranslation()
-        guard observingSpeech, emojiPicker == nil, textDocumentProxy.permitsPersonalSuggestions else { return }
+        guard observingSpeech, emojiPicker == nil, textDocumentProxy.permitsDictationInput else { return }
         let bridge = permitsDictation ? speechBridge : nil
         let state = bridge?.state()
         // Re-read before acting even if the companion's notification has not reached the UI yet.

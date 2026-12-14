@@ -25,6 +25,7 @@ internal class Window(
 
 internal interface EditPort {
     fun read(radius: Int): Window?
+    fun readForDictation(radius: Int): Window? = read(radius)
     fun select(start: Int, end: Int): Boolean
     fun write(value: String): Boolean
     fun beginBatch()
@@ -68,18 +69,19 @@ internal class VerifiedEdits(private val port: EditPort) {
             return Result.STALE
 
         val radius = maxOf(128, expected.left.length, expected.right.length, value.length + 64)
+        fun readWindow() = if (dictation) port.readForDictation(radius) else port.read(radius)
         val anchor = prefix.takeLast(48)
         val tail = suffix.take(48)
         val selected = Window(expected.epoch, start, anchor, tail, original)
         val result = Window(expected.epoch, start + value.length, anchor + value, tail)
         port.beginBatch()
         try {
-            val current = if (recheck == null) port.read(radius) else recheck()
+            val current = if (recheck == null) readWindow() else recheck()
             if (!expected.matches(current)) return Result.STALE
             if (start != end) {
                 if (!port.select(start, end)) return Result.STALE
                 // Editors may clamp or ignore setSelection even on a true return.
-                val actual = port.read(radius)
+                val actual = readWindow()
                 if (!selected.matches(actual)) {
                     if (actual?.epoch == expected.epoch && actual.position == start &&
                         actual.selected == original) port.select(expected.position, expected.position)
@@ -90,14 +92,14 @@ internal class VerifiedEdits(private val port: EditPort) {
         } finally {
             port.endBatch()
         }
-        if (!result.matches(port.read(radius))) return Result.UNCONFIRMED
+        if (!result.matches(readWindow())) return Result.UNCONFIRMED
         if (remember) restore = Restore(result, value.length, original, expected.position, backspace, dictation)
         return Result.VERIFIED
     }
 
     fun undo(): Result {
         val edit = restore ?: return Result.STALE
-        val result = apply(edit.expected, edit.inserted, edit.original, remember = false)
+        val result = apply(edit.expected, edit.inserted, edit.original, remember = false, dictation = edit.dictation)
         if (result == Result.VERIFIED &&
             edit.cursor != edit.expected.position - edit.inserted + edit.original.length) {
             port.select(edit.cursor, edit.cursor)

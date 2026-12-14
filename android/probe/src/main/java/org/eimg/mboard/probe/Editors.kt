@@ -40,6 +40,9 @@ class Editors : Activity() {
         editor(R.id.email, "Email", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         editor(R.id.secret, "Password", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD)
         editor(R.id.private_field, "Private", TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        editor(R.id.search, "Search", TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_AUTO_COMPLETE or
+            TYPE_TEXT_FLAG_NO_SUGGESTIONS).imeOptions = EditorInfo.IME_ACTION_SEARCH
+        editor(R.id.url, "Address bar", TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_URI).imeOptions = EditorInfo.IME_ACTION_GO
         body.addView(result)
         val scroll = ScrollView(this).apply { addView(body) }
         if (android.os.Build.VERSION.SDK_INT >= 35) scroll.setOnApplyWindowInsetsListener { view, insets ->

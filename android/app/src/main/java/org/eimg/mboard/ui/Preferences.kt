@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioManager
 import android.provider.Settings
-import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -71,12 +70,6 @@ class Preferences : MBoardActivity() {
                 item(soundSettings, 0)
                 choose("haptic", "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)", prefs.hapticMode,
                     "ပိတ်ထားမည်", "ဖိ၍ရွေးချိန်တွင်သာ", "နှိပ်လိုက်တိုင်း")
-                if (Build.VERSION.SDK_INT >= 27) {
-                    choose("hapticStrength", "တုန်ခါမှုအား (Haptic Strength)", prefs.hapticStrength,
-                        "ညင်သာမည် (Gentle)", "ပုံမှန် (Normal)") { view ->
-                        prefs.hapticEffect(alternate = true)?.let { view.performHapticFeedback(it) }
-                    }
-                }
                 choose("hold", "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)", prefs.holdIndex, "တို", "ပုံမှန်", "ရှည်")
             }
             preferenceGroup("စာရိုက်အကူအညီ") {
@@ -128,21 +121,18 @@ class Preferences : MBoardActivity() {
 
     // Height and type size retain the existing Boolean storage used by installed keyboards.
     private fun LinearLayout.size(key: String, caption: String, normal: String, alternative: String) {
-        choice(caption, listOf(normal, alternative), if (prefs.flag(key)) 1 else 0) { index, _ ->
+        choice(caption, listOf(normal, alternative), if (prefs.flag(key)) 1 else 0) { index ->
             prefs.set(key, index == 1)
         }
     }
 
     private fun LinearLayout.choose(key: String, caption: String, initial: Int, vararg choices: String,
-        examples: List<String>? = null, preview: ((View) -> Unit)? = null) {
-        choice(caption, choices.toList(), initial, examples) { index, view ->
-            prefs.set(key, index)
-            preview?.invoke(view)
-        }
+        examples: List<String>? = null) {
+        choice(caption, choices.toList(), initial, examples) { index -> prefs.set(key, index) }
     }
 
     private fun LinearLayout.choice(caption: String, values: List<String>, initial: Int,
-        examples: List<String>? = null, save: (Int, View) -> Unit) {
+        examples: List<String>? = null, save: (Int) -> Unit) {
         var selected = initial
         item(settingRow(caption, values[selected], kind = RowKind.CHOICE) { view ->
             val rows = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_single_choice, values) {
@@ -162,7 +152,7 @@ class Preferences : MBoardActivity() {
             AlertDialog.Builder(this@Preferences).setTitle(caption)
                 .setSingleChoiceItems(rows, selected) { dialog, which ->
                     selected = which
-                    save(which, view)
+                    save(which)
                     (view as Button).text = settingText(caption, values[which], colors.accent)
                     dialog.dismiss()
                 }.setNegativeButton("ပိတ်ရန်", null).show()

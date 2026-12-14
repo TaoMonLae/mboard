@@ -269,7 +269,7 @@ class BoundaryTest {
         }
     }
 
-    @Test fun androidEightFallbackUsesOnlyTheTapAndRespectsOff() {
+    @Test fun legacyStrengthNeverOverridesTheSystemTapOrFeedbackMode() {
         val prefs = Prefs(activity)
         for (strength in 0..1) {
             prefs.set("hapticStrength", strength)
@@ -277,7 +277,7 @@ class BoundaryTest {
                 prefs.set("haptic", mode)
                 for (alternate in listOf(false, true)) {
                     assertEquals(if (mode == 2 || mode == 1 && alternate)
-                        HapticFeedbackConstants.KEYBOARD_TAP else null, prefs.hapticEffect(alternate, 26))
+                        HapticFeedbackConstants.KEYBOARD_TAP else null, prefs.hapticEffect(alternate))
                 }
             }
         }
@@ -310,20 +310,19 @@ class BoundaryTest {
         assertEquals(Caps.MIXED, prefs.caps)
         assertEquals(210L, prefs.hold)
         assertFalse(prefs.sound)
-        assertEquals(HapticFeedbackConstants.KEYBOARD_RELEASE, prefs.hapticEffect(false))
-        assertEquals(HapticFeedbackConstants.KEYBOARD_RELEASE, prefs.hapticEffect(true))
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, prefs.hapticEffect(false))
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, prefs.hapticEffect(true))
         fun checkRows(vararg values: String) {
             Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
                 val rows = controller.get().window.decorView.descendants().filterIsInstance<Button>()
                 for (value in values) assertTrue(value, rows.any { it.text.endsWith("\n$value") })
             }
         }
-        checkRows("မြန်မာစာလုံးနောက် အင်္ဂလိပ်စာလုံးတိုင်း", "နှိပ်လိုက်တိုင်း", "ညင်သာမည် (Gentle)", "တို")
+        checkRows("မြန်မာစာလုံးနောက် အင်္ဂလိပ်စာလုံးတိုင်း", "နှိပ်လိုက်တိုင်း", "တို")
         prefs.set("caps", Caps.SENTENCE.ordinal)
         prefs.set("haptic", 0)
-        prefs.set("hapticStrength", 1)
         prefs.set("hold", 1)
-        checkRows("စာကြောင်းအစတွင်သာ", "ပိတ်ထားမည်", "ပုံမှန် (Normal)", "ပုံမှန်")
+        checkRows("စာကြောင်းအစတွင်သာ", "ပိတ်ထားမည်", "ပုံမှန်")
         val reopened = Prefs(activity)
         assertEquals(Caps.SENTENCE, reopened.caps)
         assertNull(reopened.hapticEffect(false))
@@ -366,40 +365,20 @@ class BoundaryTest {
         }
     }
 
-    @Test fun hapticStrengthPersistsIndependentlyOfFeedbackMode() {
-        val prefs = Prefs(activity)
-        prefs.set("haptic", 1)
-        assertNull(prefs.hapticEffect(false))
-        assertEquals(HapticFeedbackConstants.KEYBOARD_RELEASE, prefs.hapticEffect(true))
+    @Test fun feedbackModePersistsWithoutAStrengthSelector() {
+        Prefs(activity).set("hapticStrength", 0)
         Robolectric.buildActivity(Preferences::class.java).setup().use {
-            val strength = it.get().window.decorView.descendants().filterIsInstance<Button>()
-                .single { button -> button.text.contains("Haptic Strength") }
-            assertTrue(strength.text.contains("Gentle"))
-            strength.performClick()
+            val rows = it.get().window.decorView.descendants().filterIsInstance<Button>()
+            assertFalse(rows.any { row -> row.text.contains("Haptic Strength") })
+            val feedback = rows.single { row -> row.text.contains("Haptic Feedback") }
+            feedback.performClick()
             val list = ShadowAlertDialog.getLatestAlertDialog().listView
             list.performItemClick(null, 1, list.getItemIdAtPosition(1))
-            assertTrue(strength.text.contains("Normal"))
-            assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, shadowOf(strength).lastHapticFeedbackPerformed())
+            assertTrue(feedback.text.contains("ဖိ၍ရွေးချိန်တွင်သာ"))
         }
         val reopened = Prefs(activity)
         assertNull(reopened.hapticEffect(false))
         assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, reopened.hapticEffect(true))
-        reopened.set("haptic", 2)
-        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, reopened.hapticEffect(false))
-        reopened.set("haptic", 0)
-        assertNull(reopened.hapticEffect(true))
-        Robolectric.buildActivity(Preferences::class.java).setup().use {
-            val strength = it.get().window.decorView.descendants().filterIsInstance<Button>()
-                .single { button -> button.text.contains("Haptic Strength") }
-            assertTrue(strength.text.contains("Normal"))
-            val before = shadowOf(strength).lastHapticFeedbackPerformed()
-            strength.performClick()
-            val list = ShadowAlertDialog.getLatestAlertDialog().listView
-            list.performItemClick(null, 0, list.getItemIdAtPosition(0))
-            assertTrue(strength.text.contains("Gentle"))
-            assertEquals(before, shadowOf(strength).lastHapticFeedbackPerformed())
-            assertNull(reopened.hapticEffect(true))
-        }
     }
 
     @Test fun recentsEraseControlAndPrivateScreens() {

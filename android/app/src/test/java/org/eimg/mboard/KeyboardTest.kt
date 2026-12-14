@@ -43,7 +43,7 @@ class KeyboardTest {
     private val prefs by lazy { Prefs(activity) }
 
     private fun start(type: Int = InputType.TYPE_CLASS_TEXT, text: String = "",
-        wrap: (InputConnection) -> InputConnection = { it }): EditText {
+        options: Int? = null, wrap: (InputConnection) -> InputConnection = { it }): EditText {
         val field = EditText(activity)
         activity.setContentView(field)
         field.inputType = type
@@ -52,6 +52,7 @@ class KeyboardTest {
         field.requestFocus()
         val info = EditorInfo()
         val ic = wrap(field.onCreateInputConnection(info)!!)
+        if (options != null) info.imeOptions = options
         input.bindInput(InputBinding(ic, null, 0, 0))
         input.startInput(ic, info)
         view.visibility = View.VISIBLE
@@ -266,6 +267,60 @@ class KeyboardTest {
             }
         }
         return callbacks
+    }
+
+    @Test fun dictationInSearchAndAddressFieldsDoesNotEnableTranslationOrSubmit() {
+        val callbacks = voice()
+        for ((variation, action) in listOf(
+            (InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) to EditorInfo.IME_ACTION_SEARCH,
+            (InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) to EditorInfo.IME_ACTION_SEARCH,
+            InputType.TYPE_TEXT_VARIATION_URI to EditorInfo.IME_ACTION_GO,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS to EditorInfo.IME_ACTION_NEXT
+        )) {
+            val field = start(InputType.TYPE_CLASS_TEXT or variation, options = action) { host ->
+                object : InputConnectionWrapper(host, false) {
+                    override fun performEditorAction(actionCode: Int): Boolean = error("Unexpected submission")
+                }
+            }
+            assertFalse(view.descendants().any { it.contentDescription == "Translate draft" })
+            tap("Burmese dictation")
+            callbacks.last()(VoiceUpdate.Result("ရန်ကုန်"))
+            assertEquals("ရန်ကုန်", field.text.toString())
+            tap("Undo dictation")
+            assertEquals("", field.text.toString())
+        }
+    }
+
+    @Test fun addressBarProtectsSelectionsAndRequiresInsertAfterCaretMoves() {
+        val callbacks = voice()
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, "example.org")
+        field.selectAll()
+        tap("Burmese dictation")
+        assertTrue(callbacks.isEmpty())
+        field.setSelection(0)
+        tap("Burmese dictation")
+        field.setSelection(field.length())
+        callbacks.single()(VoiceUpdate.Result("က"))
+        assertEquals("example.org", field.text.toString())
+        tap("Insert dictation")
+        assertTrue(field.text.toString().endsWith("က"))
+        tap("Undo dictation")
+        assertEquals("example.org", field.text.toString())
+    }
+
+    @Test fun restrictedFieldsKeepADisabledMicAndNeverRecord() {
+        val callbacks = voice()
+        for ((type, options) in listOf(
+            (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) to 0,
+            (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) to EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,
+            InputType.TYPE_CLASS_NUMBER to 0
+        )) {
+            start(type, options = options)
+            val mic = view.descendants().single { it.contentDescription == "Dictation unavailable in this field" }
+            assertFalse(mic.isEnabled)
+            mic.performClick()
+            assertTrue(callbacks.isEmpty())
+        }
     }
 
     @Test fun inlineDictationInsertsOnlyTheFinalPhraseOnceWithUndo() {

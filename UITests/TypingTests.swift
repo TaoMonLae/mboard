@@ -1433,6 +1433,20 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(send.isEnabled)
     }
 
+    func testMicrophoneAvailabilityAcrossTextFields() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for type in [UIKeyboardType.webSearch, .URL, .emailAddress, .numbersAndPunctuation] {
+            app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(type.rawValue)
+            app.launch()
+            app.textViews["practice"].tap()
+            let mic = app.buttons["speechMic"]
+            XCTAssertTrue(mic.waitForExistence(timeout: 5))
+            XCTAssertEqual(mic.isEnabled, type != .numbersAndPunctuation)
+            app.terminate()
+        }
+    }
+
     func testNumericFieldKeepsManuallyChosenLettersAfterEmojiSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2439,7 +2453,7 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(session.waitForExistence(timeout: 10))
     }
 
-    func testDirectDictationRecoversAfterTypingAndKeyboardDismissal() throws {
+    private func prepareDirectDictation(in app: XCUIApplication) throws -> DictationBridge? {
         guard ProcessInfo.processInfo.environment["MBOARD_DIRECT_DICTATION_TEST"] == "1",
               let folder = ProcessInfo.processInfo.environment["MBOARD_PREFERENCES_TEST_GROUP"] else {
             throw XCTSkip("Requires the simulator sample build, microphone permission and the preferences App Group path; see CONTRIBUTING.md.")
@@ -2463,8 +2477,35 @@ final class TypingTests: XCTestCase {
         var preferences = KeyboardPreferences.load(from: file)
         preferences.onDemandDictation = true
         try preferences.save(to: file)
-        let app = XCUIApplication()
         try enableDictationAccess(in: app)
+        return companion
+    }
+
+    func testDirectDictationInAddressBar() throws {
+        let app = XCUIApplication()
+        _ = try prepareDirectDictation(in: app)
+        app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(UIKeyboardType.URL.rawValue)
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        let mic = app.buttons["speechMic"]
+        expectation(for: NSPredicate(format: "label == %@", "Dictate with MBoard"), evaluatedWith: mic)
+        waitForExpectations(timeout: 8)
+        mic.tap()
+        expectation(for: NSPredicate(format: "label == %@", "Finish dictation"), evaluatedWith: mic)
+        waitForExpectations(timeout: 8)
+        mic.tap()
+        let undo = app.buttons["speechPreview"]
+        expectation(for: NSPredicate(format: "label == %@", "Undo dictation"), evaluatedWith: undo)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse((field.value as? String ?? "").isEmpty)
+        undo.tap()
+        XCTAssertEqual(field.value as? String ?? "", "")
+    }
+
+    func testDirectDictationRecoversAfterTypingAndKeyboardDismissal() throws {
+        let app = XCUIApplication()
+        let companion = try prepareDirectDictation(in: app)
         app.launch()
         let field = app.textViews["practice"]
         field.tap()

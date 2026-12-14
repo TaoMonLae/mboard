@@ -14,6 +14,7 @@ internal data class FieldRules(
 ) {
     val prose get() = !sensitive && field == Field.PROSE
     val assist get() = prose && !noSuggestions
+    val canDictate get() = !sensitive && (field == Field.PROSE || field == Field.URL || field == Field.EMAIL)
     val numeric get() = field == Field.NUMBER || field == Field.PHONE || field == Field.DATE
 }
 

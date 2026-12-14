@@ -131,7 +131,7 @@ xcodebuild test -scheme MBoard -destination "id=$device" -parallel-testing-enabl
 
 This covers microphone release, permission failure, interruption, stale inference callbacks, WebKit recording tokens, malformed audio, and loading/unloading the bundled quantized model with one-, fifteen- and twenty-second inputs. Lifecycle tests inject capture/audio and recognition responses to keep timing and permissions deterministic.
 
-`testDirectDictationRecoversAfterTypingAndKeyboardDismissal` additionally exercises real WebKit capture in the keyboard, then substitutes a local speech clip for final inference. Use a dedicated simulator with MBoard enabled, grant Microphone access to MBoard, and end any companion session. Put a 0.45–15 second mono speech clip named `dictation-test.mp3` in the preferences App Group. Build this test with the existing simulator-only sample flag:
+Run `TypingTests/testMicrophoneAvailabilityAcrossTextFields` to verify web search, URL, email and numeric keyboard types. The two tests below use real WebKit capture in the keyboard and substitute a local speech clip for final inference. They cover insertion and Undo in a URL field and recovery after typing and dismissal. Use a dedicated simulator with MBoard enabled, grant Microphone access to MBoard, and end any companion session. Put a 0.45–15 second mono speech clip named `dictation-test.mp3` in the preferences App Group. Build these tests with the existing simulator-only sample flag:
 
 ```sh
 preferences_group=$(xcrun simctl get_app_container "$device" com.eimg.mboard group.com.eimg.mboard)
@@ -141,10 +141,11 @@ TEST_RUNNER_MBOARD_PREFERENCES_TEST_GROUP="$preferences_group" \
 TEST_RUNNER_MBOARD_DICTATION_TEST_GROUP="$dictation_group" \
 xcodebuild test -scheme MBoard -destination "id=$device" -parallel-testing-enabled NO \
   SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG MBOARD_DICTATION_SAMPLE' \
+  -only-testing:MBoardUITests/TypingTests/testDirectDictationInAddressBar \
   -only-testing:MBoardUITests/TypingTests/testDirectDictationRecoversAfterTypingAndKeyboardDismissal
 ```
 
-The test restores the direct-dictation preference and Full Access setting. Remove the clip afterward and restore any microphone permission changed for testing. Build normally afterward to remove the simulator-only audio substitution.
+Each test restores the direct-dictation preference and Full Access setting. Remove the clip afterward and restore any microphone permission changed for testing. Build normally afterward to remove the simulator-only audio substitution.
 
 To evaluate quantization quality on a local held-out corpus, create a UTF-8 TSV with `audio` and `text` columns. Each audio path is relative to the manifest and points to a 16 kHz mono PCM16 WAV, 0.45–15 seconds long. Run `uv run --python 3.12 --with onnxruntime==1.24.2 --with numpy==2.5.5 python3 Scripts/evaluate-dictation.py /path/to/holdout.tsv --baseline /path/to/mspeech/Resources/freococo.onnx`. The report includes per-clip transcriptions, aggregate Unicode character error rates, inference timings and model size. It fails when the quantized CER exceeds the baseline by more than two percentage points; `--max-cer-regression` sets the acceptance threshold. Keep recordings and transcripts local. Include different speakers, speaking rates, quiet speech and background noise; one successful clip is a smoke check rather than a quality evaluation.
 

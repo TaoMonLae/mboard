@@ -154,6 +154,15 @@ class Smoke : Instrumentation() {
         tap("ေ")
         tap("က")
         checkText("private_field", "ေက")
+
+        for ((name, key) in listOf("search" to "Search", "url" to "Go")) {
+            field(name, key)
+            tap("Set up dictation")
+            awaitResult("Microphone setup in $name") {
+                val ime = uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                ime?.root?.findAccessibilityNodeInfosByText("Open dictation setup")?.any { it.isEnabled } == true
+            }
+        }
     }
 
     /** Public upstream fixture only. Never record or inspect microphone input. */

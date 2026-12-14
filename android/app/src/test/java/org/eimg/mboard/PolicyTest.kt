@@ -7,11 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PolicyTest {
-    @Test fun privateAndHostManagedFieldsExcludeAllAssistance() {
+    @Test fun hostManagedTextAllowsOnlyDictationAmongWritingTools() {
         for (variation in listOf(TYPE_TEXT_VARIATION_PERSON_NAME, TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
             TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_URI,
             TYPE_TEXT_FLAG_NO_SUGGESTIONS, TYPE_TEXT_FLAG_AUTO_COMPLETE)) {
-            assertFalse(fieldRules(TYPE_CLASS_TEXT or variation, 0).assist)
+            val rules = fieldRules(TYPE_CLASS_TEXT or variation, 0)
+            assertFalse(rules.assist)
+            assertTrue(rules.canDictate)
+            assertFalse(fieldRules(TYPE_CLASS_TEXT or variation, IME_FLAG_NO_PERSONALIZED_LEARNING).canDictate)
         }
         assertTrue(fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_SHORT_MESSAGE, 0).assist)
     }

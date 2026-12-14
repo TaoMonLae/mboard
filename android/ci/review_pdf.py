@@ -142,7 +142,7 @@ keys("Password fields", "Password",
 phone("Preferences", "Choose typing behavior", "Preferences",
       "Personal learning and automatic shortcut expansion start off. Turning learning off stops its use. Open Shortcuts and learned words to erase saved entries.")
 phone("Preferences", "Haptic feedback", "Feedback",
-      "Feedback starts Off. On Android 8.1 or later, try Gentle and Normal. Each previews once if feedback is enabled. Your phone controls the intensity.")
+      "Feedback starts on Every tap. Try Alternates and Off. Your phone controls the intensity of the standard keyboard tap.")
 keys("Keyboard tools", "Tools",
      "Choose Translate for your draft or Read in Burmese for copied text. Restricted fields omit actions that need access to text or audio.",
      "Start a translation, move the caret and check the draft.",

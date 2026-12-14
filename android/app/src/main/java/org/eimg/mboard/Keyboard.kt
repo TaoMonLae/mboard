@@ -108,7 +108,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.toolbar(emptyList())
         session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
-        editor.restart(rules.prose)
+        editor.restart(rules.prose, allowDictation = rules.canDictate)
         if (restarting || !editor.usable) editor.finish()
         selectionStart = info.initialSelStart
         selectionEnd = info.initialSelEnd
@@ -137,17 +137,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onStartInputView(info, restarting)
         clearInteractions()
         active = true
-        editor.restart(rules.prose)
+        editor.restart(rules.prose, allowDictation = rules.canDictate)
         writing?.clear()
         val saved = hiddenPhrase
         clearHidden()
         if (!restarting && saved != null && editor.usable && saved.owner.get() === currentInputConnection &&
-            fieldRules(info.inputType, info.imeOptions).assist && voiceAllowed()) {
+            fieldRules(info.inputType, info.imeOptions).canDictate && voiceAllowed()) {
             val remaining = saved.phrase.expires - SystemClock.elapsedRealtime()
             if (remaining > 0) {
                 pendingPhrase = saved.phrase
                 main.postDelayed(expirePhrase, remaining)
-                editor.read(256)?.let {
+                editor.readForDictation(256)?.let {
                     selectionStart = it.position
                     selectionEnd = it.position + it.selected.length
                 }
@@ -490,7 +490,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 contentDescription = "Open dictation setup"
                 isSoundEffectsEnabled = false
                 setOnClickListener {
-                    if (voiceNotice !== it || !active || !rules.assist) return@setOnClickListener
+                    if (voiceNotice !== it || !active || !rules.canDictate) return@setOnClickListener
                     closePanel()
                     requestHideSelf(0)
                     startActivity(Intent(this@Keyboard, Practice::class.java).setAction(Practice.MICROPHONE)
@@ -502,13 +502,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun dictate() {
-        if (!active || !rules.assist) return
+        if (!active || !rules.canDictate) return
         session.finish()
         clearInteractions()
         if (!prefs.keyboardDictation || !canRecord()) {
             return showVoiceNotice(getString(R.string.mic_setup), setup = true)
         }
-        val at = editor.read(256)
+        val at = editor.readForDictation(256)
         if (at == null || !at.collapsed || !editor.usable) {
             return showVoiceNotice("စာမရွေးဘဲ တစ်ချက်တို့ပါ။")
         }
@@ -517,7 +517,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             feedback = { feedback(false) }, problem = { showVoiceNotice(it.substringBefore("။ ")) }) { text ->
             when {
                 !voiceAllowed() || text.isBlank() -> dismiss()
-                anchored === at && at.matches(editor.read(256)) ->
+                anchored === at && at.matches(editor.readForDictation(256)) ->
                     applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing),
                         automatic = true, dictation = true)
                 else -> {
@@ -535,7 +535,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         controls.listen()
     }
 
-    private fun voiceAllowed() = active && rules.assist && prefs.keyboardDictation && canRecord()
+    private fun voiceAllowed() = active && rules.canDictate && prefs.keyboardDictation && canRecord()
 
     private fun canInsert(phrase: PendingPhrase): Boolean {
         if (pendingPhrase !== phrase) return false
@@ -557,7 +557,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun insertPhrase(phrase: PendingPhrase) {
         if (!canInsert(phrase)) return
         session.finish()
-        val here = editor.read(256)
+        val here = editor.readForDictation(256)
         if (here == null || !here.collapsed || !editor.usable) {
             surface?.announceForAccessibility("Place the cursor without selecting text.")
             return
@@ -568,7 +568,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun applyReviewed(at: Window, before: Int, text: String, automatic: Boolean = false,
         dictation: Boolean = false) {
-        if (!active || !rules.assist || anchored !== at) return
+        val allowed = if (dictation) voiceAllowed() else active && translationEnabled
+        if (!allowed || anchored !== at) return
         // Consume once before calling the host. Never retry uncertain edits.
         main.removeCallbacks(expirePhrase)
         anchored = null
@@ -580,7 +581,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val result = when {
             !dictation && !at.whole -> if (before == 0)
                 edits.apply(at, 0, text, recheck = editor::reviewDraft) else STALE
-            at.whole && at.atEnd && !at.matches(editor.draft()) -> STALE
+            !dictation && at.whole && at.atEnd && !at.matches(editor.draft()) -> STALE
             else -> edits.apply(at, before, text, dictation = dictation)
         }
         when (result) {
@@ -642,15 +643,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         } else {
             tools += Tool("", "Keyboard themes", icon = R.drawable.ic_brush) { themes() }
         }
-        if (rules.assist) {
-            if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
-                enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
-            if (voice != null) {
-                tools += Tool("", weight = 0f, content = voice.microphone)
-            } else {
-                val name = if (prefs.keyboardDictation && canRecord()) "Burmese dictation" else "Set up dictation"
-                tools += Tool("", name, width, icon = R.drawable.ic_toolbar_mic) { dictate() }
+        if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
+            enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
+        if (voice != null) {
+            tools += Tool("", weight = 0f, content = voice.microphone)
+        } else {
+            val name = when {
+                !rules.canDictate -> "Dictation unavailable in this field"
+                prefs.keyboardDictation && canRecord() -> "Burmese dictation"
+                else -> "Set up dictation"
             }
+            tools += Tool("", name, width, icon = R.drawable.ic_toolbar_mic, enabled = rules.canDictate) { dictate() }
         }
         surface?.toolbar(tools)
     }

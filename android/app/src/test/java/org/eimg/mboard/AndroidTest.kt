@@ -39,7 +39,12 @@ class AndroidTest {
         assertEquals("A text Z", field.text.toString())
         assertEquals(VerifiedEdits.Result.VERIFIED, edits.undo())
         assertEquals("A ကျော့ Z", field.text.toString())
+        editor.restart(false, allowDictation = true)
+        assertNull(editor.read(256))
+        assertNull(editor.reviewDraft())
+        assertNotNull(editor.readForDictation(256))
         editor.restart(false)
+        assertNull(editor.readForDictation(256))
         assertNull(editor.read(256))
         assertNull(editor.draft())
     }

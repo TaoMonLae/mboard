@@ -27,7 +27,7 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
         else -> Field.LITERAL
     }
     // Names, postal addresses and host-managed completion fields stay out
-    // of personalization, replacement, voice and translation.
+    // of personalization, replacement and translation. Dictation is user-initiated.
     val hostControlled = type and (TYPE_TEXT_FLAG_NO_SUGGESTIONS or TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0 ||
         variation == TYPE_TEXT_VARIATION_PERSON_NAME || variation == TYPE_TEXT_VARIATION_POSTAL_ADDRESS
     val restricted = type and TYPE_MASK_CLASS != TYPE_CLASS_TEXT || kind == Field.PASSWORD ||
@@ -63,6 +63,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     var epoch = 0L
         private set
     private var readable = false
+    private var dictationReadable = false
     private var batch: InputConnection? = null
     private var bound: InputConnection? = null
     private val blocked = mutableListOf<java.lang.ref.WeakReference<InputConnection>>()
@@ -85,9 +86,10 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         fallback
     }
 
-    fun restart(allowed: Boolean) {
+    fun restart(allowed: Boolean, allowDictation: Boolean = allowed) {
         epoch++
         readable = allowed
+        dictationReadable = allowDictation
         bound = connection()
         blocked.removeAll { it.get() == null }
         marked?.takeIf { it !== bound }?.let { quarantine(it); marked = null }
@@ -130,6 +132,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     fun disconnect() {
         epoch++
         readable = false
+        dictationReadable = false
         marked?.let(::quarantine)
         bound = null
         marked = null
@@ -164,8 +167,12 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         }
     }
 
-    override fun read(radius: Int): Window? {
-        if (!readable) return null
+    override fun read(radius: Int) = if (readable) window(radius) else null
+
+    // In URL and email fields, only explicit dictation and its Undo may read surrounding text.
+    override fun readForDictation(radius: Int) = if (dictationReadable) window(radius) else null
+
+    private fun window(radius: Int): Window? {
         val ic = current ?: return null
         val generation = epoch
         return host<Window?>(null) {
@@ -176,7 +183,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
                 }
             }
             extract(ic, radius, false)
-        }.takeIf { readable && epoch == generation && current === ic }
+        }.takeIf { epoch == generation && current === ic }
     }
 
     fun draft(): Window? {
