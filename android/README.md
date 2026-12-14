@@ -1,6 +1,10 @@
 # MBoard for Android • မြန်မာ / English
 
-Version 0.4.2 (11) is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+Version 0.4.2 is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+
+[Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
+
+For 0.4.2, the direct APK (build 12) has the same features and signing certificate as the Google Play submission (build 11). It runs without the Play Store. If you install build 12, wait for a higher build number to update through Play. Keep MBoard installed to preserve local notes and preferences.
 
 ## First five minutes
 

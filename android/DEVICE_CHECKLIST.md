@@ -1,6 +1,6 @@
 # MBoard Android device pass
 
-Hardware test checklist for 0.4.2 (11). Record results separately for each device. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
+Hardware test checklist for 0.4.2 (Google Play build 11, GitHub APK build 12). Record results separately for each device and build. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
 
 ## First regression checks
 
