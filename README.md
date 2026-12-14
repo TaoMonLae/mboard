@@ -4,7 +4,10 @@
 
 **MBoard - Burmese Keyboard** · Voice Typing & Translation
 
-[App Store](https://apps.apple.com/app/id6839504034) · [Google Play](https://play.google.com/store/apps/details?id=org.eimg.mboard) · [Download APK](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
+<a href="https://apps.apple.com/app/id6839504034"><img src="docs/images/badges/app-store.svg" alt="Download on the App Store" height="40" align="middle"></a>
+<a href="https://play.google.com/store/apps/details?id=org.eimg.mboard"><img src="docs/images/badges/google-play.png" alt="Get it on Google Play" height="60" align="middle"></a>
+
+[**Download APK**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
