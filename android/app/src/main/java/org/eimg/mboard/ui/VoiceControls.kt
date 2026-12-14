@@ -120,8 +120,8 @@ internal class Levels(context: Context, tint: Int) : View(context) {
     }
 }
 
-/** The microphone and dictation Undo use the same blue on the actual keyboard backdrop. */
-internal val Palette.voiceTint: Int
+/** Keep active recording and processing distinct from the idle toolbar. */
+private val Palette.voiceTint: Int
     get() = if (android.graphics.Color.luminance(base) > .4f) 0xff074caa.toInt() else 0xffadd8ff.toInt()
 
 /** The two views live in the normal suggestion and microphone slots, never over the keys. */

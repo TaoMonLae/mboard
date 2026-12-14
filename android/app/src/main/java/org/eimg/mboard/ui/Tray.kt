@@ -17,7 +17,13 @@ internal open class Tray(context: Context, title: String, private val close: () 
     val body = context.column()
     val scroll = ScrollView(context).apply { addView(body) }
     val buttons = context.row()
-    protected val closeButton = context.iconButton(R.drawable.ic_close, "Close panel") { if (live) close() }
+    open fun tapFeedback() = Unit
+    protected val closeButton = context.iconButton(R.drawable.ic_close, "Close panel") {
+        if (live) {
+            tapFeedback()
+            close()
+        }
+    }
     val heading = context.label(title, 17f, context.colors.ink, true)
     init {
         orientation = VERTICAL
@@ -90,6 +96,11 @@ internal open class Tray(context: Context, title: String, private val close: () 
     }
 
     fun button(value: String, primary: Boolean = false, tap: () -> Unit) {
-        buttons.weighted(context.action(value, primary) { if (live) tap() }, gap = if (buttons.childCount == 0) 0 else 8)
+        buttons.weighted(context.action(value, primary) {
+            if (live) {
+                tapFeedback()
+                tap()
+            }
+        }, gap = if (buttons.childCount == 0) 0 else 8)
     }
 }

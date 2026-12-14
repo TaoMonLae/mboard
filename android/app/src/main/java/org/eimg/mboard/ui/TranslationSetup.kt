@@ -75,15 +75,14 @@ internal class ModelCard(private val ctx: Context) {
     }
 }
 
-internal fun LinearLayout.googleAttribution() {
-    item(ImageView(context).apply {
-        setImageResource(R.drawable.google_translate)
-        contentDescription = "Powered by Google Translate"
-        scaleType = ImageView.ScaleType.FIT_START
-        setBackgroundColor(android.graphics.Color.WHITE)
-        setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
-    }, 6, context.dp(184), context.dp(24))
-}
+// Official short badges from https://cloud.google.com/translate/attribution.
+// An IME palette can have the opposite brightness from the device.
+internal fun Context.translationBadge() = getDrawable(
+    if (android.graphics.Color.luminance(colors.base) < .4f) R.drawable.google_translate_white
+    else R.drawable.google_translate
+)!!.mutate().apply { setBounds(0, 0, dp(122), dp(16)) }
+
+internal const val COPY_CONFIRMATION_MS = 1500L
 
 internal fun packPrompt(direction: Direction) =
     "Download the ${direction.name} language pack from Google (about 30 MB)? Wi-Fi is recommended. " +

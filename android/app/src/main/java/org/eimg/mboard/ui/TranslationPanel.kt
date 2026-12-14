@@ -17,7 +17,11 @@ import org.eimg.mboard.translation.Translation
 @SuppressLint("ViewConstructor")
 internal class TranslationPanel(context: Context, title: String, close: () -> Unit) : Tray(context, title, close) {
     private val prefs = Prefs(context)
-    private val copy = context.iconButton(R.drawable.ic_copy, "Copy translation") {}
+    private val copy = context.iconButton(R.drawable.ic_copy, context.getString(R.string.copy_translation)) {}
+    private val restoreCopy = Runnable {
+        copy.setImageResource(R.drawable.ic_copy)
+        copy.contentDescription = context.getString(R.string.copy_translation)
+    }
     private var progress: TextView? = null
     private var expanded = false
     private var newPassage: TextView? = null
@@ -26,9 +30,12 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         header.removeView(closeButton)
         header.addView(closeButton, 0)
         header.addView(copy, context.dp(48), -1)
+        copy.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         copy.visibility = INVISIBLE
         heading.apply {
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            compoundDrawablePadding = context.dp(1)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, TypedValue.COMPLEX_UNIT_SP)
@@ -40,11 +47,28 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(8))
     }
 
+    override fun tapFeedback() {
+        prefs.hapticEffect(false)?.let { performHapticFeedback(it) }
+    }
+
+    private fun clearConfirmation() {
+        copy.removeCallbacks(restoreCopy)
+        restoreCopy.run()
+    }
+
+    override fun onDetachedFromWindow() {
+        clearConfirmation()
+        super.onDetachedFromWindow()
+    }
+
     fun reset() {
         newPassage = null
         copy.visibility = INVISIBLE
+        clearConfirmation()
         copy.setOnClickListener(null)
         heading.setOnClickListener(null)
+        heading.setCompoundDrawables(null, null, null, null)
+        heading.background = null
         heading.isClickable = false
         heading.contentDescription = null
         buttons.removeAllViews()
@@ -92,7 +116,7 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         if (source != null) original(source)
     }
 
-    fun result(review: Translation, reader: Boolean, source: String?, attribution: Boolean, onCopy: () -> Unit) {
+    fun result(review: Translation, reader: Boolean, source: String?, attribution: Boolean, onCopy: () -> Boolean) {
         progress = null
         body.removeAllViews()
         scroll.scrollTo(0, 0)
@@ -102,11 +126,22 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
             setLineSpacing(context.dp(5).toFloat(), 1f)
         }
         body.item(passage, 0)
-        if (attribution) body.googleAttribution()
+        // Keep the credit adjacent to the result without splitting the two passages.
+        heading.setCompoundDrawables(null, null, null, if (attribution) context.translationBadge() else null)
+        if (attribution) heading.contentDescription = "${heading.contentDescription}, translated by Google"
         if (review.uncertain || review.retried) body.note(review.explanation())
         if (source != null) original(source)
+        clearConfirmation()
         copy.visibility = VISIBLE
-        copy.setOnClickListener { onCopy() }
+        copy.setOnClickListener {
+            copy.removeCallbacks(restoreCopy)
+            if (onCopy()) {
+                tapFeedback()
+                copy.setImageResource(R.drawable.ic_check)
+                copy.contentDescription = context.getString(R.string.translation_copied)
+                copy.postDelayed(restoreCopy, COPY_CONFIRMATION_MS)
+            } else restoreCopy.run()
+        }
         newPassage = passage
     }
 

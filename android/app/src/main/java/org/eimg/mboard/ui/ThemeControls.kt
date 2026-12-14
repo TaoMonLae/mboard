@@ -51,6 +51,7 @@ private fun AppearanceChoices(prefs: Prefs, stacked: Boolean, refresh: () -> Uni
                 SegmentedButton(selected = index == selected,
                     onClick = { if (selected != index) change(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(label)
                 }
@@ -88,7 +89,7 @@ internal fun KeyboardGallery(selected: Int, hasPhoto: Boolean, choose: (Int) -> 
                     val fill by animateColorAsState(if (active) colors.secondaryContainer else colors.surfaceContainer)
                     Surface(selected = active, onClick = { choose(id) }, modifier = Modifier.weight(1f),
                         color = fill, shape = RoundedCornerShape(20.dp),
-                        border = if (active) BorderStroke(2.dp, colors.primary) else null) {
+                        border = if (active) BorderStroke(1.dp, colors.primary.copy(alpha = .4f)) else null) {
                         Column(Modifier.padding(10.dp)) {
                             Canvas(Modifier.fillMaxWidth().height(44.dp)) {
                                 drawRoundRect(Color(p.base), cornerRadius = CornerRadius(12.dp.toPx()))

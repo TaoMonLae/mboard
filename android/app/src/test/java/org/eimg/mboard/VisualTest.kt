@@ -116,6 +116,7 @@ class VisualTest {
             snapshot("Translating")
             send(Status.Result(Translation(english, false, false), Direction(false)))
             snapshot("DraftReview")
+            assertNull(panel.heading.compoundDrawables[3])
             assertEquals(2, panel.buttons.childCount)
             for (button in panel.buttons.descendants().filterIsInstance<TextView>()) {
                 assertEquals(1, button.lineCount)
@@ -134,10 +135,20 @@ class VisualTest {
             val close = panel.descendants().single { it.contentDescription == "Close panel" }
             assertTrue(close.right <= panel.heading.left && panel.heading.right <= copy.left)
             reader.dispose()
+            val thai = TranslationReview(panel, "ขอบคุณ", {}, translator = translator)
+            thai.begin()
+            send(Status.Result(Translation(burmese, false, false), Direction(true, "th")))
+            copy.performClick()
+            snapshot("ReaderCopied")
+            assertEquals("Translation copied", copy.contentDescription)
+            assertEquals(ctx.dp(16), panel.heading.compoundDrawables[3].bounds.height())
+            assertEquals(ctx.dp(48), panel.heading.height)
+            thai.dispose()
             val long = TranslationReview(panel, burmese, {}, { _, _ -> }, translator)
             long.begin()
             send(Status.Result(Translation(english.repeat(24), false, false), Direction(false)))
             snapshot("LongDraftReview")
+            assertNull(panel.heading.compoundDrawables[3])
             assertTrue(panel.scroll.canScrollVertically(1))
             assertTrue(panel.buttons.bottom <= panel.height && panel.buttons.top >= panel.scroll.bottom)
             long.dispose()
@@ -155,7 +166,7 @@ class VisualTest {
             keys.panel(panel)
             fun render() {
                 panel.reset()
-                panel.result(Translation("A very long text. ".repeat(60), false, false), false, null, false) {}
+                panel.result(Translation("A very long text. ".repeat(60), false, false), false, null, false) { true }
                 repeat(3) {
                     keys.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST))
@@ -247,6 +258,33 @@ class VisualTest {
                 capture(type.simpleName, main, 720, 1560)
                 if (type == Preferences::class.java) capture("Feedback", main, 720, 1560)
             }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
+    fun darkTranslationCreditFitsTheHeader() {
+        Robolectric.buildActivity(Activity::class.java).setup().use {
+            val ctx = it.get()
+            val panel = TranslationPanel(ctx, "Translate") {}
+            val review = TranslationReview(panel, "Thank you.", {}, { _, _ -> },
+                Translator { _, _, _, report ->
+                    report(Status.Result(Translation("ကျေးဇူးတင်ပါတယ်။", false, false), Direction(true, "fr")))
+                    TranslationJob()
+                })
+            review.begin()
+            capture("TranslationNight", panel, 640, 528)
+            assertTrue(panel.heading.compoundPaddingBottom + panel.heading.layout.height <= panel.heading.height)
+            review.dispose()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
+    fun darkThemePicker() {
+        Robolectric.buildActivity(Themes::class.java).setup().use {
+            assertTrue(it.get().night)
+            capture("ThemesNight", it.get().findViewById(android.R.id.content), 720, 1560)
         }
     }
 

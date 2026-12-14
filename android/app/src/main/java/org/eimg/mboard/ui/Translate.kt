@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
+import org.eimg.mboard.R
 import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.translation.*
@@ -222,9 +223,23 @@ class Translate : MBoardActivity() {
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 setTextIsSelectable(true)
             })
-            if (direction.extra) googleAttribution()
+            if (direction.extra) item(ImageView(context).apply {
+                setImageDrawable(context.translationBadge())
+                contentDescription = "Translated by Google"
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, 6, dp(122), dp(16))
             note(review.explanation())
-            item(action("Copy translation") { copyPrivate(review.text) })
+            item(action(getString(R.string.copy_translation)) {}.apply {
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                val restore = Runnable { setText(R.string.copy_translation) }
+                setOnClickListener {
+                    removeCallbacks(restore)
+                    if (copyPrivate(review.text)) {
+                        setText(R.string.copied_check)
+                        postDelayed(restore, COPY_CONFIRMATION_MS)
+                    } else restore.run()
+                }
+            })
             if (note != null && !saved) {
                 item(action("Save translation with note", true) {
                     Notebook.run(context, { attach(note, language, review.text) }) { result ->

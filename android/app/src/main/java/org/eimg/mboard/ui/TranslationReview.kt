@@ -83,7 +83,13 @@ internal class TranslationReview(
             }
             text = ctx.getString(org.eimg.mboard.R.string.translation_language, name)
             contentDescription = (if (clipboard || current?.incoming == true) "Translate from " else "Translate to ") + name
-            setOnClickListener { if (token == generation) choose(preview) }
+            background = ctx.ripple(0, 24)
+            setOnClickListener {
+                if (token == generation) {
+                    panel.tapFeedback()
+                    choose(preview)
+                }
+            }
         }
     }
 
@@ -104,8 +110,10 @@ internal class TranslationReview(
         for (code in choices) {
             val mark = if (code == current.language) "✓  " else ""
             panel.body.item(ctx.settingRow(mark + Languages.title(code)) {
+                if (token != generation) return@settingRow
+                panel.tapFeedback()
                 if (code == current.language && direction != null) back()
-                else if (token == generation) {
+                else {
                     direction = current.copy(language = code)
                     begin()
                 }
@@ -140,7 +148,7 @@ internal class TranslationReview(
         languageHeader(token, result)
         panel.result(result, clipboard, original?.takeUnless { direction?.language == "my" },
             direction?.extra == true) {
-            if (token == generation) ctx.copyPrivate(result.text)
+            token == generation && ctx.copyPrivate(result.text)
         }
         val edit = apply ?: return
         fun use(before: Int, value: String) {

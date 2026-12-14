@@ -20,8 +20,12 @@ internal fun Context.tile(color: Int, radius: Int = 20) = GradientDrawable().app
     cornerRadius = dp(radius).toFloat()
 }
 
-internal fun Context.ripple(fill: Int, radius: Int = 20) =
-    RippleDrawable(ColorStateList.valueOf((colors.ink and 0x00ffffff) or 0x22000000), tile(fill, radius), null)
+internal fun Context.ripple(fill: Int, radius: Int = 20): RippleDrawable {
+    // Without a mask Android clips the ripple to the content's alpha, hiding it on clear controls.
+    val tint = ColorStateList.valueOf((colors.ink and 0x00ffffff) or 0x22000000)
+    return if (fill == 0) RippleDrawable(tint, null, tile(android.graphics.Color.WHITE, radius))
+    else RippleDrawable(tint, tile(fill, radius), null)
+}
 
 internal data class Palette(
     val base: Int, val card: Int, val ink: Int, val muted: Int, val accent: Int,

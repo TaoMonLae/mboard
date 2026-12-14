@@ -104,6 +104,7 @@ class ReviewTest {
         assertEquals(0, panel.buttons.childCount)
         val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
         copy.performClick()
+        assertEquals("Translation copied", copy.contentDescription)
         assertEquals(translated, activity.explicitPaste())
         assertEquals(2, field.selectionStart)
         assertEquals(6, field.selectionEnd)
@@ -111,8 +112,32 @@ class ReviewTest {
         reader.dispose()
         activity.copyPrivate("New")
         copy.performClick()
+        assertEquals("Copy translation", copy.contentDescription)
         assertEquals("New", activity.explicitPaste())
         assertEquals("Thank you.", field.text.toString())
+    }
+
+    @Test fun copiedCheckResetsAfterTheLastTapAndWhenChoosingALanguage() {
+        val review = begin()
+        activity.setContentView(panel)
+        respond()
+        val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
+        assertTrue(copy.isAttachedToWindow)
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun advance(ms: Long) = main.idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        copy.performClick()
+        advance(1000)
+        copy.performClick()
+        advance(900)
+        assertEquals("Translation copied", copy.contentDescription)
+        advance(700)
+        assertEquals("Copy translation", copy.contentDescription)
+        copy.performClick()
+        panel.heading.performClick()
+        assertEquals("Copy translation", copy.contentDescription)
+        button("Back").performClick()
+        assertEquals("Copy translation", copy.contentDescription)
+        review.dispose()
     }
 
     @Test fun backingOutOfTheLanguagePickerRestoresTheReviewWithoutAnotherRequest() {

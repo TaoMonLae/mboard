@@ -10,6 +10,8 @@ import android.view.inputmethod.InputBinding
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
 import org.eimg.mboard.ui.BoardStyle
@@ -65,6 +67,16 @@ class KeyboardTest {
         }
     }
 
+    private fun checkUndoLabel(name: String) {
+        val undo = view.descendants().single { it.contentDescription == name } as TextView
+        assertEquals((view as Keys).palette.ink, undo.currentTextColor)
+        assertEquals(android.graphics.Typeface.DEFAULT, undo.typeface)
+        assertEquals(14 * service.resources.displayMetrics.density, undo.autoSizeMaxTextSize.toFloat(), 1f)
+        val background = undo.background as android.graphics.drawable.RippleDrawable
+        assertEquals(1, background.numberOfLayers)
+        assertNotNull(background.findDrawableByLayerId(android.R.id.mask))
+    }
+
     @Test fun neutralThemesFollowSystemInThePickerAndApplyToKeysAndPanels() {
         val field = start(text = "sample")
         for (id in listOf(BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK)) {
@@ -76,6 +88,8 @@ class KeyboardTest {
             assertEquals(id, prefs.theme)
             assertEquals(BoardStyle.palettes[id], (view as Keys).palette)
             assertEquals(BoardStyle.palettes[id], service.panelPalette)
+            fun tint(name: String) = (view.descendants().single { it.contentDescription == name } as ImageView).colorFilter
+            assertEquals(tint("Translate draft"), tint("Set up dictation"))
         }
         tap("Keyboard themes", "System")
         assertEquals(0, prefs.theme)
@@ -233,6 +247,7 @@ class KeyboardTest {
         assertEquals("ခ", field.text.toString())
         assertFalse(board.showingPanel)
         assertEquals(height, board.boardHeight)
+        checkUndoLabel("Undo dictation")
         tap("Undo dictation")
         assertEquals("", field.text.toString())
         tap("Burmese dictation", "Finish dictation")
@@ -679,6 +694,7 @@ class KeyboardTest {
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         tap("H", "i", "Space", "Space")
         assertEquals("Hi. ", field.text.toString())
+        checkUndoLabel("Undo edit")
         tap("Undo edit")
         assertEquals("Hi ", field.text.toString())
     }

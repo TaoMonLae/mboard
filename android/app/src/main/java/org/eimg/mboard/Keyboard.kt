@@ -372,7 +372,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 item(label("ဘာသာပြန်ရန် စာရေးပါ။", 18f).apply { gravity = android.view.Gravity.CENTER }, 8)
                 item(label("(သို့မဟုတ်)", 14f, colors.muted).apply { gravity = android.view.Gravity.CENTER })
                 item(action("Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်") {
-                    if (tray === panel) readInBurmese()
+                    if (tray === panel) {
+                        panel.tapFeedback()
+                        readInBurmese()
+                    }
                 }.apply {
                     background = ripple(0)
                     contentDescription = "Read in Burmese"
@@ -517,12 +520,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 hold = Tool.Hold("Review dictation") { reviewPhrase(pending) }) { insertPhrase(pending) }
         } else if (notice != null) {
             tools += Tool("", content = notice)
-        } else if (edits.dictationUndo) {
-            tools += Tool("Undo", "Undo dictation", voice = true) { feedback(false); undo() }
         } else if (compact) {
+            val dictation = edits.dictationUndo
+            if (edits.canUndo) {
+                tools += Tool("Undo", if (dictation) "Undo dictation" else "Undo edit", undo = true) {
+                    if (dictation) feedback(false)
+                    undo()
+                }
+            }
             // Keep the strongest match in the center and the literal spelling last.
-            if (edits.canUndo) tools += Tool("Undo", "Undo edit", highlighted = true) { undo() }
             val order = when {
+                dictation -> emptyList()
                 edits.canUndo -> offers.take(2)
                 offers.size == 3 -> listOf(offers[1], offers[0], offers[2])
                 else -> offers
@@ -548,7 +556,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 tools += Tool("", weight = 0f, content = voice.microphone)
             } else {
                 val name = if (prefs.keyboardDictation && canRecord()) "Burmese dictation" else "Set up dictation"
-                tools += Tool("", name, width, icon = R.drawable.ic_mic) { dictate() }
+                tools += Tool("", name, width, icon = R.drawable.ic_toolbar_mic) { dictate() }
             }
         }
         surface?.toolbar(tools)

@@ -84,7 +84,7 @@ internal class EditingPad(
             }
             if (editingAllowed) {
                 fun history(name: String, cmd: EditCommand) {
-                    val key = iconButton(R.drawable.ic_undo, name) { perform(cmd) }.apply {
+                    val key = iconButton(R.drawable.ic_undo, name, colors.muted) { perform(cmd) }.apply {
                         if (cmd == REDO) scaleX = -1f
                         tooltipText = name
                     }

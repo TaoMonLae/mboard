@@ -16,6 +16,9 @@
     <string name="languages">မြန်မာ • English</string>
     <string name="hint">ဒီနေရာမှာ စာရိုက်စမ်းကြည့်ပါ။</string>
     <string name="translation_language">%1$s  ▾</string>
+    <string name="copy_translation">Copy translation</string>
+    <string name="translation_copied">Translation copied</string>
+    <string name="copied_check">✓ Copied</string>
     <string name="translate_title">Translate</string>
     <string name="translate">Translate offline</string>
     <string name="cancel">Cancel</string>
