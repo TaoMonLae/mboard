@@ -78,26 +78,30 @@ struct EmptyTranslationPrompt: View {
 /// permission sheet returns control to the same keyboard and field.
 @MainActor final class ClipboardRead: ObservableObject {
     enum Phase: Equatable {
-        case loading, needsPaste, message(String), text(String)
+        case loading, needsPaste(changeCount: Int), message(String), text(String)
+    }
+
+    private enum Delivery {
+        case unavailable, validated(Phase)
     }
 
     let current: () -> Bool
     @Published private(set) var phase = Phase.loading
-    private var deferred: Phase?
+    private var deferred: Delivery?
     var pending: Bool { phase == .loading }
     private static let empty = "မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။"
     private static let pasteTypes: [String] = {
         if #available(iOS 18.2, *) { return String.importedContentTypes().map(\.identifier) }
         return [UTType.plainText.identifier]
     }()
-    private var pasteChangeCount: Int?
+    private var initialChangeCount: Int?
 
     init(current: @escaping () -> Bool) { self.current = current }
 
     func start() {
-        guard current(), pending, pasteChangeCount == nil else { return }
+        guard current(), pending, initialChangeCount == nil else { return }
         let clipboard = UIPasteboard.general
-        pasteChangeCount = clipboard.changeCount
+        initialChangeCount = clipboard.changeCount
         guard clipboard.hasStrings else { receive(""); return }
         guard let provider = clipboard.itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) })
         else { receive(nil); return }
@@ -109,7 +113,7 @@ struct EmptyTranslationPrompt: View {
 
     func receive(_ text: String?) {
         guard pending, deferred == nil else { return }
-        deferred = text.map { Self.validate($0) } ?? .needsPaste
+        deferred = text.map { .validated(Self.validate($0)) } ?? .unavailable
         resume()
     }
 
@@ -125,28 +129,36 @@ struct EmptyTranslationPrompt: View {
         guard current(), let deferred else { return }
         self.deferred = nil
         // Permission may have kept the host inactive while the clipboard changed.
-        let changed = pasteChangeCount.map { $0 != UIPasteboard.general.changeCount } ?? false
-        phase = changed || deferred == .needsPaste ? pasteFallback() : deferred
+        let changed = initialChangeCount.map { $0 != UIPasteboard.general.changeCount } ?? false
+        if case .validated(let result) = deferred, !changed {
+            phase = result
+        } else {
+            phase = pasteFallback()
+        }
     }
 
     private func pasteFallback() -> Phase {
         let clipboard = UIPasteboard.general
-        pasteChangeCount = clipboard.changeCount
+        let changeCount = clipboard.changeCount
         guard clipboard.hasStrings, clipboard.contains(pasteboardTypes: Self.pasteTypes) else {
             return .message(Self.empty)
         }
-        return .needsPaste
+        return .needsPaste(changeCount: changeCount)
     }
 
     func refreshPasteAvailability() {
         // Only inspect type metadata while waiting for a user-initiated paste.
-        guard phase == .needsPaste, pasteChangeCount != UIPasteboard.general.changeCount else { return }
-        let updated = pasteFallback()
-        if updated != phase { phase = updated }
+        guard case .needsPaste(let count) = phase, count != UIPasteboard.general.changeCount else { return }
+        phase = pasteFallback()
     }
 
-    func pasted(_ strings: [String]) {
-        guard phase == .needsPaste, current() else { return }
+    func pasted(_ strings: [String], changeCount: Int) {
+        // A previous button can finish after a refresh, or before the next poll.
+        guard current(), phase == .needsPaste(changeCount: changeCount) else { return }
+        guard changeCount == UIPasteboard.general.changeCount else {
+            refreshPasteAvailability()
+            return
+        }
         // An empty system paste must not offer the same action again.
         phase = Self.validate(strings.first ?? "")
     }
@@ -167,27 +179,28 @@ struct ClipboardReader: View {
                           installing: installing, releaseMemory: releaseMemory)
         case .message(let message):
             ReaderPrompt { TranslationMessage(text: message) }
-        case .needsPaste:
+        case .needsPaste(let changeCount):
             ReaderPrompt {
                 TranslationMessage(text: "Copy ကူးထားသည့်စာကို ဖတ်ရန် Paste ကို နှိပ်ပါ။")
                     .padding(.bottom, 16)
                 if #available(iOS 26, *) {
                     // iOS draws the secure Paste button with its own fill.
                     // Leave the edge of the native glass capsule visible.
-                    pasteButton
+                    pasteButton(changeCount: changeCount)
                         .padding(3)
                         .glassEffect(.regular.tint(.blue.opacity(0.45)), in: .capsule)
                 } else {
-                    pasteButton
+                    pasteButton(changeCount: changeCount)
                 }
             }
         }
     }
 
-    private var pasteButton: some View {
+    private func pasteButton(changeCount: Int) -> some View {
         PasteButton(payloadType: String.self) { strings in
-            read.pasted(strings)
+            read.pasted(strings, changeCount: changeCount)
         }
+        .id(changeCount)
         .labelStyle(.titleAndIcon)
         .controlSize(.large)
         .buttonBorderShape(.capsule)

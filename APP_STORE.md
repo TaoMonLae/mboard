@@ -16,7 +16,7 @@
 
 Apple received 0.4.2 (28) with five screenshots each for iPhone and iPad. At submission, App Store Connect showed Waiting for Review, automatic release after approval, no phased rollout and all 175 storefronts enabled. Check [App Store Connect](https://appstoreconnect.apple.com/apps/6839504034/distribution) for live status.
 
-The submitted build passed 207 Swift package tests. Keep signed archives and debug symbols outside Git.
+The submitted build passed 207 Swift package tests. The later clipboard fix for delayed Paste results is [unreleased](CHANGELOG.md#unreleased). Keep signed archives and debug symbols outside Git.
 
 ## Promotional text
 

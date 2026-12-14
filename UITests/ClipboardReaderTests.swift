@@ -43,18 +43,19 @@ final class ClipboardReaderTests: XCTestCase {
         clipboard.string = "Restricted text"
         let restricted = ClipboardRead { true }
         restricted.receive(nil)
-        XCTAssertEqual(restricted.phase, .needsPaste)
+        let restrictedCount = clipboard.changeCount
+        XCTAssertEqual(restricted.phase, .needsPaste(changeCount: restrictedCount))
         clipboard.image = UIImage(systemName: "star")
         restricted.refreshPasteAvailability()
         guard case .message = restricted.phase else { return XCTFail("Image must hide Paste") }
-        restricted.pasted(["Late paste"])
+        restricted.pasted(["Late paste"], changeCount: restrictedCount)
         guard case .message = restricted.phase else { return XCTFail("Dismissed Paste must stay dismissed") }
 
         clipboard.string = "Restricted text"
         let empty = ClipboardRead { true }
         empty.receive(nil)
-        XCTAssertEqual(empty.phase, .needsPaste)
-        empty.pasted([])
+        XCTAssertEqual(empty.phase, .needsPaste(changeCount: clipboard.changeCount))
+        empty.pasted([], changeCount: clipboard.changeCount)
         guard case .message = empty.phase else { return XCTFail("Empty Paste must not loop") }
     }
 
@@ -64,11 +65,43 @@ final class ClipboardReaderTests: XCTestCase {
         read.start()
         UIPasteboard.general.string = "Second"
         for _ in 0..<50 where read.pending { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertEqual(read.phase, .needsPaste)
-        read.pasted(["Second"])
+        let count = UIPasteboard.general.changeCount
+        XCTAssertEqual(read.phase, .needsPaste(changeCount: count))
+        read.pasted(["Second"], changeCount: count)
         read.receive("First")
-        read.pasted(["Third"])
+        read.pasted(["Third"], changeCount: count)
         XCTAssertEqual(read.phase, .text("Second"))
+    }
+
+    @MainActor func testLatePasteCannotDeliverOldTextBeforeOrAfterRefresh() {
+        let clipboard = UIPasteboard.general
+        for refreshFirst in [false, true] {
+            clipboard.string = "First"
+            let read = ClipboardRead { true }
+            read.receive(nil)
+            let first = clipboard.changeCount
+            XCTAssertEqual(read.phase, .needsPaste(changeCount: first))
+
+            clipboard.string = "Second"
+            let second = clipboard.changeCount
+            if refreshFirst { read.refreshPasteAvailability() }
+            read.pasted(["First"], changeCount: first)
+            XCTAssertEqual(read.phase, .needsPaste(changeCount: second))
+            read.pasted(["Second"], changeCount: second)
+            XCTAssertEqual(read.phase, .text("Second"))
+        }
+    }
+
+    @MainActor func testLatePasteAfterClipboardClearsShowsCopyInstructions() {
+        let clipboard = UIPasteboard.general
+        clipboard.string = "First"
+        let read = ClipboardRead { true }
+        read.receive(nil)
+        let first = clipboard.changeCount
+        clipboard.items = []
+        read.pasted(["First"], changeCount: first)
+        guard case .message(let hint) = read.phase else { return XCTFail("Expected copy instructions") }
+        XCTAssertTrue(hint.contains("Copy"))
     }
     #endif
 

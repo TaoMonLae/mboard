@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On iOS, Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
+
 ## 0.4.2 · Submitted December 14, 2026
 
 ### Android · Build 11
