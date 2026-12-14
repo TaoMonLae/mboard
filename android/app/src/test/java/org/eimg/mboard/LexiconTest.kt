@@ -37,6 +37,19 @@ class LexiconTest {
         assertTrue(query("user@hel").isEmpty())
     }
 
+    @Test fun correctionUsesLocalFrequencyAndKeepsTheLiteralChoice() {
+        for ((typo, word) in mapOf("Restuarant" to "Restaurant", "xomputer" to "computer",
+                "necesary" to "necessary", "DEFINATLY" to "DEFINITELY", "beuatifull" to "beautiful",
+                "seperate" to "separate")) {
+            val options = query(typo)
+            assertTrue("$typo -> $options", word in options)
+            assertEquals("“$typo”", options.last())
+        }
+        assertFalse("whether" in query("weather"))
+        assertTrue(query("name@xomputer").isEmpty())
+        assertTrue(query("https://beuatifull").isEmpty())
+    }
+
     @Test fun predictionsAndSpacing() {
         assertEquals("you", query("how are ").first())
         assertTrue("morning" in query("good "))
@@ -78,11 +91,27 @@ class LexiconTest {
         assertEquals("၁၂", result("၃×4="))
         assertEquals("-3", result(" +6 ÷ -2 ="))
         assertEquals("0.333333333333", result("1/3="))
+        assertEquals("6", result("1 +\n2*3="))
+        assertEquals("6", result("1 +\n  2*3="))
         for (s in listOf("9÷0=", "1234567890123+5=", "2+3*4=", "2 + 3 - 4=",
                 "12 345+2=", "91.2.5+5=", "ab3+1=", "3*=", "2^8=")) {
             assertNull(s, result(s))
         }
         assertEquals("2+2=4", Calculator.offers(at("2+2=")).last().title)
+    }
+
+    @Test fun narrowCalculationsKeepTheMagnitudeAndFullInsertion() {
+        for ((expression, label) in mapOf("1/3=" to "≈0.33333", "၁/၃=" to "≈၀.၃၃၃၃၃",
+            "-၁/၃=" to "≈-၀.၃၃၃၃", "၀.၀၀၀၀၀၀၀၀၀၀၁/100000000000=" to "၁e-၂၂",
+            "100000000000*100000000000=" to "1e22")) {
+            val (answer, equation) = Calculator.offers(at(expression))
+            assertEquals(label, Calculator.preview(answer.title) { it.length <= 8 })
+            assertEquals(expression + "…", Calculator.preview(equation.title) { it.length <= 8 })
+            assertEquals(answer.input, equation.input)
+        }
+        val third = Calculator.offers(at("1/3=")).first()
+        assertEquals("≈0.333333", Calculator.preview(third.title) { true })
+        assertEquals("0.333333333333", third.input)
     }
 
     @Test fun shortcutBoundariesAndSavedCase() {

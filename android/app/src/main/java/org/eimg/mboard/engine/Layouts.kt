@@ -13,7 +13,8 @@ internal data class Key(
 
 internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
-    val numberRow: Boolean, val action: String, val decimalMark: String = "."
+    val numberRow: Boolean, val action: String, val decimalMark: String = ".",
+    val languageSwitch: Boolean = true
 ) {
     val numeric get() = field.numeric
     fun rows(): List<List<Key>> = Layouts.rows(this)
@@ -166,15 +167,16 @@ internal object Layouts {
         val end = when {
             more -> Key("≥")
             local -> Key("။", listOf(".", ",", "?", "!", ":", ";"))
-            else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/"))
+            else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/",
+                "&", "%", "+", "\"", "-", "'", "(", ")"))
         }
-        rows += listOf(
+        rows += listOfNotNull(
             command(Command.SYMBOLS, if (letters) "?123" else if (my) "ကခဂ" else "ABC",
                 if (letters) "Symbols" else "Letters", 1.5f),
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
             Key(if (my) "Switch to English" else "Switch to Burmese",
-                command = Command.LANGUAGE, weight = 1.4f, active = true),
-            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", 3.6f),
+                command = Command.LANGUAGE, weight = 1.4f, active = true).takeIf { languageSwitch },
+            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", if (languageSwitch) 3.6f else 5f),
             end, enter(action)
         )
         rows

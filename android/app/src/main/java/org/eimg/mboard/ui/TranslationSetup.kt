@@ -88,10 +88,14 @@ internal fun packPrompt(direction: Direction) =
     "Download the ${direction.name} language pack from Google (about 30 MB)? Wi-Fi is recommended. " +
     "Translation uses English as an intermediate language and runs on this device."
 
-internal fun Context.chooseLanguage(direction: Direction, selected: (Direction) -> Unit) {
+internal fun Context.chooseLanguage(direction: Direction, saved: Set<String>, selected: (Direction) -> Unit) {
     val codes = Languages.choices
+    val labels = codes.map { code ->
+        val title = Languages.title(code)
+        if (direction.copy(language = code).savedCode in saved) "$title · Saved" else title
+    }
     AlertDialog.Builder(this).setTitle(if (direction.incoming) "Translate from" else "Translate to")
-        .setSingleChoiceItems(codes.map(Languages::title).toTypedArray(), codes.indexOf(direction.language)) { dialog, index ->
+        .setSingleChoiceItems(labels.toTypedArray(), codes.indexOf(direction.language)) { dialog, index ->
             dialog.dismiss()
             selected(direction.copy(language = codes[index]))
         }.setNegativeButton("Cancel", null).show()

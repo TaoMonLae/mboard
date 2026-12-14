@@ -163,7 +163,9 @@ class Smoke : Instrumentation() {
         val bytes = file.readBytes()
         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
-        check(hash == "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4")
+        // The original Linux fixture and FFmpeg 9.0 on arm64 macOS, respectively.
+        check(hash == "74131804532253ad05a169dc48eb911cd060dd0d76215a352a92c5ddb1d54ce4" ||
+            hash == "1f9f66633e5b889d7e132afee03316b6a10e5dabf84aa64e024a2e35d641a8ee")
         val data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         checkSpeechPauses(targetContext, data.asReadOnlyBuffer())
         val preview = java.util.concurrent.CountDownLatch(1)
@@ -369,6 +371,11 @@ class Smoke : Instrumentation() {
                     check(org.eimg.mboard.ui.Prefs(targetContext).data.getString("recents", null) == "❤️") {
                         "Recent emoji"
                     }
+                    tap(",", longPress = true)
+                    tap("Delete")
+                    expect("3+4=")
+                    tap("red heart")
+                    expect("3+4=❤️")
                     return@runCatching
                 }
                 tap("ေ")

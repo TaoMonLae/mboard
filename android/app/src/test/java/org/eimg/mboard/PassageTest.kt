@@ -7,6 +7,28 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
 class PassageTest {
+    @Test fun changingTargetsReusesOnlyTheSameOutgoingSourceWithinOneReview() {
+        var calls = 0
+        val pass = EnglishPass()
+        fun translate(route: Direction, text: String = "မင်္ဂလာပါ") = route.translate(text, { source, incoming ->
+            pass.decode(source, incoming) {
+                calls++
+                Translation(if (incoming) "မြန်မာ" else "Hello", false, true)
+            }
+        }, { english, _, to -> english + to })
+        assertEquals("Hello", translate(Direction(false)).text)
+        assertEquals("Helloja", translate(Direction(false, "ja")).text)
+        assertTrue(translate(Direction(false, "fr")).retried)
+        assertEquals(1, calls)
+        assertEquals("မြန်မာ", translate(Direction(true)).text)
+        translate(Direction(false), "ကျေးဇူးပါ")
+        assertEquals(3, calls)
+        assertThrows(CancellationException::class.java) {
+            pass.decode("other", false) { throw CancellationException() }
+        }
+        assertEquals("fresh", pass.decode("other", false) { Translation("fresh", false, false) }.text)
+    }
+
     private class Model(val result: (String) -> String = { " A \n B " }) : SentenceModel {
         val parts = mutableListOf<String>()
         override fun tokens(input: String) = Passage.boundaries(input).size - 1

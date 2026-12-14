@@ -36,7 +36,18 @@ internal class Writing(
     var insertedGap = false
         private set
     private var expanded = false
-    private var learningEnabled = prefs.learn
+    private val learningEnabled get() = prefs.learn
+
+    fun cursorChanged(position: Int) {
+        // An acknowledgement at the expected caret is normal. Moving away and
+        // back must not revive pending spacing or a spelling choice.
+        if (deferred?.position != position) deferred = null
+        if (keep?.position != position) keep = null
+        if (owned?.position != position) {
+            owned = null
+            typed = ""
+        }
+    }
 
     private fun invalidate(keepLabels: Boolean = false) {
         revision++

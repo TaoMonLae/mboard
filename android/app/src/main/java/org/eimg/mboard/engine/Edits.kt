@@ -50,7 +50,8 @@ internal class VerifiedEdits(private val port: EditPort) {
 
     fun apply(
         expected: Window, before: Int, value: String, after: Int = 0,
-        backspace: Boolean = false, remember: Boolean = true, dictation: Boolean = false
+        backspace: Boolean = false, remember: Boolean = true, dictation: Boolean = false,
+        recheck: (() -> Window?)? = null
     ): Result {
         forget()
         if (!expected.collapsed || before !in 0..expected.left.length ||
@@ -73,7 +74,8 @@ internal class VerifiedEdits(private val port: EditPort) {
         val result = Window(expected.epoch, start + value.length, anchor + value, tail)
         port.beginBatch()
         try {
-            if (!expected.matches(port.read(radius))) return Result.STALE
+            val current = if (recheck == null) port.read(radius) else recheck()
+            if (!expected.matches(current)) return Result.STALE
             if (start != end) {
                 if (!port.select(start, end)) return Result.STALE
                 // Editors may clamp or ignore setSelection even on a true return.

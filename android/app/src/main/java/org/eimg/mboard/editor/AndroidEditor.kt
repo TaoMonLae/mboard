@@ -188,6 +188,32 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         }.takeIf { readable && epoch == generation && current === ic }
     }
 
+    /** Some hosts clip extracted text but report absolute surrounding offsets. Never
+     * scroll or move the cursor to collect a draft. Reconstructed drafts are append-only. */
+    fun reviewDraft(): Window? {
+        if (!readable) return null
+        val ic = current ?: return null
+        val generation = epoch
+        fun valid() = readable && current === ic && generation == epoch
+        val extracted = draft()
+        if (!valid()) return null
+        if (extracted != null) {
+            val nearby = read(maxOf(128, extracted.position)) ?: return null
+            if (extracted.matches(nearby)) return extracted
+            if (!nearby.matches(extracted)) return null
+        }
+        val anchor = read(256) ?: return null
+        if (!valid() || !anchor.atEnd || anchor.position !in 1..VerifiedEdits.MAX ||
+            anchor.left.isEmpty()) return null
+        return host<Window?>(null) {
+            val source = ic.getTextBeforeCursor(anchor.position + 1, 0)?.toString() ?: return@host null
+            if (!valid() || source.length != anchor.position || !source.endsWith(anchor.left) ||
+                ic.getTextAfterCursor(1, 0)?.isEmpty() != true || !valid() ||
+                !anchor.matches(read(256))) return@host null
+            Window(generation, anchor.position, source, "").takeIf { extracted == null || extracted.matches(it) }
+        }.takeIf { valid() }
+    }
+
     private fun extract(ic: InputConnection, radius: Int, requireWhole: Boolean): Window? {
         val data = ic.getExtractedText(ExtractedTextRequest().apply {
             hintMaxChars = if (requireWhole) radius + 1 else 2 * radius + 1

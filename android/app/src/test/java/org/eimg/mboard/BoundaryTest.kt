@@ -78,6 +78,56 @@ class BoundaryTest {
         session.backspace()
     }
 
+    @Test fun clippedHostNeedsCompleteStableTextBeforeAppending() {
+        val field = EditText(activity)
+        activity.setContentView(field)
+        field.requestFocus()
+        val text = "abc ".repeat(900)
+        fun fill(body: String) {
+            field.setText(body)
+            field.setSelection(body.length)
+        }
+        fill(text)
+        var clipped = false
+        var hiddenTail = false
+        var reads = 0
+        val host = object : InputConnectionWrapper(field.onCreateInputConnection(EditorInfo())!!, false) {
+            override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText {
+                reads++
+                val offset = field.selectionStart - 128
+                return SurroundingText(field.text.substring(offset), 128, field.selectionEnd - offset, offset)
+            }
+            override fun getTextBeforeCursor(n: Int, flags: Int) =
+                super.getTextBeforeCursor(if (clipped) 256 else n, flags)
+            override fun getTextAfterCursor(n: Int, flags: Int) =
+                if (hiddenTail) "!" else super.getTextAfterCursor(n, flags)
+        }
+        val port = AndroidEditor({ host }) {}
+        port.restart(false)
+        assertNull(port.reviewDraft())
+        assertEquals(0, reads)
+        port.restart(true)
+        val at = port.reviewDraft()!!
+        assertFalse(at.whole)
+        assertEquals(text, at.left)
+        clipped = true
+        assertNull(port.reviewDraft())
+        clipped = false
+        hiddenTail = true
+        assertNull(port.reviewDraft())
+        hiddenTail = false
+        field.setSelection(text.length - 1, text.length)
+        assertNull(port.reviewDraft())
+        val edits = VerifiedEdits(port)
+        fill("X" + text.drop(1))
+        fun append() = edits.apply(at, 0, "added", recheck = port::reviewDraft)
+        assertEquals(VerifiedEdits.Result.STALE, append())
+        fill(text)
+        assertEquals(VerifiedEdits.Result.VERIFIED, append())
+        assertEquals(text + "added", field.text.toString())
+    }
+
     @Test fun refuseTruncatedDraftAndInconsistentOffsets() {
         val field = EditText(activity)
         val base = field.onCreateInputConnection(EditorInfo())!!

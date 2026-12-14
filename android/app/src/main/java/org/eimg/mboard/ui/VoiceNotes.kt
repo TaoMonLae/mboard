@@ -51,6 +51,19 @@ class VoiceNotes : MBoardActivity() {
     private var from = 0L
     private var to = Long.MAX_VALUE
     private var generation = 0
+    internal var createTranslator: () -> Translator = ::reviewTranslator
+    private var inlineReview: NoteReview? = null
+    private var expanded: LinearLayout? = null
+    private var restoreIcon: (() -> Unit)? = null
+
+    private fun collapse() {
+        inlineReview?.stop()
+        inlineReview = null
+        expanded?.removeAllViews()
+        expanded = null
+        restoreIcon?.invoke()
+        restoreIcon = null
+    }
     private var pending by mutableStateOf<Save?>(null)
     private val saving get() = pending != null
     // The worker owns only the data. All observer changes and delivery happen on main.
@@ -175,6 +188,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     override fun onPause() {
+        collapse()
         if (recorder != null) {
             idle()
             message("Recording cancelled", temporary = true)
@@ -310,6 +324,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun leave() {
         when {
+            inlineReview != null -> collapse()
             saving -> message("Saving note…")
             review != null -> discard()
             recorder != null -> idle()
@@ -354,6 +369,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun record() {
         if (recorder != null || review != null || saving || isFinishing) return
+        collapse()
         message("")
         waveform.reset()
         live.setText(R.string.mic_recording)
@@ -407,6 +423,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun review(note: Note?, text: String) {
+        collapse()
         recorder?.cancel()
         recorder = null
         current = note
@@ -474,6 +491,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun listNotes() {
+        collapse()
         val version = ++generation
         val page = before
         val start = from
@@ -517,12 +535,28 @@ class VoiceNotes : MBoardActivity() {
     private fun card(record: Note): View = column().apply {
         background = tile(colors.card, 24)
         setPadding(dp(14), dp(2), dp(6), dp(8))
+        val details = column()
+        val version = generation
+        var translated = record.translation != null
+        fun caption() = if (translated) "View saved translation" else "Translate"
         item(row().apply {
             weighted(label(clock.format(record.created), 14f, colors.accent, true))
-            val translation = if (record.translation == null) "Translate" else "View saved translation"
-            addView(iconButton(R.drawable.ic_translate, translation) {
-                startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
-            }, dp(48), dp(48))
+            val button = iconButton(R.drawable.ic_translate, caption()) {}
+            button.setOnClickListener {
+                if (!canModify || version != generation || isFinishing) return@setOnClickListener
+                val closing = expanded === details
+                collapse()
+                if (closing) return@setOnClickListener
+                expanded = details
+                button.contentDescription = "Hide translation"
+                restoreIcon = { button.contentDescription = caption() }
+                inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
+                    inlineSource = record.body) {
+                    translated = true
+                    if (expanded !== details) button.contentDescription = caption()
+                }.also { it.start() }
+            }
+            addView(button, dp(48), dp(48))
             addView(iconButton(R.drawable.ic_copy, "Copy note") { copyPrivate(record.body) }, dp(48), dp(48))
             addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
         }, 0)
@@ -535,6 +569,7 @@ class VoiceNotes : MBoardActivity() {
             isFocusable = true
             setOnClickListener { reader(record) }
         }, 0)
+        item(details, 0)
     }
 
     private fun reader(record: Note) {
@@ -544,6 +579,9 @@ class VoiceNotes : MBoardActivity() {
             setPadding(dp(20), dp(16), dp(20), dp(16))
         })
         AlertDialog.Builder(this).setTitle(day.format(record.created)).setView(scroll)
+            .setNeutralButton("Translate") { _, _ ->
+                startActivity(Intent(this, Translate::class.java).putExtra("note", record.id))
+            }
             .setPositiveButton("Copy") { _, _ -> copyPrivate(record.body) }
             .setNegativeButton("Close", null).create().apply {
                 window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -572,6 +610,7 @@ class VoiceNotes : MBoardActivity() {
             .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များကိုလည်း ဖျက်ပါမည်။")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
+                collapse()
                 Notebook.run(this, { if (record == null) clear() else check(delete(record)) }) {
                     if (!isDestroyed && !isFinishing) {
                         if (it.isSuccess) resetFilter() else message("Could not delete. Please retry.")

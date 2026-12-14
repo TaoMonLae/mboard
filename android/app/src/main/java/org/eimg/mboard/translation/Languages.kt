@@ -53,6 +53,7 @@ internal data class Direction(val incoming: Boolean, val language: String = "en"
 internal object Languages {
     private const val MANAGED = "translationPacksRequested"
     private const val LAST = "lastTranslationTarget"
+    private const val NOTE_LAST = "lastNoteTranslationTarget"
     private var initialized = false
 
     // Avoid SDK initialization on unrelated keyboard, speech and launcher starts.
@@ -77,14 +78,15 @@ internal object Languages {
         primary + (TranslateLanguage.getAllLanguages() - primary.toSet()).sortedBy(::name)
     }
 
-    fun preferred(context: Context): Direction {
-        val code = context.getSharedPreferences("keyboard", Context.MODE_PRIVATE).getString(LAST, "en")
+    fun preferred(context: Context, note: Boolean = false): Direction {
+        val code = context.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
+            .getString(if (note) NOTE_LAST else LAST, "en")
         return Direction(false, code?.takeIf { it in choices } ?: "en")
     }
 
-    fun remember(context: Context, direction: Direction) {
+    fun remember(context: Context, direction: Direction, note: Boolean = false) {
         if (!direction.incoming) context.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
-            .edit().putString(LAST, direction.language).apply()
+            .edit().putString(if (note) NOTE_LAST else LAST, direction.language).apply()
     }
 
     /** Called only for an explicit clipboard read, on the translation worker. */

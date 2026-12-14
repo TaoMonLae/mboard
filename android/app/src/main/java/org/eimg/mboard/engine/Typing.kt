@@ -59,8 +59,9 @@ internal object Typing {
             mode == Caps.MIXED && mixed(window.right, window.right.indices)
     }
 
-    fun pronoun(left: String) = left.endsWith("i") &&
-        (left.length == 1 || left[left.lastIndex - 1].let { it.isWhitespace() || it in "([\"“‘" })
+    fun pronoun(at: Window) = at.collapsed && at.left.endsWith("i") &&
+        Lexicon.safeStart(at.left.dropLast(1), at.hasStart) && Shortcuts.rightBoundary(at.right) &&
+        at.right.firstOrNull() !in listOf('\'', '’')
 
     fun spaceAfterWord(left: String) = left.lastOrNull()?.let {
         it.isLetterOrDigit() || it.isMyanmarWord() || it in ")]}’”\"'"
@@ -72,6 +73,7 @@ internal class SpacePair {
     private var anchor: Window? = null
     private var time = 0L
     fun clear() { anchor = null }
+    fun cursorChanged(position: Int) { if (anchor?.position != position) clear() }
     fun tap(now: Long, at: Window): Boolean {
         val close = now - time in 0..450 && anchor?.matches(at) == true
         anchor = if (!close && at.collapsed && Typing.spaceAfterWord(at.left))

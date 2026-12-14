@@ -32,6 +32,15 @@ class Models : MBoardActivity() {
             })
             card = ModelCard(this@Models)
             item(card.view, 14)
+            val prefs = Prefs(this@Models)
+            group {
+                item(settingSwitch("Show translation in keyboard", prefs.showTranslation) {
+                    prefs.showTranslation = it
+                }, 0)
+                item(settingSwitch("Automatically save note translations", prefs.autoSaveTranslations) {
+                    prefs.autoSaveTranslations = it
+                }, 0)
+            }
             packs = column()
             item(packs, 0)
             options = column()

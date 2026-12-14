@@ -37,20 +37,30 @@ class ReviewTest {
     private val calls = mutableListOf<VerifiedEdits.Result>()
     private val translated = "ကျေးဇူးတင်ပါတယ်။"
 
-    private fun begin(clipboard: Boolean = false): TranslationReview {
+    private fun begin(clipboard: Boolean = false, canReplace: Boolean = true): TranslationReview {
         val at = if (clipboard) null else editor.draft()!!
         return TranslationReview(panel, at?.left ?: "Test", {},
             at?.let { snapshot -> { before, value -> calls += edits.apply(snapshot, before, value) } },
             Translator { _, _, _, report ->
                 answered += report
                 TranslationJob()
-            }).also { it.begin() }
+            }, canReplace).also { it.begin() }
     }
 
     private fun respond(index: Int = answered.lastIndex) =
         answered[index](Status.Result(Translation(translated, false, false)))
 
     private fun button(text: String) = panel.descendants().filterIsInstance<Button>().first { it.text.toString() == text || it.contentDescription == text }
+
+    @Test fun appendOnlyReviewNeverOffersReplacement() {
+        begin(canReplace = false)
+        respond()
+        assertFalse(button("Replace").isEnabled)
+        button("Replace").performClick()
+        assertTrue(calls.isEmpty())
+        button("Add below").performClick()
+        assertEquals(listOf(VERIFIED), calls)
+    }
 
     @Test fun confirmedReplaceBelowAndOneShotUndo() {
         begin()
@@ -205,6 +215,10 @@ class ReviewTest {
         Robolectric.buildActivity(Models::class.java, intent).setup().use {
             val views = it.get().window.decorView.descendants()
             assertTrue(views.none { v -> v is EditText })
+            val toggle = views.filterIsInstance<Switch>().single { v -> v.text == "Show translation in keyboard" }
+            assertTrue(toggle.isChecked)
+            toggle.performClick()
+            assertFalse(Prefs(it.get()).showTranslation)
             val buttons = views.filterIsInstance<Button>()
             val deadline = System.nanoTime() + 5_000_000_000L
             while (buttons.none { v -> v.text == "Download Model (424 MB)" }) {
@@ -246,6 +260,9 @@ class ReviewTest {
         }
         Languages.remember(activity, outbound)
         Languages.remember(activity, Direction(true, "ja"))
+        assertEquals(Direction(false), Languages.preferred(activity, note = true))
+        Languages.remember(activity, Direction(false, "ja"), note = true)
+        assertEquals(Direction(false, "ja"), Languages.preferred(activity, note = true))
         assertEquals(outbound, Languages.preferred(activity))
     }
 

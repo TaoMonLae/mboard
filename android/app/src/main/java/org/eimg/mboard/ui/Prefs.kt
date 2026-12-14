@@ -21,6 +21,14 @@ internal class Prefs(context: Context) {
     val theme get() = choice("theme", 0, BoardStyle.names.size)
     val focus get() = choice("focus", 50, 101)
     val caps get() = Caps.entries[choice("caps", Caps.MIXED.ordinal, Caps.entries.size)]
+    var englishEnabled: Boolean
+        get() = flag("englishEnabled", true)
+        set(value) {
+            data.edit().apply {
+                putBoolean("englishEnabled", value)
+                if (!value) putBoolean("my", true)
+            }.apply()
+        }
     val correctAA get() = flag("correctAA")
     val spacing get() = flag("spacing", true)
     val doubleSpace get() = flag("doubleSpace", true)
@@ -47,6 +55,12 @@ internal class Prefs(context: Context) {
         get() = flag("voice", true)
         set(value) = set("voice", value)
     val sound get() = flag("sound")
+    var showTranslation: Boolean
+        get() = flag("showTranslation", true)
+        set(value) = set("showTranslation", value)
+    var autoSaveTranslations: Boolean
+        get() = flag("autoSaveTranslations")
+        set(value) = set("autoSaveTranslations", value)
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")
     val learn get() = suggest && flag("learn")

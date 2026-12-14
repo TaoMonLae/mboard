@@ -24,6 +24,17 @@ class LayoutsTest {
         assertEquals("1", numbers.first().first().choices.single())
     }
 
+    @Test fun burmeseOnlyGivesTheGlobeWidthToSpaceOnEveryPage() {
+        for (layer in Layer.entries) {
+            val page = normal.copy(layer = layer)
+            val previous = page.rows().last()
+            val current = page.copy(languageSwitch = false).rows().last()
+            assertFalse(current.any { it.command == Command.LANGUAGE })
+            assertEquals(previous.filter { it.command == Command.LANGUAGE || it.command == Command.SPACE }
+                .sumOf { it.weight.toDouble() }, current.single { it.command == Command.SPACE }.weight.toDouble(), .001)
+        }
+    }
+
     @Test fun numericAndEmail() {
         val pad = normal.copy(field = FieldRules(Field.NUMBER, decimal = true), decimalMark = ",")
         assertEquals("123456789,0⌫Next", pad.rows().flatten().joinToString("") { it.label })

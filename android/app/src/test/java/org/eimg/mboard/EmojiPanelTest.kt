@@ -22,12 +22,13 @@ import java.util.concurrent.TimeUnit
 class EmojiPanelTest {
     private val app by lazy { Robolectric.buildActivity(Activity::class.java).setup().get() }
     private var closed = 0
+    private var deletes = 0
     private val ticks = mutableListOf<Boolean>()
     private val inserted = mutableListOf<String>()
     private val prefs by lazy { Prefs(app) }
 
     private fun open(): EmojiPanel {
-        val panel = EmojiPanel(app, prefs, false, 620, { inserted.add(it) }, { closed++ }, { ticks.add(it) })
+        val panel = EmojiPanel(app, prefs, false, 620, { inserted.add(it) }, { closed++ }, { ticks.add(it) }, { deletes++ })
         app.setContentView(panel)
         return panel
     }
@@ -42,9 +43,32 @@ class EmojiPanelTest {
         error("Button $key unavailable")
     }
 
+    @Test fun gridDeletesFromEditorButSearchAndRetiredKeysNeverDo() {
+        val panel = open()
+        val gridDelete = panel.awaitButton("Delete")
+        gridDelete.performClick()
+        assertEquals(1, deletes)
+        panel.awaitButton("Search emoji").performClick()
+        gridDelete.performClick()
+        panel.awaitButton("a").performClick()
+        val queryDelete = panel.awaitButton("Delete")
+        queryDelete.performClick()
+        panel.awaitButton("Clear emoji search")
+        panel.awaitButton("Back to emoji").performClick()
+        queryDelete.performClick()
+        val newDelete = panel.awaitButton("Delete")
+        panel.dispose()
+        newDelete.performClick()
+        assertEquals(1, deletes)
+    }
+
     @Test fun alternateFeedbackAndAccessibleQueryAreIsolated() {
+        prefs.englishEnabled = false
         val panel = open()
         panel.awaitButton("Search emoji").performClick()
+        panel.awaitButton("Switch to Burmese").performClick()
+        panel.awaitButton("Switch to English").performClick()
+        ticks.clear()
         panel.awaitButton("a").performLongClick()
         assertEquals(listOf(true), ticks)
         panel.awaitButton("Clear emoji search, à")

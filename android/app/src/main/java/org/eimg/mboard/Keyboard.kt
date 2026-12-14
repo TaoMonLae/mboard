@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo.*
 import org.eimg.mboard.editor.AndroidEditor
 import org.eimg.mboard.editor.EditCommand
 import org.eimg.mboard.editor.Writing
+import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.editor.fieldRules
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
@@ -44,6 +45,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val expires = SystemClock.elapsedRealtime() + LIFETIME
     }
     private var pendingPhrase: PendingPhrase? = null
+    private class HiddenPhrase(val phrase: PendingPhrase, connection: android.view.inputmethod.InputConnection) {
+        val owner = java.lang.ref.WeakReference(connection)
+    }
+    private var hiddenPhrase: HiddenPhrase? = null
+    private val forgetHidden = Runnable { hiddenPhrase = null }
+
+    private fun clearHidden() {
+        main.removeCallbacks(forgetHidden)
+        hiddenPhrase = null
+    }
     private var voiceNotice: View? = null
     private val expirePhrase = Runnable { if (pendingPhrase != null) dismiss() }
     private var listening: VoiceControls? = null
@@ -52,6 +63,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
+    private val translationEnabled get() = rules.assist && prefs.showTranslation
+    private val languageSwitch get() = !rules.prose || prefs.englishEnabled
     private var my = true
     private var shift = Shift.OFF
     private var layer = Layer.LETTERS
@@ -62,7 +75,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var active = false
     private var previousTap: Tap? = null
     private var manualLower = false
-    private var lowerI = false
+    private var lowerIAt: Int? = null
     private class Tap(val time: Long, val key: Key, val window: Window)
 
     internal var panelPalette: Palette = light
@@ -88,6 +101,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        clearHidden()
         active = false
         clearInteractions()
         writing = null
@@ -101,7 +115,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         session.begin(minOf(selectionStart, selectionEnd), rules.sensitive)
         my = when (rules.field) {
             Field.PASSWORD, Field.EMAIL, Field.URL -> false
-            else -> prefs.myanmar
+            else -> !languageSwitch || prefs.myanmar
         }
         layer = Layer.LETTERS
         shift = Shift.OFF
@@ -125,6 +139,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         active = true
         editor.restart(rules.prose)
         writing?.clear()
+        val saved = hiddenPhrase
+        clearHidden()
+        if (!restarting && saved != null && editor.usable && saved.owner.get() === currentInputConnection &&
+            fieldRules(info.inputType, info.imeOptions).assist && voiceAllowed()) {
+            val remaining = saved.phrase.expires - SystemClock.elapsedRealtime()
+            if (remaining > 0) {
+                pendingPhrase = saved.phrase
+                main.postDelayed(expirePhrase, remaining)
+                editor.read(256)?.let {
+                    selectionStart = it.position
+                    selectionEnd = it.position + it.selected.length
+                }
+            }
+        }
         writing = if (rules.assist) Writing(this, prefs, editor, edits, session, ::toolbar) else null
         autoShift()
         render(true)
@@ -164,10 +192,18 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         previousTap = null
         lastShift = -1000L
         manualLower = false
-        lowerI = false
+        lowerIAt = null
     }
 
-    private fun closeField() {
+    private fun closeField(hiding: Boolean = false) {
+        if (!hiding) clearHidden()
+        val phrase = pendingPhrase
+        val owner = currentInputConnection
+        if (hiding && phrase != null && owner != null && editor.usable && voiceAllowed()) {
+            clearHidden()
+            hiddenPhrase = HiddenPhrase(phrase, owner)
+            main.postDelayed(forgetHidden, phrase.expires - SystemClock.elapsedRealtime())
+        }
         active = false
         clearInteractions()
         writing = null
@@ -177,7 +213,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        closeField()
+        closeField(hiding = !finishingInput)
         super.onFinishInputView(finishingInput)
     }
 
@@ -187,8 +223,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun onWindowHidden() {
-        closeField()
+        closeField(hiding = true)
         super.onWindowHidden()
+    }
+
+    override fun onUnbindInput() {
+        closeField()
+        super.onUnbindInput()
     }
 
     override fun onDestroy() {
@@ -235,6 +276,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         if (newSelStart != newSelEnd) writing?.clear()
+        if (changed) {
+            writing?.cursorChanged(newSelEnd)
+            spaces.cursorChanged(newSelEnd)
+            if (previousTap?.window?.position != newSelEnd) previousTap = null
+            if (lowerIAt != newSelEnd || hasSelection) lowerIAt = null
+        }
         writing?.request(my, shift, layer == Layer.LETTERS)
         toolbar()
         if (edits.canUndo && (newSelStart != newSelEnd || newSelEnd != edits.undoPosition)) {
@@ -261,7 +308,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal), force)
+        surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch), force)
         if (active) writing?.request(my, shift, layer == Layer.LETTERS)
         toolbar()
     }
@@ -279,7 +326,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 clearInteractions()
                 render()
             }
-        }, ::feedback)
+        }, ::feedback, deleteFromEditor = {
+            if (active && emoji === panel && !rules.sensitive && editor.usable) {
+                feedback(false)
+                editor.delete()
+            }
+        })
         emoji = panel
         board.panel(panel)
     }
@@ -303,20 +355,51 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun tools() {
         if (!active) return
         with(panel("MBoard")) {
-            if (rules.assist) {
+            if (translationEnabled) {
                 option(R.drawable.ic_translate, "Translate", "Translate your draft", ::translateDraft)
                 option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
+            if (rules.prose) {
+                toggle("English keyboard", prefs.englishEnabled) { enabled ->
+                    prefs.englishEnabled = enabled
+                    if (!enabled && !my) {
+                        my = true
+                        layer = Layer.LETTERS
+                        shift = Shift.OFF
+                    }
+                    dismiss()
+                }
+                if (!languageSwitch) option(R.drawable.ic_globe, "Select keyboard") {
+                    dismiss()
+                    getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+                }
+            }
             if (rules.assist) {
                 toggle("Word suggestions", prefs.suggest) {
                     prefs.set("suggest", it)
                     writing?.clear()
                 }
                 toggle("Auto text replacement", prefs.autoReplace) { prefs.set("autoReplace", it) }
+                option(R.drawable.ic_trash, "Clear learned words") { confirmClearWords() }
             }
             option(R.drawable.ic_gear, "Keyboard preferences") { openScreen(Preferences::class.java) }
+        }
+    }
+
+    private fun confirmClearWords() {
+        val confirm = panel("Clear learned words?")
+        confirm.message("Remove learned words for both languages? Your shortcuts and recent emoji will be kept.")
+        confirm.button("Cancel") { tools() }
+        confirm.button("Clear") {
+            confirm.buttons.removeAllViews()
+            confirm.message("Clearing…")
+            WordStore.edit(this, clear = true) { _, ok ->
+                if (tray === confirm) {
+                    if (ok) dismiss() else confirm.message("Could not clear learned words. Please try again.")
+                }
+            }
         }
     }
 
@@ -349,7 +432,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun readInBurmese() {
-        if (!active || !rules.assist) return
+        if (!active || !translationEnabled || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Read in Burmese", ::dismiss))
         val text = explicitPaste()
         if (text.isNullOrBlank()) {
@@ -360,9 +443,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun translateDraft() {
-        if (!active || !rules.assist) return
+        if (!active || !translationEnabled || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Translate", ::dismiss))
-        val at = editor.draft()
+        val at = editor.reviewDraft()
         if (at == null || !at.collapsed) {
             panel.notice("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
             return
@@ -385,7 +468,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
         anchored = at
         translation = TranslationReview(panel, at.left, { openScreen(Models::class.java) },
-            apply = { before, text -> applyReviewed(at, before, text) }).also { it.begin() }
+            apply = { before, text -> applyReviewed(at, before, text) }, canReplace = at.whole).also { it.begin() }
     }
 
     private fun showVoiceNotice(message: String, setup: Boolean = false) {
@@ -488,8 +571,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         writing?.clear()
         spaces.clear()
         previousTap = null
-        val result = if (at.whole && at.atEnd && !at.matches(editor.draft())) STALE
-            else edits.apply(at, before, text, dictation = dictation)
+        val result = when {
+            !dictation && !at.whole -> if (before == 0)
+                edits.apply(at, 0, text, recheck = editor::reviewDraft) else STALE
+            at.whole && at.atEnd && !at.matches(editor.draft()) -> STALE
+            else -> edits.apply(at, before, text, dictation = dictation)
+        }
         when (result) {
             VerifiedEdits.Result.VERIFIED -> {
                 if (!automatic) feedback(false)
@@ -536,9 +623,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 else -> offers
             }
             for (option in order) {
-                tools += Tool(option.title.take(32), option.title) {
+                tools += Tool(option.title.take(32), option.title, calculation = option.kind == Offer.CALC) {
                     if (active && writing?.accept(option, my) == true) {
-                        lowerI = true
+                        lowerIAt = null
                         spaces.clear()
                         previousTap = null
                         autoShift()
@@ -550,7 +637,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             tools += Tool("", "Keyboard themes", icon = R.drawable.ic_brush) { themes() }
         }
         if (rules.assist) {
-            tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
+            if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
                 enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
             if (voice != null) {
                 tools += Tool("", weight = 0f, content = voice.microphone)
@@ -596,6 +683,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
             Command.DELETE -> {
+                lowerIAt = null
                 // Even a failed undo can leave a host-selected range. Never send a
                 // second, destructive key to a selection we didn't ask to erase.
                 if (edits.onDelete) return undo()
@@ -607,6 +695,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 autoShift()
             }
             Command.ENTER -> {
+                lowerIAt = null
                 writing?.clear()
                 edits.forget()
                 session.finish()
@@ -634,6 +723,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun input(value: String, key: Key, last: Tap?, now: Long, tap: Boolean) {
         edits.forget()
         val at = editor.read(160)
+        val preserveCase = lowerIAt != null && lowerIAt == at?.position
+        lowerIAt = null
         session.align(at)
         val prior = session.segment
         var spaced = false
@@ -661,8 +752,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 edits.apply(at, 1, if (my) "။ " else ". ", backspace = true)
                 return
             }
-            if (!my && !literal && !lowerI && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE &&
-                value in listOf(" ", ".", ",", "!", "?", ";", ":") && Typing.pronoun(at.left)) {
+            if (rules.assist && !my && !literal && !preserveCase && prefs.caps != Caps.OFF &&
+                rules.capitals != CapitalRequest.NONE && value in listOf(" ", ".", ",", "!", "?", ";", ":") &&
+                Typing.pronoun(at)) {
                 session.finish()
                 edits.apply(at, 1, "I" + value, backspace = true)
                 return
@@ -673,7 +765,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 spaced = true
             }
         }
-        lowerI = manualLower && value == "i"
+        if (manualLower && value == "i" && at != null) lowerIAt = at.position + if (spaced) 2 else 1
         session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty())
         if (tap && at?.collapsed == true && key.choices.isNotEmpty() &&
             (prefs.alternates == 2 || my && prefs.alternates == 1)) {
@@ -704,7 +796,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun switchLanguage() {
-        if (!active || rules.numeric) return
+        if (!active || rules.numeric || !languageSwitch) return
         session.finish()
         if (listening != null) anchored = null
         clearInteractions(keepSpeech = listening != null || pendingPhrase != null)
@@ -718,6 +810,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun moveCursor(steps: Int) {
         if (!active || steps == 0 || tray != null) return
+        lowerIAt = null
         if (listening != null) anchored = null
         voiceNotice = null
         session.finish()

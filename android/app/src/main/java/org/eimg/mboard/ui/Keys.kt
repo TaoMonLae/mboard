@@ -14,11 +14,12 @@ import org.eimg.mboard.R
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import org.eimg.mboard.engine.Dimensions
+import org.eimg.mboard.engine.Calculator
 import org.eimg.mboard.engine.Layout
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
     val undo: Boolean = false, val icon: Int = 0, val content: View? = null,
-    val enabled: Boolean = true, val hold: Hold? = null,
+    val enabled: Boolean = true, val hold: Hold? = null, val calculation: Boolean = false,
     val tap: () -> Unit = {}) {
     class Hold(val name: String, val action: () -> Unit)
 }
@@ -167,7 +168,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             val b = tools[i]
             a.caption == b.caption && a.name == b.name && a.icon == b.icon &&
                 a.weight == b.weight && a.undo == b.undo && a.content === b.content &&
-                a.enabled == b.enabled && a.hold?.name == b.hold?.name
+                a.enabled == b.enabled && a.hold?.name == b.hold?.name && a.calculation == b.calculation
         }
         this.tools = tools
         if (same) return
@@ -230,6 +231,14 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 isAllCaps = false
                 contentDescription = tool.name
                 text = tool.caption
+                if (tool.calculation) {
+                    addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                        if (right - left == oldRight - oldLeft) return@addOnLayoutChangeListener
+                        val available = right - left - compoundPaddingLeft - compoundPaddingRight
+                        val measure = android.text.TextPaint(paint).apply { textSize = context.dp(12).toFloat() }
+                        text = Calculator.preview(tool.name) { measure.measureText(it) <= available }
+                    }
+                }
                 setTextColor(palette.ink)
                 if (tool.undo) typeface = Typeface.DEFAULT
                 setAutoSizeTextTypeUniformWithConfiguration(12, if (tool.undo) 14 else 18, 1, TypedValue.COMPLEX_UNIT_DIP)

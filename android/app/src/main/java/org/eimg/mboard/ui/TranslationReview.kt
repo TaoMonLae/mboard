@@ -7,11 +7,19 @@ internal fun interface Translator {
     fun request(context: Context, text: String, direction: Direction?, report: (Status) -> Unit): TranslationJob
 }
 
+internal fun reviewTranslator(): Translator {
+    val pass = EnglishPass()
+    return Translator { context, source, direction, report ->
+        Offline.translate(context, source, direction, pass, report)
+    }
+}
+
 /** Only draft reviews receive an editor action. A reader owns just the copied text. */
 internal class TranslationReview(
     private val panel: TranslationPanel, private val source: String,
     private val setup: () -> Unit, private val apply: ((Int, String) -> Unit)? = null,
-    private val translator: Translator = Translator(Offline::translate)
+    private val translator: Translator = reviewTranslator(),
+    private val canReplace: Boolean = true
 ) {
     private val clipboard = apply == null
     private val original = source.takeIf { clipboard }
@@ -158,8 +166,9 @@ internal class TranslationReview(
             panel.heading.setText(org.eimg.mboard.R.string.translate_title)
             edit(before, value)
         }
-        panel.draftActions(result.text != source,
-            replace = { use(source.length, result.text) },
+        val replaceable = canReplace && result.text != source
+        panel.draftActions(replaceable,
+            replace = { if (replaceable) use(source.length, result.text) },
             append = { use(0, "\n\n" + result.text) })
     }
 }

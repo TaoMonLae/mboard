@@ -20,6 +20,8 @@
     <string name="translation_copied">Translation copied</string>
     <string name="copied_check">✓ Copied</string>
     <string name="translate_title">Translate</string>
+    <string name="saving_translation">Saving…</string>
+    <string name="retry_save_translation">Retry Save</string>
     <string name="translate">Translate offline</string>
     <string name="cancel">Cancel</string>
     <string name="mic_start">မိုက်ခရိုဖုန်း ဖွင့်နေသည်…</string>

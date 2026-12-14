@@ -48,7 +48,32 @@ internal object Calculator {
         "\\h*([+*/×÷-])\\h*" + NUMBER + "\\h*=)\\z")
     private fun decimal(raw: String): BigDecimal? {
         if (raw.count { it.isDigit() } > 12) return null
-        return raw.map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("").toBigDecimalOrNull()
+        return ascii(raw).toBigDecimalOrNull()
+    }
+
+    private fun ascii(value: String) =
+        value.map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
+
+    private fun localized(value: String, my: Boolean) = if (!my) value else
+        value.map { if (it in '0'..'9') '၀' + (it - '0') else it }.joinToString("")
+
+    // Only shorten the visible label. TalkBack and insertion keep the full decimal.
+    fun preview(title: String, fits: (String) -> Boolean): String {
+        val answer = title.substringAfter('=')
+        val longFraction = answer.substringAfter('.', "").length > 8
+        if (!longFraction && fits(title)) return title
+        if ('=' in title) return title.substringBefore('=') + "=…"
+        val number = ascii(answer).toBigDecimalOrNull() ?: return title
+        val my = answer.any { it in '၀'..'၉' }
+        for (precision in (if (longFraction) 6 else 8) downTo 1) {
+            val rounded = number.round(MathContext(precision, RoundingMode.HALF_EVEN)).stripTrailingZeros()
+            val exponent = rounded.precision() - rounded.scale() - 1
+            val amount = if (exponent in -3..5) rounded.toPlainString()
+                else rounded.movePointLeft(exponent).toPlainString() + "e" + exponent
+            val label = (if (number.compareTo(rounded) == 0) "" else "≈") + localized(amount, my)
+            if (fits(label)) return label
+        }
+        return "…"
     }
 
     fun offers(at: Window): List<Candidate> {
@@ -58,11 +83,14 @@ internal object Calculator {
         val (expression, a, op, b) = m.destructured
         val prefix = window.dropLast(expression.length)
         if (expression.length > 64 || prefix.isEmpty() && at.position > window.length) return emptyList()
-        val char = prefix.trimEnd().lastOrNull()
+        // An operator on a previous line is not part of this calculation.
+        val line = prefix.takeLastWhile { it !in "\r\n\u000b\u000c\u0085\u2028\u2029" }
+        val char = line.trimEnd().lastOrNull()
         if (char != null && char in "+-−*/×÷^%") return emptyList()
         if (char?.isDigit() == true && (a.first() in "+-" ||
-                prefix.last() != '\t' && a.takeWhile { it.isDigit() }.length == 3)) return emptyList()
-        if (char == null && at.position > window.length) return emptyList()
+                line.last() != '\t' && line.getOrNull(line.lastIndex - 1)?.isDigit() == true &&
+                    a.takeWhile { it.isDigit() }.length == 3)) return emptyList()
+        if (char == null && line == prefix && at.position > window.length) return emptyList()
         val first = decimal(a) ?: return emptyList()
         val second = decimal(b) ?: return emptyList()
         val result = when (op) {
@@ -73,7 +101,7 @@ internal object Calculator {
                 else first.divide(second, MathContext(12, RoundingMode.HALF_EVEN))
         }.stripTrailingZeros().toPlainString()
         val local = a.first { it.isDigit() } in '၀'..'၉'
-        val answer = if (local) result.map { if (it.isDigit()) '၀' + (it - '0') else it }.joinToString("") else result
+        val answer = localized(result, local)
         return listOf(Candidate(answer, answer, expression.length, kind = Offer.CALC),
             Candidate(expression + answer, answer, kind = Offer.CALC))
     }

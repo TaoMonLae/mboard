@@ -10,6 +10,10 @@ import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.ui.Help
 import org.eimg.mboard.ui.Translate
+import org.eimg.mboard.ui.Translator
+import org.eimg.mboard.translation.Status
+import org.eimg.mboard.translation.Translation
+import org.eimg.mboard.translation.TranslationJob
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.VoiceNotes
 import org.eimg.mboard.ui.SPEECH_TAB
@@ -247,6 +251,104 @@ class PrivateDataTest {
         }
     }
 
+    @Test fun choosingAnotherSavedLanguageWorksWithoutTheModel() {
+        val id = Notebook(app).use {
+            val id = it.save(null, "မင်္ဂလာပါ")
+            val note = it.find(id)!!
+            assertTrue(it.attach(note, "en", "Hello"))
+            assertTrue(it.attach(note, "ja", "こんにちは"))
+            id
+        }
+        val intent = Intent(app, Translate::class.java).putExtra("note", id)
+        Robolectric.buildActivity(Translate::class.java, intent).setup().use { controller ->
+            val labels = controller.get().window.decorView.descendants().filterIsInstance<TextView>()
+            await("Last saved language") { labels.any { it.text.toString() == "こんにちは" } }
+            labels.single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            assertEquals("English · Saved", list.adapter.getItem(0))
+            list.performItemClick(null, 0, 0)
+            await("Earlier saved language") { labels.any { it.text.toString() == "Hello" } }
+            assertFalse(labels.any { it.text.toString() == "Download Model (424 MB)" })
+        }
+    }
+
+    @Test fun inlineResultsRequireAnOptInToSaveAndIgnoreCancelledWork() {
+        val id = Notebook(app).use { it.save(null, "မင်္ဂလာပါ") }
+        val replies = mutableListOf<(Status) -> Unit>()
+        Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
+            val activity = controller.get()
+            activity.createTranslator = { Translator { _, _, _, report ->
+                replies.add(report)
+                TranslationJob()
+            } }
+            val root = activity.window.decorView
+            fun tap(label: String) = root.descendants().single { it.contentDescription == label }.performClick()
+            fun open() {
+                val count = replies.size
+                tap("Translate")
+                await("Translation started") { replies.size > count }
+            }
+            fun deliver(uncertain: Boolean = false) =
+                replies.last()(Status.Result(Translation("Hello", uncertain, false)))
+            fun result() = Notebook(app).use { it.find(id)?.translation }
+            val labels = root.descendants().filterIsInstance<TextView>()
+            await("Note") { root.descendants().any { it.contentDescription == "Translate" } }
+            open()
+            deliver()
+            assertTrue(labels.any { it.text == "Save translation with note" })
+            assertNull(result())
+            tap("Hide translation")
+            Prefs(app).autoSaveTranslations = true
+            open()
+            tap("Hide translation")
+            deliver()
+            assertNull(result())
+            open()
+            deliver(uncertain = true)
+            assertTrue(labels.any { it.text == "Save translation with note" })
+            assertNull(result())
+            tap("Hide translation")
+            open()
+            deliver()
+            await("Saved") { labels.any { it.text == "Saved translation" } }
+            assertEquals("Hello", result())
+            tap("Hide translation")
+            tap("View saved translation")
+            await("Reopened") { labels.any { it.text.toString() == "Hello" } }
+            assertEquals(4, replies.size)
+        }
+    }
+
+    @Test fun failedAutoSaveKeepsTheResultForRetryWithoutRunningTheModelAgain() {
+        val id = Notebook(app).use { it.save(null, "မင်္ဂလာပါ") }
+        Prefs(app).autoSaveTranslations = true
+        val replies = mutableListOf<(Status) -> Unit>()
+        Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
+            val activity = controller.get()
+            activity.createTranslator = { Translator { _, _, _, report ->
+                replies.add(report)
+                TranslationJob()
+            } }
+            val root = activity.window.decorView
+            val labels = root.descendants().filterIsInstance<TextView>()
+            await("Note") { root.descendants().any { it.contentDescription == "Translate" } }
+            root.descendants().single { it.contentDescription == "Translate" }.performClick()
+            await("Translation started") { replies.isNotEmpty() }
+            Notebook(app).use { it.save(it.find(id), "Changed") }
+            replies.single()(Status.Result(Translation("Hello", false, false)))
+            await("Conflict") { labels.any { it.text == "Retry Save" } }
+            assertTrue(labels.any { it.text.toString() == "Hello" })
+            Notebook(app).use {
+                assertNull(it.find(id)?.translation)
+                it.save(it.find(id), "မင်္ဂလာပါ")
+            }
+            labels.single { it.text == "Retry Save" }.performClick()
+            await("Saved") { labels.any { it.text == "Saved translation" } }
+            assertEquals(1, replies.size)
+            Notebook(app).use { assertEquals("Hello", it.find(id)?.translation) }
+        }
+    }
+
     @Test fun savedNoteTranslationRemainsAvailableWithoutFreeTextInput() {
         Notebook(app).use {
             it.save(null, "Hello")
@@ -256,7 +358,12 @@ class PrivateDataTest {
             val root = it.get().window.decorView
             await("Note actions") { root.descendants().any { it.contentDescription == "View saved translation" } }
             root.descendants().single { it.contentDescription == "View saved translation" }.performClick()
-            shadowOf(it.get()).nextStartedActivity
+            await("Saved inline") { root.descendants().filterIsInstance<TextView>().any { it.text.toString() == "မင်္ဂလာပါ" } }
+            assertNull(shadowOf(it.get()).nextStartedActivity)
+            root.descendants().filterIsInstance<TextView>().single { it.text.toString() == "Hello" }.performClick()
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            checkNotNull(shadowOf(it.get()).nextStartedActivity)
         }
         Robolectric.buildActivity(Translate::class.java, intent).setup().use {
             val root = it.get().window.decorView

@@ -21,7 +21,12 @@ internal class Lexicon(read: (String) -> List<String>) {
         corpus.values.flatten() + typos.values + phrases.flatMap { it.split(' ') })
         .filter { it.length > 1 }.distinctBy { it.lowercase() }
     private val prefixes = english.groupBy { it.first().lowercaseChar() }
-    private val lengths = english.groupBy { it.length }
+    // Frequency order breaks ties. Correction-only terms never become prefix or next-word offers.
+    private val spelling = (read("EnglishSpelling.txt") + english.map { it.lowercase() }).toSet()
+    private val lengths = spelling.groupBy { it.length }
+    private val pairs = corpus.flatMap { (context, following) ->
+        if (' ' in context) emptyList() else following.map { context to it }
+    }.associate { (a, b) -> (a + b).lowercase() to "$a $b" }
     private val nextWords = phrases.groupBy({ it.substringBeforeLast(" ") }, { it.substringAfterLast(" ") })
 
     fun lookup(
@@ -104,19 +109,29 @@ internal class Lexicon(read: (String) -> List<String>) {
         phrases.firstOrNull {
             it.replace(" ", "").startsWith(key) && key.length > it.indexOf(' ') && it.count { c -> c == ' ' } == 1
         }?.let(::add)
-        if (key.length >= 4 && words.size < 2) {
-            val candidates = lengths[key.length].orEmpty()
-            candidates.firstOrNull { swapped(key, it.lowercase()) }?.let(::add)
+        val correct = key.length in 4..18 && key !in spelling && key.all { it in 'a'..'z' }
+        if (correct && words.size < 2) {
+            pairs[key]?.let(::add)
+            lengths[key.length].orEmpty().firstOrNull { swapped(key, it) }?.let(::add)
         }
         for (word in prefixes[key[0]].orEmpty()) {
             if (words.size >= 2) break
             if (word.startsWith(key, true)) add(word)
         }
-        if (key.length in 4..18 && words.size < 2 && key !in common) {
+        if (correct && words.size < 2) {
             for (size in listOf(key.length, key.length + 1, key.length - 1)) {
                 for (word in lengths[size].orEmpty()) {
-                    if (words.size == 2) break
-                    if (word[0].equals(key[0], true) && oneEdit(key, word.lowercase())) add(word)
+                    if (words.size >= 2) break
+                    if (oneEdit(key, word)) add(word)
+                }
+            }
+            if (key.length >= 7 && words.size < 2) {
+                val matrix = IntArray((key.length + 1) * (key.length + 3))
+                for (size in key.length - 2..key.length + 2) {
+                    for (word in lengths[size].orEmpty()) {
+                        if (words.size >= 2) break
+                        if (word.regionMatches(0, key, 0, 2) && withinTwo(key, word, matrix)) add(word)
+                    }
                 }
             }
         }
@@ -128,6 +143,24 @@ internal class Lexicon(read: (String) -> List<String>) {
         val i = a.indices.firstOrNull { a[it] != b[it] } ?: return false
         return i < a.lastIndex && a[i] == b[i + 1] && a[i + 1] == b[i] &&
             a.regionMatches(i + 2, b, i + 2, a.length - i - 2)
+    }
+
+    // Optimal string alignment distance. Reuse one bounded scratch matrix per lookup.
+    private fun withinTwo(a: String, b: String, cells: IntArray): Boolean {
+        val stride = b.length + 1
+        for (j in b.indices) cells[j + 1] = j + 1
+        for (i in 1..a.length) {
+            val row = i * stride
+            cells[row] = i
+            for (j in 1..b.length) {
+                val k = row + j
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                cells[k] = minOf(cells[k - stride] + 1, cells[k - 1] + 1, cells[k - stride - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    cells[k] = minOf(cells[k], cells[k - 2 * stride - 2] + 1)
+            }
+        }
+        return cells[a.length * stride + b.length] <= 2
     }
 
     private fun oneEdit(a: String, b: String): Boolean {

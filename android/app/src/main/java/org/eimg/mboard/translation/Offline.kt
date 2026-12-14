@@ -9,6 +9,17 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** One review, accessed on the translation worker only. Never cache incoming translations. */
+internal class EnglishPass {
+    private var last: Pair<String, Translation>? = null
+
+    fun decode(input: String, incoming: Boolean, work: () -> Translation): Translation {
+        if (incoming) return work()
+        last?.let { if (it.first == input) return it.second }
+        return work().also { if (it.text.isNotBlank()) last = input to it }
+    }
+}
+
 internal sealed interface Status {
     data class Reading(val message: String) : Status
     data class Result(val review: Translation, val direction: Direction? = null) : Status
@@ -46,7 +57,8 @@ internal object Offline {
         listOf(file.length(), file.lastModified())
     }
 
-    fun translate(context: Context, source: String, selection: Direction?, update: (Status) -> Unit): TranslationJob {
+    fun translate(context: Context, source: String, selection: Direction?,
+                  english: EnglishPass = EnglishPass(), update: (Status) -> Unit): TranslationJob {
         val job = TranslationJob()
         val app = context.applicationContext
         fun notify(value: Status) {
@@ -105,10 +117,14 @@ internal object Offline {
                 }
                 val result = direction.translate(source, { input, my ->
                     if (job.stopped.get()) throw CancellationException()
-                    Decoder(files.folder, job.stopped).use { decoder ->
-                        Passage.translate(input, my, decoder, job.stopped) { n, total ->
-                            notify(Status.Reading("Translating offline  ·  $n / $total"))
+                    english.decode(input, my) {
+                        val decoded = Decoder(files.folder, job.stopped).use { decoder ->
+                            Passage.translate(input, my, decoder, job.stopped) { n, total ->
+                                notify(Status.Reading("Translating offline  ·  $n / $total"))
+                            }
                         }
+                        if (job.stopped.get()) throw CancellationException()
+                        decoded
                     }
                 }, { text, from, to ->
                     if (job.stopped.get()) throw CancellationException()
