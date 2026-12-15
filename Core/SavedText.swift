@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct SavedText: Identifiable, Codable, Equatable {
@@ -26,16 +27,37 @@ struct SavedTextStore {
 
     private var directory: URL? { root?.appendingPathComponent("SavedText", isDirectory: true) }
 
-    func load() throws -> [SavedText] {
+    // A card tap must check the file even if its size and modification time
+    // look unchanged. Keep only a digest alongside the panel's decoded items.
+    struct Snapshot {
+        let items: [SavedText]
+        fileprivate let digest: SHA256.Digest?
+    }
+
+    private func read() throws -> Data? {
         guard let file = directory?.appendingPathComponent("items.json") else { throw Failure.unavailable }
         do {
-            let data = try Data(contentsOf: file)
-            let items = try JSONDecoder().decode([SavedText].self, from: data)
-            guard Self.valid(items) else { throw Failure.invalid }
-            return items
+            return try Data(contentsOf: file, options: .mappedIfSafe)
         } catch CocoaError.fileReadNoSuchFile {
-            return []
+            return nil
         }
+    }
+
+    private func decode(_ data: Data?) throws -> [SavedText] {
+        guard let data else { return [] }
+        let items = try JSONDecoder().decode([SavedText].self, from: data)
+        guard Self.valid(items) else { throw Failure.invalid }
+        return items
+    }
+
+    func load() throws -> [SavedText] { try decode(read()) }
+
+    /// Return nil when the existing snapshot still describes the entire file.
+    func changes(since previous: Snapshot?) throws -> Snapshot? {
+        let data = try read()
+        let digest = data.map { SHA256.hash(data: $0) }
+        if let previous, previous.digest == digest { return nil }
+        return Snapshot(items: try decode(data), digest: digest)
     }
 
     private static func valid(_ items: [SavedText]) -> Bool {

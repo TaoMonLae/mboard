@@ -38,6 +38,26 @@ final class KeyboardToolsTests: XCTestCase {
         XCTAssertThrowsError(try store.save([], replacing: original))
     }
 
+    func testSavedTextSnapshotTracksRewritesAndRemoval() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let empty = try XCTUnwrap(store.changes(since: nil))
+        XCTAssertTrue(empty.items.isEmpty)
+        XCTAssertNil(try store.changes(since: empty))
+        var item = SavedText(text: "က")
+        try store.save([item], replacing: [])
+        let first = try XCTUnwrap(store.changes(since: empty))
+        XCTAssertEqual(first.items, [item])
+        XCTAssertNil(try store.changes(since: first))
+        item.text = "ခ"
+        try store.save([item], replacing: first.items)
+        let changed = try XCTUnwrap(store.changes(since: first))
+        XCTAssertEqual(changed.items, [item])
+        try FileManager.default.removeItem(at: root)
+        XCTAssertEqual(try store.changes(since: changed)?.items, [])
+    }
+
     func testSavedTextRoundTripsAndRejectsInvalidOrStaleChanges() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
