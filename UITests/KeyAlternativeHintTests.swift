@@ -5,6 +5,31 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAlternativeHintTests: XCTestCase {
+    func testBurmeseSlideTargetsReachAddedChoicesAndOriginalStacks() {
+        let board = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 300))
+        let popup = KeyPopup()
+        let rows = KeyboardLayout.letters(.burmese, shift: false)
+        for (row, col, expected) in [(0, 1, "၂"), (0, 7, "၈"), (1, 3, "မ္ဖ"), (1, 6, "က္လ")] {
+            let letter = rows[row][col]
+            let key = KeyButton(title: letter.text)
+            key.frame = CGRect(x: 40 * col + 2, y: 42 + 46 * row, width: 36, height: 42)
+            key.letter = letter
+            board.addSubview(key)
+            let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
+            popup.show(letter.alternatives, for: key, in: board, start: start)
+            XCTAssertTrue(board.bounds.contains(popup.frame))
+            if letter.text == "က" {
+                popup.track(CGPoint(x: start.x + 54, y: start.y))
+                XCTAssertEqual(popup.selectedAlternate, "က္က")
+            }
+            let target = popup.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text == expected }
+            guard let target else { return XCTFail("Missing \(expected)") }
+            popup.track(target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: board))
+            XCTAssertEqual(popup.selectedAlternate, expected)
+            popup.dismiss()
+        }
+    }
+
     func testPendingAlternatesCancelWhenSourceMovesOrDisappears() async throws {
         let board = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
         let key = KeyButton(title: "e")

@@ -985,6 +985,21 @@ class KeyboardTest {
         assertTrue("Missing $label", view.descendants().any { it.contentDescription == label })
     }
 
+    @Test fun doubleTapWaRevisesTheActiveSyllable() {
+        prefs.set("alternates", 1)
+        val field = start()
+        tap("ေ", "က", "ဝ")
+        assertEquals("ကေဝ", field.text.toString())
+        tap("ဝ", "း")
+        assertEquals("ကွေး", field.text.toString())
+        tap("ပ", "ါ", "ဝ", "ဝ")
+        assertEquals("ကွေးပွါ", field.text.toString())
+        tap("ဝ")
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(310, java.util.concurrent.TimeUnit.MILLISECONDS)
+        tap("ဝ", "ု", "ိ")
+        assertEquals("ကွေးပွါဝဝို", field.text.toString())
+    }
+
     @Test fun literalBurmeseAlternatesReplaceTheMarkedTapAndFinishIt() {
         prefs.set("alternates", 1)
         val field = start()

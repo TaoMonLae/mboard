@@ -483,8 +483,8 @@ final class KeyboardViewController: UIInputViewController {
         mark.isUserInteractionEnabled = false
         menuButton.addSubview(mark)
         menuButton.accessibilityLabel = "MBoard Menu"
-        menuButton.accessibilityHint = "Keyboard tools and settings."
-        menuButton.addAction(UIAction { [weak self] _ in self?.openKeyboardMenu() }, for: .touchUpInside)
+        menuButton.showsMenuAsPrimaryAction = true
+        menuButton.preferredMenuElementOrder = .fixed
         menuChevron.translatesAutoresizingMaskIntoConstraints = false
         menuButton.addSubview(menuChevron)
         toolbar.addArrangedSubview(menuButton)
@@ -658,7 +658,7 @@ final class KeyboardViewController: UIInputViewController {
         let alternativesChanged = showKeyAlternatives != savedAlternatives
         showKeyAlternatives = savedAlternatives
         applyLanguageChoice(.saved)
-        savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
+        configureSettingsMenu()
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy), rebuildKeys: rebuildKeys)
         if alternativesChanged { updateAlternativeHints() }
@@ -759,8 +759,9 @@ final class KeyboardViewController: UIInputViewController {
             panelHeight += keyArea.spacing
         }
         reviewGrowth = sizing.translationGrowth
-        // Scrollable tools use the review space immediately. Translation waits for overflow.
-        let extra = translationExpanded || toolPanel is SavedTextPanel || toolPanel is KeyboardMenuPanel ? reviewGrowth : 0
+        // Saved Text uses the same space budget immediately. Translation waits
+        // for overflow. Neither changes the typing preference or resize draft.
+        let extra = translationExpanded || toolPanel is SavedTextPanel ? reviewGrowth : 0
         let requestedHeight = contentTopInset + contentHeight + panelHeight + extra
         if let height {
             if height.constant != requestedHeight { height.constant = requestedHeight }
@@ -806,7 +807,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostBecameActive(_ notification: Notification) {
         guard isCurrentHost(notification) else { return }
         hostIsActive = true
-        savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
+        configureSettingsMenu()
         refreshQuickPaste()
         quickPaste?.suspended = false
         if let clipboardRead, clipboardRead.pending {
@@ -871,73 +872,89 @@ final class KeyboardViewController: UIInputViewController {
         updateToolbarLayout()
     }
 
-    private func openKeyboardMenu() {
-        guard let document = availableToolDocument else { return }
-        let panel = KeyboardMenuPanel { [weak self] in self?.closeTool() }
-        // Release the menu before checking the destination tool's eligibility.
-        func open(_ action: @escaping (KeyboardViewController) -> Void) -> () -> Void {
-            { [weak self, weak panel] in
-                guard let self, let panel, toolPanel === panel else { return }
-                closeTool()
-                guard availableToolDocument == document else { return }
-                action(self)
-            }
-        }
-        panel.action("Translate Draft", image: translateButton.image(for: .normal),
-                     subtitle: "ရေးထားသောစာ → အခြားဘာသာစကား", perform: open { $0.beginDirectTranslation(readClipboard: false) })
-        panel.action("Read in Burmese", image: UIImage(systemName: "doc.on.clipboard"),
-                     subtitle: "ကူးထားသောစာ → မြန်မာဘာသာ", perform: open { $0.beginDirectTranslation(readClipboard: true) })
-        if textDocumentProxy.permitsPersonalSuggestions {
-            panel.action("Read Aloud", image: aloudButton.image(for: .normal),
-                         subtitle: "စာကို အသံထွက်ဖတ်ပြရန်", perform: open { $0.openReadAloud() })
-        }
-        if textDocumentProxy.permitsDictationInput {
-            panel.action("Saved Text", image: UIImage(systemName: "bookmark"), perform: open { $0.openSavedText() })
-        }
-        panel.divider()
-        panel.action("Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down"),
-                     perform: open { $0.resizeKeyboard(.height) })
-        panel.action("Key Label Size", image: UIImage(systemName: "textformat.size"),
-                     perform: open { $0.resizeKeyboard(.labels(for: $0.language)) })
-        let themes = UIDeferredMenuElement.uncached { [weak self] completion in
-            completion(self?.makeThemeActions() ?? [])
-        }
-        panel.menu("Themes", symbol: "paintpalette", choices: UIMenu(children: [themes]))
-        panel.divider()
-        panel.toggle("English Keyboard", isOn: languageChoice != .burmeseOnly) { [weak self] enabled in
-            self?.chooseLanguage(enabled ? .burmese : .burmeseOnly)
-        }
-        panel.toggle("Quick Paste", isOn: Self.copyWindow.enabled) { [weak self] enabled in
-            Self.copyWindow.enabled = enabled
-            self?.refreshQuickPaste()
-        }
-        panel.toggle("Word Suggestions", isOn: wordSuggestions) { [weak self] enabled in
+    private func configureSettingsMenu() {
+        let english = UIAction(title: "English Keyboard", state: languageChoice == .burmeseOnly ? .off : .on) { [weak self] _ in
             guard let self else { return }
-            wordSuggestions = enabled
+            chooseLanguage(languageChoice == .burmeseOnly ? .burmese : .burmeseOnly)
+        }
+        let paste = UIAction(title: "Quick Paste", state: Self.copyWindow.enabled ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            Self.copyWindow.enabled.toggle()
+            refreshQuickPaste()
+            configureSettingsMenu()
+        }
+        let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            wordSuggestions.toggle()
             typingHistory = EnglishTypingHistory()
             deferredSpace = DeferredEnglishSpace()
-            UserDefaults.standard.set(enabled, forKey: "wordSuggestions")
+            UserDefaults.standard.set(wordSuggestions, forKey: "wordSuggestions")
             refreshTextReplacements()
+            configureSettingsMenu()
         }
-        panel.toggle("Auto Text Replacement", isOn: autoTextReplacement) { [weak self] enabled in
+        let replacements = UIAction(title: "Auto Text Replacement", state: autoTextReplacement ? .on : .off) { [weak self] _ in
             guard let self else { return }
-            autoTextReplacement = enabled
+            autoTextReplacement.toggle()
             automaticReplacement = AutomaticTextReplacement()
             automaticUndoProbe = nil
-            UserDefaults.standard.set(enabled, forKey: TextReplacements.automaticPreferenceKey)
+            UserDefaults.standard.set(autoTextReplacement, forKey: TextReplacements.automaticPreferenceKey)
             refreshTextReplacements()
+            configureSettingsMenu()
         }
-        panel.divider()
-        let clear = UIAction(title: "Clear for Both Languages", attributes: .destructive) { [weak self, weak panel] _ in
-            guard let self, let panel, toolPanel === panel else { return }
-            typingHistory = EnglishTypingHistory()
+        let clear = UIAction(title: "Clear for Both Languages", attributes: .destructive) { [weak self] _ in
+            self?.typingHistory = EnglishTypingHistory()
             LearnedWordStore.shared.clear()
-            closeTool()
+            self?.updateSuggestions(force: true)
         }
-        panel.menu("Clear Learned Words", symbol: "trash", choices: UIMenu(children: [clear]), destructive: true)
-        panel.action("Hide Keyboard", image: UIImage(systemName: "keyboard.chevron.compact.down"),
-                     disclosure: false, perform: open { $0.hideKeyboard() })
-        presentTool(panel, document: document)
+        let learned = UIMenu(title: "Clear Learned Words", children: [clear])
+        let themeChoices = UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.makeThemeActions() ?? [])
+        }
+        let themes = UIMenu(title: "Themes", image: UIImage(systemName: "paintpalette"), children: [themeChoices])
+        let hide = UIAction(title: "Hide Keyboard", image: UIImage(systemName: "keyboard.chevron.compact.down")) { [weak self] _ in
+            self?.hideKeyboard()
+        }
+        let translate = UIAction(title: "Translate Draft", image: translateButton.image(for: .normal)) { [weak self] _ in
+            self?.beginDirectTranslation(readClipboard: false)
+        }
+        translate.subtitle = "ရေးထားသောစာ → အခြားဘာသာစကား"
+        let read = UIAction(title: "Read in Burmese", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
+            self?.beginDirectTranslation(readClipboard: true)
+        }
+        read.subtitle = "ကူးထားသောစာ → မြန်မာဘာသာ"
+        var items: [UIMenuElement] = [translate, read]
+        if textDocumentProxy.permitsPersonalSuggestions {
+            let aloud = UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
+                self?.openReadAloud()
+            }
+            aloud.subtitle = "စာကို အသံထွက်ဖတ်ပြရန်"
+            items.append(aloud)
+        }
+        menuButton.accessibilityHint = "Keyboard tools and settings."
+        let savedText = UIAction(title: "Saved Text", image: savedTextButton.image(for: .normal)) { [weak self] _ in
+            self?.openSavedText()
+        }
+        savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
+        var sections: [UIMenuElement] = [UIMenu(options: .displayInline, children: items)]
+        if savedTextButton.isEnabled {
+            sections.append(UIMenu(options: .displayInline, children: [savedText]))
+        }
+        let resize = UIAction(title: "Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down")) { [weak self] _ in
+            self?.resizeKeyboard(.height)
+        }
+        let labels = UIAction(title: "Key Label Size", image: UIImage(systemName: "textformat.size")) { [weak self] _ in
+            guard let self else { return }
+            resizeKeyboard(.labels(for: language))
+        }
+        let options = UIMenu(title: "Keyboard Options", image: UIImage(systemName: "slider.horizontal.3"), children: [
+            UIMenu(options: .displayInline, children: [english, paste, suggestions, replacements]),
+            learned
+        ])
+        menuButton.menu = UIMenu(children: sections + [
+            UIMenu(options: .displayInline, children: [resize, labels, themes]),
+            options,
+            UIMenu(options: .displayInline, children: [hide])
+        ])
     }
 
     private func attachPanel(_ panel: UIView) {
@@ -956,12 +973,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private func presentTool(_ panel: KeyboardToolPanel, document: UUID) {
         cancelGestures()
-        // Browsing settings must preserve the current syllable and pending Undo.
-        if !(panel is KeyboardMenuPanel) {
-            finishComposition()
-            finishTypingHistory()
-            editUndo.clear()
-        }
+        finishComposition()
+        finishTypingHistory()
+        clearRecentTap()
+        editUndo.clear()
         toolDocument = document
         toolPanel = panel
         clearSuggestions()
@@ -1100,9 +1115,7 @@ final class KeyboardViewController: UIInputViewController {
         return (customThemes.map(KeyboardTheme.custom) + KeyboardTheme.builtIns).map { choice in
             UIAction(title: choice.title, image: choice.swatch(in: traitCollection),
                      state: theme == choice ? .on : .off) { [weak self] _ in
-                guard let self, toolPanel is KeyboardMenuPanel else { return }
-                closeTool()
-                guard choice != theme else { return }
+                guard let self, choice != theme else { return }
                 guard choice.save() else {
                     let alert = UIAlertController(title: "Couldn’t save theme", message: nil, preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: "OK", style: .default))
@@ -1155,6 +1168,7 @@ final class KeyboardViewController: UIInputViewController {
         if deferDuringCaretAdjustment({ [weak self] in self?.chooseLanguage(choice) }) { return }
         UserDefaults.standard.set(choice.rawValue, forKey: "language")
         applyLanguageChoice(choice)
+        configureSettingsMenu()
     }
 
     private func switchTypingLanguage() {
@@ -1299,7 +1313,7 @@ final class KeyboardViewController: UIInputViewController {
         let search = isSearchingEmoji ? emojiPicker?.querySnapshot : nil
         let composes = !isSearchingEmoji && language == .burmese && symbolPage == nil && BurmeseComposition.canCompose(letter.text)
         let segment = composes ? editor.segmentBeforeTap(letter.text, at: raw) : nil
-        insert(letter.text)
+        insert(letter.text, mayReviseWa: letter.text == "ဝ")
         let after = suggestionContext
         guard before.document != nil, before.document == after.document, after.selection?.isEmpty != false else { return }
         let target: TapTarget
@@ -1969,7 +1983,7 @@ final class KeyboardViewController: UIInputViewController {
         return context.matchesCaret(in: probe, before: probe.before ?? "", after: probe.after ?? "")
     }
 
-    private func insert(_ value: String) {
+    private func insert(_ value: String, mayReviseWa: Bool = false) {
         dismissQuickPaste()
         if deferDuringCaretAdjustment({ [weak self] in self?.insert(value) }) { return }
         cancelAutomaticUndo()
@@ -1996,7 +2010,7 @@ final class KeyboardViewController: UIInputViewController {
             _ = capitalizePronoun(before: " ", at: editHost.context)
             editHost.insert(" ")
         }
-        editor.type(value, correctingAA: correctsAA, in: editHost)
+        editor.type(value, correctingAA: correctsAA, mayReviseWa: mayReviseWa, in: editHost)
         didType()
     }
 
@@ -3253,7 +3267,7 @@ private extension KeyboardViewController {
         if fieldDocument != context.document || speechFieldAllowed != textDocumentProxy.permitsDictationInput {
             closeTool()
             refreshQuickPaste()
-            savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
+            configureSettingsMenu()
             speechRequest = nil
             speechAnchor = nil
             visibleSpeechContext = nil
@@ -3271,7 +3285,7 @@ private extension KeyboardViewController {
             || translationRequest != nil && (translationAnchor != context || (!translationEligible && !awaitingPastePermission)) {
             clearTranslation()
         }
-        let undoCleared = editUndo.observe(context, eligible: canTrackUndo)
+        let undoCleared = editUndo.observe(context, eligible: canUndoEdit)
         defer { if undoCleared { refreshDictation() } }
         if visibleSpeechContext != context || !canInsertDictation { releaseShortcutReservation() }
         if visibleSpeechContext != context, dictationNotice != nil {
@@ -3379,7 +3393,7 @@ private extension KeyboardViewController {
         guard observingSpeech else { return }
         speechAccess = hasFullAccess
         speechFieldAllowed = textDocumentProxy.permitsDictationInput
-        editUndo.observe(HostContext(textDocumentProxy), eligible: canTrackUndo)
+        editUndo.observe(HostContext(textDocumentProxy), eligible: canUndoEdit)
         var pendingPhrase: UUID?
         let wasPreviewing = !speechPreview.isHidden
         speechPreview.usesFullTitleHeight = false
@@ -3654,10 +3668,6 @@ private extension KeyboardViewController {
         return visibleSpeechContext == current
             && (current.before != nil || current.after != nil || !textDocumentProxy.hasText)
     }
-
-    // Keep checking for a moved caret while the menu covers the Undo button.
-    // Actual undo still requires the full eligibility check after dismissal.
-    var canTrackUndo: Bool { toolPanel is KeyboardMenuPanel || canUndoEdit }
 
     var canUndoEdit: Bool {
         if editUndo.isPaste { return canInsertDictation }

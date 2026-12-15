@@ -968,7 +968,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val preserveCase = lowerIAt != null && lowerIAt == at?.position
         lowerIAt = null
         session.align(at)
-        val prior = session.segment
         var spaced = false
         if (at != null && at.collapsed) {
             if (tap && last != null && last.key == key && now - last.time in 0..290 &&
@@ -1008,13 +1007,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         if (manualLower && value == "i" && at != null) lowerIAt = at.position + if (spaced) 2 else 1
-        session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty())
-        if (tap && at?.collapsed == true && key.choices.isNotEmpty() &&
-            (prefs.alternates == 2 || my && prefs.alternates == 1)) {
+        val canRevise = tap && at?.collapsed == true && key.choices.isNotEmpty() &&
+            (prefs.alternates == 2 || my && prefs.alternates == 1)
+        session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise)
+        if (canRevise && at != null) {
             // Verify the actual delta, including reordered Burmese and an inserted gap.
             // A filtered tap can leave a pre-existing identical suffix at the caret.
-            val replaced = if (!spaced && session.composing && prior.length < 64 &&
-                !Burmese.boundary(prior, value)) prior.length else 0
+            val replaced = if (!spaced && session.composing) session.previousSegmentLength else 0
             val added = (if (spaced) " " else "") + session.segment.ifEmpty { value }
             val expected = Window(at.epoch, at.position - replaced + added.length,
                 at.left.dropLast(replaced).takeLast(32) + added, at.right.take(48))

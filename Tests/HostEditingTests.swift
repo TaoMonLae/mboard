@@ -800,6 +800,22 @@ final class HostEditingTests: XCTestCase {
         }
     }
 
+    @MainActor func testSingleWaKeepsLaterVowelsSeparateAndCannotReviseAfterCaretChange() {
+        let host = EditingHost("x ", right: " end")
+        var editor = BurmeseHostEditor()
+        for key in ["ပ", "ါ", "ဝ", "ု", "ိ"] {
+            editor.type(key, mayReviseWa: key == "ဝ", in: host)
+        }
+        XCTAssertEqual(host.text, "x ပါဝို end")
+        editor.type("က", in: host)
+        let previous = editor.segmentBeforeTap("ဝ", at: host.context)
+        editor.type("ဝ", mayReviseWa: true, in: host)
+        editor.finish(in: host)
+        host.moveCaret(byUTF16: -1)
+        XCTAssertFalse(editor.reviseTap("ွ", following: previous, in: host))
+        XCTAssertEqual(host.text, "x ပါဝိုကဝ end")
+    }
+
     @MainActor func testFirstTapIsVisibleBeforeAlternateReplacesItsComposition() {
         for excludesMark in [true, false] {
             for deletesScalar in [true, false] {
@@ -807,7 +823,9 @@ final class HostEditingTests: XCTestCase {
                     ([], "က", "ဥ"), (["က"], "ိ", "ီ"), (["က", "ေ"], "ျ", "ှ"),
                     ([], "ေ", "ဗ"), (["ေ"], "က", "ဥ"), (["က"], "ုံ", "င်္"),
                     (["က"], "်", "္"), (["က"], "့", "ံ"), (["က"], "ြ", "ဲ"),
-                    (["က"], "ာ", "ဦ"), (["ပ"], "ော", "ေါ"), (["က"], "ော", "ေါ"), ([], "ဝ", "ကျပ်")
+                    (["က"], "ာ", "ဦ"), (["ပ"], "ော", "ေါ"), (["က"], "ော", "ေါ"), ([], "ဝ", "ွ"),
+                    (["က"], "ဝ", "ွ"), (["ေ","က"], "ဝ", "ွ"), (["ပ","ါ"], "ဝ", "ွ"),
+                    (["က"], "ါ", "ွ")
                 ] {
                     let actual = EditingHost("x ", right: " end"), expected = EditingHost("x ", right: " end")
                     actual.excludesMark = excludesMark
@@ -820,7 +838,7 @@ final class HostEditingTests: XCTestCase {
                         reference.type(key, correctingAA: true, in: expected)
                     }
                     let segment = editor.segmentBeforeTap(primary, at: actual.context)
-                    editor.type(primary, correctingAA: true, in: actual)
+                    editor.type(primary, correctingAA: true, mayReviseWa: primary == "ဝ", in: actual)
                     XCTAssertNotEqual(actual.text, expected.text, primary)
                     reference.type(alternate, correctingAA: true, in: expected)
                     XCTAssertTrue(editor.reviseTap(alternate, following: segment, correctingAA: true, in: actual), primary)

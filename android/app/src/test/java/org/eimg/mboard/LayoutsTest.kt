@@ -24,6 +24,29 @@ class LayoutsTest {
         assertEquals("1", numbers.first().first().choices.single())
     }
 
+    @Test fun burmeseShortcutsAndOptionalDigits() {
+        for (numbers in listOf(false, true)) {
+            val rows = normal.copy(numberRow = numbers).rows().drop(if (numbers) 1 else 0)
+            val keys = rows.flatten().associate { it.label to it.choices }
+            for ((i, key) in rows.first().withIndex()) {
+                val digit = "၁၂၃၄၅၆၇၈၉၀"[i].toString()
+                assertEquals(if (numbers) emptyList() else listOf(digit),
+                    key.choices.filter { it.any(Char::isDigit) })
+                if (!numbers) assertEquals(digit, key.choices.last())
+            }
+            for (key in rows.flatten()) assertEquals(key.choices.distinct(), key.choices)
+            assertEquals(if (numbers) listOf("ွ", "ကျပ်") else listOf("ွ", "ကျပ်", "၂"), keys["ဝ"])
+            assertEquals(listOf("၎င်း", "မ္ပ", "မ္ဖ", "မ္ဗ", "မ္ဘ", "မ္မ"), keys["မ"])
+            assertEquals(listOf("ဏ", "စ္စ", "စ္ဆ", "ဏ္ဋ", "ဏ္ဌ", "ဏ္ဍ", "ဏ္ဏ"), keys["စ"])
+            for ((key, shortcut) in listOf("က" to "က္လ", "ု" to "ဒ္မ", "န" to "န္တွ",
+                "ဟ" to "ဟ္မ", "ဟ" to "ဟ္ဝ", "သ" to "သ္တ", "သ" to "သ္န", "သ" to "သ္မ",
+                "င" to "င်္ဂ", "ျ" to "ျွ", "ြ" to "ြှ", "ိ" to "ို့", "း" to "င်း")) {
+                assertTrue(shortcut in keys.getValue(key))
+            }
+        }
+        assertEquals("ကျပ်", normal.copy(shift = Shift.ONCE, numberRow = true).rows()[1][1].label)
+    }
+
     @Test fun burmeseOnlyGivesTheGlobeWidthToSpaceOnEveryPage() {
         for (layer in Layer.entries) {
             val page = normal.copy(layer = layer)

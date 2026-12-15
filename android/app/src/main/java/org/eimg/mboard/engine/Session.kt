@@ -13,10 +13,14 @@ internal class Session(private val editor: Editor) {
     private var start = -1
     private var literal = true
     private var prior = ""
+    // Retain the previous syllable for a possible ဝ → ွ revision. A following
+    // mark still belongs to the new ဝ syllable if the user keeps typing.
+    private var waPrefix = ""
     private var preceding = ""
     private val pendingEnds = mutableSetOf<Int>()
     val composing get() = text.isNotEmpty()
     val segment get() = text
+    val previousSegmentLength get() = prior.length
 
     fun begin(cursor: Int, privateField: Boolean) {
         reset()
@@ -28,6 +32,7 @@ internal class Session(private val editor: Editor) {
         pendingEnds.clear()
         text = ""
         prior = ""
+        waPrefix = ""
         preceding = ""
     }
 
@@ -70,7 +75,7 @@ internal class Session(private val editor: Editor) {
         start = if (composing) from else minOf(left, right)
     }
 
-    fun type(key: String, correctAA: Boolean = false, context: String = "") {
+    fun type(key: String, correctAA: Boolean = false, context: String = "", mayReviseWa: Boolean = false) {
         if (key.isEmpty()) return
         if (literal || !Burmese.accepts(key)) {
             finish()
@@ -78,18 +83,27 @@ internal class Session(private val editor: Editor) {
             if (start >= 0) start += key.length
             return
         }
-        if (Burmese.boundary(text, key) || text.length >= 64) finish()
+        if (text.length >= 64) finish()
+        if (Burmese.boundary(text, key)) {
+            if (mayReviseWa && key == "ဝ" && waPrefix.isEmpty() && text.first() in 'က'..'ဪ') {
+                waPrefix = text
+            } else finish()
+        }
         if (!composing) preceding = context.takeLast(32)
         prior = text
-        update(Burmese.append(text, key, correctAA, preceding))
+        update(append(text, key, correctAA))
     }
+
+    private fun append(segment: String, key: String, correctAA: Boolean): String =
+        waPrefix + Burmese.append(segment.drop(waPrefix.length), key, correctAA, preceding)
 
     /** Revise the previous tap from its original input, including reordered vowels. */
     fun revise(at: Window, alternate: String, correctAA: Boolean): Boolean {
         if (!composing || !at.collapsed || start < 0 || at.position != start + text.length ||
             !at.left.endsWith(text) || alternate.isEmpty()) return false
         if (Burmese.accepts(alternate)) {
-            update(Burmese.append(prior, alternate, correctAA, preceding))
+            if (prior == waPrefix) waPrefix = ""
+            update(append(prior, alternate, correctAA))
         } else {
             // ၎င်း, ၌ and ၍ are literal symbols. Replace the marked tap in one
             // write, preserving any marks that were present before the tap.
@@ -103,7 +117,11 @@ internal class Session(private val editor: Editor) {
         if (!composing) {
             start = -1
             editor.delete()
-        } else update(text.dropLast(1))
+        } else {
+            val next = text.dropLast(1)
+            if (next == waPrefix) waPrefix = ""
+            update(next)
+        }
     }
 
     private fun update(next: String) {

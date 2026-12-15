@@ -13,7 +13,7 @@ When reporting a bug, include your device model, iOS or iPadOS version, and the 
 
 To dismiss the keyboard, tap the keyboard with the down arrow on the idle toolbar. When suggestions or a speech message appear, use **MBoard logo → Hide Keyboard**. Both options preserve typed text.
 
-In version 0.5.0, open **MBoard logo → Saved Text** when the bookmark is hidden by suggestions or Quick Paste. With Full Access off, add or edit entries in **Keyboard Preferences → Saved Text**. Turn off **Quick Paste** in the logo menu to hide the temporary Paste button. Undo appears only when MBoard can verify the insertion.
+In version 0.5.0, open **MBoard logo → Saved Text** when the bookmark is hidden by suggestions or Quick Paste. With Full Access off, add or edit entries in **Keyboard Preferences → Saved Text**. Turn off **MBoard logo → Keyboard Options → Quick Paste** to hide the temporary Paste button. Undo appears only when MBoard can verify the insertion.
 
 For MSpeech Lite voice notes, check MBoard’s microphone permission and finish any active standalone MSpeech session. Recording notes in the app works without Full Access. If saving fails, copy the transcript before closing the app and try saving again.
 

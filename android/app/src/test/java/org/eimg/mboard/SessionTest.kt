@@ -60,6 +60,13 @@ class SessionTest {
         assertEquals(emptyList<String>(), differences)
     }
 
+    @Test fun paliCompoundsAndMedialShortcuts() = with(Field()) {
+        tap("သ မ္ဖ ပ္ပ လ ာ ပ ဗ ြ ဟ္မ ာ မ င်္ဂ လ ာ ေ က ြွ း က ို င်း")
+        assertEquals("A သမ္ဖပ္ပလာပဗြဟ္မာမင်္ဂလာကြွေးကိုင်း Z", value)
+        tap("မ္ဖ ⌫ ⌫ ⌫")
+        assertEquals("A သမ္ဖပ္ပလာပဗြဟ္မာမင်္ဂလာကြွေးကိုင်း Z", value)
+    }
+
     @Test fun mixedAndSingleInsertion() = with(Field()) {
         tap("ေ က ျ ာ ့")
         session.finish()

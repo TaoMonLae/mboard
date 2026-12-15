@@ -73,16 +73,44 @@ internal object Layouts {
         "၁ ၂ ၃ ၄ ၅ ၆ ၇ ၈ ၉ ၀", "ဍ ဏ္ဍ ဣ ၎င်း ဤ ၌ ဥ ၍ ဿ ဏ",
         "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဏ္ဌ", "ဇ ဌ ဃ ဠ ဎ ဉ ဦ ဧ"
     ).map { it.split(' ') }
-    private val holds = "ဍ္ဎ ကျပ် ဋ္ဌ င်္ ေါ ဩ ၒ ၔ ၐ".split(" ")
+    private val topShift = "ဍ္ဎ ကျပ် ဋ္ဌ င်္ ေါ ဩ ၒ ၔ ၐ".split(" ")
     // Include shifted compounds when sizing the base layer so switching Shift cannot move its baseline.
-    val burmeseLegends = (base.flatten() + upper.flatten() + holds).distinct()
+    val burmeseLegends = (base.flatten() + upper.flatten() + topShift).distinct()
 
-    private val stacks = mapOf(
-        "ဈ" to "ဍ္ဍ", "ဋ" to "ဋ္ဋ", "ဂ" to "ဂ္ဂ ဂ္ဃ", "ဆ" to "ဍ္ဍ ဍ္ဎ",
-        "တ" to "တ္တ တ္ထ", "န" to "န္တ န္ထ န္ဒ န္ဓ န္န", "မ" to "မ္ပ မ္ဗ မ္ဘ မ္မ",
-        "ပ" to "ပ္ပ ပ္ဖ", "က" to "က္က က္ခ", "င" to "င်္",
-        "စ" to "စ္စ စ္ဆ ဏ္ဋ ဏ္ဍ ဏ္ဌ ဏ္ဎ ဏ္ဏ", "ေ" to "ဗ္ဗ ဗ္ဘ",
-        "ု" to "ဒ္ဒ ဒ္ဓ", "ဖ" to "ဇ္ဇ ဇ္ဈ", "လ" to "လ္လ", "ည" to "ဉ္စ ဉ္ဆ ဉ္ဇ ဉ္ဈ"
+    // Slide choices follow the default alternate. Keep the order in sync with KeyboardLegends.
+    private val additionalHolds = mapOf(
+        "ဈ" to "ဍ္ဍ !",
+        "ဋ" to "ဋ္ဋ",
+        "ုံ" to "ိံ",
+        "ော" to "ော်",
+        "ဂ" to "ဂ္ဂ ဂ္ဃ",
+        "ဟ" to "ဟ္မ ဟ္ဝ",
+        "ဆ" to "ဍ္ဍ ဍ္ဎ",
+        "တ" to "တ္တ တ္ထ",
+        "န" to "န္တ န္တွ န္ထ န္ဒ န္ဓ န္န",
+        "မ" to "မ္ပ မ္ဖ မ္ဗ မ္ဘ မ္မ",
+        "အ" to "÷ ×",
+        "ပ" to "ပ္ပ ပ္ဖ",
+        "က" to "က္က က္ခ က္လ",
+        "င" to "င်္ င်္က င်္ခ င်္ဂ င်္ဃ",
+        "သ" to "သ္တ သ္န သ္မ",
+        "စ" to "စ္စ စ္ဆ ဏ္ဋ ဏ္ဌ ဏ္ဍ ဏ္ဏ",
+        "ေ" to "ဗ္ဗ ဗ္ဘ",
+        "ျ" to "ျွ ျှ ွှ",
+        "ိ" to "ို ို့ ိုး ိံ",
+        "်" to "က် င် စ် ည် တ် န် ပ် မ် ယ်",
+        "ါ" to "ါ်",
+        "့" to "င့် ည့် န့် မ့်",
+        "ြ" to "ြွ ြှ",
+        "ု" to "ဒ္ဒ ဒ္ဓ ဒ္မ",
+        "း" to "င်း ည်း ဉ်း န်း မ်း",
+        "ဖ" to "ဇ္ဇ ဇ္ဈ",
+        "ထ" to "[ ]",
+        "ခ" to "{ }",
+        "လ" to "လ္လ က္လ",
+        "ည" to "ဉ္စ ဉ္ဆ ဉ္ဇ ဉ္ဈ",
+        "ာ" to ", .",
+        "ယ" to "/ ?"
     ).mapValues { it.value.split(' ') }
     private val accents = mapOf(
         'a' to "àáâäæãåāǎăą", 'c' to "çćčċ", 'd' to "ďð", 'e' to "éēêëèěẽėę",
@@ -109,12 +137,14 @@ internal object Layouts {
     }
     private fun burmese(shift: Boolean, numbers: Boolean) = base.mapIndexed { row, keys ->
         keys.mapIndexed { column, text ->
-            val hold = if (row == 0) holds.getOrNull(column) else upper[row][column]
-            when {
-                !shift -> Key(text, listOfNotNull(hold) + stacks[text].orEmpty())
-                row == 0 && numbers -> Key(hold ?: text)
-                else -> Key(upper[row][column])
-            }
+            val shifted = if (row == 0 && numbers) topShift.getOrNull(column) ?: text else upper[row][column]
+            if (shift) Key(shifted) else Key(text, buildList {
+                // Keep ကျပ် on Shift with Number Row enabled. ွ already has a Shift key.
+                if (text == "ဝ") add("ွ")
+                if (row == 0) topShift.getOrNull(column)?.let { add(it) } else add(shifted)
+                addAll(additionalHolds[text].orEmpty())
+                if (row == 0 && !numbers) add(shifted)
+            })
         }
     }
 

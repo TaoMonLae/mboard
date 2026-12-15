@@ -61,20 +61,43 @@ enum KeyboardLayout {
         ["ဗ", "ှ", "ီ", "္", "ွ", "ံ", "ဲ", "ဒ", "ဓ", "ဏ္ဌ"],
         ["ဇ", "ဌ", "ဃ", "ဠ", "ဎ", "ဉ", "ဦ", "ဧ"]
     ]
-    // Non-numeric choices on the Gboard top row, in keyboard order.
+    // Keep ကျပ် on Shift with Number Row enabled. ွ already has a Shift key.
     static let topHolds = [["ဍ္ဎ"], ["ကျပ်"], ["ဋ္ဌ"], ["င်္"], ["ေါ"], ["ဩ"], ["ၒ"], ["ၔ"], ["ၐ"], []]
 
-    // iOS Burmese stack shortcuts, grouped on the corresponding Gboard key.
-    // Append only choices that the existing menu doesn't already offer.
+    // Slide choices follow the default alternate. Keep the order in sync with Android Layouts.
     private static let additionalBurmeseHolds: [String: [String]] = [
-        "ဈ": ["ဍ္ဍ"], "ဋ": ["ဋ္ဋ"], "ဂ": ["ဂ္ဂ", "ဂ္ဃ"],
-        "ဆ": ["ဍ္ဍ", "ဍ္ဎ"], "တ": ["တ္တ", "တ္ထ"],
-        "န": ["န္တ", "န္ထ", "န္ဒ", "န္ဓ", "န္န"],
-        "မ": ["မ္ပ", "မ္ဗ", "မ္ဘ", "မ္မ"], "ပ": ["ပ္ပ", "ပ္ဖ"],
-        "က": ["က္က", "က္ခ"], "င": ["င်္"],
-        "စ": ["စ္စ", "စ္ဆ", "ဏ္ဋ", "ဏ္ဍ", "ဏ္ဌ", "ဏ္ဎ", "ဏ္ဏ"],
-        "ေ": ["ဗ္ဗ", "ဗ္ဘ"], "ု": ["ဒ္ဒ", "ဒ္ဓ"],
-        "ဖ": ["ဇ္ဇ", "ဇ္ဈ"], "လ": ["လ္လ"], "ည": ["ဉ္စ", "ဉ္ဆ", "ဉ္ဇ", "ဉ္ဈ"]
+        "ဈ": ["ဍ္ဍ", "!"],
+        "ဋ": ["ဋ္ဋ"],
+        "ုံ": ["ိံ"],
+        "ော": ["ော်"],
+        "ဂ": ["ဂ္ဂ", "ဂ္ဃ"],
+        "ဟ": ["ဟ္မ", "ဟ္ဝ"],
+        "ဆ": ["ဍ္ဍ", "ဍ္ဎ"],
+        "တ": ["တ္တ", "တ္ထ"],
+        "န": ["န္တ", "န္တွ", "န္ထ", "န္ဒ", "န္ဓ", "န္န"],
+        "မ": ["မ္ပ", "မ္ဖ", "မ္ဗ", "မ္ဘ", "မ္မ"],
+        "အ": ["÷", "×"],
+        "ပ": ["ပ္ပ", "ပ္ဖ"],
+        "က": ["က္က", "က္ခ", "က္လ"],
+        "င": ["င်္", "င်္က", "င်္ခ", "င်္ဂ", "င်္ဃ"],
+        "သ": ["သ္တ", "သ္န", "သ္မ"],
+        "စ": ["စ္စ", "စ္ဆ", "ဏ္ဋ", "ဏ္ဌ", "ဏ္ဍ", "ဏ္ဏ"],
+        "ေ": ["ဗ္ဗ", "ဗ္ဘ"],
+        "ျ": ["ျွ", "ျှ", "ွှ"],
+        "ိ": ["ို", "ို့", "ိုး", "ိံ"],
+        "်": ["က်", "င်", "စ်", "ည်", "တ်", "န်", "ပ်", "မ်", "ယ်"],
+        "ါ": ["ါ်"],
+        "့": ["င့်", "ည့်", "န့်", "မ့်"],
+        "ြ": ["ြွ", "ြှ"],
+        "ု": ["ဒ္ဒ", "ဒ္ဓ", "ဒ္မ"],
+        "း": ["င်း", "ည်း", "ဉ်း", "န်း", "မ်း"],
+        "ဖ": ["ဇ္ဇ", "ဇ္ဈ"],
+        "ထ": ["[", "]"],
+        "ခ": ["{", "}"],
+        "လ": ["လ္လ", "က္လ"],
+        "ည": ["ဉ္စ", "ဉ္ဆ", "ဉ္ဇ", "ဉ္ဈ"],
+        "ာ": [",", "."],
+        "ယ": ["/", "?"]
     ]
 
     static let period = LetterKey(".", alternatives: ["&", "%", "+", "\"", "-", ":", "'", "@", ";", "/", "(", ")", "#", "!", ",", "?"], defaultIndex: 14)
@@ -141,14 +164,18 @@ enum KeyboardLayout {
         return base.enumerated().map { row, letters in
             letters.enumerated().map { col, letter in
                 if shift {
-                    // Dedicated digits free the top character row for its
-                    // default hold results. A key without an alternate stays put.
                     if row == 0 && numberRow { return LetterKey(topHolds[col].first ?? letter) }
                     return LetterKey(shifted[row][col])
                 }
                 let existing = row == 0 ? topHolds[col] : [shifted[row][col]]
-                let additions = additionalBurmeseHolds[letter] ?? []
-                return LetterKey(letter, alternatives: existing + additions)
+                var choices = existing + (additionalBurmeseHolds[letter] ?? [])
+                if letter == "ဝ" { choices.insert("ွ", at: 0) }
+                if row == 0 && !numberRow { choices.append(shifted[0][col]) }
+                var key = LetterKey(letter, alternatives: choices)
+                // A fourth column shifts the original stacks left at the right edge.
+                // Keep their horizontal gestures and put the extra choice above.
+                if letter == "က" || (letter == "ဂ" && !numberRow) { key.originalHoldGrid = (3, 3) }
+                return key
             }
         }
     }

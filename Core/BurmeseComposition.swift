@@ -5,6 +5,19 @@ import Foundation
 struct BurmeseComposition {
     private static let unboundE = "\u{200C}ေ"
     private(set) var text = ""
+    // A first ဝ tap can become a medial on the preceding syllable. Keep that
+    // syllable in the owned range, but compose subsequent marks on ဝ alone.
+    private var waPrefix = ""
+
+    fileprivate var canKeepForWa: Bool {
+        waPrefix.isEmpty && text.utf16.count < 64 && text.unicodeScalars.first.map(Self.isBase) == true
+    }
+
+    fileprivate mutating func beginWa() {
+        waPrefix = text
+        text += "ဝ"
+    }
+
     // Read-only spelling context when the user resumes typing at an existing caret.
     private let precedingText: String
 
@@ -35,6 +48,13 @@ struct BurmeseComposition {
     }
 
     mutating func append(_ key: String, correctingAA: Bool = false) {
+        if !waPrefix.isEmpty {
+            var suffix = BurmeseComposition()
+            suffix.text = String(text.unicodeScalars.dropFirst(waPrefix.unicodeScalars.count))
+            suffix.append(key, correctingAA: correctingAA)
+            text = waPrefix + suffix.text
+            return
+        }
         if key == "ေ" {
             text += Self.unboundE
             return
@@ -218,6 +238,7 @@ struct BurmeseComposition {
     mutating func backspace() {
         guard !text.isEmpty else { return }
         text.unicodeScalars.removeLast()
+        if !waPrefix.isEmpty, text == waPrefix { waPrefix = "" }
     }
 }
 
@@ -704,10 +725,19 @@ struct BurmeseHostEditor {
         // next ownership check verifies this prediction before any more edits.
     }
 
-    mutating func type(_ key: String, correctingAA: Bool = false, in host: BurmeseEditHost) {
+    mutating func type(_ key: String, correctingAA: Bool = false, mayReviseWa: Bool = false,
+                       in host: BurmeseEditHost) {
         intermediateContexts.removeAll()
         check(host.context, in: host)
-        if pending.startsNewSegment(key) { finish(in: host) }
+        if pending.startsNewSegment(key) {
+            if mayReviseWa, key == "ဝ", pending.canKeepForWa {
+                var next = pending
+                next.beginWa()
+                apply(next, for: key, correctingAA: correctingAA, in: host)
+                return
+            }
+            finish(in: host)
+        }
         var next = pending
         // A newly typed base supplies its own context. Only detached marks need a proxy read.
         if pending.isEmpty, correctingAA, key.unicodeScalars.first.map(BurmeseComposition.isBase) == false {
@@ -722,7 +752,8 @@ struct BurmeseHostEditor {
     }
 
     func segmentBeforeTap(_ key: String, at context: HostContext) -> BurmeseComposition {
-        owns(context) && !pending.isEmpty && !pending.startsNewSegment(key) ? pending : Self.newSegment(at: context)
+        let continues = !pending.startsNewSegment(key) || (key == "ဝ" && pending.canKeepForWa)
+        return owns(context) && !pending.isEmpty && continues ? pending : Self.newSegment(at: context)
     }
 
     /// Apply the alternate to the composition as it stood before the first tap.
@@ -733,6 +764,9 @@ struct BurmeseHostEditor {
         let context = host.context
         guard owns(context), context.selection?.isEmpty != false,
               isMarked || endsWith(context.before, plainText) && plainAnchor != nil else { return false }
+        // A failed or filtered first tap must never duplicate the old syllable.
+        if key == "ွ", previous.startsNewSegment("ဝ"),
+           pending.text.unicodeScalars.last == "ဝ", pending.text != previous.text + "ဝ" { return false }
         if previous.startsNewSegment(key) {
             apply(previous, for: key, correctingAA: correctingAA, in: host)
             guard pending.text == previous.text, owns(host.context) else { return true }

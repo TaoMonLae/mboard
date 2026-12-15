@@ -56,7 +56,7 @@ MBoard detects the language and translates on the device. The copied text, inter
 
 ## Quick Paste
 
-Quick Paste is on by default. With Allow Full Access, the keyboard can check whether the clipboard contains text and whether it has changed while you use an eligible text field. Quick Paste shows a temporary Paste button without displaying the copied text. Only tapping it requests the content for insertion. iOS may ask permission. MBoard keeps edit context in memory for Undo and keeps no clipboard history. You can turn off Quick Paste in the MBoard logo menu.
+Quick Paste is on by default. With Allow Full Access, the keyboard can check whether the clipboard contains text and whether it has changed while you use an eligible text field. Quick Paste shows a temporary Paste button without displaying the copied text. Only tapping it requests the content for insertion. iOS may ask permission. MBoard keeps edit context in memory for Undo and keeps no clipboard history. To turn it off, tap **MBoard logo → Keyboard Options → Quick Paste**.
 
 ## Saved Text
 
@@ -74,7 +74,7 @@ Saved Text keeps the entries you choose to save in a protected file on this devi
 
 ## Manage learned choices
 
-Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. To remove all learned choices, open the keyboard menu and select **Clear Learned Words → Clear for Both Languages**. Open the menu from the MBoard logo in 0.1.1 and later or the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. Clearing learned words leaves iOS Text Replacement entries intact. **Word Suggestions** can be turned off to stop visible suggestions, including text replacements, and new learning. Turn off **Auto Text Replacement** separately to stop expansion on Space. With both settings off, MBoard clears its in-memory lexicon and does not request another one until either feature is enabled.
+Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. In version 0.5.0, remove all learned choices with **MBoard logo → Keyboard Options → Clear Learned Words → Clear for Both Languages**. In earlier versions, find **Clear Learned Words** directly in the logo menu or under the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. Clearing learned words leaves iOS Text Replacement entries intact. **Word Suggestions** can be turned off to stop visible suggestions, including text replacements, and new learning. Turn off **Auto Text Replacement** separately to stop expansion on Space. With both settings off, MBoard clears its in-memory lexicon and does not request another one until either feature is enabled.
 
 The app where you type receives the text you insert and handles that text under its own privacy practices.
 

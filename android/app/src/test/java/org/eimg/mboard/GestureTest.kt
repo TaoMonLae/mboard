@@ -87,6 +87,22 @@ class GestureTest {
         assertEquals(1, opens)
     }
 
+    @Test fun expandedBurmeseMenusSelectStacksAndHiddenDigits() {
+        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next")
+        for ((label, expected) in listOf("မ" to "မ္ဖ", "ဝ" to "၂")) {
+            val letter = layout.rows().flatten().single { it.label == label }
+            val cap = key(letter)
+            cap.touch(ACTION_DOWN)
+            waitFor(210)
+            assertEquals(listOf(letter.choices.first()), visible)
+            waitFor(210)
+            assertEquals(letter.choices, visible)
+            cap.touch(ACTION_MOVE, 125)
+            cap.touch(ACTION_UP, 125)
+            assertEquals(expected, text.last())
+        }
+    }
+
     @Test fun quickTapHoldSlideAndCancellation() {
         val cap = key(choice)
         cap.touch(ACTION_DOWN)
