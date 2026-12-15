@@ -66,7 +66,7 @@ def check_product(path):
         require(apk.testzip() is None, f"ZIP integrity for {path}")
         native = {f"lib/{abi}/lib{lib}.so": machine
                   for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
-                  for lib in ("mbtranslate", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
+                  for lib in ("mbtranslate", "mbvoice", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
         require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
                 f"Unexpected native code in {path}")
         for name, machine in native.items():
@@ -76,6 +76,9 @@ def check_product(path):
             if file.is_file():
                 name = file.relative_to("app/src/main").as_posix()
                 require(name in apk.NameToInfo and apk.read(name) == file.read_bytes(), f"Changed or missing asset {name}")
+        voice = apk.getinfo("assets/speech/Burmese.mbt")
+        require(voice.compress_type == zipfile.ZIP_STORED and voice.file_size == 81095380,
+                "Read Aloud requires the mapped Freococo pack")
         require(apk.getinfo("assets/speech/speech.ort").compress_type == zipfile.ZIP_STORED,
                 "Speech model must be directly mappable")
 

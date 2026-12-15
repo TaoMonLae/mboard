@@ -312,6 +312,21 @@ class Smoke : Instrumentation() {
                 translations()
                 return@runCatching
             }
+            if (suite == "aloud") {
+                val result = java.util.concurrent.LinkedBlockingQueue<String>()
+                lateinit var voice: org.eimg.mboard.speech.BurmeseVoice
+                runOnMainSync {
+                    voice = org.eimg.mboard.speech.BurmeseVoice(targetContext) { message, _ -> result.add(message) }
+                    voice.play("မင်္ဂလာပါရှင်။ နေကောင်းလား။")
+                }
+                try {
+                    for (expected in listOf("Preparing voice…", "Reading aloud", "Reading aloud", "")) {
+                        val actual = result.poll(90, java.util.concurrent.TimeUnit.SECONDS)
+                        check(actual == expected) { "Playback expected '$expected', got '$actual'" }
+                    }
+                } finally { runOnMainSync { voice.cancel() } }
+                return@runCatching
+            }
             if (suite == "speech") {
                 publicSpeechSample()
                 return@runCatching

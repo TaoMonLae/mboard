@@ -39,6 +39,8 @@ For development, see the [specification](ANDROID_SPEC.md) and [device checklist]
 
 ## Build
 
+For the Read Aloud branch install NDK 27.1.12297006 and CMake 3.22.1 in the Android SDK. Generate the bundled offline voice once from this directory with `uv run --python 3.12 --with torch==2.8.0 --with torchaudio==2.8.0 --with myanmartts==1.0.2 python tools/prepare_read_aloud.py`. On a disposable emulator with the app and instrumentation installed, run `adb shell am instrument -w -e suite aloud org.eimg.mboard.test/org.eimg.mboard.Smoke` to verify two Burmese phrases play through completion.
+
 Opening MSpeech history upgrades the local note database from schema 1 to 2 and preserves the existing result. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 
 Work from this directory in the repository or the top level of the standalone ZIP. Gradle reads the light and dark MBoard marks from `Shared/Brand.xcassets/MBoardMark.imageset` in the repository or `brand/` in a standalone export. Use an authorized SDK with Platform 36 (also install 35 for the pinned test environment), Build Tools 35.0.0 and Platform Tools, JDK 21, Bash and Python 3.11+. Set `JAVA_HOME` and `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` to PATH. Gradle 8.10.2, AGP 8.8.2 and Kotlin 2.1.10 and Compose Material 3 1.4.0 are pinned. The project disables automatic SDK installation. The first build resolves the wrapper, Maven dependencies and Robolectric Android runtime. Add `--offline` to reuse a populated cache.

@@ -4,6 +4,7 @@ MBoard’s original code is distributed under the [MIT license](LICENSE). The fo
 
 | Material | Source and use | Included notice |
 | --- | --- | --- |
+| Burmese Read Aloud | [Freococo MyanmarTTS](https://huggingface.co/freococo/MyanmarTTS/tree/462c8b95b7dc50fb4d1cbf18c49642e247c75ec8) fixed sample 0 voice, FP16 packed model and Vocos vocoder. | [CC0 weights and sample, MIT supporting code and vocoder](android/app/src/main/assets/licenses/MyanmarTTS.txt) |
 | Burmese speech model and vocabulary | [Freococo](https://huggingface.co/freococo/myanmar_asr), with [ONNX export by thura2](https://huggingface.co/thura2/freococo-myanmar-asr-onnx). MBoard modifies the graph for the keyboard and MSpeech Lite using 4-bit matrix weights and FP16 convolution weights, and serializes it as ORT. | [Apache License 2.0](Dictation/Model-LICENSE.txt) and [attribution](Dictation/Attribution.txt) |
 | Offline Burmese-to-English translation | [MyanmarTranslator 210M Pro](https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/tree/a54829110fb5e663fadd427c13270fde8636060c) by Freococo. Optional original BF16 weights and tokenizer. Native decoder and target menu adapted from MSpeech. | [Apache License 2.0](Dictation/Model-LICENSE.txt) and [MSpeech MIT license](Dictation/MSpeech-LICENSE.txt) |
 | Translation tokenizer | [SentencePiece v0.2.1](https://github.com/google/sentencepiece/tree/v0.2.1) by Google, statically linked without command-line tools. | [License and dependency notices](Translation/SentencePiece-LICENSE.txt) |

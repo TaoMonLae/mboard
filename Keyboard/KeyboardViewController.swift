@@ -135,6 +135,7 @@ final class KeyboardViewController: UIInputViewController {
     private let translateButton = UIButton(type: .system)
     private lazy var translateWidth = translateButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
     private var clipboardRead: ClipboardRead?
+    private var readAloud: ReadAloud?
     private let hideButton = UIButton(type: .system)
     private let suggestionSlot = UIView()
     private lazy var idleMenuWidth = menuButton.widthAnchor.constraint(equalTo: suggestionSlot.widthAnchor, multiplier: 0.5)
@@ -795,6 +796,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        if readAloud?.active == true { readAloud?.stop("Low keyboard memory. Try again.") }
         releaseTypingCaches()
         if localVoice.phase == .idle {
             localVoice.tearDown()
@@ -905,6 +907,15 @@ final class KeyboardViewController: UIInputViewController {
             }
             read.subtitle = "Translate copied text"
             items = [translate, read]
+        }
+        if textDocumentProxy.permitsPersonalSuggestions {
+            let draft = UIAction(title: "Current Draft", image: UIImage(systemName: "text.alignleft")) { [weak self] _ in
+                self?.beginDirectTranslation(readClipboard: false, speak: true)
+            }
+            let copied = UIAction(title: "Copied Text", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
+                self?.beginDirectTranslation(readClipboard: true, speak: true)
+            }
+            items.append(UIMenu(title: "Read Aloud", image: UIImage(systemName: "speaker.wave.2"), children: [draft, copied]))
         }
         menuButton.accessibilityHint = items.isEmpty ? "Keyboard settings." : "Translation and keyboard settings."
         let savedText = UIAction(title: "Saved Text", image: savedTextButton.image(for: .normal)) { [weak self] _ in
@@ -2813,14 +2824,16 @@ private extension KeyboardViewController {
         beginDirectTranslation(readClipboard: true)
     }
 
-    func beginDirectTranslation(readClipboard: Bool) {
-        guard !translateButton.isHidden, translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
+    func beginDirectTranslation(readClipboard: Bool, speak: Bool = false) {
+        guard speak || !translateButton.isHidden, translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
         playKeyFeedback()
         clearTranslation()
         let request = TranslationBridge.Request(id: UUID(), invoked: Date(), includesWholeField: true, supportsLongDrafts: true)
         let context = editHost.context
         if readClipboard && !hasFullAccess {
             showTranslationNotice("စာဖတ်ရန် Allow Full Access ဖွင့်ပါ")
+        } else if speak && !readClipboard && fieldIsEmpty {
+            showTranslationNotice("အသံထွက်ဖတ်ရန် မြန်မာစာရေးပါ။")
         } else if !readClipboard && fieldIsEmpty {
             startReview(request, at: context)
             let prompt = EmptyTranslationPrompt { [weak self] in
@@ -2829,17 +2842,19 @@ private extension KeyboardViewController {
                 beginDirectTranslation(readClipboard: true)
             }
             presentLocalPanel(prompt, request: request)
-        } else if TranslationModel.shared?.installed != true {
+        } else if !speak && TranslationModel.shared?.installed != true {
             startReview(request, at: context)
             presentDirectTranslation("", request: request)
         } else if readClipboard {
-            startReview(request, at: context, timeout: 180, requiresAccess: true)
+            startReview(request, at: context, timeout: speak ? 900 : 180, requiresAccess: true)
             let read = ClipboardRead(current: { [weak self] in
                 guard let self else { return false }
                 return translationRequest == request && hasFullAccess && translationEligible && translationAnchor == editHost.context
             })
             clipboardRead = read
-            let reader = ClipboardReader(read: read, requestExpansion: { [weak self] in
+            let voice = ReadAloud()
+            readAloud = voice
+            let reader = ClipboardReader(read: read, voice: voice, speak: speak, requestExpansion: { [weak self] in
                 self?.expandTranslation(request) ?? false
             }, installing: { [weak self] busy in
                 guard let self, translationRequest == request else { return }
@@ -2853,7 +2868,7 @@ private extension KeyboardViewController {
             presentLocalPanel(reader, request: request)
             read.start()
         } else {
-            captureTranslation(request, via: nil, context: context)
+            captureTranslation(request, via: nil, context: context, speak: speak)
         }
     }
 
@@ -2895,7 +2910,7 @@ private extension KeyboardViewController {
         captureTranslation(request, via: bridge, context: context)
     }
 
-    func captureTranslation(_ request: TranslationBridge.Request, via bridge: TranslationBridge?, context: HostContext) {
+    func captureTranslation(_ request: TranslationBridge.Request, via bridge: TranslationBridge?, context: HostContext, speak: Bool = false) {
         var anchor = context
         if editor.isMarked {
             guard request.includesWholeField == true, context.selection?.isEmpty != false else {
@@ -2924,7 +2939,21 @@ private extension KeyboardViewController {
                         showTranslationNotice("စာရိုက်မည့်နေရာ စစ်ဆေးပါ")
                     }
                 } else if translationEligible {
-                    answerTranslation(request, via: bridge, at: editHost.context, reply: reply, canReplace: fullyVisible)
+                    if speak, case .selected(let text) = reply {
+                        let voice = ReadAloud()
+                        readAloud = voice
+                        startReview(request, at: editHost.context, timeout: 900)
+                        let card = SpeechPanel(text: text, voice: voice, current: { [weak self] in
+                            guard let self else { return false }
+                            return translationRequest == request && translationEligible && translationAnchor == editHost.context
+                        }, prepare: { [weak self] in
+                            self?.releaseTypingCaches()
+                            await self?.localVoice.releaseIfIdle()
+                        })
+                        presentLocalPanel(card, request: request)
+                    } else {
+                        answerTranslation(request, via: bridge, at: editHost.context, reply: reply, canReplace: fullyVisible)
+                    }
                 } else {
                     bridge?.finish(request)
                 }
@@ -3008,6 +3037,8 @@ private extension KeyboardViewController {
                 if self.awaitingPastePermission && Date() < self.reviewDeadline { return }
                 if !self.translationEligible || (requiresAccess && !self.hasFullAccess) || self.translationAnchor != HostContext(self.textDocumentProxy) {
                     self.clearTranslation()
+                } else if self.readAloud?.active == true {
+                    self.reviewDeadline = Date().addingTimeInterval(180)
                 } else if !self.installingLanguage && Date() >= self.reviewDeadline {
                     self.clearTranslation()
                     self.showTranslationNotice("အချိန်ပြည့်ပါပြီ။ ပြန်စမ်းပါ")
@@ -3033,6 +3064,8 @@ private extension KeyboardViewController {
             host.removeFromParent()
             directTranslation = nil
         }
+        readAloud?.stop()
+        readAloud = nil
         clipboardRead = nil
         translationRequest = nil
         translationAnchor = nil

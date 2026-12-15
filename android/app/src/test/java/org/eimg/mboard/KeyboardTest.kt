@@ -1087,6 +1087,23 @@ class KeyboardTest {
         assertEquals("", field.text.toString())
     }
 
+    @Test fun readAloudPreservesDraftAndReadsClipboardOnlyWhenChosen() {
+        val field = start(text = "မင်္ဂလာပါ။")
+        fun labels() = view.descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "ကျေးဇူးတင်ပါတယ်။"))
+        tap("Keyboard tools", "Read Aloud", "Current Draft")
+        assertTrue("မင်္ဂလာပါ။" in labels())
+        assertFalse("ကျေးဇူးတင်ပါတယ်။" in labels())
+        tap("Close panel", "Keyboard tools", "Read Aloud", "Copied Text")
+        assertTrue("ကျေးဇူးတင်ပါတယ်။" in labels())
+        tap("Close panel")
+        assertEquals("မင်္ဂလာပါ။", field.text.toString())
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        tap("Keyboard tools")
+        assertFalse("Read Aloud" in labels())
+    }
+
     @Test fun translationMenuAndToolbarOpenTheSameReaderOnlyOnRequest() {
         val field = start()
         fun labels() = view.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }.toList()

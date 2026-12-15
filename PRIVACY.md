@@ -38,6 +38,8 @@ When you start a keyboard session in MSpeech, that app owns the microphone and r
 
 ## Optional keyboard translation
 
+**Read Aloud** uses the on-device Freococo voice. Choosing Current Draft reads your draft. Choosing Copied Text with Full Access requests the clipboard and may show the system paste prompt. You can also play a Burmese result from Read in Burmese. Playback starts only when you tap Read Aloud in the preview. The keyboard keeps text and audio in memory for the session, does not add them to history or learning, and sends neither to a server.
+
 Tapping **Translate** on the keyboard processes the verified draft on this device. Direct translation keeps the draft and preview in memory and saves only the last successful target language as a keyboard preference. It does not send your text to MSpeech or a server. With Full Access, choosing **Set Up in MBoard** shares a temporary setup timestamp with the MBoard app. You open the app yourself.
 
 Choosing **Download Model** in MBoard contacts Hugging Face and its file delivery service, which receive ordinary download information including your IP address. Incomplete model files stay in MBoard’s private cache for resuming. Cancel Download removes them. The verified English model is shared locally with MSpeech and excluded from backups. iOS handles other language downloads. Apple may receive the app identifier, language pair and performance metrics, excluding the text.

@@ -1780,6 +1780,58 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
     }
 
+    @MainActor func testReadAloudCopiedTextKeepsDraft() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        try enableDictationAccess(in: app)
+        let draft = "ဒီနေ့"
+        let copied = "မင်္ဂလာပါရှင်။ နေကောင်းလား။"
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = draft
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        UIPasteboard.general.string = copied
+        defer { UIPasteboard.general.items = [] }
+        menuChoice("Read Aloud", in: app).tap()
+        visibleMenuItem("Copied Text", in: app).tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"].firstMatch
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        else if app.buttons["pasteForReader"].exists { app.buttons["pasteForReader"].tap() }
+        XCTAssertTrue(app.staticTexts[copied].waitForExistence(timeout: 6), app.debugDescription)
+        app.buttons["speechPlay"].tap()
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["speechPlay"].waitForExistence(timeout: 15))
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, draft)
+    }
+
+    func testReadAloudKeepsDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let text = "မင်္ဂလာပါရှင်။ နေကောင်းလား။ ဒီနေ့ ရာသီဥတု အရမ်းကောင်းတယ်။"
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        menuChoice("Read Aloud", in: app).tap()
+        visibleMenuItem("Current Draft", in: app).tap()
+        let play = app.buttons["speechPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        play.tap()
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 15), app.debugDescription)
+        app.buttons["speechPause"].tap()
+        XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 3))
+        app.buttons["speechPause"].tap()
+        app.buttons["speechStop"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
+        XCTAssertTrue(app.buttons["Space"].isHittable)
+    }
+
     func testQuickPasteToolbarAndUndo() throws {
         #if targetEnvironment(simulator)
         continueAfterFailure = false

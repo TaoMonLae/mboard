@@ -166,6 +166,8 @@ struct EmptyTranslationPrompt: View {
 
 struct ClipboardReader: View {
     @ObservedObject var read: ClipboardRead
+    let voice: ReadAloud
+    let speak: Bool
     let requestExpansion: () -> Bool
     let installing: (Bool) -> Void
     let releaseMemory: () async -> Void
@@ -175,8 +177,12 @@ struct ClipboardReader: View {
         case .loading:
             ProgressView()
         case .text(let source):
-            CopiedPassage(source: source, current: read.current, requestExpansion: requestExpansion,
-                          installing: installing, releaseMemory: releaseMemory)
+            if speak {
+                SpeechPanel(text: source, voice: voice, current: read.current, prepare: releaseMemory)
+            } else {
+                CopiedPassage(source: source, voice: voice, current: read.current, requestExpansion: requestExpansion,
+                              installing: installing, releaseMemory: releaseMemory)
+            }
         case .message(let message):
             ReaderPrompt { TranslationMessage(text: message) }
         case .needsPaste(let changeCount):
@@ -232,6 +238,7 @@ private struct ReaderPassage: UIViewRepresentable {
 
 private struct CopiedPassage: View {
     let source: String
+    @ObservedObject var voice: ReadAloud
     let current: () -> Bool
     let requestExpansion: () -> Bool
     let installing: (Bool) -> Void
@@ -247,6 +254,14 @@ private struct CopiedPassage: View {
         case detecting, checkingPack, translating, needsPack, original
         case failure(String)
         case result(String)
+    }
+
+    private var spokenText: String? {
+        switch phase {
+        case .result(let text): return text
+        case .original: return source
+        default: return nil
+        }
     }
 
     var body: some View {
@@ -285,6 +300,13 @@ private struct CopiedPassage: View {
             }
             .padding(.horizontal, 10)
             .id(attempt)
+            if let text = spokenText, TranslationTypography.containsMyanmar(text) {
+                if !voice.active && !voice.status.isEmpty {
+                    Text(voice.status).font(.footnote)
+                }
+                SpeechControls(text: text, voice: voice, current: current, prepare: releaseMemory)
+                    .padding(.bottom, 8)
+            }
         }
         .task {
             guard case .detecting = phase else { return }
@@ -392,6 +414,7 @@ private struct CopiedPassage: View {
 
     private func start(_ choice: TranslationTarget, downloadPack: Bool = false) {
         guard current() else { return }
+        voice.stop()
         attempt = UUID()
         language = choice
         download = downloadPack

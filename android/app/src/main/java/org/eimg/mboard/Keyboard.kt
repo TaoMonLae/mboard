@@ -17,6 +17,8 @@ import org.eimg.mboard.editor.fieldRules
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
 import org.eimg.mboard.ui.*
+import org.eimg.mboard.speech.BurmeseVoice
+import org.eimg.mboard.translation.Passage
 import org.eimg.mboard.speech.canRecord
 import org.eimg.mboard.speech.Listening
 import org.eimg.mboard.speech.Recording
@@ -61,6 +63,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val expirePhrase = Runnable { if (pendingPhrase != null) dismiss() }
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
+    private var readAloud: BurmeseVoice? = null
     private var translation: TranslationReview? = null
     private var writing: Writing? = null
     private var surface: Keys? = null
@@ -168,6 +171,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun closePanel() {
+        readAloud?.cancel()
+        readAloud = null
         translation?.dispose()
         translation = null
         main.removeCallbacks(expirePhrase)
@@ -384,6 +389,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 option(R.drawable.ic_translate, "Translate", "Translate your draft", ::translateDraft)
                 option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
+            if (rules.assist && listening == null) {
+                option(R.drawable.ic_read_aloud, "Read Aloud", "အသံထွက်ဖတ်မည်") {
+                    with(panel("Read Aloud")) {
+                        option(R.drawable.ic_edit, "Current Draft", "လက်ရှိရေးထားသောစာ") { speechPanel(false) }
+                        option(R.drawable.ic_clipboard, "Copied Text", "Copy ကူးထားသောစာ") { speechPanel(true) }
+                    }
+                }
+            }
             if (rules.canInsertText) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
             option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize(Adjustment.HEIGHT) }
             val labels = Adjustment.labels(my)
@@ -501,6 +514,52 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
+    private fun speechPanel(copied: Boolean, preview: String? = null) {
+        if (!active || !rules.assist || listening != null) return
+        val view = panel("Read Aloud")
+        val text = preview ?: if (copied) explicitPaste() else {
+            val draft = editor.reviewDraft()
+            if (draft == null || !draft.collapsed || !draft.atEnd) {
+                view.message("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။")
+                return
+            }
+            anchored = draft
+            draft.left
+        }
+        if (text.isNullOrBlank()) {
+            view.message(if (copied) "အသံထွက်ဖတ်ရန် မြန်မာစာကို အရင် Copy ကူးပါ။" else "အသံထွက်ဖတ်ရန် မြန်မာစာရေးပါ။")
+            return
+        }
+        try { Passage.validate(text) } catch (e: Passage.Problem) {
+            view.message(e.explanation)
+            return
+        }
+        if (text.none { it in 'က'..'ဪ' || it == 'ဿ' || it in '၀'..'၉' }) {
+            view.message("မြန်မာစာကိုသာ အသံထွက်ဖတ်နိုင်ပါသည်။")
+            return
+        }
+        view.message(text)
+        lateinit var voice: BurmeseVoice
+        fun controls(status: String, playing: Boolean) {
+            if (tray !== view || readAloud !== voice) return
+            view.heading.text = status.ifEmpty { "Read Aloud" }
+            view.buttons.removeAllViews()
+            view.button(if (voice.speed == 1f) "1×" else "${voice.speed}×") {
+                voice.speed = when (voice.speed) { 1f -> 1.2f; 1.2f -> 0.8f; else -> 1f }
+                controls(status, playing)
+            }
+            if (playing) {
+                view.button(if (voice.paused) "Resume" else "Pause", true) { voice.toggle() }
+                view.button("Stop") { voice.stop() }
+            } else {
+                view.button("Read Aloud", true) { if (tray === view && active && rules.assist) voice.play(text) }
+            }
+        }
+        voice = BurmeseVoice(this, ::controls)
+        readAloud = voice
+        if (preview == null) controls("", false) else voice.play(text)
+    }
+
     private fun readInBurmese() {
         if (!active || !translationEnabled || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Read in Burmese", ::dismiss))
@@ -509,7 +568,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             panel.notice("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။")
             return
         }
-        translation = TranslationReview(panel, text, { openScreen(Models::class.java) }).also { it.begin() }
+        translation = TranslationReview(panel, text, { openScreen(Models::class.java) },
+            speak = { if (tray === panel) speechPanel(true, it) }).also { it.begin() }
     }
 
     private fun translateDraft() {

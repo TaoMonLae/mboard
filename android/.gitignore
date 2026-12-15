@@ -8,3 +8,5 @@ local.properties
 *.apk
 key.properties
 __pycache__/
+/app/src/main/assets/speech/Burmese.mbt
+/app/.cxx/

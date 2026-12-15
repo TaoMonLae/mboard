@@ -19,7 +19,8 @@ internal class TranslationReview(
     private val panel: TranslationPanel, private val source: String,
     private val setup: () -> Unit, private val apply: ((Int, String) -> Unit)? = null,
     private val translator: Translator = reviewTranslator(),
-    private val canReplace: Boolean = true
+    private val canReplace: Boolean = true,
+    private val speak: ((String) -> Unit)? = null
 ) {
     private val clipboard = apply == null
     private val original = source.takeIf { clipboard }
@@ -157,6 +158,9 @@ internal class TranslationReview(
         panel.result(result, clipboard, original?.takeUnless { direction?.language == "my" },
             direction?.extra == true) {
             token == generation && ctx.copyPrivate(result.text)
+        }
+        if (clipboard && speak != null && result.text.any { it in 'က'..'ဪ' }) {
+            panel.button("Read Aloud", true) { if (token == generation) speak.invoke(result.text) }
         }
         val edit = apply ?: return
         fun use(before: Int, value: String) {

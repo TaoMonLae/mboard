@@ -10,6 +10,16 @@ For Android, follow the [Android build and test guide](android/README.md#build) 
 4. Open `MBoard.xcodeproj`, select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
 5. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Register two App Groups for the app and keyboard in `Shared/MBoard.entitlements`. Set the preferences group in `Core/KeyboardPreferences.swift` and the dictation group in `Core/DictationBridge.swift`. To test with your own signed MSpeech build, configure it to use the same dictation group. Select your paired device and run the app.
 
+### Prepare the Read Aloud test build
+
+Both keyboards use the same generated voice. From the repository root run the following once before building. The tool verifies the three Freococo inputs, precomputes the fixed speaker and time embeddings, and writes the ignored file `android/app/src/main/assets/speech/Burmese.mbt`. Pass a cache directory containing `model_fp16.pt`, `vocos.pt` and `sample_0.wav` as the final argument to reuse downloaded files.
+
+```sh
+uv run --python 3.12 --with torch==2.8.0 --with torchaudio==2.8.0 --with myanmartts==1.0.2 python android/tools/prepare_read_aloud.py
+```
+
+Run `TypingTests/testReadAloudKeepsDraft` and `TypingTests/testReadAloudCopiedTextKeepsDraft` in the simulator with MBoard enabled. Use a synthetic clipboard. Check the unchanged draft, speech completion, pause, resume and stop. On a requested device test, monitor available memory and peak footprint during repeated reads after dictation, translation and Saved Text. Check headphone removal, silent mode, changing hosts and starting a new dictation after Stop.
+
 ## Try a change
 
 The UIKit tab controller hosts the SwiftUI recorder in MSpeech Lite. The app and keyboard compile the same Dictation recognizer and link the same minimal runtime. Keep the model, vocabulary and licenses in the embedded Keyboard.appex only. Run `MBoardUITests/VoiceNotesTests` to check the About menu, history, calendar, both Back Tap guides and offline licenses. The four `testRecorder…` cases cover top notifications, the microphone permission action at large text sizes and retrying an unsaved note. To exercise real inference, install a Debug build on the simulator, copy the [Freococo example](https://huggingface.co/freococo/myanmar_asr/resolve/e40d48e354f6ee1b8e15e4fc513cfba7d624e80a/example.mp3) or the matching MSpeech test fixture into its data container as `tmp/voice-note-test.mp3` and set `TEST_RUNNER_MBOARD_TEST_NOTE=1` for xcodebuild. The test uses a temporary history on the simulator only.
