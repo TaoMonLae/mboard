@@ -5730,7 +5730,13 @@ final class TypingTests: XCTestCase {
         for key in ["က", "ိ", "ု"] { app.buttons["key." + key].tap() }
         let original = try XCTUnwrap(field.value as? String)
         let button = app.buttons["toolbarTranslate"]
-        XCTAssertTrue(button.isHittable)
+        func showTranslationButton() {
+            // Suggestions can collapse the toolbar just after the review closes.
+            let expand = app.buttons["expandToolbar"]
+            if expand.waitForExistence(timeout: 1.5) { expand.tap() }
+            XCTAssertTrue(button.isHittable)
+        }
+        showTranslationButton()
         let typingTop = button.frame.minY
         button.tap()
         let preview = app.staticTexts["translationPreview"]
@@ -5769,6 +5775,7 @@ final class TypingTests: XCTestCase {
         captureComposition(app, "Direct translation")
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, original)
+        showTranslationButton()
         button.tap()
         XCTAssertTrue(preview.waitForExistence(timeout: 12))
         app.buttons["replaceTranslation"].tap()

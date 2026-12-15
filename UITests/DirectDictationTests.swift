@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 import os
 import Translation
+import struct SwiftUI.Binding
 
 @MainActor
 private final class DictationCaptureFixture: DictationAudioCapture {
@@ -661,6 +662,50 @@ final class DirectTranslationTests: XCTestCase {
             XCTAssertEqual(status, confirmed)
             XCTAssertEqual(checks, initial == .supported && !requested ? 2 : 1)
         }
+    }
+
+    @MainActor func testAppleTranslationWaitWarnsThenExpiresOnlyForAnIdleStage() async {
+        var state: AppleTranslationWait? = AppleTranslationWait()
+        let binding = Binding(get: { state }, set: { state = $0 })
+        var delays = [Duration]()
+        var expired = 0
+        await AppleTranslationWait.observe(binding, source: "စာ", current: { true }, sleep: { delay in
+            XCTAssertEqual(state?.isSlow, !delays.isEmpty)
+            delays.append(delay)
+        }, expired: { expired += 1 })
+        XCTAssertEqual(delays, [.seconds(6), .seconds(9)])
+        XCTAssertEqual(expired, 1)
+        XCTAssertNil(state)
+        XCTAssertEqual(AppleTranslationWait.timeout(for: String(repeating: "a", count: 240)), .seconds(15))
+        XCTAssertEqual(AppleTranslationWait.timeout(for: String(repeating: "a", count: 241)), .seconds(45))
+        XCTAssertEqual(AppleTranslationWait.timeout(for: "first\nsecond"), .seconds(45))
+    }
+
+    @MainActor func testAppleTranslationWaitIgnoresProgressDismissalAndPackInstallation() async {
+        var state: AppleTranslationWait?
+        let binding = Binding(get: { state }, set: { state = $0 })
+        for step in [1, 2] {
+            for action in ["next line", "install", "changed field"] {
+                state = AppleTranslationWait()
+                var active = true
+                var sleeps = 0
+                await AppleTranslationWait.observe(binding, source: "စာ", current: { active }, sleep: { _ in
+                    sleeps += 1
+                    guard sleeps == step else { return }
+                    switch action {
+                    case "next line": state = AppleTranslationWait()
+                    case "install": state = nil
+                    default: active = false
+                    }
+                }, expired: { XCTFail("Stale timer fired after \(action)") })
+                XCTAssertEqual(sleeps, step)
+                if action == "next line" { XCTAssertEqual(state?.isSlow, false) }
+            }
+        }
+        state = nil
+        await AppleTranslationWait.observe(binding, source: "စာ", current: { true },
+                                           sleep: { _ in XCTFail("No timer during pack installation") },
+                                           expired: { XCTFail("No expiry during pack installation") })
     }
 
     func testSwitchingTargetOnlyRestartsFailedEnglishPass() {

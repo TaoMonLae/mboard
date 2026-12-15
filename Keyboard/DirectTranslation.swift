@@ -495,6 +495,35 @@ private struct TranslationReview: UIViewRepresentable {
     }
 }
 
+/// A separate view task can expire even if Apple never supplies a session
+/// or a suspended language service ignores cancellation. Each completed line
+/// starts a fresh interval. No timer runs during an approved pack installation.
+struct AppleTranslationWait {
+    let id = UUID()
+    var isSlow = false
+
+    static func timeout(for source: String) -> Duration {
+        TranslationDraft.needsSections(source) ? .seconds(45) : .seconds(15)
+    }
+
+    @MainActor
+    static func observe(_ state: Binding<Self?>, source: String, current: () -> Bool,
+                        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+                        expired: () -> Void) async {
+        guard let id = state.wrappedValue?.id else { return }
+        let warning = Duration.seconds(6)
+        do {
+            try await sleep(warning)
+            guard !Task.isCancelled, state.wrappedValue?.id == id, current() else { return }
+            state.wrappedValue?.isSlow = true
+            try await sleep(timeout(for: source) - warning)
+            guard !Task.isCancelled, state.wrappedValue?.id == id, current() else { return }
+            state.wrappedValue = nil
+            expired()
+        } catch { return }
+    }
+}
+
 struct DirectTranslationView: View {
     let source: String
     let canReplace: Bool
@@ -520,6 +549,7 @@ struct DirectTranslationView: View {
     @State private var preparing = false
     @State private var downloading = false
     @State private var appleRequest = UUID()
+    @State private var wait: AppleTranslationWait?
     @State private var requested = false
     @State private var setupFailed = false
 
@@ -545,6 +575,11 @@ struct DirectTranslationView: View {
                                     if TranslationTypography.containsMyanmar(error) {
                                         TranslationMessage(text: error)
                                     } else { Text(verbatim: error) }
+                                    if pass.text != nil, target != .english, canRequestSetup { setupButton }
+                                } else if wait?.isSlow == true {
+                                    ProgressView()
+                                    Text("Still waiting for \(target.name) translation…")
+                                        .accessibilityIdentifier("translationSlow")
                                 } else if preparing {
                                     ProgressView()
                                     Text(downloading ? "Installing \(target.name)…" : "Preparing \(target.name)…")
@@ -572,7 +607,11 @@ struct DirectTranslationView: View {
                     }
                     if !requested && !setupFailed, let primaryAction {
                         HStack(spacing: 12) {
-                            if error != nil && target != .english && canRequestSetup { setupButton }
+                            if target != .english, pass.text != nil, error != nil || needsLanguage {
+                                TranslationButton(title: "အင်္ဂလိပ်လို ကြည့်မည်", identifier: "showEnglishTranslation", style: .primary) {
+                                    select(.english, remember: false)
+                                }
+                            }
                             primaryAction.id(primaryAction.identifier)
                         }
                     }
@@ -637,6 +676,7 @@ struct DirectTranslationView: View {
                 guard !Task.isCancelled, current() else { return }
                 pass.text = text
                 if target == .english { accept(text, for: target) }
+                else { wait = AppleTranslationWait() }
             } catch {
                 guard !Task.isCancelled, current() else { return }
                 switch error {
@@ -645,6 +685,15 @@ struct DirectTranslationView: View {
                     pass.failure = "Low keyboard memory. Wait a moment, then tap Try Again."
                 default: pass.failure = "ဘာသာပြန်၍ မရပါ။ စာတိုတိုဖြင့် ပြန်စမ်းပါ။"
                 }
+            }
+        }
+        .task(id: wait?.id) {
+            await AppleTranslationWait.observe($wait, source: source, current: current) {
+                // Retire the request before exposing retry. A late result must
+                // never replace a fallback preview, even on the same target.
+                appleRequest = UUID()
+                finishPreparation()
+                error = "\(target.name) translation took too long."
             }
         }
         .background {
@@ -664,16 +713,17 @@ struct DirectTranslationView: View {
 
     private var primaryAction: TranslationButton? {
         if pass.failure != nil || error != nil {
-            return TranslationButton(title: "Try Again", identifier: "retryTranslation", style: .primary) {
-                error = nil
-                appleRequest = UUID()
-                pass.retryIfFailed()
+            return TranslationButton(title: pass.text == nil ? "Try Again" : "ပြန်စမ်းမည်",
+                                     identifier: "retryTranslation", style: .primary) {
+                select(target)
             }
         }
         if needsModel { return canRequestSetup ? setupButton : nil }
         if needsLanguage {
             return TranslationButton(title: "Download", identifier: "downloadTranslationLanguage", style: .primary) {
+                guard current() else { return }
                 appleRequest = UUID()
+                wait = AppleTranslationWait()
                 needsLanguage = false
                 preparing = true
                 installing(true)
@@ -682,21 +732,29 @@ struct DirectTranslationView: View {
         return nil
     }
 
+    private func select(_ language: TranslationTarget, remember: Bool = true) {
+        guard current() else { return }
+        appleRequest = UUID()
+        finishPreparation()
+        target = language
+        result = nil
+        error = nil
+        pass.retryIfFailed()
+        needsLanguage = false
+        requested = false
+        setupFailed = false
+        wait = nil
+        guard let english = pass.text else { return }
+        if language == .english { accept(english, for: language, remember: remember) }
+        else { wait = AppleTranslationWait() }
+    }
+
     @ViewBuilder
     private func options(_ choices: [TranslationTarget]) -> some View {
         ForEach(choices, id: \.self) { language in
             Button {
                 guard target != language || pass.failure != nil || error != nil else { return }
-                appleRequest = UUID()
-                finishPreparation()
-                target = language
-                result = nil
-                error = nil
-                pass.retryIfFailed()
-                needsLanguage = false
-                requested = false
-                setupFailed = false
-                if let english = pass.text, language == .english { accept(english, for: language) }
+                select(language)
             } label: {
                 if language == target { Label(language.menuTitle, systemImage: "checkmark") }
                 else if language != .english && !languages.installed.contains(language) {
@@ -706,20 +764,21 @@ struct DirectTranslationView: View {
         }
     }
 
-    private func accept(_ text: String, for language: TranslationTarget) {
+    private func accept(_ text: String, for language: TranslationTarget, remember: Bool = true) {
         guard target == language, current(), !Task.isCancelled else { return }
+        wait = nil
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             error = "Translation unavailable."
             return
         }
         result = text
         if language != .english { languages.installed.insert(language) }
-        UserDefaults.standard.set(language.rawValue, forKey: TranslationTarget.lastUsedKey)
+        if remember { UserDefaults.standard.set(language.rawValue, forKey: TranslationTarget.lastUsedKey) }
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     private func finishPreparation() {
-        if preparing { installing(false) }
+        installing(false)
         downloading = false
         preparing = false
     }
@@ -745,31 +804,38 @@ struct DirectTranslationView: View {
                 }
                 guard !Task.isCancelled, request == appleRequest, target == language, current() else { return }
                 guard status != .unsupported else {
+                    wait = nil
                     finishPreparation()
                     error = "This language is unavailable. Choose another language above."
                     return
                 }
                 if status == .supported {
+                    wait = nil
                     guard download else { needsLanguage = true; return }
                     downloading = true
                     try await session.prepareTranslation()
                 }
                 guard !Task.isCancelled, request == appleRequest, current() else { return }
                 finishPreparation()
+                if download { wait = AppleTranslationWait() }
                 let output = try await TranslationDraft.translateLines(text) { line in
                     guard request == appleRequest, target == language, current() else { throw CancellationError() }
-                    return try await session.translate(line).targetText
+                    let translated = try await session.translate(line).targetText
+                    guard !Task.isCancelled, request == appleRequest, target == language, current() else { throw CancellationError() }
+                    wait = AppleTranslationWait()
+                    return translated
                 }
                 guard request == appleRequest else { return }
                 accept(output, for: language)
             } catch {
                 guard !Task.isCancelled, request == appleRequest, target == language, current() else { return }
+                wait = nil
                 finishPreparation()
                 if download && TranslationLanguages.wasCancelled(error) {
                     needsLanguage = true
                     return
                 }
-                self.error = "Translation unavailable. Install \(language.name) in MBoard → Translation or choose another language."
+                self.error = "Couldn’t translate into \(language.name). Check the language in MBoard → Translation."
             }
         }
     }

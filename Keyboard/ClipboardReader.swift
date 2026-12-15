@@ -244,6 +244,7 @@ private struct CopiedPassage: View {
     @State private var attempt = UUID()
     @State private var download = false
     @State private var phase = Phase.detecting
+    @State private var wait: AppleTranslationWait?
 
     private enum Phase {
         case detecting, checkingPack, translating, needsPack, original
@@ -269,7 +270,8 @@ private struct CopiedPassage: View {
                 case .original:
                     ReaderPassage(text: source, original: nil, requestExpansion: requestExpansion)
                 case .detecting, .checkingPack, .translating:
-                    ReaderPassage(text: download ? "Downloading…" : "ဘာသာပြန်နေသည်…",
+                    ReaderPassage(text: wait?.isSlow == true ? "Still waiting for English translation…"
+                                  : download ? "Downloading…" : "ဘာသာပြန်နေသည်…",
                                   original: source, loading: true, requestExpansion: requestExpansion)
                 case .needsPack, .failure:
                     ScrollView {
@@ -319,6 +321,14 @@ private struct CopiedPassage: View {
                 if !Task.isCancelled && current() { catalog = available }
             }
         }
+        .task(id: wait?.id) {
+            await AppleTranslationWait.observe($wait, source: source, current: current) {
+                attempt = UUID()
+                download = false
+                installing(false)
+                phase = .failure("Translation took too long. Try again or check the source language above.")
+            }
+        }
         .background {
             if case .translating = phase, let language, language != .english, #available(iOS 18, *) {
                 appleStage(language, request: attempt).id(attempt)
@@ -336,8 +346,11 @@ private struct CopiedPassage: View {
                 guard active(attempt) else { return }
                 switch status {
                 case .installed: phase = .translating
-                case .supported: phase = download ? .translating : .needsPack
+                case .supported:
+                    if !download { wait = nil }
+                    phase = download ? .translating : .needsPack
                 default:
+                    wait = nil
                     installing(false)
                     phase = .failure("\(language.name) is unavailable. Choose another language above.")
                 }
@@ -415,6 +428,7 @@ private struct CopiedPassage: View {
         guard current() else { return }
         voice.stop()
         attempt = UUID()
+        wait = nil
         language = choice
         download = downloadPack
         installing(downloadPack)
@@ -423,6 +437,7 @@ private struct CopiedPassage: View {
         } else if choice == .english {
             phase = .translating
         } else if #available(iOS 18, *) {
+            wait = AppleTranslationWait()
             phase = .checkingPack
         } else {
             phase = .failure("This language requires iOS 18 or later.")
@@ -440,17 +455,28 @@ private struct CopiedPassage: View {
         return Color.clear.translationTask(source: input, target: english) { session in
             do {
                 guard active(request) else { return }
-                if download { try await session.prepareTranslation() }
+                if download {
+                    wait = nil
+                    try await session.prepareTranslation()
+                    guard active(request) else { return }
+                    wait = AppleTranslationWait()
+                }
                 guard active(request) else { return }
                 installing(false)
                 download = false
                 let text = try await TranslationDraft.translateLines(source) { line in
                     guard active(request) else { throw CancellationError() }
-                    return try await session.translate(line).targetText
+                    let translated = try await session.translate(line).targetText
+                    guard active(request) else { throw CancellationError() }
+                    wait = AppleTranslationWait()
+                    return translated
                 }
+                guard active(request) else { return }
+                wait = nil
                 await readEnglish(text, request: request)
             } catch {
                 guard active(request) else { return }
+                wait = nil
                 installing(false)
                 phase = download && TranslationLanguages.wasCancelled(error) ? .needsPack
                     : .failure("Translation unavailable. Check \(language.name) in MBoard → Translation.")
