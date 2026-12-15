@@ -13,7 +13,7 @@ private extension HostContext {
 }
 
 /// Own only the latest verified insertion while its field and caret stay unchanged.
-/// Dictation removes its insertion. Translation restores the original passage.
+/// Restore replaced text when the edit overwrote a selection.
 struct KeyboardEditUndo {
     private struct Insertion {
         let id: UUID
@@ -38,6 +38,24 @@ struct KeyboardEditUndo {
         guard let source = before.selection, !source.isEmpty, !text.isEmpty,
               !source.utf8.elementsEqual(text.utf8) else { return }
         recordVerified(text, from: before, to: after, shortcutSession: nil)
+    }
+
+    mutating func recordSavedText(_ text: String, from before: HostContext, to after: HostContext, wasEmpty: Bool) {
+        insertion = nil
+        guard !text.isEmpty, let visible = after.before, visible.hasSuffix(text) else { return }
+        // The proxy can expose only a sliding suffix. A shorter, length-limited
+        // insert can look complete if it repeats text already before the caret.
+        // Never offer to delete that earlier text or part of a joined grapheme.
+        if let left = before.before, visible.utf8.count < left.utf8.count + text.utf8.count {
+            var partial = Data(left.utf8.suffix(visible.utf8.count))
+            partial.append(contentsOf: text.utf8.dropLast())
+            guard partial.range(of: Data(visible.utf8)) == nil else { return }
+        }
+        if before.selection?.isEmpty != false {
+            record(text, from: before, to: after, wasEmpty: wasEmpty)
+        } else {
+            recordTranslation(text, from: before, to: after)
+        }
     }
 
     mutating func recordFieldTranslation(_ text: String, source: String, document: UUID?, to after: HostContext) {

@@ -42,12 +42,12 @@ class AndroidTest {
         assertEquals("A text Z", field.text.toString())
         assertEquals(VerifiedEdits.Result.VERIFIED, edits.undo())
         assertEquals("A ကျော့ Z", field.text.toString())
-        editor.restart(false, allowDictation = true)
+        editor.restart(false, allowExplicitEdits = true)
         assertNull(editor.read(256))
         assertNull(editor.reviewDraft())
-        assertNotNull(editor.readForDictation(256))
+        assertNotNull(editor.readForExplicitEdit(256))
         editor.restart(false)
-        assertNull(editor.readForDictation(256))
+        assertNull(editor.readForExplicitEdit(256))
         assertNull(editor.read(256))
         assertNull(editor.draft())
     }
@@ -63,9 +63,9 @@ class AndroidTest {
                 throw AssertionError("Read from the new private field")
         }
         editor = AndroidEditor({ connection }) { error("unexpected delete") }
-        editor.restart(false, allowDictation = true)
-        assertNull(editor.readForDictation(256))
-        assertNull(editor.readForDictation(256))
+        editor.restart(false, allowExplicitEdits = true)
+        assertNull(editor.readForExplicitEdit(256))
+        assertNull(editor.readForExplicitEdit(256))
     }
 
     @Test fun practiceAndPreferencesCanLaunch() {

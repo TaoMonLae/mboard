@@ -28,29 +28,37 @@ internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int, va
 
         fun tablet(width: Int, height: Int) = minOf(width, height) >= MIN_TABLET_SIZE
 
-        fun forWindow(width: Int, height: Int, rows: Int, taller: Boolean): Dimensions {
+        fun forWindow(width: Int, height: Int, rows: Int, taller: Boolean): Dimensions =
+            forWindow(width, height, rows, if (taller) 120 else 100)
+
+        fun forWindow(width: Int, height: Int, rows: Int, heightPercent: Int): Dimensions {
+            val percent = heightPercent.coerceIn(75, 150)
             if (tablet(width, height)) {
                 val growth = (width.coerceAtMost(MAX_TABLET_WIDTH) - MIN_TABLET_SIZE).toFloat() /
                     (MAX_TABLET_WIDTH - MIN_TABLET_SIZE)
                 val bar = 44 + (4 * growth).roundToInt()
                 val desired = 48 + (16 * growth).roundToInt()
                 // Keep typing and search rows identical. Reserve results before spending
-                // spare height on Taller, and keep at least 45% for the host.
+                // spare height on larger keys, and keep at least 45% for the host.
                 val fixed = bar + 4
                 val limit = height * 55 / 100 - SEARCH_RESULTS
                 val standard = minOf(desired, (minOf(height * 46 / 100, limit) - fixed) / rows)
-                val size = if (taller) minOf((standard * 1.2f).roundToInt(), (limit - fixed) / rows)
-                    else standard
+                val size = minOf((standard * percent / 100f).roundToInt(), (limit - fixed) / rows)
+                    .coerceAtLeast(minOf(27, standard))
                 val font = minOf(22 + (6 * growth).roundToInt(), standard * 52 / 100)
                 return Dimensions(size, bar, font, maxOf(1f, font / 21f))
             }
 
             val scale = ((width - 480) / 35).coerceIn(0, 14)
             val bar = (height / 12).coerceIn(34, 40) + scale / 2
-            val desired = 44 + scale + if (taller) 8 else 0
-            val budget = height * (if (height < 500) 62 else if (taller) 49 else 43) / 100
-            val size = minOf(desired, (budget - bar - 8) / rows).coerceAtLeast(27)
-            return Dimensions(size, bar, minOf(21 + scale / 2, size * 52 / 100))
+            val desired = 44 + scale
+            val standardBudget = if (height < 500) 62 else 43
+            fun available(budget: Int) = ((height * budget / 100 - bar - 8) / rows).coerceAtLeast(27)
+            val standard = minOf(desired, available(standardBudget))
+            // Keep the previous 52dp Taller preset and reserve space for the host.
+            val budget = if (height < 500) 62 else 43 + (percent - 100).coerceAtLeast(0) * 3 / 10
+            val size = minOf(standard * percent / 100, available(budget)).coerceAtLeast(27)
+            return Dimensions(size, bar, minOf(21 + scale / 2, standard * 52 / 100))
         }
     }
 }

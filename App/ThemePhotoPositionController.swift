@@ -40,6 +40,7 @@ final class ThemePhotoPositionController: UIViewController {
     private var aspect: NSLayoutConstraint?
     private let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
         .activeChoices(from: KeyboardPreferences.sharedFile)
+    private lazy var keyboardScale = KeyboardScale.current(preferences)
     private var crop: CGRect { photo.crop(image: image.size, viewport: frameView.bounds.size) }
 
     init(photo: ThemePhoto, image: UIImage, onChange: @escaping (ThemePhoto) -> Void) {
@@ -95,7 +96,7 @@ final class ThemePhotoPositionController: UIViewController {
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad, width: width,
                                     availableHeight: height, compact: traitCollection.verticalSizeClass == .compact,
                                     language: .burmese, numberRow: preferences.numberRow,
-                                    heightStyle: preferences.keyboardHeight, theme: .custom(CustomColorTheme()))
+                                    heightPercent: keyboardScale.height, theme: .custom(CustomColorTheme()))
         let toolbarAdjustment = preferences.themeBehindToolbar ? KeyboardSizing.topInset
             : -(KeyboardSizing.toolbarHeight + KeyboardSizing.rowSpacing / 2)
         let photoHeight = sizing.typingHeight + 2 * sizing.verticalThemeInset + toolbarAdjustment

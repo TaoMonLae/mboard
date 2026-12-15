@@ -25,7 +25,7 @@ internal class Window(
 
 internal interface EditPort {
     fun read(radius: Int): Window?
-    fun readForDictation(radius: Int): Window? = read(radius)
+    fun readForExplicitEdit(radius: Int): Window? = read(radius)
     fun select(start: Int, end: Int): Boolean
     fun write(value: String): Boolean
     fun beginBatch()
@@ -33,7 +33,7 @@ internal interface EditPort {
 }
 
 /** A single confirmed transaction. Never delete first or retry after a write. */
-internal class VerifiedEdits(private val port: EditPort) {
+internal class VerifiedEdits(private val port: EditPort, private val read: (Int) -> Window? = port::read) {
     enum class Result { STALE, UNCONFIRMED, VERIFIED }
 
     private class Restore(
@@ -48,6 +48,22 @@ internal class VerifiedEdits(private val port: EditPort) {
     val undoPosition get() = restore?.expected?.position
 
     fun forget() { restore = null }
+
+    /** An explicit card tap still commits once in editors that hide their text.
+     * Only offer Undo when the entire insertion and its boundaries are visible. */
+    fun insertSavedText(value: String, current: () -> Boolean): Boolean {
+        forget()
+        val before = read(48)
+        if (!current() || !port.write(value)) return false
+        if (before == null) return true
+        val expected = before.afterInsertion(value)
+        if (expected.matches(read(value.length + 48)) &&
+            !splitsCluster(before.left, value + before.right) && !splitsCluster(expected.left, before.right)) {
+            restore = Restore(expected, value.length, before.selected, before.position + before.selected.length,
+                backspace = false, dictation = false)
+        }
+        return true
+    }
 
     fun apply(
         expected: Window, before: Int, value: String, after: Int = 0,
@@ -69,7 +85,7 @@ internal class VerifiedEdits(private val port: EditPort) {
             return Result.STALE
 
         val radius = maxOf(128, expected.left.length, expected.right.length, value.length + 64)
-        fun readWindow() = if (dictation) port.readForDictation(radius) else port.read(radius)
+        fun readWindow() = if (dictation) port.readForExplicitEdit(radius) else read(radius)
         val anchor = prefix.takeLast(48)
         val tail = suffix.take(48)
         val selected = Window(expected.epoch, start, anchor, tail, original)

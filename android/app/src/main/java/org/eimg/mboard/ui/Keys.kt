@@ -88,7 +88,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         toolbar(emptyList())
     }
 
-    val showingPanel get() = body.visibility != VISIBLE
+    val showingPanel get() = childCount > 1
 
     fun panel(view: View?, height: Int = boardHeight) {
         if (childCount > 1 || view != null) cancelTouch()
@@ -97,12 +97,24 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         if (view != null) addView(view, -1, height)
     }
 
-    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0) {
-        if (!force && layout == current && budget == heightLimit) return
+    fun preview(controls: View?) {
+        body.importantForAccessibility = if (controls == null) IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            else IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        if (controls != null) {
+            cancelTouch()
+            addView(FrameLayout(context).apply {
+                isClickable = true
+                addView(controls, -1, -2)
+            }, -1, -1)
+        } else panel(null)
+    }
+
+    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0, draft: Int? = null) {
+        if (draft == null && !force && layout == current && budget == heightLimit) return
         val previous = current
         // Preserve the second pointer when a sentence capital is consumed.
         // Only normal Latin letter keys may be carried across a case change.
-        if (!force && previous != null && !layout.my && !layout.numeric &&
+        if (draft == null && !force && previous != null && !layout.my && !layout.numeric &&
             layout.layer == org.eimg.mboard.engine.Layer.LETTERS &&
             layout == previous.copy(shift = layout.shift) && budget == heightLimit &&
             caps.any { it.isPressed }) {
@@ -125,7 +137,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         // Reserve the same total space across languages and punctuation pages.
         // Distribute rounding pixels instead of clipping the last row of emoji search.
         val targetRows = if (layout.numeric) lines.size else if (layout.numberRow) 6 else 5
-        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, prefs.taller)
+        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, draft ?: prefs.heightPercent)
         val fixed = context.dp(size.toolbar) + context.dp(4)
         val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
             else if (tablet) context.dp(size.row * targetRows)

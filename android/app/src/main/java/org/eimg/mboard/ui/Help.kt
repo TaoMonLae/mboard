@@ -105,8 +105,10 @@ class Help : MBoardActivity() {
             "ကမ္ဘာလုံးပုံကို နှိပ်ပါ။ ဒါမှမဟုတ် Space ပေါ်တွင် ဘယ်ညာ အမြန်ဆွဲပါ။ အခြားကီးဘုတ် ရွေးရန် ကမ္ဘာလုံးပုံကို ဖိထားပါ။ အင်္ဂလိပ်စာလုံးကြီး ဆက်တိုက်ရိုက်ရန် Shift ကို နှစ်ချက်နှိပ်ပါ။")
         step("မြန်မာကီးဘုတ်သာ သုံးရန်",
             "MBoard လိုဂိုကို နှိပ်ပြီး English keyboard ကို ပိတ်ပါ။ ပြန်ဖွင့်ရန် ထိုနေရာကိုပင် နှိပ်ပါ။ အခြားကီးဘုတ်သို့ ပြောင်းရန် Select keyboard ကို နှိပ်ပါ။")
+        step("သိမ်းထားသောစာများ",
+            "MBoard → Keyboard Preferences → Saved Text တွင် စာများကို သိမ်းထားနိုင်ပါသည်။ ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်ပြီး ထည့်လိုသောစာကို တို့ပါ။ စာအပြည့်အစုံကို ကြည့်ရန် ဖိထားပါ။")
         step("Emoji နှင့် Themes",
-            "ပုဒ်ဖြတ်ခလုတ် (၊ သို့မဟုတ် ,) ကို ဖိပြီးလွှတ်လျှင် Emoji ပွင့်လာပါမည်။ အောက်တန်းရှိ ပုံများကို နှိပ်ပြီး အမျိုးအစား ရွေးနိုင်ပါသည်။ အသားအရောင် ပြောင်းရန် Emoji ကို ဖိထားပါ။ မြန်မာလိုဖြစ်စေ၊ အင်္ဂလိပ်လိုဖြစ်စေ ရှာနိုင်ပါသည်။ ကီးဘုတ်အရောင် ပြောင်းရန် စုတ်တံပုံကို နှိပ်ပါ။ စာပြင်ရန်နှင့် ကီးဘုတ်ဆက်တင်များအတွက် MBoard လိုဂိုကို နှိပ်ပါ။")
+            "ပုဒ်ဖြတ်ခလုတ် (၊ သို့မဟုတ် ,) ကို ဖိပြီးလွှတ်လျှင် Emoji ပွင့်လာပါမည်။ အောက်တန်းရှိ ပုံများကို နှိပ်ပြီး အမျိုးအစား ရွေးနိုင်ပါသည်။ အသားအရောင် ပြောင်းရန် Emoji ကို ဖိထားပါ။ မြန်မာလိုဖြစ်စေ၊ အင်္ဂလိပ်လိုဖြစ်စေ ရှာနိုင်ပါသည်။ ကီးဘုတ်အရောင် ပြောင်းရန် MBoard လိုဂိုကို နှိပ်ပြီး Keyboard themes ကို ရွေးပါ။ အမြင့်ညှိရန် Resize keyboard ကို ရွေးပါ။")
         step("စာလုံးအကြံပြုမှု",
             "အကြံပြုထားသော စာလုံးကို နှိပ်၍ ရွေးပါ။ မူလစာလုံးပေါင်းအတိုင်း ထားလိုလျှင် မျက်တောင်အတွင်းရှိ စာလုံးကို ရွေးပါ။ တွက်ချက်ရန် ညီမျှခြင်းအမှတ်အသားအထိ ရိုက်ပါ။",
             "၃×4=")
@@ -144,6 +146,10 @@ class Help : MBoardActivity() {
             "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
                 "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +
                 "You can remove the resized copy of your keyboard photo in Themes. MBoard excludes its data from Android backups.")
+        step("Saved Text",
+            "MBoard saves only the items you choose to keep on this device. Paste to save lets you review copied text first. " +
+                "MBoard checks nearby text and temporarily remembers replaced text for Undo while the panel is open. " +
+                "Delete entries in Keyboard Preferences → Saved Text. Copies already inserted in other apps remain there.")
         step("Dictation and voice notes",
             "MBoard converts speech to text on this device and does not save audio files. " +
                 "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +

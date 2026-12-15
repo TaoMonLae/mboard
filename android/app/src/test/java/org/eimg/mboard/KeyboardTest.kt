@@ -20,6 +20,8 @@ import org.eimg.mboard.ui.BoardStyle
 import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
+import org.eimg.mboard.ui.SavedText
+import org.eimg.mboard.ui.Snippet
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.robolectric.Shadows.shadowOf
@@ -64,10 +66,106 @@ class KeyboardTest {
 
     private fun tap(vararg keys: String) {
         for (key in keys) {
-            val button = view.descendants().firstOrNull { it.contentDescription?.toString() == key }
+            val button = view.descendants().firstOrNull {
+                it.contentDescription?.toString() == key && it.visibility == View.VISIBLE &&
+                    generateSequence(it.parent) { parent -> parent.parent }.filterIsInstance<View>().all { parent -> parent.visibility == View.VISIBLE }
+            }
                 ?: error("Missing key $key")
             assertTrue(button.performClick())
         }
+    }
+
+    @Test fun savedTextPreservesWhitespaceAndCannotFollowTheUserIntoAnotherField() {
+        val store = SavedText(activity)
+        val item = Snippet("  မင်္ဂလာပါ\nHello 👋  ", "Reply")
+        val pinned = Snippet("second", pinned = true)
+        assertTrue(store.save(emptyList(), listOf(item, pinned)))
+        assertEquals(listOf(pinned, item), store.load())
+        assertFalse(store.save(emptyList(), listOf(item)))
+        assertFalse(store.save(listOf(pinned, item), listOf(Snippet("   "))))
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, text = "ab")
+        field.setSelection(1)
+        tap("Saved Text")
+        val card = view.descendants().filterIsInstance<TextView>().single { it.text == "Reply" }
+        card.performClick()
+        card.performClick()
+        assertEquals("a" + item.text.repeat(2) + "b", field.text.toString())
+        val undo = view.descendants().single { it.contentDescription == "Undo saved text" }
+        assertEquals(View.VISIBLE, undo.visibility)
+        tap("Undo saved text")
+        assertEquals("a" + item.text + "b", field.text.toString())
+        assertEquals(View.GONE, undo.visibility)
+        field.setSelection(0, 1)
+        card.performClick()
+        assertEquals(item.text.repeat(2) + "b", field.text.toString())
+        tap("Undo saved text")
+        assertEquals("a" + item.text + "b", field.text.toString())
+        card.performClick()
+        field.setSelection(0)
+        service.onUpdateSelection(1, 1, 0, 0, -1, -1)
+        assertEquals(View.GONE, undo.visibility)
+        undo.performClick()
+        assertEquals("a" + item.text.repeat(2) + "b", field.text.toString())
+        val password = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        card.performClick()
+        assertEquals("", password.text.toString())
+        tap("Keyboard tools")
+        assertFalse(view.descendants().any { it.contentDescription == "Saved Text" })
+    }
+
+    @Test fun savedTextUndoInUrlChecksTheEditorAgainBeforeChangingText() {
+        assertTrue(SavedText(activity).save(emptyList(), listOf(Snippet("example.org", "Link"))))
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, text = "https://")
+        tap("Saved Text")
+        val card = view.descendants().filterIsInstance<TextView>().single { it.text == "Link" }
+        card.performClick()
+        assertEquals("https://example.org", field.text.toString())
+        tap("Undo saved text")
+        assertEquals("https://", field.text.toString())
+        card.performClick()
+        field.setText("https://example.net")
+        field.setSelection(field.length())
+        tap("Undo saved text")
+        assertEquals("https://example.net", field.text.toString())
+    }
+
+    @Test fun explicitPasteRequiresReviewAndDoesNotChangeTheHost() {
+        val field = start(text = "sample")
+        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "hello"))
+        tap("Keyboard tools", "Saved Text")
+        fun press(text: String) = view.descendants().filterIsInstance<TextView>().single { it.text == text }.performClick()
+        press("Paste to save")
+        assertEquals(emptyList<Snippet>(), SavedText(activity).load())
+        press("Save")
+        assertEquals("hello", SavedText(activity).load()!!.single().text)
+        assertEquals("sample", field.text.toString())
+        assertEquals("hello", clipboard.primaryClip!!.getItemAt(0).text)
+    }
+
+    @Test fun resizePreviewsWithoutTypingAndCancelRestoresTheKeyboard() {
+        prefs.heightPercent = 75
+        val field = start()
+        val board = view as Keys
+        val original = board.boardHeight
+        fun press(text: String) = view.descendants().filterIsInstance<android.widget.Button>()
+            .single { it.text == text }.performClick()
+        tap("Keyboard tools", "Resize keyboard")
+        press("Reset")
+        assertTrue(board.boardHeight > original)
+        assertEquals(75, prefs.heightPercent)
+        val oldDone = view.descendants().filterIsInstance<android.widget.Button>().single { it.text == "Done" }
+        press("Cancel")
+        assertEquals(original, board.boardHeight)
+        tap("Keyboard tools", "Resize keyboard")
+        oldDone.performClick()
+        assertEquals(75, prefs.heightPercent)
+        assertEquals(1, view.descendants().filterIsInstance<android.widget.SeekBar>().count())
+        press("Reset")
+        press("Done")
+        assertEquals(100, prefs.heightPercent)
+        assertTrue(board.boardHeight > original)
+        assertEquals("", field.text.toString())
     }
 
     private fun checkUndoLabel(name: String) {
@@ -83,7 +181,7 @@ class KeyboardTest {
     @Test fun neutralThemesFollowSystemInThePickerAndApplyToKeysAndPanels() {
         val field = start(text = "sample")
         for (id in listOf(BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK)) {
-            tap("Keyboard themes")
+            tap("Keyboard tools", "Keyboard themes")
             val options = view.descendants().mapNotNull { it.contentDescription?.toString() }
                 .filter { it in BoardStyle.names }.toList()
             assertEquals(listOf("System", "Natural Light", "Natural Dark"), options.take(3))
@@ -94,7 +192,7 @@ class KeyboardTest {
             fun tint(name: String) = (view.descendants().single { it.contentDescription == name } as ImageView).colorFilter
             assertEquals(tint("Translate draft"), tint("Set up dictation"))
         }
-        tap("Keyboard themes", "System")
+        tap("Keyboard tools", "Keyboard themes", "System")
         assertEquals(0, prefs.theme)
         assertEquals("sample", field.text.toString())
     }
@@ -128,12 +226,14 @@ class KeyboardTest {
         checkLayout(0, 0, 0)
     }
 
-    @Test fun toolbarOffersThemesAndLeavesSystemNavigationToAndroid() {
+    @Test fun toolbarOffersSavedTextAndLeavesSystemNavigationToAndroid() {
         val field = start(text = "sample")
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         assertFalse(has("Emoji"))
         assertFalse(has("Hide keyboard"))
-        tap("Keyboard themes", "Lilac")
+        assertTrue(has("Saved Text"))
+        assertFalse(has("Keyboard themes"))
+        tap("Keyboard tools", "Keyboard themes", "Lilac")
         assertEquals(3, prefs.theme)
         assertEquals("sample", field.text.toString())
         tap("Keyboard tools")
@@ -358,6 +458,7 @@ class KeyboardTest {
         tap("က")
         assertEquals(0, reads)
         assertTrue(callbacks.isEmpty())
+        assertFalse(view.descendants().any { it.contentDescription == "Saved Text" })
         assertFalse(view.descendants().any { it.contentDescription == "Translate draft" })
         tap("Burmese dictation", "Finish dictation")
         callbacks.single()(VoiceUpdate.Result("ရန်ကုန်"))
@@ -781,7 +882,7 @@ class KeyboardTest {
             clock.idleFor(68, java.util.concurrent.TimeUnit.MILLISECONDS)
             assertEquals("No lookup between repeats", beforeRepeat, reads)
             assertSame(original, view.descendants().firstOrNull { it.contentDescription == "FullWord" })
-            assertFalse(view.descendants().any { it.contentDescription == "Keyboard themes" })
+            assertFalse(view.descendants().any { it.contentDescription == "Saved Text" })
             original.performClick()
             assertEquals("abcd".take(end - 1), field.text.toString())
         }
@@ -792,7 +893,7 @@ class KeyboardTest {
         repeat(field.length()) { tap("Delete") }
         clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
         assertEquals("", field.text.toString())
-        assertTrue(view.descendants().any { it.contentDescription == "Keyboard themes" })
+        assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
     }
 
     @Test fun doubleTapStillWorksAfterConfirmedInsertion() {

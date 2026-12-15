@@ -63,7 +63,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     var epoch = 0L
         private set
     private var readable = false
-    private var dictationReadable = false
+    private var explicitEditReadable = false
     private var batch: InputConnection? = null
     private var bound: InputConnection? = null
     private val blocked = mutableListOf<java.lang.ref.WeakReference<InputConnection>>()
@@ -86,10 +86,10 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         fallback
     }
 
-    fun restart(allowed: Boolean, allowDictation: Boolean = allowed) {
+    fun restart(allowed: Boolean, allowExplicitEdits: Boolean = allowed) {
         epoch++
         readable = allowed
-        dictationReadable = allowDictation
+        explicitEditReadable = allowExplicitEdits
         bound = connection()
         blocked.removeAll { it.get() == null }
         marked?.takeIf { it !== bound }?.let { quarantine(it); marked = null }
@@ -132,7 +132,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
     fun disconnect() {
         epoch++
         readable = false
-        dictationReadable = false
+        explicitEditReadable = false
         marked?.let(::quarantine)
         bound = null
         marked = null
@@ -169,8 +169,8 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
 
     override fun read(radius: Int) = if (readable) window(radius) else null
 
-    // In private text, URL and email fields, only dictation and its Undo may read surrounding text.
-    override fun readForDictation(radius: Int) = if (dictationReadable) window(radius) else null
+    // Private text allows explicit dictation only. URL and email also allow Saved Text.
+    override fun readForExplicitEdit(radius: Int) = if (explicitEditReadable) window(radius) else null
 
     private fun window(radius: Int): Window? {
         val ic = current ?: return null

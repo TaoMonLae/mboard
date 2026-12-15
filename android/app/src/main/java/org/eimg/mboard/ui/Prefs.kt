@@ -35,7 +35,9 @@ internal class Prefs(context: Context) {
     val alternates get() = choice("alternates", 0, 3)
     val numbers get() = flag("numbers")
     val hints get() = flag("hints")
-    val taller get() = flag("taller")
+    var heightPercent: Int
+        get() = data.getInt("heightPercent", if (flag("taller")) 120 else 100).coerceIn(75, 150)
+        set(value) = set("heightPercent", value.coerceIn(75, 150))
     val small get() = flag("small")
     val holdIndex get() = choice("hold", 0, 3)
     val hold get() = listOf(210L, 335L, 500L)[holdIndex]

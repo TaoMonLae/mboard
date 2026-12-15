@@ -1,18 +1,21 @@
 import UIKit
+import SwiftUI
 
 final class KeyboardPreferencesController: UIViewController, UITableViewDataSource, UITableViewDelegate {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let file = KeyboardPreferences.sharedFile
     private lazy var hapticPreview = KeyboardHaptics(view: view)
+    private var scale = KeyboardScale()
     private var preferences = KeyboardPreferences()
     private var activeChoices = KeyboardPreferences.Choices()
 
     private enum Section: Int, CaseIterable {
         case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
-        case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection
+        case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools
 
         var title: String {
             switch self {
+            case .tools: return "Keyboard tools"
             case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
             case .keyAlternatives: return "အစားထိုးအက္ခရာများ"
@@ -34,7 +37,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let example: String?
     }
 
-    private let sections = Section.allCases.filter {
+    private let sections = ([Section.tools] + Section.allCases.filter { $0 != .tools }).filter {
         KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength)
     }
     private let capitalizationStyles = CapitalizationStyle.allCases
@@ -85,6 +88,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch sections[section] {
+        case .tools: return 1
         case .capitalization: return capitalizationStyles.count
         case .alternateGesture: return AlternateGesture.allCases.count
         case .keyAlternatives, .numberRow, .aaCorrection: return enabledStates.count
@@ -92,7 +96,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .haptics: return HapticMode.allCases.count + 1
         case .hapticStrength: return HapticStrength.allCases.count
         case .longPressDelay: return LongPressDelay.allCases.count
-        case .keyboardHeight: return KeyboardHeight.allCases.count
+        case .keyboardHeight: return 1
         case .keycapFontSize: return KeycapFontSize.allCases.count
         }
     }
@@ -120,6 +124,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private func choice(at indexPath: IndexPath) -> (Choice, selected: Bool) {
         let section = sections[indexPath.section]
         switch section {
+        case .tools:
+            return (Choice(id: "savedText", title: "Saved Text", example: "သိမ်းထားသောစာများ"), false)
         case .aaCorrection:
             let enabled = enabledStates[indexPath.row]
             return (Choice(id: enabled ? "aaCorrection.on" : "aaCorrection.off",
@@ -147,10 +153,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
                            title: enabled ? "ပင်မကီးဘုတ်တွင်ပြပါ" : "ပင်မကီးဘုတ်တွင်မပြပါနှင့်", example: nil),
                     enabled == activeChoices.numberRow)
         case .keyboardHeight:
-            let height = KeyboardHeight.allCases[indexPath.row]
-            return (Choice(id: "keyboardHeight." + height.rawValue,
-                           title: height == .default ? "ပုံမှန်အတိုင်းထားမည်" : "ပိုမြှင့်ထားမည်", example: nil),
-                    height == activeChoices.keyboardHeight)
+            return (Choice(id: "keyboardHeight", title: "Keyboard Height", example: nil), false)
         case .keycapFontSize:
             let size = KeycapFontSize.allCases[indexPath.row]
             return (Choice(id: "keycapFontSize." + size.rawValue,
@@ -213,6 +216,30 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let (choice, selected) = choice(at: indexPath)
         let cell = UITableViewCell()
+        if sections[indexPath.section] == .keyboardHeight {
+            cell.accessibilityIdentifier = choice.id
+            cell.selectionStyle = .none
+            let control = KeyboardHeightControl(percent: scale.height)
+            control.changed = { [weak self] value in
+                guard let self, value != scale.height else { return }
+                let next = KeyboardScale(height: value)
+                if next.save() { scale = next }
+                else {
+                    reloadChoices()
+                    showSaveError()
+                }
+            }
+            control.translatesAutoresizingMaskIntoConstraints = false
+            cell.contentView.addSubview(control)
+            let margins = cell.contentView.layoutMarginsGuide
+            NSLayoutConstraint.activate([
+                control.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+                control.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+                control.topAnchor.constraint(equalTo: margins.topAnchor),
+                control.bottomAnchor.constraint(equalTo: margins.bottomAnchor)
+            ])
+            return cell
+        }
         let shortcut = isNavigationRow(indexPath)
         let title = makeGuideTextView(choice.title, style: .body, color: shortcut ? view.tintColor : .label,
                                      spacing: .primary, traits: traitCollection)
@@ -247,6 +274,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     private func isNavigationRow(_ indexPath: IndexPath) -> Bool {
         switch sections[indexPath.section] {
+        case .tools: return true
         case .haptics: return indexPath.row == HapticMode.allCases.count
         case .tapSound: return indexPath.row == enabledStates.count
         default: return false
@@ -256,7 +284,11 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         if isNavigationRow(indexPath) {
-            if sections[indexPath.section] == .tapSound {
+            if sections[indexPath.section] == .tools {
+                let screen = UIHostingController(rootView: SavedTextLibrary())
+                screen.title = "Saved Text"
+                navigationController?.pushViewController(screen, animated: true)
+            } else if sections[indexPath.section] == .tapSound {
                 navigationController?.pushViewController(SetupGuideController(.tapSound), animated: true)
             } else {
                 openMBoardSystemSettings()
@@ -277,23 +309,26 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             updated.hapticFeedbackStrength = strength
         case .longPressDelay: updated.longPressDelay = LongPressDelay.allCases[indexPath.row]
         case .tapSound: updated.tapSound = indexPath.row == 1
-        case .keyboardHeight: updated.keyboardHeight = KeyboardHeight.allCases[indexPath.row]
+        case .tools, .keyboardHeight: return
         case .keycapFontSize: updated.keycapFontSize = KeycapFontSize.allCases[indexPath.row]
         }
         guard updated != preferences else { return }
         do {
             try updated.save(to: file)
             reloadChoices()
-        } catch {
-            let alert = UIAlertController(title: "Setting ကို သိမ်းလို့မရပါ", message: "ထပ်စမ်းကြည့်ပါ။", preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
-        }
+        } catch { showSaveError() }
+    }
+
+    private func showSaveError() {
+        let alert = UIAlertController(title: "Setting ကို သိမ်းလို့မရပါ", message: "ထပ်စမ်းကြည့်ပါ။", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
 
     @objc private func reloadChoices() {
         preferences = KeyboardPreferences.load(from: file)
         activeChoices = preferences.activeChoices(from: file)
+        scale = .current(activeChoices)
         tableView.reloadData()
     }
 

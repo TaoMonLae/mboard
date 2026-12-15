@@ -33,6 +33,7 @@ private fun LinearLayout.preferenceGroup(heading: String, content: LinearLayout.
 class Preferences : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var soundSettings: Button
+    private lateinit var sizing: Button
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -52,8 +53,16 @@ class Preferences : MBoardActivity() {
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
                     "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")
-                size("taller", "ကီးဘုတ်အမြင့်", "ပုံမှန်အတိုင်းထားမည်", "ပိုမြှင့်ထားမည်")
-                size("small", "မြန်မာကီးစာလုံးအရွယ်အစား", "ကြီးမည်", "သေးမည်")
+                sizing = settingRow("ကီးဘုတ်အမြင့်", kind = RowKind.CHOICE) {
+                    resizeDialog(prefs, ::updateSizing)
+                }
+                item(sizing, 0)
+                choice("မြန်မာကီးစာလုံးအရွယ်အစား", listOf("ကြီးမည်", "သေးမည်"), if (prefs.small) 1 else 0) {
+                    prefs.set("small", it == 1)
+                }
+                item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
+                    startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
+                }, 0)
             }
             preferenceGroup("အသံနှင့် တုန်ခါမှု") {
                 item(settingSwitch("ခလုတ်နှိပ်သံ", prefs.sound) {
@@ -87,6 +96,7 @@ class Preferences : MBoardActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateSizing()
         updateSoundStatus()
     }
 
@@ -119,11 +129,8 @@ class Preferences : MBoardActivity() {
         item(settingSwitch(caption, prefs.flag(key, default)) { prefs.set(key, it) }, 0)
     }
 
-    // Height and type size retain the existing Boolean storage used by installed keyboards.
-    private fun LinearLayout.size(key: String, caption: String, normal: String, alternative: String) {
-        choice(caption, listOf(normal, alternative), if (prefs.flag(key)) 1 else 0) { index ->
-            prefs.set(key, index == 1)
-        }
+    private fun updateSizing() {
+        sizing.text = settingText("ကီးဘုတ်အမြင့်", getString(R.string.size_percent, prefs.heightPercent), colors.accent)
     }
 
     private fun LinearLayout.choose(key: String, caption: String, initial: Int, vararg choices: String,

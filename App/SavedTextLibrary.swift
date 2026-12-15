@@ -1,0 +1,113 @@
+import SwiftUI
+
+struct SavedTextLibrary: View {
+    @State private var items = [SavedText]()
+    @State private var draft: SavedText?
+    @State private var failed = false
+    @Environment(\.scenePhase) private var phase
+    private let store = SavedTextStore()
+
+    private func load() {
+        do { items = try store.load() }
+        catch { failed = true }
+    }
+
+    private func save(_ next: [SavedText]) -> Bool {
+        do {
+            items = try store.save(next, replacing: items)
+            return true
+        } catch { return false }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Button { draft = SavedText() } label: { Label("Add text", systemImage: "plus") }
+                    .disabled(items.count >= SavedTextStore.limit)
+            } footer: {
+                Text("သိမ်းထားသောစာများ · Stored on this device. Avoid passwords or codes. Use MBoard Menu → Saved Text to insert.")
+            }
+            Section {
+                ForEach(items) { item in
+                    Button { draft = item } label: {
+                        HStack {
+                            if item.pinned { Image(systemName: "pin.fill") }
+                            VStack(alignment: .leading, spacing: 4) {
+                                if !item.title.isEmpty { Text(verbatim: item.title).bold() }
+                                Text(verbatim: item.text).lineLimit(3)
+                            }
+                            .lineSpacing(6)
+                            .padding(.vertical, 4)
+                            .foregroundStyle(.primary)
+                        }
+                    }
+                }
+                .onMove { source, destination in
+                    var next = items
+                    next.move(fromOffsets: source, toOffset: destination)
+                    if !save(next) { failed = true }
+                }
+            } footer: {
+                Text("\(items.count) / 128 · Drag to reorder within pinned or regular items.")
+            }
+        }
+        .lineSpacing(5)
+        .onAppear(perform: load)
+        .onChange(of: phase) { if $0 == .active && draft == nil { load() } }
+        .alert("Couldn’t update Saved Text. Reopen the list and try again.", isPresented: $failed) {
+            Button("OK") {}
+        }
+        .sheet(item: $draft, onDismiss: load) { item in
+            let existing = items.contains { $0.id == item.id }
+            SavedTextEditor(item: item, existing: existing) { updated in
+                var next = items
+                if let index = next.firstIndex(where: { $0.id == item.id }) {
+                    if let updated { next[index] = updated } else { next.remove(at: index) }
+                } else if let updated { next.append(updated) }
+                return save(next)
+            }
+        }
+    }
+}
+
+private struct SavedTextEditor: View {
+    @State var item: SavedText
+    let existing: Bool
+    let save: (SavedText?) -> Bool
+    @State private var confirmDelete = false
+    @State private var failed = false
+    @Environment(\.dismiss) private var dismiss
+
+    private func commit(_ update: SavedText?) {
+        if save(update) { dismiss() } else { failed = true }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title (optional)", text: $item.title)
+                    TextEditor(text: $item.text).lineSpacing(7).frame(minHeight: 125)
+                        .accessibilityLabel("Saved text").accessibilityIdentifier("savedTextBody")
+                    Toggle("Pin to top", isOn: $item.pinned)
+                } footer: {
+                    Text("Title \(item.title.utf16.count)/80 · Text \(item.text.utf16.count)/4096")
+                }
+                if existing {
+                    Button("Delete", role: .destructive) { confirmDelete = true }
+                        .confirmationDialog("Delete saved text?", isPresented: $confirmDelete) {
+                            Button("Delete", role: .destructive) { commit(nil) }
+                        }
+                }
+            }
+            .autocorrectionDisabled().textInputAutocapitalization(.never)
+            .navigationTitle(existing ? "Edit text" : "Add text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { commit(item) }.disabled(!item.valid) }
+            }
+            .alert("Couldn’t save. Reopen the list and try again.", isPresented: $failed) { Button("OK") {} }
+        }
+    }
+}

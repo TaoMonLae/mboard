@@ -498,6 +498,61 @@ final class HostEditingTests: XCTestCase {
         XCTAssertTrue(host.left.utf8.elementsEqual("Cafe\u{301}".utf8))
     }
 
+    @MainActor func testSavedTextUndoRejectsAmbiguousTruncationAndJoinedMarks() throws {
+        for selection in [nil, "x"] {
+            let host = EditingHost("a")
+            host.selected = selection
+            host.maximumLength = 2
+            let before = host.context
+            host.insert("aa")
+            var undo = KeyboardEditUndo()
+            undo.recordSavedText("aa", from: before, to: host.context, wasEmpty: false)
+            XCTAssertEqual(host.text, "aa")
+            XCTAssertNil(undo.available(at: host.context, eligible: true))
+        }
+        let host = EditingHost("က")
+        let before = host.context
+        host.insert("ိ")
+        var undo = KeyboardEditUndo()
+        undo.recordSavedText("ိ", from: before, to: host.context, wasEmpty: false)
+        XCTAssertNil(undo.available(at: host.context, eligible: true))
+    }
+
+    @MainActor func testSavedTextUndoAllowsUnambiguousSlidingWindow() throws {
+        let host = EditingHost("abcd")
+        host.limit = 4
+        let before = host.context
+        host.insert("xy")
+        var undo = KeyboardEditUndo()
+        undo.recordSavedText("xy", from: before, to: host.context, wasEmpty: false)
+        let id = try XCTUnwrap(undo.available(at: host.context, eligible: true))
+        XCTAssertTrue(undo.undo(id, in: host, eligible: true))
+        XCTAssertEqual(host.text, "abcd")
+    }
+
+    @MainActor func testSavedTextUndoRestoresSelectionAndExpiresOnCaretChange() throws {
+        let host = EditingHost("Hi ", right: "!")
+        host.selected = "မြန်မာစာ 👋🏽"
+        let original = host.text
+        let before = host.context
+        let snippet = "ကခ"
+        var undo = KeyboardEditUndo()
+        host.insert(snippet)
+        undo.recordSavedText(snippet, from: before, to: host.context, wasEmpty: false)
+        let id = try XCTUnwrap(undo.available(at: host.context, eligible: true))
+        XCTAssertTrue(undo.undo(id, in: host, eligible: true))
+        XCTAssertEqual(host.text, original)
+        let start = host.context
+        host.insert(snippet)
+        undo.recordSavedText(snippet, from: start, to: host.context, wasEmpty: false)
+        let next = try XCTUnwrap(undo.available(at: host.context, eligible: true))
+        host.moveCaret(byUTF16: -1)
+        XCTAssertTrue(undo.observe(host.context, eligible: true))
+        host.moveCaret(byUTF16: 1)
+        XCTAssertFalse(undo.undo(next, in: host, eligible: true))
+        XCTAssertEqual(host.text, "Hi မြန်မာစာ 👋🏽ကခ!")
+    }
+
     @MainActor func testTranslationUndoRestoresVerbatimSelectionOnceIncludingSelectAll() throws {
         let source = "မြန်မာစာ 👩🏽‍💻\nနောက်တစ်ကြောင်း"
         for (left, right) in [("", ""), ("Before ", " after")] {

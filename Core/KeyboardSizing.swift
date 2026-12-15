@@ -15,7 +15,8 @@ struct KeyboardSizing {
     let translationGrowth: CGFloat
 
     init(isPad: Bool, width: CGFloat, availableHeight: CGFloat, compact: Bool,
-         language: Language, numberRow: Bool, heightStyle: KeyboardHeight = .default, theme: KeyboardTheme = .system) {
+         language: Language, numberRow: Bool, heightStyle: KeyboardHeight = .default,
+         heightPercent: Int? = nil, theme: KeyboardTheme = .system) {
         let base: CGFloat = compact ? 199 : 275
         let numberHeight: CGFloat = numberRow ? (compact ? 24 : (language == .english ? 58 : 47)) : 0
         let keyRows = CGFloat(language.letterRowCount + 1)
@@ -31,10 +32,12 @@ struct KeyboardSizing {
         // Reserve search space before growing so opening results never shrinks keys.
         let rows = keyRows + (numberRow ? 1 : 0)
         let fixedHeight = Self.toolbarHeight + 2 * Self.rowSpacing + 4 + (rows - 2) * Self.rowSpacing
-        let extra = max(0, standardHeight - fixedHeight) * 0.20
+        let percent = min(150, max(75, heightPercent ?? (heightStyle == .taller ? 120 : 100)))
+        let extra = max(0, standardHeight - fixedHeight) * CGFloat(percent - 100) / 100
         let heightLimit = availableHeight * (isPad ? 0.55 : 0.70)
         let room = max(0, heightLimit - Self.topInset - searchGrowth - standardHeight)
-        typingHeight = standardHeight + (heightStyle == .taller && !compact ? min(extra, room) : 0)
+        let minimumHeight = min(standardHeight, fixedHeight + 22 * rows)
+        typingHeight = max(minimumHeight, standardHeight + min(extra, compact ? 0 : room))
         // Only spend spare height on color around the keys, even when emoji results open.
         let searchPanel: CGFloat = compact ? Self.compactEmojiSearchResultsHeight : Self.emojiSearchResultsHeight
         let spare = max(0, heightLimit - Self.topInset - typingHeight - (searchPanel - Self.toolbarHeight))
@@ -44,7 +47,7 @@ struct KeyboardSizing {
         // Respect the typing preferences even if a short window caps Taller.
         let reviewHeight: CGFloat = 345
         let extraReadingSpace = reviewHeight - (Self.topInset + typingHeight + 2 * verticalThemeInset)
-        let canExpand = heightStyle == .default && !numberRow && !compact && availableHeight > width
+        let canExpand = percent <= 100 && !numberRow && !compact && availableHeight > width
         translationGrowth = canExpand && reviewHeight <= heightLimit && extraReadingSpace >= 30 ? extraReadingSpace : 0
     }
 }

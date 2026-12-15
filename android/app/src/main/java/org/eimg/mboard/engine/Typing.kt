@@ -16,6 +16,7 @@ internal data class FieldRules(
     val assist get() = prose && !noSuggestions
     // A request to disable learning still permits user-initiated offline dictation.
     val canDictate get() = field == Field.PROSE || field == Field.URL || field == Field.EMAIL
+    val canInsertText get() = !sensitive && canDictate
     val numeric get() = field == Field.NUMBER || field == Field.PHONE || field == Field.DATE
 }
 
