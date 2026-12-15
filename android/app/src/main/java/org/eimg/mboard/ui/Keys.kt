@@ -51,6 +51,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private var budget = 0
     private var style = -1
     private var current: Layout? = null
+    private lateinit var dimensions: Dimensions
     var palette = context.colors
         private set
     var boardHeight = 0
@@ -99,7 +100,15 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         if (view != null) addView(view, -1, height)
     }
 
-    fun preview(controls: View?) {
+    fun limit(setting: Adjustment): Int {
+        val language = setting.my ?: return 150
+        val layout = current ?: return setting.portraitLimit(context, prefs)
+        val cap = caps.firstOrNull() ?: return setting.portraitLimit(context, prefs)
+        if (cap.width == 0 || cap.height == 0) return setting.portraitLimit(context, prefs)
+        return context.labelLimit(language, dimensions, cap.width, cap.height, prefs.hints && !layout.field.sensitive)
+    }
+
+    fun preview(controls: Resize?) {
         body.importantForAccessibility = if (controls == null) IMPORTANT_FOR_ACCESSIBILITY_AUTO
             else IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         if (controls != null) {
@@ -112,6 +121,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
 
                 override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
                     super.onLayout(changed, left, top, right, bottom)
+                    if (changed && controls.setting.my != null) controls.updateLimit(limit(controls.setting))
                     // Keep rows in their real positions, hiding any cut through by the slider.
                     for (index in 0 until rows.childCount) {
                         val row = rows.getChildAt(index)
@@ -155,6 +165,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         // Distribute rounding pixels instead of clipping the last row of emoji search.
         val targetRows = if (layout.numeric) lines.size else if (layout.numberRow) 6 else 5
         val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, draft ?: prefs.heightPercent)
+        dimensions = size
         val fixed = context.dp(size.toolbar) + context.dp(4)
         val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
             else if (tablet) context.dp(size.row * targetRows)

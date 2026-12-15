@@ -4106,7 +4106,12 @@ final class TypingTests: XCTestCase {
         menuChoice("Key Label Size", in: app).tap()
         let slider = app.sliders["burmeseLabelSize"]
         slider.adjust(toNormalizedSliderPosition: 1)
-        XCTAssertEqual(slider.value as? String, "150%")
+        let limit = try XCTUnwrap(Int((slider.value as? String ?? "").dropLast()))
+        XCTAssertTrue((75...150).contains(limit))
+        XCTAssertEqual(limit % 5, 0)
+        if UIDevice.current.userInterfaceIdiom == .phone && height == 100 {
+            XCTAssertLessThan(limit, 150)
+        }
         captureComposition(app, "iPhone-LabelPreview")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertEqual(key.frame, frame)

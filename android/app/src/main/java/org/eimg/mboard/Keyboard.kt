@@ -388,7 +388,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize(Adjustment.HEIGHT) }
             val labels = Adjustment.labels(my)
             option(R.drawable.ic_label_size, "Key label size", labels.caption + " · " +
-                getString(R.string.size_percent, labels.read(prefs))) { resize(labels) }
+                getString(R.string.size_percent, minOf(labels.read(prefs), surface?.limit(labels) ?: 150))) { resize(labels) }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
             if (rules.prose) {
@@ -442,7 +442,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val epoch = editor.epoch
         lateinit var controls: Resize
         fun current() = active && editor.epoch == epoch && resizing === controls
-        controls = Resize(this, setting, setting.read(prefs), { draft ->
+        controls = Resize(this, setting, setting.read(prefs), board.limit(setting), { draft ->
             if (current()) {
                 if (setting == Adjustment.HEIGHT) board.render(currentLayout(), draft = draft)
                 else board.render(currentLayout(), labelPercent = draft)

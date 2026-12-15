@@ -31,9 +31,8 @@ final class TypingKeyArea: UIStackView {
 }
 
 final class KeyButton: UIButton {
-    static let columnSpacing: CGFloat = 4
+    static let columnSpacing = KeyLabelFit.spacing
     static let rowSpacing = KeyboardSizing.rowSpacing
-    private static let myanmarCharacterScale: CGFloat = 24.0 / 23.0
 
     // Half a screen point covers rounding between neighboring key frames.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -46,43 +45,16 @@ final class KeyButton: UIButton {
     private let keyLabel = UILabel()
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
-    private var keyScale: CGFloat = 1
+    private(set) var keyScale: CGFloat = 1
     private var labelPercent = 100
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
     private var characterGlyphMetrics: GlyphMetrics?
-    private static let burmeseCharacterReference = (KeyboardLayout.base.flatMap { $0 }
-        + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
-    private static var characterMetricsBySize: [CGFloat: GlyphMetrics] = [:]
     private var emojiShortcut: UIImageView?
     private var alternativeHint: UILabel?
     private var hintMetrics: GlyphMetrics?
     private var hintedKeyMetrics: GlyphMetrics?
 
-    private struct GlyphMetrics {
-        let width: CGFloat
-        let inkWidth: CGFloat
-        let horizontalOffset: CGFloat
-        var height: CGFloat
-        var inkHeight: CGFloat
-        var offset: CGFloat
-
-        init(_ text: String, font: UIFont) {
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
-            var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
-            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
-            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-            // UILabel centers the typographic advance. Reserve overhang on both
-            // sides before scaling so large Myanmar glyphs retain their edges.
-            let overhang = max(0, -ink.minX, ink.maxX - width)
-            self.width = ceil(width + 2 * overhang)
-            inkWidth = ink.width
-            horizontalOffset = ink.midX - width / 2
-            height = ceil(max(font.lineHeight, ascent + descent + leading, ink.height))
-            inkHeight = ink.height
-            offset = ink.midY - (font.ascender + font.descender) / 2
-        }
-    }
     var surface: KeyboardPalette.Surface { didSet { updateFill() } }
     var palette = KeyboardTheme.system.palette {
         didSet {
@@ -161,9 +133,9 @@ final class KeyButton: UIButton {
     }
 
     private func updatePrimaryFont() {
-        let size = modifier ? 16 : 23 * CGFloat(labelPercent) / 100
-        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: size * keyScale,
-                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
+        let title = keyTitle ?? ""
+        keyLabel.font = modifier ? Self.labelFont(for: title, size: 16 * keyScale, myanmarScale: 0.91)
+            : KeyLabelFit.font(my: KeyLabelFit.isMyanmar(title), percent: labelPercent, scale: keyScale)
         updatePrimaryLabelMetrics()
     }
 
@@ -214,7 +186,7 @@ final class KeyButton: UIButton {
 
     static func labelFont(for text: String, size: CGFloat, myanmarScale: CGFloat = 0.83) -> UIFont {
         // Look at the glyphs so mixed symbol pages keep their Latin sizing.
-        let isMyanmar = text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
+        let isMyanmar = KeyLabelFit.isMyanmar(text)
         return .systemFont(ofSize: isMyanmar ? (size * myanmarScale).rounded() : size)
     }
 
@@ -222,12 +194,9 @@ final class KeyButton: UIButton {
         characterLabelMetrics = nil
         characterGlyphMetrics = nil
         if !modifier, let title = keyTitle,
-           title.unicodeScalars.contains(where: { (0x1000...0x109F).contains($0.value) }) {
+           KeyLabelFit.isMyanmar(title) {
             let font = keyLabel.font!
-            let metrics = Self.characterMetricsBySize[font.pointSize]
-                ?? GlyphMetrics(Self.burmeseCharacterReference, font: font)
-            Self.characterMetricsBySize[font.pointSize] = metrics
-            characterLabelMetrics = metrics
+            characterLabelMetrics = KeyLabelFit.reference(font)
             characterGlyphMetrics = GlyphMetrics(title, font: font)
         }
         guard let title = keyTitle, !title.isEmpty,
@@ -274,8 +243,7 @@ final class KeyButton: UIButton {
         } else if alternativeHint == nil, let metrics = characterLabelMetrics, let glyph = characterGlyphMetrics {
             // Fit keys against the whole character set, preserving a
             // shared natural baseline rather than centering each glyph's ink.
-            let scale = min(1, max(1, bounds.height - 2 * keyScale) / max(1, metrics.inkHeight),
-                            max(1, bounds.width - 2 * keyScale) / max(1, glyph.inkWidth))
+            let scale = KeyLabelFit.burmeseScale(bounds.size, keyScale, metrics, glyph)
             label.bounds = CGRect(x: 0, y: 0, width: glyph.width,
                                   height: max(bounds.height, metrics.height))
             label.center = CGPoint(x: bounds.midX - glyph.horizontalOffset * scale,
@@ -297,29 +265,20 @@ final class KeyButton: UIButton {
         if let hint = alternativeHint, let metrics = hintMetrics, var main = hintedKeyMetrics {
             // UILabel's intrinsic size can omit Myanmar fallback ascenders.
             // Fit the actual ink, keeping the main glyph below the hint.
-            let inset = 2 * keyScale
-            let usesSideHint = numberLabelMetrics != nil || bounds.height < 36 * keyScale
-            let scale = min(1, max(0, bounds.width - 2 * inset) / max(1, metrics.width),
-                            min(15 * keyScale, bounds.height * (usesSideHint ? 0.22 : 0.32)) / max(1, metrics.inkHeight))
-            let hintHeight = metrics.inkHeight * scale
+            let fit = KeyLabelFit.Hint(size: bounds.size, keyScale: keyScale, metrics: metrics,
+                                       number: numberLabelMetrics != nil)
             hint.bounds = CGRect(x: 0, y: 0, width: metrics.width, height: metrics.height)
-            hint.center = CGPoint(x: bounds.maxX - inset - metrics.width * scale / 2,
-                                  y: inset + hintHeight / 2 + metrics.offset * scale)
-            hint.transform = CGAffineTransform(scaleX: scale, y: scale)
+            hint.center = fit.center
+            hint.transform = CGAffineTransform(scaleX: fit.scale, y: fit.scale)
             if let numbers = numberLabelMetrics {
                 main.height = numbers.height
                 main.inkHeight = numbers.inkHeight
                 main.offset = numbers.offset
             }
-            // Wide, short keys and number rows have room beside the hint.
-            // Preserve their main-label size instead of squeezing two rows in.
-            let top = usesSideHint ? keyScale : inset + hintHeight + keyScale
-            let availableHeight = max(0, bounds.height - top - keyScale)
-            let availableWidth = usesSideHint ? max(0, bounds.width - metrics.width * scale - inset - keyScale) : bounds.width
-            let mainScale = min(1, availableWidth / max(1, main.width), availableHeight / max(1, main.inkHeight))
+            let mainScale = fit.mainScale(main)
             label.transform = .identity
             label.bounds = CGRect(x: 0, y: 0, width: main.width, height: main.height)
-            label.center = CGPoint(x: availableWidth / 2, y: top + availableHeight / 2 + main.offset * mainScale)
+            label.center = CGPoint(x: fit.area.midX, y: fit.area.midY + main.offset * mainScale)
             label.transform = CGAffineTransform(scaleX: mainScale, y: mainScale)
         }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath

@@ -127,7 +127,10 @@ class Preferences : MBoardActivity() {
     }
 
     private fun LinearLayout.toggle(key: String, caption: String, default: Boolean = false) {
-        item(settingSwitch(caption, prefs.flag(key, default)) { prefs.set(key, it) }, 0)
+        item(settingSwitch(caption, prefs.flag(key, default)) {
+            prefs.set(key, it)
+            if (key == "numbers" || key == "hints") updateSizing()
+        }, 0)
     }
 
     private val Adjustment.preferenceTitle get() = when (this) {
@@ -138,7 +141,8 @@ class Preferences : MBoardActivity() {
 
     private fun updateSizing() {
         for ((setting, button) in sizing) {
-            button.text = settingText(setting.preferenceTitle, getString(R.string.size_percent, setting.read(prefs)), colors.accent)
+            val value = minOf(setting.read(prefs), setting.portraitLimit(this, prefs))
+            button.text = settingText(setting.preferenceTitle, getString(R.string.size_percent, value), colors.accent)
         }
     }
 

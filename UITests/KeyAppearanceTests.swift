@@ -124,6 +124,37 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
+    func testLabelRangeTracksKeySpaceAndRetainsThePreferredSize() throws {
+        let compact = CGSize(width: 30, height: 26)
+        let phone = CGSize(width: 35, height: 42)
+        let large = CGSize(width: 80, height: 70)
+        let control = KeyboardSizeControl(.burmeseLabels, percent: 145)
+        let slider = try XCTUnwrap(control.arrangedSubviews.first as? UISlider)
+        var saved: [Int] = []
+        control.changed = { saved.append($0) }
+        control.fit(key: phone, scale: 1, hints: false)
+        let normal = slider.maximumValue
+        XCTAssertTrue((100..<150).contains(Int(normal)))
+        XCTAssertEqual(Int(normal) % 5, 0)
+        XCTAssertEqual(slider.value, normal)
+        control.fit(key: compact, scale: 1, hints: false)
+        XCTAssertLessThan(slider.maximumValue, normal)
+        control.fit(key: large, scale: 1, hints: false)
+        XCTAssertEqual(slider.maximumValue, 150)
+        XCTAssertEqual(slider.value, 145)
+        XCTAssertTrue(saved.isEmpty)
+        control.fit(key: compact, scale: 1, hints: true)
+        XCTAssertLessThan(slider.maximumValue, normal)
+        let reset = try XCTUnwrap(control.arrangedSubviews.last as? UIButton)
+        reset.sendActions(for: .touchUpInside)
+        XCTAssertEqual(saved, [100])
+        control.fit(key: phone, scale: 1, hints: false)
+        XCTAssertEqual(slider.value, 100)
+        XCTAssertEqual(KeyLabelFit.maximum(.height, key: compact, scale: 1, hints: true), 150)
+        XCTAssertEqual(KeyLabelFit.maximum(.englishLabels, key: phone, scale: 1, hints: false), 150)
+        XCTAssertLessThan(KeyLabelFit.maximum(.englishLabels, key: compact, scale: 1, hints: false), 150)
+    }
+
     func testKeyLabelPercentTracksTitleChangesAndDeviceScale() throws {
         for scale in [CGFloat(1), 1.3] {
             for (latin, burmese, modifier) in [("a", "က", false), ("2", "၂", false), ("abc", "ကခ", true)] {

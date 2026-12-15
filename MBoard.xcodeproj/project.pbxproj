@@ -21,18 +21,21 @@
 		D1C70000000000000000000C /* Attribution.txt in Resources */ = {isa = PBXBuildFile; fileRef = D1C70000000000000000010D /* Attribution.txt */; };
 		B19000000000000000000001 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000001 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
+		B27800000000000000000001 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000001 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B21000000000000000000001 /* ThemePhotoBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21000000000000000000000 /* ThemePhotoBackdrop.swift */; };
 		B19000000000000000000002 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000002 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
+		B27800000000000000000002 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000002 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B21000000000000000000002 /* ThemePhotoBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21000000000000000000000 /* ThemePhotoBackdrop.swift */; };
 		B19000000000000000000003 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000003 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
+		B27800000000000000000003 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000003 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
@@ -200,6 +203,7 @@
 		D1C70000000000000000010D /* Attribution.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Attribution.txt"; sourceTree = "<group>"; };
 		B19000000000000000000000 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
 		B22000000000000000000000 /* KeyboardSizing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSizing.swift; sourceTree = "<group>"; };
+		B27800000000000000000000 /* KeyboardLegends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLegends.swift; sourceTree = "<group>"; };
 		B23F00000000000000000000 /* SavedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedText.swift; sourceTree = "<group>"; };
 		B24F00000000000000000000 /* KeyboardToolsUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardToolsUI.swift; sourceTree = "<group>"; };
 		B20000000000000000000000 /* KeyboardThemePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardThemePalette.swift; sourceTree = "<group>"; };
@@ -422,6 +426,7 @@
 				E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */,
 				B19000000000000000000000 /* KeyboardPreferences.swift */,
 				B22000000000000000000000 /* KeyboardSizing.swift */,
+				B27800000000000000000000 /* KeyboardLegends.swift */,
 				B23F00000000000000000000 /* SavedText.swift */,
 				B24F00000000000000000000 /* KeyboardToolsUI.swift */,
 			);
@@ -654,6 +659,7 @@
 				B16000000000000000000004 /* KeyboardLayout.swift in Sources */,
 				B19000000000000000000003 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000003 /* KeyboardSizing.swift in Sources */,
+				B27800000000000000000003 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000003 /* SavedText.swift in Sources */,
 				B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */,
@@ -714,6 +720,7 @@
 				B1900000000000000000000A /* GuideTextView.swift in Sources */,
 				B19000000000000000000001 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000001 /* KeyboardSizing.swift in Sources */,
+				B27800000000000000000001 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000001 /* SavedText.swift in Sources */,
 				B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */,
@@ -759,6 +766,7 @@
 				22A05C65DBFE3332C4F97F63 /* KeyboardLayout.swift in Sources */,
 				B19000000000000000000002 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000002 /* KeyboardSizing.swift in Sources */,
+				B27800000000000000000002 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000002 /* SavedText.swift in Sources */,
 				B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */,

@@ -1,13 +1,134 @@
 #if canImport(UIKit)
 import UIKit
 
+struct GlyphMetrics {
+    let width: CGFloat
+    let inkWidth: CGFloat
+    let horizontalOffset: CGFloat
+    var height: CGFloat
+    var inkHeight: CGFloat
+    var offset: CGFloat
+
+    init(_ text: String, font: UIFont) {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        // UILabel centers the typographic advance. Reserve overhang on both
+        // sides before scaling so large Myanmar glyphs retain their edges.
+        let overhang = max(0, -ink.minX, ink.maxX - width)
+        self.width = ceil(width + 2 * overhang)
+        inkWidth = ink.width
+        horizontalOffset = ink.midX - width / 2
+        height = ceil(max(font.lineHeight, ascent + descent + leading, ink.height))
+        inkHeight = ink.height
+        offset = ink.midY - (font.ascender + font.descender) / 2
+    }
+}
+
+/// Use the same ink bounds, shared baseline and hint placement for drawing and
+/// sizing. Only measure the regular ten-key row, independent of Shift and symbols.
+@MainActor
+enum KeyLabelFit {
+    static let spacing: CGFloat = 4
+    private static let repertoire = (KeyboardLayout.base.flatMap { $0 }
+        + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
+    private static var references: [CGFloat: GlyphMetrics] = [:]
+
+    static func reference(_ font: UIFont) -> GlyphMetrics {
+        if let cached = references[font.pointSize] { return cached }
+        let value = GlyphMetrics(repertoire, font: font)
+        references[font.pointSize] = value
+        return value
+    }
+
+    static func isMyanmar(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
+    }
+
+    static func font(my: Bool, percent: Int, scale: CGFloat) -> UIFont {
+        let size = (my ? 24 : 23) * scale * CGFloat(percent) / 100
+        return .systemFont(ofSize: my ? size.rounded() : size)
+    }
+
+    static func burmeseScale(_ size: CGSize, _ scale: CGFloat, _ reference: GlyphMetrics, _ glyph: GlyphMetrics) -> CGFloat {
+        min(1, max(1, size.height - 2 * scale) / max(1, reference.inkHeight),
+            max(1, size.width - 2 * scale) / max(1, glyph.inkWidth))
+    }
+
+    struct Hint {
+        let scale: CGFloat
+        let center: CGPoint
+        let area: CGRect
+
+        init(size: CGSize, keyScale: CGFloat, metrics: GlyphMetrics, number: Bool = false) {
+            let inset = 2 * keyScale
+            let side = number || size.height < 36 * keyScale
+            scale = min(1, max(0, size.width - 2 * inset) / max(1, metrics.width),
+                        min(15 * keyScale, size.height * (side ? 0.22 : 0.32)) / max(1, metrics.inkHeight))
+            let height = metrics.inkHeight * scale
+            center = CGPoint(x: size.width - inset - metrics.width * scale / 2,
+                             y: inset + height / 2 + metrics.offset * scale)
+            let top = side ? keyScale : inset + height + keyScale
+            let width = side ? max(0, size.width - metrics.width * scale - inset - keyScale) : size.width
+            area = CGRect(x: 0, y: top, width: width, height: max(0, size.height - top - keyScale))
+        }
+
+        func mainScale(_ main: GlyphMetrics) -> CGFloat {
+            min(1, area.width / max(1, main.width), area.height / max(1, main.inkHeight))
+        }
+    }
+
+    static func maximum(_ setting: KeyboardAdjustment, key: CGSize, scale: CGFloat, hints: Bool) -> Int {
+        guard setting != .height, key.width > 0, key.height > 0 else { return 150 }
+        let my = setting == .burmeseLabels
+        let row = KeyboardLayout.letters(my ? .burmese : .english, shift: false)[my ? 1 : 0]
+        let face = font(my: my, percent: 150, scale: scale)
+        let capacities = row.map { letter -> CGFloat in
+            let glyph = GlyphMetrics(letter.text, font: face)
+            if hints, letter.alternatives.indices.contains(letter.defaultIndex) {
+                let text = LetterKey.label(for: letter.alternatives[letter.defaultIndex])
+                let hint = GlyphMetrics(text, font: .systemFont(ofSize: 10 * scale))
+                return Hint(size: key, keyScale: scale, metrics: hint).mainScale(glyph)
+            }
+            if my { return burmeseScale(key, scale, reference(face), glyph) }
+            return min(1, key.height / face.lineHeight, key.width / glyph.width)
+        }.sorted()
+        // Measure once at the upper bound. The middle pair avoids letting a
+        // single wide letter set the ceiling. Snap to the nearest five points.
+        let middle = capacities.count / 2
+        let typical = (capacities[middle - 1] + capacities[middle]) / 2
+        return max(75, Int((30 * typical).rounded()) * 5)
+    }
+}
+
 /// Shared by the inline Settings row and the keyboard's live preview.
 final class KeyboardSizeControl: UIStackView {
     private let slider = UISlider()
     private let valueLabel = UILabel()
     var changed: ((Int) -> Void)?
+    let setting: KeyboardAdjustment
+    private var preferred: Int
+    private var lastKey = CGSize.zero
+    private var lastScale: CGFloat = 0
+    private var lastHints = false
+
+    func fit(key: CGSize, scale: CGFloat, hints: Bool) {
+        guard setting != .height, key.width > 0, key.height > 0,
+              lastKey != key || lastScale != scale || lastHints != hints else { return }
+        lastKey = key
+        lastScale = scale
+        lastHints = hints
+        let limit = KeyLabelFit.maximum(setting, key: key, scale: scale, hints: hints)
+        slider.maximumValue = Float(limit)
+        slider.isEnabled = limit > 75
+        display()
+    }
+
 
     init(_ setting: KeyboardAdjustment, percent: Int) {
+        self.setting = setting
+        preferred = percent
         super.init(frame: .zero)
         alignment = .center
         spacing = 10
@@ -29,16 +150,21 @@ final class KeyboardSizeControl: UIStackView {
         addArrangedSubview(slider)
         addArrangedSubview(valueLabel)
         addArrangedSubview(reset)
-        update(percent)
+        display()
     }
 
     required init(coder: NSCoder) { fatalError("Programmatic view") }
 
-    @objc private func slide() { update(Int((slider.value / 5).rounded()) * 5) }
+    @objc private func slide() {
+        let value = Int((slider.value / 5).rounded()) * 5
+        if value == min(preferred, Int(slider.maximumValue)) { display() }
+        else { update(value) }
+    }
 
     // A short track leaves very little travel per step. Allow a direct tap
     // anywhere on the track without changing the native drag gesture.
     @objc private func tapTrack(_ tap: UITapGestureRecognizer) {
+        guard slider.isEnabled else { return }
         let track = slider.trackRect(forBounds: slider.bounds)
         func center(_ value: Float) -> CGFloat {
             slider.thumbRect(forBounds: slider.bounds, trackRect: track, value: value).midX
@@ -52,14 +178,20 @@ final class KeyboardSizeControl: UIStackView {
     }
 
     private func update(_ percent: Int) {
+        preferred = percent
+        display()
+        changed?(percent)
+    }
+
+    // Layout changes constrain the thumb without overwriting a larger preference.
+    private func display() {
+        let percent = min(preferred, Int(slider.maximumValue))
         // Changing the thumb under the finger can move the tracking origin.
         // Preview the rounded value continuously, then snap the thumb on release.
         if !slider.isTracking { slider.value = Float(percent) }
         let value = "\(percent)%"
-        guard valueLabel.text != value else { return }
         slider.accessibilityValue = value
         valueLabel.text = value
-        changed?(percent)
     }
 }
 #endif

@@ -16,6 +16,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import org.eimg.mboard.R
 import org.eimg.mboard.engine.Command
+import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Key
 import org.eimg.mboard.engine.Layouts
 import kotlin.math.abs
@@ -54,6 +55,34 @@ internal class BurmeseMetrics(private val context: Context, private val font: In
     }
 
     fun reference(label: String) = if (label.all { it in '၀'..'၉' }) numbers else letters
+}
+
+private fun Context.hintSpace(height: Int, scale: Float, enabled: Boolean) =
+    if (enabled && height >= dp(38)) dp((9 * scale).roundToInt()) else 0
+
+private fun Context.heightScale(h: Int, top: Int, reference: Rect) =
+    minOf(1f, (h - dp(9) - top).coerceAtLeast(1).toFloat() / reference.height().coerceAtLeast(1))
+
+private fun Context.widthScale(w: Int, box: Rect) =
+    (w - dp(9)).coerceAtLeast(1).toFloat() / box.width().coerceAtLeast(1)
+
+/** At the largest step, the renderer's fit factor gives the available size.
+ * Use the middle pair of capacities so a wide outlier cannot cap the row. */
+internal fun Context.labelLimit(my: Boolean, size: Dimensions, w: Int, h: Int, hints: Boolean): Int {
+    val font = (size.font * 1.5f).roundToInt()
+    val metrics = BurmeseMetrics(this, font)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(font).toFloat() }
+    val box = Rect()
+    val capacities = Layouts.sizingRow(my).map { key ->
+        val top = hintSpace(h, size.keyScale, hints && (my || key.choices.isNotEmpty()))
+        paint.getTextBounds(key.label, 0, key.label.length, box)
+        val height = heightScale(h, top, if (my) metrics.reference(key.label) else box)
+        minOf(height, widthScale(w, box)) * paint.textSize
+    }.sorted()
+    val mid = capacities.size / 2
+    val typical = (capacities[mid - 1] + capacities[mid]) / 2
+    // Match the renderer's whole-dp font steps, including density rounding.
+    return (75..150 step 5).minBy { abs(dp((size.font * it / 100f).roundToInt()) - typical) }
 }
 
 /** Per-key native accessibility node. Painted gaps stay inside its touch area. */
@@ -204,8 +233,7 @@ internal class KeyCap(
                 smile.setBounds((w - side) / 2, y, (w + side) / 2, y + side)
                 y + side
             }
-            (hint != null || burmese && prefs.hints && !privateField) && h >= context.dp(38) -> context.dp(scaled(9))
-            else -> 0
+            else -> context.hintSpace(h, keyScale, hint != null || burmese && prefs.hints && !privateField)
         }
         if (top > 0) hint?.let {
             // Even a short hint can contain a stack or kinzi above the nominal font ascent.
@@ -218,15 +246,12 @@ internal class KeyCap(
             hintX = (w - inset - box.right).toFloat()
             hintY = (inset - box.top).toFloat()
         }
-        val fitW = (w - context.dp(9)).coerceAtLeast(1)
-        val fitH = (h - context.dp(9) - top).coerceAtLeast(1)
         paint.textSize = context.dp(size).toFloat()
         paint.getTextBounds(legend, 0, legend.length, box)
         val reference = if (burmese) metrics.reference(key.label) else box
-        val scale = minOf(1f, fitH.toFloat() / reference.height().coerceAtLeast(1))
-        val fitWidth = fitW / maxOf(1f, box.width().toFloat())
+        val scale = context.heightScale(h, top, reference)
         val line = (h + top) * .5f - reference.exactCenterY() * scale
-        paint.textSize *= minOf(scale, fitWidth)
+        paint.textSize *= minOf(scale, context.widthScale(w, box))
         paint.getTextBounds(legend, 0, legend.length, box)
         centerX = w * .5f - box.exactCenterX()
         val fm = paint.fontMetrics

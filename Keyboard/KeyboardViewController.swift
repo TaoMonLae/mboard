@@ -965,6 +965,9 @@ final class KeyboardViewController: UIInputViewController {
         // Settle the rows and their sibling backdrop in the same layout pass.
         board.layoutIfNeeded()
         toolbar.alpha = 0
+        if let key = keyArea.keys.first(where: { $0.letter != nil }) {
+            panel.control.fit(key: key.bounds.size, scale: key.keyScale, hints: showKeyAlternatives)
+        }
         var first = bottom.convert(bottom.bounds, to: board).minY
         for row in rows.arrangedSubviews {
             let top = row.convert(row.bounds, to: board).minY

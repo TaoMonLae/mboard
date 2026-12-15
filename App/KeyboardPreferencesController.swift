@@ -222,6 +222,33 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
                 style == activeChoices.capitalization)
     }
 
+    private func fitLabels(_ control: KeyboardSizeControl) {
+        guard control.setting != .height, let scene = view.window?.windowScene else { return }
+        // A sheet can be substantially narrower than the keyboard. Estimate
+        // normal portrait keys from the scene, never the preferences table.
+        let window = scene.coordinateSpace.bounds.size
+        let width = min(window.width, window.height)
+        let language: Language = control.setting == .burmeseLabels ? .burmese : .english
+        let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad, width: width,
+                                    availableHeight: max(window.width, window.height), compact: false,
+                                    language: language, numberRow: activeChoices.numberRow, heightPercent: scale.height)
+        let rows = CGFloat(language.letterRowCount + (activeChoices.numberRow ? 2 : 1))
+        let key = CGSize(width: (width - 8 - 9 * KeyLabelFit.spacing) / 10,
+                         height: (sizing.typingHeight - KeyboardSizing.toolbarHeight - 4) / rows - KeyboardSizing.rowSpacing)
+        control.fit(key: key, scale: sizing.keyScale, hints: activeChoices.keyAlternatives)
+    }
+
+    private func refreshLabelRanges() {
+        for cell in tableView.visibleCells {
+            for case let control as KeyboardSizeControl in cell.contentView.subviews { fitLabels(control) }
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        refreshLabelRanges()
+    }
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let (choice, selected) = choice(at: indexPath)
         let cell = UITableViewCell()
@@ -229,12 +256,15 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             cell.accessibilityIdentifier = choice.id
             cell.selectionStyle = .none
             let control = KeyboardSizeControl(setting, percent: scale[setting])
+            fitLabels(control)
             control.changed = { [weak self] value in
                 guard let self, value != scale[setting] else { return }
                 var next = scale
                 next[setting] = value
-                if next.save() { scale = next }
-                else {
+                if next.save() {
+                    scale = next
+                    if setting == .height { refreshLabelRanges() }
+                } else {
                     reloadChoices()
                     showSaveError()
                 }

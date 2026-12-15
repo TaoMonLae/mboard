@@ -63,7 +63,7 @@ internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int, va
     }
 }
 
-/** MBoard Core/KeyboardLayout.swift. The first alternate is the default. */
+/** MBoard Core/KeyboardLegends.swift. The first alternate is the default. */
 internal object Layouts {
     private val base = listOf(
         "ဈ ဝ ဋ ုံ ော ဪ ရ ဂ ဟ ၏", "ဆ တ န မ အ ပ က င သ စ",
@@ -138,6 +138,9 @@ internal object Layouts {
         }
         return lines + bottom
     }
+
+    // The ordinary ten-letter row is stable across Shift, symbols and number rows.
+    fun sizingRow(my: Boolean) = if (my) burmese(false, false)[1] else english(false)[0]
 
     fun rows(layout: Layout): List<List<Key>> = with(layout) {
         if (numeric) return pad(this)

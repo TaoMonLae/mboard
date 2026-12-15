@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import org.eimg.mboard.R
+import org.eimg.mboard.engine.Dimensions
 
 /** One setting per preview. Reset and Done leave the other two settings alone. */
 internal enum class Adjustment(val title: String, val caption: String, val my: Boolean?) {
@@ -15,6 +16,20 @@ internal enum class Adjustment(val title: String, val caption: String, val my: B
     ENGLISH("English key label size", "English", false);
 
     fun read(prefs: Prefs) = if (my == null) prefs.heightPercent else prefs.labelPercent(my)
+
+    // Settings may be in a dialog or in landscape. Model a normal portrait
+    // layout here. The IME supplies its measured key dimensions instead.
+    fun portraitLimit(context: Context, prefs: Prefs): Int = with(context) {
+        val language = my ?: return 150
+        val cfg = resources.configuration
+        val width = minOf(cfg.screenWidthDp, cfg.screenHeightDp)
+        val height = maxOf(cfg.screenWidthDp, cfg.screenHeightDp)
+        val rows = if (prefs.numbers) 6 else 5
+        val size = Dimensions.forWindow(width, height, rows, prefs.heightPercent)
+        val keyWidth = (dp(width.coerceAtMost(Dimensions.MAX_TABLET_WIDTH)) - 2 * dp(2)) / 10
+        val content = if (Dimensions.tablet(width, height)) dp(size.row * rows) else dp(size.row) * rows
+        labelLimit(language, size, keyWidth, content / (if (language) rows else rows - 1), prefs.hints)
+    }
 
     fun save(prefs: Prefs, value: Int) {
         if (my == null) prefs.heightPercent = value else prefs.setLabelPercent(my, value)
@@ -26,7 +41,7 @@ internal enum class Adjustment(val title: String, val caption: String, val my: B
 }
 
 @SuppressLint("ViewConstructor")
-internal class Resize(context: Context, private val setting: Adjustment, initial: Int,
+internal class Resize(context: Context, val setting: Adjustment, initial: Int, limit: Int,
     private val preview: (Int) -> Unit,
     finish: (Int?) -> Unit) : LinearLayout(context) {
     private var draft = initial
@@ -44,7 +59,7 @@ internal class Resize(context: Context, private val setting: Adjustment, initial
     init {
         orientation = VERTICAL
         setBackgroundColor(context.colors.base)
-        setPadding(context.dp(8), 0, context.dp(8), 0)
+        setPadding(context.dp(8), 0, context.dp(8), context.dp(8))
         item(context.row().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(context.label(setting.caption, 15f, context.colors.ink, true).apply {
@@ -52,7 +67,7 @@ internal class Resize(context: Context, private val setting: Adjustment, initial
             })
             weighted(slider, height = -1)
             addView(value, context.dp(56), -2)
-        }, 0, height = context.dp(44))
+        }, 0, height = context.dp(36))
         item(context.row().apply {
             weighted(control("Cancel") { finish(null) }, height = -1)
             weighted(control("Reset") { draft = 100; refresh() }, gap = 4, height = -1)
@@ -61,7 +76,7 @@ internal class Resize(context: Context, private val setting: Adjustment, initial
                 setTextColor(context.colors.onAccent)
             }, gap = 4, height = -1)
         }, 0, height = context.dp(40))
-        slider.max = 15
+        updateLimit(limit)
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) = Unit
             override fun onStopTrackingTouch(bar: SeekBar) = Unit
@@ -73,11 +88,22 @@ internal class Resize(context: Context, private val setting: Adjustment, initial
         })
     }
 
-    fun refresh() {
+    fun updateLimit(limit: Int) {
+        slider.max = (limit - 75) / 5
+        slider.isEnabled = slider.max > 0
+        display()
+    }
+
+    private fun display() {
+        // Opening a short keyboard and tapping Done must preserve a larger preference.
         slider.progress = (draft - 75) / 5
-        value.text = context.getString(R.string.size_percent, draft)
+        value.text = context.getString(R.string.size_percent, 75 + slider.progress * 5)
         slider.contentDescription = setting.title + " " + value.text
-        preview(draft)
+    }
+
+    fun refresh() {
+        display()
+        preview(minOf(draft, 75 + slider.max * 5))
     }
 }
 
@@ -88,7 +114,7 @@ internal fun Context.resizeDialog(prefs: Prefs, setting: Adjustment, saved: () -
     }
     val samples = row()
     val dialog = AlertDialog.Builder(this).setView(panel).create()
-    panel.item(Resize(this, setting, setting.read(prefs), { draft ->
+    panel.item(Resize(this, setting, setting.read(prefs), setting.portraitLimit(this, prefs), { draft ->
         val height = if (setting == Adjustment.HEIGHT) draft else prefs.heightPercent
         samples.removeAllViews()
         val keys = when (setting) {

@@ -110,7 +110,7 @@ class KeyboardToolPanel: UIView {
 }
 
 final class SizePanel: KeyboardToolPanel {
-    private let control: KeyboardSizeControl
+    let control: KeyboardSizeControl
     var controlsBottom: CGFloat { control.frame.maxY }
 
     init(_ setting: KeyboardAdjustment, percent: Int, preview: @escaping (Int) -> Void, finish: @escaping (Int?) -> Bool) {

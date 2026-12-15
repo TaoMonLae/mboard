@@ -43,6 +43,39 @@ class VisualTest {
         bitmap.recycle()
     }
 
+    @Test fun labelLimitsFollowActualKeySpaceAndKeepTheSavedSize() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val prefs = Prefs(ctx)
+            val size = Dimensions.forWindow(360, 780, 5, 100)
+            fun limit(width: Int, height: Int, hints: Boolean = false) =
+                ctx.labelLimit(true, size, ctx.dp(width), ctx.dp(height), hints)
+            val normal = limit(36, 44)
+            assertTrue(normal in 75..150 && normal % 5 == 0)
+            assertTrue(limit(36, 44, true) <= normal)
+            assertTrue(limit(36, 30) <= normal)
+            assertEquals(75, limit(12, 28))
+            assertEquals(150, limit(100, 100))
+            assertEquals(normal, Adjustment.BURMESE.portraitLimit(ctx, prefs))
+            assertEquals(150, Adjustment.HEIGHT.portraitLimit(ctx, prefs))
+            assertEquals(150, ctx.labelLimit(false, size, ctx.dp(80), ctx.dp(80), false))
+            var saved: Int? = null
+            val control = Resize(ctx, Adjustment.BURMESE, 145, 110, {}) { saved = it }
+            control.refresh()
+            val slider = control.descendants().filterIsInstance<android.widget.SeekBar>().single()
+            assertEquals(7, slider.max)
+            assertEquals("Burmese key label size 110%", slider.contentDescription)
+            assertEquals(ctx.dp(8), control.paddingBottom)
+            fun press(title: String) = control.descendants().filterIsInstance<android.widget.Button>()
+                .single { it.text == title }.performClick()
+            press("Done")
+            assertEquals(145, saved)
+            press("Reset")
+            press("Done")
+            assertEquals(100, saved)
+        }
+    }
+
     @Test fun recordingAndReviewFitTheNarrowToolbar() {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()
