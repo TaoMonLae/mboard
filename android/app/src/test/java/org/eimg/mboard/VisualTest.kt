@@ -284,6 +284,11 @@ class VisualTest {
             capture("LiteReader", main, 720, 1560)
             val play = main.descendants().single { it.contentDescription == "Read text aloud" }
             assertTrue(play.isShown && play.isEnabled)
+            val title = play.descendants().filterIsInstance<TextView>().single()
+            assertEquals("အသံထွက်ဖတ်ပါ", title.text.toString())
+            assertTrue(title.compoundDrawablesRelative[0] != null)
+            assertTrue(title.width < play.width)
+            assertEquals(play.width / 2f, title.left + title.width / 2f, 1f)
             assertTrue(field.height > it.get().dp(180))
             capture("LiteReaderNarrow", main, 640, 1280)
             assertTrue(field.height > it.get().dp(100))

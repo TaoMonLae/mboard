@@ -234,10 +234,26 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         background = host.ripple(host.colors.soft, 26)
         visibility = View.GONE
     }
-    private val play = host.action("Read Aloud", true) {
-        hideKeyboard()
-        playback.play(field, field.text.toString(), ::show)
-    }.apply { contentDescription = "Read text aloud" }
+    // Keep the drawable next to the title while the full capsule remains one tap target.
+    private val playTitle = host.label("", 15f, host.colors.onAccent, bold = true).apply {
+        gravity = Gravity.CENTER
+        compoundDrawablePadding = host.dp(6)
+        compoundDrawableTintList = android.content.res.ColorStateList.valueOf(host.colors.onAccent)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val play = object : FrameLayout(host) {
+        override fun getAccessibilityClassName() = Button::class.java.name
+    }.apply {
+        minimumHeight = host.dp(50)
+        setPadding(host.dp(12), host.dp(10), host.dp(12), host.dp(10))
+        background = host.ripple(host.colors.accent, 28)
+        addView(playTitle, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        isFocusable = true
+        setOnClickListener {
+            hideKeyboard()
+            playback.play(field, field.text.toString(), ::show)
+        }
+    }
 
     val panel = host.column().apply {
         item(context.column().apply {
@@ -279,11 +295,10 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
     private fun show(status: String, active: Boolean, paused: Boolean) {
         notice.show(status)
         stop.visibility = if (active) View.VISIBLE else View.GONE
-        play.text = if (!active) "Read Aloud" else if (paused) "Resume" else "Pause"
-        play.contentDescription = if (active) play.text else "Read text aloud"
+        playTitle.text = if (!active) "အသံထွက်ဖတ်ပါ" else if (paused) "Resume" else "Pause"
+        play.contentDescription = if (active) playTitle.text else "Read text aloud"
         val icon = if (active && !paused) R.drawable.ic_speech_pause else R.drawable.ic_speech_play
-        play.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
-        play.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(host.colors.onAccent)
+        playTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
     }
 
     private fun refresh() {

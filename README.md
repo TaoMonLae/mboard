@@ -68,7 +68,7 @@ MSpeech Lite and the keyboard use the same bundled quantized Freococo model and 
 
 ### Listen in MSpeech Lite
 
-Open **MSpeech → အသံထွက်ဖတ်ရန်** (Read Aloud) to type or paste Burmese, English or a mix of both. Tap **Read Aloud** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching back to **အသံမှတ်စုများ** (Voice Notes) stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
+Open **MSpeech → အသံထွက်ဖတ်ရန်** (Read Aloud) to type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching back to **အသံမှတ်စုများ** (Voice Notes) stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
 
 Tap the speaker on a saved note or in its expanded reader to read the entire selected transcript, including lines hidden in the preview. English translations have a separate speaker. Opening the expanded note keeps the same playback controls. Changing transcript version or deleting a note stops playback. Keep text within 2,000 written units and 32 KiB.
 

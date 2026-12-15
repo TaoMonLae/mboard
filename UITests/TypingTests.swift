@@ -744,21 +744,24 @@ final class TypingTests: XCTestCase {
         }
     }
 
+    private func scrollTools(_ panel: XCUIElement) {
+        // Stop before lifting so the middle rows cannot disappear in a single flick.
+        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.85)).press(
+            forDuration: 0.05, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.15)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        // UIKit includes the subtitle in the accessibility label of a menu action.
         let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate' AND identifier != 'toolbarReadAloud'", title)).firstMatch
-        // Native menus may scroll on compact keyboard heights.
-        for _ in 0..<4 {
+        for _ in 0..<5 {
             if item.exists && item.isHittable { return item }
-            // The host's Cut/Copy menu can coexist with the keyboard menu.
-            // Its collection uses menu items; our settings list contains buttons.
-            guard let menu = app.collectionViews.allElementsBoundByIndex.first(where: {
-                $0.buttons.firstMatch.exists
-            }) else { break }
-            // Native menu AX bounds include content clipped by the keyboard.
-            // Start well inside the visible area instead of the usual bottom edge.
-            menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(
-                forDuration: 0.01, thenDragTo: menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            // Themes and destructive confirmations still use native menus.
+            if let menu = app.collectionViews.allElementsBoundByIndex.first(where: { $0.buttons.firstMatch.exists }) {
+                menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(
+                    forDuration: 0.01, thenDragTo: menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            } else if app.scrollViews["keyboardTools"].exists {
+                scrollTools(app.scrollViews["keyboardTools"])
+            } else { break }
         }
         XCTAssertTrue(item.waitForExistence(timeout: 3), title)
         XCTAssertTrue(item.isHittable, title)
@@ -767,7 +770,17 @@ final class TypingTests: XCTestCase {
 
     func menuChoice(_ title: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons["MBoard Menu"].tap()
+        XCTAssertTrue(app.scrollViews["keyboardTools"].waitForExistence(timeout: 3))
         return visibleMenuItem(title, in: app)
+    }
+
+    private func visibleSwitch(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        let panel = app.scrollViews["keyboardTools"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 3))
+        let control = panel.switches[title]
+        for _ in 0..<5 where !control.exists || !control.isHittable { scrollTools(panel) }
+        XCTAssertTrue(control.exists && control.isHittable, panel.debugDescription)
+        return control
     }
 
     private func toggleNumberRow(in app: XCUIApplication) {
@@ -785,14 +798,12 @@ final class TypingTests: XCTestCase {
     }
 
     @discardableResult
-    private func setMenuChoice(_ title: String, enabled: Bool, in app: XCUIApplication) -> Bool {
-        let choice = self.menuChoice(title, in: app)
-        let previous = choice.isSelected
-        // Choosing a row dismisses the menu without moving the host's caret.
-        choice.tap()
-        if previous == enabled {
-            self.menuChoice(title, in: app).tap()
-        }
+    private func setMenuChoice(_ title: String, enabled: Bool? = nil, in app: XCUIApplication) -> Bool {
+        app.buttons["MBoard Menu"].tap()
+        let control = visibleSwitch(title, in: app)
+        let previous = control.value as? String == "1"
+        if previous != enabled { control.tap() }
+        app.buttons["Close panel"].tap()
         return previous
     }
 
@@ -932,13 +943,13 @@ final class TypingTests: XCTestCase {
         let expansion = app.buttons["completion." + phrase]
         let initiallyEnabled = expansion.waitForExistence(timeout: 5)
         if !initiallyEnabled {
-            self.menuChoice("Word Suggestions", in: app).tap()
+            self.setMenuChoice("Word Suggestions", in: app)
         }
         addTeardownBlock {
             if !initiallyEnabled {
                 app.activate()
                 field.tap()
-                self.menuChoice("Word Suggestions", in: app).tap()
+                self.setMenuChoice("Word Suggestions", in: app)
             }
         }
         XCTAssertTrue(expansion.waitForExistence(timeout: 5), app.debugDescription)
@@ -976,9 +987,9 @@ final class TypingTests: XCTestCase {
         app.buttons["Switch to English"].tap()
         typeShortcut()
         XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        self.menuChoice("Word Suggestions", in: app).tap()
+        self.setMenuChoice("Word Suggestions", in: app)
         XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
-        self.menuChoice("Word Suggestions", in: app).tap()
+        self.setMenuChoice("Word Suggestions", in: app)
         XCTAssertTrue(expansion.waitForExistence(timeout: 5))
 
         app.buttons["Space"].tap()
@@ -1386,7 +1397,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
 
         func toggleSuggestions(in host: XCUIApplication) {
-            self.menuChoice("Word Suggestions", in: host).tap()
+            self.setMenuChoice("Word Suggestions", in: host)
         }
         func typePrefix() {
             for key in "thankyo" {
@@ -2120,6 +2131,9 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(hide.exists)
         XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
         captureComposition(app, "iPhone-Pasted")
+        app.buttons["MBoard Menu"].tap()
+        app.buttons["Close panel"].tap()
+        XCTAssertEqual(undo.label, "Undo paste")
         undo.tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
         XCTAssertFalse(paste.exists)
@@ -2398,6 +2412,7 @@ final class TypingTests: XCTestCase {
     func testFlatLogoMenuAndHideKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
@@ -2448,7 +2463,15 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 8))
         app.buttons["MBoard Menu"].tap()
-        XCTAssertTrue(visibleMenuItem("Word Suggestions", in: app).isHittable)
+        let paste = visibleSwitch("Quick Paste", in: app)
+        let previous = paste.value as? String
+        paste.tap()
+        XCTAssertNotEqual(paste.value as? String, previous)
+        paste.tap()
+        XCTAssertEqual(paste.value as? String, previous)
+        XCTAssertTrue(visibleSwitch("Word Suggestions", in: app).isHittable)
+        XCTAssertTrue(app.buttons["Close panel"].isHittable)
+        XCTAssertFalse(app.buttons["Space"].exists)
         XCTAssertFalse(app.staticTexts["Typing"].exists)
         XCTAssertFalse(app.staticTexts["Touch & Feedback"].exists)
         XCTAssertFalse(app.buttons["Long-Press Delay"].exists)
@@ -2459,7 +2482,7 @@ final class TypingTests: XCTestCase {
             XCTAssertFalse(app.buttons[title].exists, title)
         }
         XCTAssertFalse(app.buttons["Settings…"].exists)
-        captureComposition(app, "Flat keyboard menu")
+        captureComposition(app, "Keyboard settings panel")
         visibleMenuItem("Clear Learned Words", in: app).tap()
         XCTAssertTrue(app.buttons["Clear for Both Languages"].waitForExistence(timeout: 3))
     }
@@ -2480,16 +2503,16 @@ final class TypingTests: XCTestCase {
         defer {
             if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
             if !menu.exists { field.tap() }
-            if wasEnabled != (toEnglish.exists || toBurmese.exists) { menuChoice(title, in: app).tap() }
+            if wasEnabled != (toEnglish.exists || toBurmese.exists) { setMenuChoice(title, in: app) }
             if wasEnabled { selectKeyboard(wasEnglish ? "English" : "Burmese", in: app) }
         }
-        if !wasEnabled { menuChoice(title, in: app).tap() }
+        if !wasEnabled { setMenuChoice(title, in: app) }
         selectKeyboard("English", in: app)
         app.buttons["Show symbols"].tap()
         app.buttons["key.1"].tap()
         let text = field.value as? String
         XCTAssertEqual(text, "1")
-        menuChoice(title, in: app).tap()
+        setMenuChoice(title, in: app)
         let ka = app.buttons["key.က"]
         XCTAssertTrue(ka.waitForExistence(timeout: 3))
         XCTAssertFalse(toEnglish.exists)
@@ -2501,11 +2524,11 @@ final class TypingTests: XCTestCase {
         app.buttons["More symbols"].tap()
         XCTAssertFalse(toEnglish.exists)
         // Toggling while already in Burmese preserves the active symbol page.
-        menuChoice(title, in: app).tap()
+        setMenuChoice(title, in: app)
         XCTAssertTrue(toEnglish.isHittable)
         XCTAssertTrue(app.buttons["First symbols"].isHittable)
         XCTAssertLessThan(app.buttons["Space"].frame.width, wideSpace)
-        menuChoice(title, in: app).tap()
+        setMenuChoice(title, in: app)
         XCTAssertTrue(app.buttons["First symbols"].isHittable)
         app.buttons["Show letters"].tap()
         openEmoji(in: app)
@@ -2542,9 +2565,7 @@ final class TypingTests: XCTestCase {
         app.buttons["Back to Keyboard"].tap()
         XCTAssertTrue(ka.isHittable)
         XCTAssertFalse(toEnglish.exists)
-        let english = menuChoice(title, in: app)
-        XCTAssertFalse(english.isSelected)
-        english.tap()
+        XCTAssertFalse(setMenuChoice(title, enabled: true, in: app))
         XCTAssertTrue(ka.isHittable)
         toEnglish.tap()
         XCTAssertTrue(toBurmese.isHittable)
@@ -4304,11 +4325,11 @@ final class TypingTests: XCTestCase {
         let hello = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion.hello")).firstMatch
         let initiallyEnabled = hello.waitForExistence(timeout: 2)
         if !initiallyEnabled {
-            self.menuChoice("Word Suggestions", in: app).tap()
+            self.setMenuChoice("Word Suggestions", in: app)
             addTeardownBlock {
                 app.activate()
                 field.tap()
-                self.menuChoice("Word Suggestions", in: app).tap()
+                self.setMenuChoice("Word Suggestions", in: app)
             }
         }
         XCTAssertTrue(hello.waitForExistence(timeout: 4))

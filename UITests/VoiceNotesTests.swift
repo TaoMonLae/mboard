@@ -343,6 +343,22 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["transcript"].label, "1")
     }
 
+    func testReaderPlayAtLargeTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "notes", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        let play = app.buttons["readerPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 4))
+        for _ in 0..<3 where !play.isHittable { app.swipeUp() }
+        XCTAssertEqual(play.label, "အသံထွက်ဖတ်ပါ")
+        XCTAssertTrue(app.frame.contains(play.frame))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "MSpeech reader at large text size"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testReaderPastePauseUndoAndModeSwitch() throws {
         let source = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
@@ -352,6 +368,8 @@ final class VoiceNotesTests: XCTestCase {
         reader.tap()
         let play = app.buttons["readerPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 4))
+        XCTAssertEqual(play.label, "အသံထွက်ဖတ်ပါ")
+        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
         XCTAssertFalse(play.isEnabled)
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.buttons["readerPaste"].tap()

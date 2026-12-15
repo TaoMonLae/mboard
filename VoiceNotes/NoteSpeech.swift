@@ -279,9 +279,16 @@ struct TextReader: View {
                     if voice.isPreparing {
                         SpeechPreparationLabel(color: .white).frame(maxWidth: .infinity)
                     } else {
-                        Label(voice.active ? (voice.paused ? "Resume" : "Pause") : "Read Aloud",
-                              systemImage: voice.active && !voice.paused ? "pause.fill" : "play.fill")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 8) {
+                            Image(systemName: voice.active && !voice.paused ? "pause.fill" : "play.fill")
+                                .accessibilityHidden(true)
+                            Text(voice.active ? (voice.paused ? "Resume" : "Pause") : "အသံထွက်ဖတ်ပါ")
+                                .multilineTextAlignment(.center)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
                     }
                 }
                 .buttonStyle(.borderedProminent)

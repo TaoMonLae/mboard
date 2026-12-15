@@ -121,6 +121,148 @@ class KeyboardToolPanel: UIView {
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 }
 
+final class KeyboardMenuPanel: KeyboardToolPanel {
+    private let rows = UIStackView()
+    private let scroll = UIScrollView()
+    private var flashed = false
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if !flashed, window != nil, rows.bounds.height > scroll.bounds.height, !UIAccessibility.isReduceMotionEnabled {
+            flashed = true
+            scroll.flashScrollIndicators()
+        }
+    }
+
+    init(close: @escaping () -> Void) {
+        super.init(title: "MBoard", closeLabel: "Close panel", close: close)
+        scroll.accessibilityIdentifier = "keyboardTools"
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scroll)
+        rows.axis = .vertical
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(rows)
+        let content = scroll.contentLayoutGuide
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: leading.bottomAnchor, constant: 6),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rows.topAnchor.constraint(equalTo: content.topAnchor),
+            rows.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
+            rows.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+            rows.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            rows.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -24)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    func divider() {
+        let line = UIView()
+        line.backgroundColor = .separator
+        line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+        rows.addArrangedSubview(line)
+    }
+
+    func action(_ title: String, image: UIImage?, subtitle: String? = nil, disclosure: Bool = true,
+                perform: @escaping () -> Void) {
+        let button = row(title, image: image, subtitle: subtitle, disclosure: disclosure)
+        button.addAction(UIAction { _ in perform() }, for: .touchUpInside)
+    }
+
+    func menu(_ title: String, symbol: String, choices: UIMenu, destructive: Bool = false) {
+        let button = row(title, image: UIImage(systemName: symbol), destructive: destructive)
+        button.menu = choices
+        button.showsMenuAsPrimaryAction = true
+    }
+
+    func toggle(_ title: String, isOn: Bool, change: @escaping (Bool) -> Void) {
+        let control = UISwitch()
+        control.isOn = isOn
+        control.accessibilityLabel = title
+        control.addAction(UIAction { [weak control] _ in
+            if let control { change(control.isOn) }
+        }, for: .valueChanged)
+        let button = row(title, toggle: control)
+        button.addAction(UIAction { _ in
+            control.setOn(!control.isOn, animated: true)
+            control.sendActions(for: .valueChanged)
+        }, for: .touchUpInside)
+    }
+
+    private func row(_ title: String, image: UIImage? = nil, subtitle: String? = nil,
+                     disclosure: Bool = true, destructive: Bool = false, toggle: UISwitch? = nil) -> UIButton {
+        let button = UIButton(type: .custom)
+        if toggle == nil {
+            button.accessibilityLabel = [title, subtitle].compactMap { $0 }.joined(separator: ", ")
+        } else {
+            button.isAccessibilityElement = false
+        }
+        button.layer.cornerRadius = 12
+        button.configurationUpdateHandler = { $0.backgroundColor = $0.isHighlighted ? .tertiaryLabel : .clear }
+        let stack = UIStackView()
+        stack.alignment = .center
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.isUserInteractionEnabled = false
+        button.addSubview(stack)
+        let ink: UIColor = destructive ? .systemRed : .label
+        if let image {
+            let icon = UIImageView(image: image)
+            icon.contentMode = .scaleAspectFit
+            icon.tintColor = ink
+            icon.widthAnchor.constraint(equalToConstant: 26).isActive = true
+            stack.addArrangedSubview(icon)
+        }
+        let labels = UIStackView()
+        labels.axis = .vertical
+        labels.spacing = 3
+        labels.accessibilityElementsHidden = true
+        func label(_ text: String, _ style: UIFont.TextStyle, _ color: UIColor) {
+            let label = UILabel()
+            label.text = text
+            label.font = .preferredFont(forTextStyle: style)
+            label.adjustsFontForContentSizeCategory = true
+            label.textColor = color
+            label.numberOfLines = 0
+            label.setContentCompressionResistancePriority(.required, for: .vertical)
+            labels.addArrangedSubview(label)
+        }
+        label(title, .body, ink)
+        if let subtitle { label(subtitle, .subheadline, .secondaryLabel) }
+        stack.addArrangedSubview(labels)
+        if let toggle {
+            // Keep the native switch outside the button so VoiceOver can operate it directly.
+            let line = UIStackView(arrangedSubviews: [button, toggle])
+            line.alignment = .center
+            line.isLayoutMarginsRelativeArrangement = true
+            line.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 0, trailing: 10)
+            toggle.setContentHuggingPriority(.required, for: .horizontal)
+            toggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+            rows.addArrangedSubview(line)
+        } else {
+            if disclosure {
+                let arrow = UIImageView(image: UIImage(systemName: "chevron.forward", withConfiguration:
+                    UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
+                arrow.tintColor = .tertiaryLabel
+                arrow.setContentHuggingPriority(.required, for: .horizontal)
+                arrow.setContentCompressionResistancePriority(.required, for: .horizontal)
+                stack.addArrangedSubview(arrow)
+            }
+            rows.addArrangedSubview(button)
+        }
+        NSLayoutConstraint.activate([
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 50),
+            stack.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 10),
+            stack.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -10),
+            stack.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: button.topAnchor, constant: 9)
+        ])
+        return button
+    }
+}
+
 final class SizePanel: KeyboardToolPanel {
     let control: KeyboardSizeControl
     var controlsBottom: CGFloat { control.frame.maxY }
