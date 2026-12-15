@@ -18,7 +18,7 @@ pdf = Canvas(str(output), pagesize=(W, H), pageCompression=True)
 pdf.setTitle("MBoard for Android | Visual review")
 pdf.setAuthor("MBoard")
 pdf.setCreator("MBoard Android visual review")
-pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.4.2")
+pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.4.3")
 page = 0
 seen = set()
 
@@ -105,7 +105,7 @@ def keys(title, name, intro, action, expectation):
     finish()
 
 
-start("Android   /   0.4.2", "Burmese and English")
+start("Android   /   0.4.3", "Burmese and English")
 paragraph("A visual guide to the MBoard keyboard, voice notes and offline translator.", 112, size=17, lead=22)
 view("Myanmar", 166, 392, 339)
 label("Open a section", 541, 18, bold=True)
@@ -138,7 +138,7 @@ keys("Amounts and actions", "Digits",
 keys("Password fields", "Password",
      "Password fields start in English and accept manual language switching. MBoard relies on the editor to identify a sensitive field.",
      "Use an invented password in a marked test field.",
-     "Look for literal key order and no suggestions, emoji, dictation or translation actions. No input should become a learned word.")
+     "Check for literal key order and a disabled microphone. Suggestions, emoji and translation should be absent. No input should become a learned word.")
 phone("Preferences", "Choose typing behavior", "Preferences",
       "Personal learning and automatic shortcut expansion start off. Turning learning off stops its use. Open Shortcuts and learned words to erase saved entries.")
 phone("Preferences", "Haptic feedback", "Feedback",

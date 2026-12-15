@@ -1,6 +1,6 @@
 # MBoard Android device pass
 
-Hardware test checklist for 0.4.2 (Google Play build 11, GitHub APK build 12). Record results separately for each device and build. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
+Hardware test checklist for 0.4.3 (direct APK build 13). Record results separately for each device and build. Use authorized test hardware and invented text. Record the device, OS build, ABI, page size, locale, navigation mode, app build hash and editor for every finding. Do not include personal content, audio, notes, clipboard history or production credentials. The adb scripts in ci/ are for disposable emulators only.
 
 ## First regression checks
 
@@ -22,7 +22,7 @@ Hardware test checklist for 0.4.2 (Google Play build 11, GitHub APK build 12). R
 - Open Text editing in portrait and landscape. Navigate by character, word, line and document in mixed Myanmar and English text. Try Select in both directions, Deselect, Select all, Cut, Copy, Paste and the app’s Undo and Redo. Verify no stuck Shift after returning to typing. Check that sensitive fields offer navigation alone.
 
 - Tap the globe in both languages and in emoji search. Hold the globe and dismiss Android’s keyboard picker. The language and text should stay unchanged. Check the dedicated translation icon with a test draft.
-- Confirm the outline, filled and locked Shift icons, the centered Back arrow, and the shared mark in light and dark appearance. Check the bottom row above gesture and three-button navigation, including after rotation. Check the tab background behind the gesture handle and button contrast when the app and device use opposite brightness settings.
+- Confirm the outline, filled and locked Shift icons, the centered Back arrow, and the shared mark in light and dark appearance. With gesture and three-button navigation, check the bottom row immediately after selecting MBoard in an open editor, after reopening and after rotation. Tap near the lower edge of Space and Enter. Confirm both work and the system hide and keyboard switch buttons remain separate. Check the tab background behind the gesture handle and button contrast when the app and device use opposite brightness settings.
 
 Repeat the two cases most sensitive to the software emulator. On Android 8–10, check that TalkBack announces Space with its language and a tap inserts exactly one space. After a fresh launch, open emoji search while the dictionary loads, type heart, insert ❤️ and check recents. The host field must never contain the search term. Repeat with Burmese search and a compact landscape display. Check that the keyboard stays responsive under load.
 

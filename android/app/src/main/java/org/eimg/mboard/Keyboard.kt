@@ -87,12 +87,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.retire()
         surface = it
         // Android 15 draws the IME behind system navigation. Inset the outer board
-        // once so the emoji search keyboard and other panels share the same space.
+        // once for all panels. The IME caption bar can be taller than the gesture bar.
         if (android.os.Build.VERSION.SDK_INT >= 35) {
             it.setOnApplyWindowInsetsListener { board, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.navigationBars() or
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or
                     WindowInsets.Type.displayCutout())
-                board.setPadding(bars.left, 0, bars.right, bars.bottom)
+                if (board.paddingLeft != bars.left || board.paddingRight != bars.right ||
+                    board.paddingBottom != bars.bottom) {
+                    board.setPadding(bars.left, 0, bars.right, bars.bottom)
+                    // Insets can change after the IME window was measured during first show.
+                    board.post { if (board.isAttachedToWindow) board.requestLayout() }
+                }
                 insets
             }
         }

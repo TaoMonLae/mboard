@@ -6,9 +6,13 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
 
 /** Run only on a disposable test image with MBoard enabled. */
 class Smoke : Instrumentation() {
@@ -95,12 +99,37 @@ class Smoke : Instrumentation() {
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
+    // Accessibility clicks can succeed even when the system bar covers the entire key.
+    private fun checkBottomRow() {
+        if (android.os.Build.VERSION.SDK_INT < 35) return
+        awaitResult("Space overlaps the IME navigation controls") {
+            var clear = false
+            runOnMainSync {
+                val window = WindowInspector.getGlobalWindowViews().firstOrNull {
+                    it.isShown && (it.layoutParams as? WindowManager.LayoutParams)?.type ==
+                        WindowManager.LayoutParams.TYPE_INPUT_METHOD
+                } ?: return@runOnMainSync
+                val bars = window.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or
+                    WindowInsets.Type.displayCutout()) ?: return@runOnMainSync
+                val keys = ArrayList<View>()
+                window.findViewsWithText(keys, "Space", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                val space = keys.firstOrNull { it.isShown && it.contentDescription == "Space" }
+                    ?: return@runOnMainSync
+                val location = IntArray(2)
+                space.getLocationInWindow(location)
+                clear = space.height > 0 && location[1] + space.height <= window.height - bars.bottom
+            }
+            clear
+        }
+    }
+
     private fun externalEditors() {
         // Instrumentation restarts the IME process. Bind the editor only after it is up.
         android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "am start -S -W -n org.eimg.mboard.probe/.Editors"
         )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
         field("prose", "က")
+        checkBottomRow()
         tap("ေ")
         tap("က")
         checkText("prose", "ကေ")

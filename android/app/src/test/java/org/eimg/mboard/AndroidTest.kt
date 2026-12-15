@@ -4,6 +4,9 @@ import android.app.Activity
 import android.view.View
 import android.widget.EditText
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SurroundingText
 import org.eimg.mboard.editor.AndroidEditor
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.ui.Preferences
@@ -47,6 +50,22 @@ class AndroidTest {
         assertNull(editor.readForDictation(256))
         assertNull(editor.read(256))
         assertNull(editor.draft())
+    }
+
+    @Test fun dictationDoesNotRetryAReadAfterTheHostSwitchesToAPrivateField() {
+        lateinit var editor: AndroidEditor
+        val connection = object : InputConnectionWrapper(null, true) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+                editor.restart(false)
+                return null
+            }
+            override fun getExtractedText(request: ExtractedTextRequest, flags: Int): Nothing =
+                throw AssertionError("Read from the new private field")
+        }
+        editor = AndroidEditor({ connection }) { error("unexpected delete") }
+        editor.restart(false, allowDictation = true)
+        assertNull(editor.readForDictation(256))
+        assertNull(editor.readForDictation(256))
     }
 
     @Test fun practiceAndPreferencesCanLaunch() {

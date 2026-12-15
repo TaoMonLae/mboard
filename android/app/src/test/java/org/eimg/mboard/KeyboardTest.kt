@@ -1,10 +1,12 @@
 package org.eimg.mboard
 
 import android.app.Activity
+import android.graphics.Insets
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputBinding
 import android.view.inputmethod.InputConnection
@@ -95,6 +97,35 @@ class KeyboardTest {
         tap("Keyboard themes", "System")
         assertEquals(0, prefs.theme)
         assertEquals("sample", field.text.toString())
+    }
+
+    @Test fun bottomRowAndPanelsReserveTheFullImeBarOnce() {
+        start()
+        val board = view as Keys
+        val typingHeight = board.boardHeight
+        fun checkLayout(navigation: Int, caption: Int, expected: Int) {
+            val insets = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, navigation))
+                .setInsets(WindowInsets.Type.captionBar(), Insets.of(0, 0, 0, caption))
+                .setInsets(WindowInsets.Type.statusBars(), Insets.of(0, 80, 0, 0))
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 600))
+                .build()
+            board.dispatchApplyWindowInsets(insets)
+            board.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST))
+            board.layout(0, 0, board.measuredWidth, board.measuredHeight)
+            assertEquals(typingHeight + expected, board.height)
+            assertEquals(typingHeight, board.getChildAt(board.childCount - 1).bottom)
+        }
+        checkLayout(0, 0, 0)
+        checkLayout(0, 96, 96)
+        checkLayout(48, 96, 96)
+        tap("Keyboard tools")
+        checkLayout(48, 96, 96)
+        checkLayout(96, 0, 96)
+        tap("Close panel")
+        checkLayout(48, 0, 48)
+        checkLayout(0, 0, 0)
     }
 
     @Test fun toolbarOffersThemesAndLeavesSystemNavigationToAndroid() {

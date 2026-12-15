@@ -1,10 +1,10 @@
 # MBoard for Android • မြန်မာ / English
 
-Version 0.4.2 is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+Version 0.4.3 is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-For 0.4.2, the direct APK (build 12) has the same features and signing certificate as the Google Play submission (build 11). It runs without the Play Store. If you install build 12, wait for a higher build number to update through Play. Keep MBoard installed to preserve local notes and preferences.
+The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
 
 ## First five minutes
 
@@ -71,7 +71,7 @@ bash ci/smoke.sh editing
 bash ci/upgrade.sh /absolute/path/to/previous-debug-build
 ```
 
-Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password, private fields and microphone setup in search and address fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit, emoji search stays isolated from the host and the grid Delete key removes the inserted emoji. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script needs a previous export with `MBoard-debug.apk` and `MBoard-smoke.apk` signed with the same key. It checks the installed versions through an upgrade, a debug-only rollback and another upgrade. CI remains inactive in `ci/android-ime.yml.template`.
+Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, checks that Space clears the Android 15+ navigation controls, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password, private fields and microphone setup in search and address fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit, emoji search stays isolated from the host and the grid Delete key removes the inserted emoji. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script needs a previous export with `MBoard-debug.apk` and `MBoard-smoke.apk` signed with the same key. It checks the installed versions through an upgrade, a debug-only rollback and another upgrade. CI remains inactive in `ci/android-ime.yml.template`.
 
 ## Verify speech
 
@@ -129,6 +129,6 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 ## Verification and provenance
 
 - To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The guide uses Android 15 Robolectric renders. Use the device checklist for interaction testing.
-- To save a reproducible Android build, run `bash ci/export.sh 0.4.2-11 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
+- To save a reproducible Android build, run `bash ci/export.sh 0.4.3-13 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
 - Use `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` with a new scratch directory and the same debug key. This checks hashes, compares the standalone source ZIP to the Git bundle, rebuilds and compares the four APKs. To restore the repository, run `git clone -b main /path/to/mboard.bundle /new/path/mboard`.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Help & Info**.

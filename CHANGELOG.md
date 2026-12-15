@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## Unreleased · iOS 0.4.3 (29)
 
-- Use the microphone in search boxes, browser address bars and email fields. On Android, the mic stays visible but disabled in private, password and non-text fields.
-- On iOS, Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
+- Use the microphone in search boxes, browser address bars and email fields.
+- Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
+
+## 0.4.3 · Android direct APK (13) · December 15, 2026
+
+- On Android 15 and later, keep the bottom row above the system keyboard switcher and hide button, even when the keyboard first opens.
+- Dictate in search boxes, browser address bars and email fields. The microphone stays visible but disabled in private, password and non-text fields.
+- Keyboard taps now use Android’s system vibration strength. Your choice of Every tap, Alternates or Off stays the same.
 
 ## 0.4.2 · Submitted December 14, 2026
 

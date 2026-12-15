@@ -7,7 +7,7 @@
 <a href="https://apps.apple.com/app/id6839504034"><img src="docs/images/badges/app-store.svg" alt="Download on the App Store" height="40" align="middle"></a>
 <a href="https://play.google.com/store/apps/details?id=org.eimg.mboard"><img src="docs/images/badges/google-play.png" alt="Get it on Google Play" height="60" align="middle"></a>
 
-[**Download APK**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
+[**Download APK · 0.4.3**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
@@ -27,7 +27,7 @@ The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictat
 
 Requires iOS or iPadOS 16 or later.
 
-The 0.4.2 update (build 28) was submitted to Apple on December 14, 2026. It adds Read in Burmese for copied messages. [Release notes](CHANGELOG.md) · [App Store submission](APP_STORE.md)
+Version 0.4.3 (build 29) is in development. The 0.4.2 update (build 28) was submitted to Apple on December 14, 2026. It adds Read in Burmese for copied messages. [Release notes](CHANGELOG.md) · [App Store submission](APP_STORE.md)
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="MBoard keyboard with Translate beside the microphone"></a>

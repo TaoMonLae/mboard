@@ -178,6 +178,8 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
         return host<Window?>(null) {
             if (Build.VERSION.SDK_INT >= 31) {
                 val data = ic.getSurroundingText(radius, radius, 0)
+                // A host can reuse this connection for a private field during the first read.
+                if (epoch != generation || current !== ic) return@host null
                 if (data != null && data.offset >= 0) {
                     return@host frame(data.text, data.selectionStart, data.selectionEnd, data.offset, radius, false)
                 }
