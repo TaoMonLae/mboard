@@ -174,6 +174,147 @@ final class DirectDictationTests: XCTestCase {
 }
 
 final class DirectTranslationTests: XCTestCase {
+    @MainActor private func descendants(_ view: UIView) -> [UIView] {
+        [view] + view.subviews.flatMap { descendants($0) }
+    }
+
+    @MainActor func testSavedTextPasteRequiresReviewAndExplicitSave() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let panel = SavedTextPanel(store: store, writable: true, current: { true },
+                                   insert: { _ in XCTFail("Pasting to review must not type into the host") }, close: {})
+        let text = "  မြန်မာနိုင်ငံ\nသင်္ကြန်ပွဲတော်  "
+        for save in [false, true] {
+            panel.paste(itemProviders: [NSItemProvider(object: text as NSString)])
+            for _ in 0..<100 where panel.heading.text != "Preview" {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            let views = descendants(panel)
+            let preview = try XCTUnwrap(views.first { $0.accessibilityIdentifier == "savedTextPreview" } as? UILabel)
+            XCTAssertEqual(preview.text, text)
+            XCTAssertTrue(try store.load().isEmpty)
+            if save {
+                let button = try XCTUnwrap(views.first { $0.accessibilityIdentifier == "Save" } as? UIButton)
+                button.sendActions(for: .touchUpInside)
+            } else {
+                panel.leading.sendActions(for: .touchUpInside)
+            }
+            XCTAssertEqual(panel.heading.text, "Saved Text")
+            XCTAssertEqual(try store.load().map(\.text), save ? [text] : [])
+        }
+    }
+
+    @MainActor func testSavedTextIgnoresPendingPasteAfterAnotherAction() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        try store.save([SavedText(text: "Reply")], replacing: [])
+        var inserted = [String]()
+        let panel = SavedTextPanel(store: store, writable: true, current: { true },
+                                   insert: { inserted.append($0) }, close: {})
+        let card = try XCTUnwrap(descendants(panel).compactMap { $0 as? UIButton }.first { $0.accessibilityLabel == "Reply" })
+        for tap in [true, false] {
+            let stale = XCTNSPredicateExpectation(predicate: NSPredicate(format: "text == 'Preview'"), object: panel.heading)
+            stale.isInverted = true
+            panel.paste(itemProviders: [NSItemProvider(object: "Old paste" as NSString)])
+            if tap { card.sendActions(for: .touchUpInside) }
+            else { panel.paste(itemProviders: []) }
+            await fulfillment(of: [stale], timeout: 0.5)
+            XCTAssertEqual(panel.heading.text, "Saved Text")
+        }
+        XCTAssertEqual(inserted, ["Reply"])
+        XCTAssertEqual(try store.load().map(\.text), ["Reply"])
+    }
+
+    @MainActor func testSavedTextRowsAndTitlePreview() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let title = "မြန်မာ့ရိုးရာ အတာသင်္ကြန်ပွဲတော်အတွက် မိတ်ဆွေများထံ ဖိတ်ကြားလွှာ"
+        let preview = "မင်္ဂလာပါ။ မြန်မာ့ရိုးရာသင်္ကြန်ပွဲတော်သို့ လာရောက်ပါရန် ဖိတ်ကြားအပ်ပါတယ်။"
+        let original = "  \n" + preview + "  "
+        try store.save([SavedText(title: title, text: original, pinned: true),
+                        SavedText(text: "hello@example.com"), SavedText(text: "ကျေးဇူးတင်ပါတယ်။")], replacing: [])
+        var inserted: String?
+        let panel = SavedTextPanel(store: store, writable: false, current: { true }, insert: { inserted = $0 }, close: {})
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        panel.frame = CGRect(x: 0, y: 0, width: pad ? 800 : 375, height: 345)
+        panel.layoutIfNeeded()
+        let buttons = descendants(panel).compactMap { $0 as? UIButton }
+        let first = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "Pinned, " + title + ", " + preview })
+        let second = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "hello@example.com" })
+        let last = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "ကျေးဇူးတင်ပါတယ်။" })
+        let a = first.convert(first.bounds, to: panel)
+        let b = second.convert(second.bounds, to: panel)
+        let c = last.convert(last.bounds, to: panel)
+        XCTAssertEqual(a.width, pad ? 378 : 339, accuracy: 1)
+        XCTAssertEqual(c.width, a.width, accuracy: 1)
+        XCTAssertLessThan(c.height, a.height)
+        if pad {
+            XCTAssertEqual(b.minY, a.minY, accuracy: 1)
+            XCTAssertGreaterThan(b.minX, a.maxX)
+        } else {
+            XCTAssertEqual(b.minX, a.minX, accuracy: 1)
+            XCTAssertGreaterThan(b.minY, a.maxY)
+        }
+        XCTAssertGreaterThan(c.minY, b.maxY)
+        let labels = descendants(first).compactMap { $0 as? UILabel }
+        let heading = try XCTUnwrap(labels.first { $0.text == title })
+        let body = try XCTUnwrap(labels.first { $0.text == preview })
+        for label in [heading, body] {
+            XCTAssertEqual(label.numberOfLines, 1)
+            XCTAssertGreaterThanOrEqual(label.bounds.height, label.font.pointSize * 1.7 - 1)
+            XCTAssertTrue(first.bounds.contains(label.convert(label.bounds, to: first)))
+        }
+        XCTAssertGreaterThan(body.convert(body.bounds, to: first).minY, heading.convert(heading.bounds, to: first).maxY)
+        captureSavedText(panel, name: "Saved Text title and preview")
+        first.sendActions(for: .touchUpInside)
+        XCTAssertEqual(inserted, original)
+    }
+
+    @MainActor func testSavedTextCardsAllowTwoFullBurmeseLines() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let stacked = "မြန်မာနိုင်ငံ\nသင်္ကြန်ပွဲတော်"
+        try store.save([SavedText(text: stacked, pinned: true), SavedText(text: "Hello"),
+                        SavedText(text: "ကမ္ဘာ့အလယ်မှာ")], replacing: [])
+        let panel = SavedTextPanel(store: store, writable: false, current: { true }, insert: { _ in }, close: {})
+        panel.frame = CGRect(x: 0, y: 0, width: 375, height: 345)
+        panel.layoutIfNeeded()
+        let label = try XCTUnwrap(descendants(panel).compactMap { $0 as? UILabel }.first { $0.text == stacked })
+        let text = try XCTUnwrap(label.attributedText)
+        let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        let font = try XCTUnwrap(text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        XCTAssertGreaterThanOrEqual(style.minimumLineHeight, font.pointSize * 1.7)
+        XCTAssertGreaterThanOrEqual(label.bounds.height, 2 * style.minimumLineHeight + style.lineSpacing - 1)
+        let card = try XCTUnwrap(descendants(panel).compactMap { $0 as? UIButton }.first { label.isDescendant(of: $0) })
+        XCTAssertEqual(card.convert(card.bounds, to: panel).minY - panel.leading.frame.maxY, 14, accuracy: 1)
+        let hint = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextHint" } as? UILabel)
+        let hintText = try XCTUnwrap(hint.attributedText)
+        XCTAssertEqual(hintText.string, "ထည့်ရန် တို့ပါ။ ကြည့်ရန် ဖိထားပါ။\nပြင်ရန် MBoard App Settings ကို ကြည့်ပါ။")
+        let paragraph = try XCTUnwrap(hintText.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        let hintFont = try XCTUnwrap(hintText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        XCTAssertGreaterThanOrEqual(paragraph.minimumLineHeight, hintFont.pointSize * 1.7)
+        XCTAssertGreaterThanOrEqual(hint.bounds.height, 2 * paragraph.minimumLineHeight + paragraph.lineSpacing - 1)
+        XCTAssertLessThanOrEqual(hint.convert(hint.bounds, to: panel).maxY, panel.bounds.height - 8)
+        XCTAssertNil(panel.backgroundColor)
+        captureSavedText(panel, name: "Burmese saved cards")
+    }
+
+    @MainActor private func captureSavedText(_ panel: SavedTextPanel, name: String) {
+        let image = UIGraphicsImageRenderer(bounds: panel.bounds).image { context in
+            UIColor.systemGray5.setFill()
+            context.fill(panel.bounds)
+            panel.layer.render(in: context.cgContext)
+        }
+        let capture = XCTAttachment(image: image)
+        capture.name = name
+        capture.lifetime = .keepAlways
+        add(capture)
+    }
+
     @MainActor func testNativeTranslationButtonAndBurmeseNoticeHeight() throws {
         for (style, title) in [(TranslationButton.Style.review(.replace), "အစားထိုးပါ"), (.review(.append), "အောက်မှာထည့်ပါ"),
                                (.primary, "Try Again"), (.primary, "Set Up in MBoard"), (.primary, "Download")] {

@@ -6,6 +6,13 @@ struct SavedText: Identifiable, Codable, Equatable {
     var text = ""
     var pinned = false
 
+    // Conflict checks and card taps must match the exact text saved on disk.
+    // Swift String equality also accepts canonically equivalent spellings.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.pinned == rhs.pinned &&
+            lhs.title.utf8.elementsEqual(rhs.title.utf8) && lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
+
     var valid: Bool {
         text.utf16.count <= 4096 && title.utf16.count <= 80 && !text.contains("\0") && !title.contains("\0")
             && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

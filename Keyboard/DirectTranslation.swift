@@ -60,7 +60,7 @@ private final class MyanmarTranslationButton: UIButton {
 }
 
 struct TranslationButton: UIViewRepresentable {
-    enum Style: Equatable { case primary, review(TranslationAction) }
+    enum Style: Equatable { case primary, review(TranslationAction), action(destructive: Bool) }
     let title: String
     let identifier: String
     let style: Style
@@ -74,7 +74,7 @@ struct TranslationButton: UIViewRepresentable {
     static let contentTop = headerTopInset + headerButtonSize + 6
     static let titleInset = headerSideInset + headerButtonSize + 6
 
-    private static func installHeaderButton(_ button: UIButton, image: String, in panel: UIView, leading: Bool) {
+    static func installHeaderButton(_ button: UIButton, image: String, in panel: UIView, leading: Bool) {
         if #available(iOS 26, *) {
             var config = UIButton.Configuration.glass()
             config.cornerStyle = .capsule
@@ -91,6 +91,10 @@ struct TranslationButton: UIViewRepresentable {
             config.image = UIImage(systemName: image)
             button.configuration = config
         }
+        positionHeaderControl(button, in: panel, leading: leading)
+    }
+
+    static func positionHeaderControl(_ button: UIView, in panel: UIView, leading: Bool) {
         button.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(button)
         NSLayoutConstraint.activate([
@@ -119,16 +123,16 @@ struct TranslationButton: UIViewRepresentable {
 
     static func make(_ title: String, identifier: String, style: Style) -> UIButton {
         var config: UIButton.Configuration
-        if #available(iOS 26, *), case .review = style {
+        if #available(iOS 26, *), style != .primary {
             config = .glass()
         } else {
             config = .gray()
         }
-        config.baseForegroundColor = style == .review(.replace) ? .systemRed : .systemBlue
+        config.baseForegroundColor = style == .review(.replace) || style == .action(destructive: true) ? .systemRed : .systemBlue
         config.cornerStyle = .capsule
         let titleFont: UIFont
         switch style {
-        case .review:
+        case .review, .action:
             // Fill the existing action row without taking height from the result.
             config.buttonSize = .medium
             config.contentInsets = .init(top: 0, leading: 9, bottom: 0, trailing: 9)

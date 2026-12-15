@@ -5,10 +5,11 @@ final class KeyboardToolsTests: XCTestCase {
     func testPresetsAndBounds() {
         var choices = KeyboardPreferences.Choices()
         choices.keyboardHeight = .taller
-        choices.keycapFontSize = .smaller
-        XCTAssertEqual(KeyboardScale.current(choices, file: nil), KeyboardScale(height: 120, burmese: 90, english: 100))
-        XCTAssertEqual(KeyboardScale(height: 0, burmese: 1, english: 999).bounded,
-                       KeyboardScale(height: 75, burmese: 80, english: 150))
+        let data = Data(#"{"height":115,"burmese":95,"english":130}"#.utf8)
+        XCTAssertEqual(try? JSONDecoder().decode(KeyboardScale.self, from: data), KeyboardScale(height: 115))
+        XCTAssertEqual(KeyboardScale.current(choices, file: nil), KeyboardScale(height: 120))
+        XCTAssertEqual(KeyboardScale(height: 0).bounded,
+                       KeyboardScale(height: 75))
     }
 
     func testCustomHeightReservesEmojiAndHostSpace() {
@@ -24,6 +25,17 @@ final class KeyboardToolsTests: XCTestCase {
                 XCTAssertEqual(size(500), size(150))
             }
         }
+    }
+
+    func testSavedTextRejectsStaleEditsAfterUnicodeSpellingChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        var item = SavedText(text: "café")
+        let original = try store.save([item], replacing: [])
+        item.text = "cafe\u{301}"
+        try store.save([item], replacing: original)
+        XCTAssertThrowsError(try store.save([], replacing: original))
     }
 
     func testSavedTextRoundTripsAndRejectsInvalidOrStaleChanges() throws {

@@ -1,15 +1,19 @@
 package org.eimg.mboard.ui
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.InputFilter
 import android.text.TextUtils
+import android.view.View
 import android.util.AtomicFile
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import org.eimg.mboard.engine.VerifiedEdits
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -63,11 +67,48 @@ internal class SavedText(context: Context) {
     }
 }
 
-internal fun Context.savedTextPanel(tray: Tray, live: () -> Boolean, insert: (String) -> Boolean,
+@SuppressLint("ViewConstructor")
+internal class SavedTextTray(context: Context, private val edits: VerifiedEdits, private val current: () -> Boolean,
+    close: () -> Unit) : Tray(context, "Saved Text", close) {
+    private val undo = context.action("Undo") {
+        if (current() && edits.canUndo) {
+            edits.undo()
+            refreshTitle()
+        }
+    }.apply {
+        contentDescription = "Undo saved text"
+        setPadding(context.dp(14), 0, context.dp(14), 0)
+        visibility = View.GONE
+    }
+
+    init { header.addView(undo, 0, LinearLayout.LayoutParams(context.dp(96), context.dp(40))) }
+
+    fun insert(text: String): Boolean {
+        val sent = current() && edits.insertSavedText(text, current)
+        refreshTitle()
+        return sent
+    }
+
+    fun selectionChanged(start: Int, end: Int) {
+        if (edits.canUndo && (start != end || end != edits.undoPosition)) {
+            edits.forget()
+            refreshTitle()
+        }
+    }
+
+    fun refreshTitle(review: Boolean = false) {
+        val showUndo = !review && edits.canUndo
+        heading.visibility = if (showUndo) View.INVISIBLE else View.VISIBLE
+        undo.visibility = if (showUndo) View.VISIBLE else View.GONE
+    }
+}
+
+internal fun Context.savedTextPanel(tray: SavedTextTray, live: () -> Boolean,
     manage: (String?) -> Unit) {
     val store = SavedText(this)
     fun error(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     fun show() {
+        tray.refreshTitle()
         tray.body.removeAllViews()
         tray.buttons.removeAllViews()
         val items = store.load() ?: return tray.message("Couldn’t open Saved Text.")
@@ -77,6 +118,7 @@ internal fun Context.savedTextPanel(tray: Tray, live: () -> Boolean, insert: (St
             show()
         }
         fun preview(item: Snippet, adding: Boolean) {
+            tray.refreshTitle(review = true)
             tray.message(item.text)
             tray.scroll.scrollTo(0, 0)
             tray.buttons.removeAllViews()
@@ -102,7 +144,7 @@ internal fun Context.savedTextPanel(tray: Tray, live: () -> Boolean, insert: (St
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         background = ripple(colors.card, 12)
                         setOnClickListener {
-                            if (live() && (store.load()?.contains(item) != true || !insert(item.text)))
+                            if (live() && (store.load()?.contains(item) != true || !tray.insert(item.text)))
                                 error("Couldn’t insert. Reopen Saved Text.")
                         }
                         setOnLongClickListener {
@@ -165,14 +207,24 @@ class SavedTextActivity : MBoardActivity() {
     private fun edit(original: Snippet?) {
         val before = items
         val fields = column().apply { setPadding(dp(16), 0, dp(16), dp(12)) }
-        val title = reviewField("Title (optional)", 80).apply {
+        fun field(prompt: String, limit: Int) = reviewField(prompt, limit).apply {
+            imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            // An IME can paste via commitText, bypassing the context menu.
+            // Reject the whole edit instead of silently saving a partial reply.
+            filters = arrayOf(InputFilter { _, start, end, dest, from, to ->
+                val remaining = limit - (dest.length - (to - from))
+                if (end - start <= remaining) null else {
+                    Toast.makeText(context, "Too long. Limit is $limit characters.", Toast.LENGTH_SHORT).show()
+                    dest.subSequence(from, to)
+                }
+            })
+        }
+        val title = field("Title (optional)", 80).apply {
             isSingleLine = true
             minLines = 1
-            imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             setText(original?.title)
         }
-        val text = reviewField("Type or paste text", 4096).apply {
-            imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        val text = field("Type or paste text", 4096).apply {
             setText(original?.text)
         }
         fields.item(title)

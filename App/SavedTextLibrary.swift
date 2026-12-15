@@ -35,7 +35,10 @@ struct SavedTextLibrary: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 if !item.title.isEmpty { Text(verbatim: item.title).bold() }
                                 Text(verbatim: item.text).lineLimit(3)
-                            }.foregroundStyle(.primary)
+                            }
+                            .lineSpacing(6)
+                            .padding(.vertical, 4)
+                            .foregroundStyle(.primary)
                         }
                     }
                 }
@@ -48,6 +51,7 @@ struct SavedTextLibrary: View {
                 Text("\(items.count) / 128 · Drag to reorder within pinned or regular items.")
             }
         }
+        .lineSpacing(5)
         .onAppear(perform: load)
         .onChange(of: phase) { if $0 == .active && draft == nil { load() } }
         .alert("Couldn’t update Saved Text. Reopen the list and try again.", isPresented: $failed) {
@@ -83,7 +87,7 @@ private struct SavedTextEditor: View {
             Form {
                 Section {
                     TextField("Title (optional)", text: $item.title)
-                    TextEditor(text: $item.text).frame(minHeight: 110)
+                    TextEditor(text: $item.text).lineSpacing(7).frame(minHeight: 125)
                         .accessibilityLabel("Saved text").accessibilityIdentifier("savedTextBody")
                     Toggle("Pin to top", isOn: $item.pinned)
                 } footer: {

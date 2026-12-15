@@ -50,12 +50,12 @@ final class ThemePreviewView: UIView {
         mark.layer.cornerRadius = 5
         mark.layer.cornerCurve = .continuous
         mark.clipsToBounds = true
-        let themes = UIImageView(image: UIImage(systemName: "paintpalette", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)))
+        let savedText = UIImageView(image: UIImage(systemName: "bookmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)))
         let hide = UIImageView(image: UIImage(systemName: "keyboard.chevron.compact.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15)))
         let translate = UIImageView(image: UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"))
         toolbar.distribution = .fillEqually
         let showsTranslation = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).showsTranslation
-        for icon in [mark, themes, hide, translate, microphone] where icon !== translate || showsTranslation {
+        for icon in [mark, savedText, hide, translate, microphone] where icon !== translate || showsTranslation {
             let slot = UIView()
             toolbar.addArrangedSubview(slot)
             slot.addSubview(icon)

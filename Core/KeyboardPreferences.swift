@@ -339,21 +339,14 @@ struct KeyboardPreferences: Codable, Equatable {
 /// App Group preferences file is read-only. Old presets seed the first draft.
 struct KeyboardScale: Codable, Equatable {
     var height = 100
-    var burmese = 100
-    var english = 100
-
-    var bounded: Self {
-        Self(height: min(150, max(75, height)), burmese: min(150, max(80, burmese)),
-             english: min(150, max(80, english)))
-    }
+    var bounded: Self { Self(height: min(150, max(75, height))) }
 
     private static let service = "com.eimg.mboard.keyboard-scale"
 
     static func current(_ choices: KeyboardPreferences.Choices, file: URL? = KeyboardPreferences.sharedFile) -> Self {
         if let data = KeyboardPreferences.read(service: service, file: file),
            let scale = try? JSONDecoder().decode(Self.self, from: data) { return scale.bounded }
-        return Self(height: choices.keyboardHeight == .taller ? 120 : 100,
-                    burmese: choices.keycapFontSize == .smaller ? 90 : 100)
+        return Self(height: choices.keyboardHeight == .taller ? 120 : 100)
     }
 
     func save(file: URL? = KeyboardPreferences.sharedFile) -> Bool {

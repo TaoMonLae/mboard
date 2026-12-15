@@ -208,15 +208,14 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         openKeyboardPreferences(in: app)
-        let taller = preferenceChoice("keyboardHeight.taller", in: app)
-        let restoreDefault = !taller.isSelected
-        if restoreDefault { taller.tap() }
+        let previousHeight = try readHeight(in: app)
+        setHeight(120, in: app)
         returnToPractice(in: app)
         addTeardownBlock {
-            guard restoreDefault else { return }
+            guard previousHeight != 120 else { return }
             if app.buttons["cancelTranslation"].exists { app.buttons["cancelTranslation"].tap() }
             self.openKeyboardPreferences(in: app)
-            self.preferenceChoice("keyboardHeight.default", in: app).tap()
+            self.setHeight(previousHeight, in: app)
             self.returnToPractice(in: app)
         }
         let translate = app.buttons["toolbarTranslate"]
@@ -747,7 +746,7 @@ final class TypingTests: XCTestCase {
 
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // UIKit includes the subtitle in the accessibility label of a menu action.
-        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarThemes' AND identifier != 'toolbarTranslate'", title)).firstMatch
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate'", title)).firstMatch
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
@@ -1566,7 +1565,7 @@ final class TypingTests: XCTestCase {
             XCTAssertLessThanOrEqual(abs(Int(actual) - expected), 4)
         }
         let jadeOffset = jadeFrame.minY - logo.frame.maxY
-        app.buttons["toolbarThemes"].tap()
+        menuChoice("Themes", in: app).tap()
         XCTAssertTrue(visibleMenuItem("Jade", in: app).isSelected)
         visibleMenuItem("System", in: app).tap()
         XCTAssertEqual(space.frame.height, jadeFrame.height, accuracy: 1)
@@ -1796,7 +1795,7 @@ final class TypingTests: XCTestCase {
         let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
         XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
         XCTAssertFalse(hide.exists)
-        XCTAssertFalse(app.buttons["toolbarThemes"].exists)
+        XCTAssertFalse(app.buttons["toolbarSavedText"].exists)
         XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(hide.waitForExistence(timeout: 3))
@@ -1812,6 +1811,34 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("English", in: app)
         setMenuChoice("Word Suggestions", enabled: previous, in: app)
+    }
+
+    private func heightSlider(in app: XCUIApplication) -> XCUIElement {
+        // Offscreen cells are discoverable before the table creates their sliders.
+        preferenceChoice("keyboardHeight", in: app).sliders["keyboardScale"]
+    }
+
+    private func readHeight(in app: XCUIApplication) throws -> Int {
+        let value = try XCTUnwrap(heightSlider(in: app).value as? String)
+        return try XCTUnwrap(Int(value.dropLast()))
+    }
+
+    private func setHeight(_ percent: Int, in app: XCUIApplication) {
+        let slider = heightSlider(in: app)
+        if percent == 100 {
+            app.tables["keyboardPreferences"].buttons["Reset"].tap()
+        } else if percent == 75 || percent == 150 {
+            slider.adjust(toNormalizedSliderPosition: CGFloat(percent - 75) / 75)
+        } else if slider.value as? String != "\(percent)%" {
+            // Tap the track at the requested step. The endpoints above and
+            // the live keyboard preview exercise dragging independently.
+            let width = slider.frame.width
+            let thumb: CGFloat
+            if #available(iOS 26, *) { thumb = 40 } else { thumb = 31 }
+            let x = thumb / 2 + (width - thumb) * CGFloat(percent - 75) / 75
+            slider.coordinate(withNormalizedOffset: CGVector(dx: x / width, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(slider.value as? String, "\(percent)%")
     }
 
     func testResizePreviewCancelAndSave() {
@@ -1838,32 +1865,78 @@ final class TypingTests: XCTestCase {
         app.buttons["resizeDone"].tap()
         XCTAssertLessThan(app.buttons["key.က"].frame.height, original)
         menuChoice("Resize Keyboard", in: app).tap()
-        app.buttons["English"].firstMatch.tap()
-        slider.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertFalse(app.buttons["English"].exists)
+        XCTAssertEqual(slider.value as? String, "75%")
         app.buttons["Reset"].tap()
+        XCTAssertEqual(slider.value as? String, "100%")
         app.buttons["resizeDone"].tap()
         XCTAssertTrue(app.buttons["key.က"].isHittable)
         XCTAssertEqual(field.value as? String, before)
     }
 
-    func testCustomKeycapSettingsInAppAndKeyboard() {
+    func testSharedHeightInAppAndKeyboard() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         openKeyboardPreferences(in: app)
-        preferenceChoice("resizeKeyboard", in: app).tap()
-        app.buttons["Reset"].tap()
-        app.buttons["English"].firstMatch.tap()
-        let slider = app.sliders["keyboardScale"]
-        slider.adjust(toNormalizedSliderPosition: 1)
-        app.buttons["resizeDone"].tap()
-        XCTAssertTrue(preferenceChoice("resizeKeyboard", in: app).value as? String == "အမြင့် 100% · မြန်မာ 100% · English 150%")
+        let previous = try readHeight(in: app)
+        setHeight(150, in: app)
+        captureComposition(app, "Inline height control")
         returnToPractice(in: app, language: "Burmese")
         menuChoice("Resize Keyboard", in: app).tap()
-        app.buttons["English"].firstMatch.tap()
+        let slider = app.sliders["keyboardScale"]
         XCTAssertEqual(slider.value as? String, "150%")
+        captureComposition(app, "Shared height")
         app.buttons["Reset"].tap()
+        XCTAssertEqual(slider.value as? String, "100%")
         app.buttons["resizeDone"].tap()
+        openKeyboardPreferences(in: app)
+        XCTAssertEqual(try readHeight(in: app), 100)
+        if previous != 100 { setHeight(previous, in: app) }
+    }
+
+    func testSavedTextHeightRestoresTypingSize() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        app.textViews["practice"].tap()
+        selectKeyboard("Burmese", in: app)
+        let oldNumbers = setNumberRow(enabled: false, in: app)
+        openKeyboardPreferences(in: app)
+        let original = try readHeight(in: app)
+        defer {
+            if app.buttons["Close panel"].exists { app.buttons["Close panel"].tap() }
+            if !app.navigationBars["Keyboard Preferences"].exists { openKeyboardPreferences(in: app) }
+            setHeight(original, in: app)
+            preferenceChoice(oldNumbers ? "numberRow.on" : "numberRow.off", in: app).tap()
+            returnToPractice(in: app)
+        }
+        var compactPanelTop: CGFloat?
+        for percent in [75, 100, 150] {
+            setHeight(percent, in: app)
+            returnToPractice(in: app, language: "Burmese")
+            let bookmark = app.buttons["toolbarSavedText"]
+            let typingTop = bookmark.frame.minY - 10
+            let originalKey = app.buttons["key.က"].frame
+            bookmark.tap()
+            let close = app.buttons["Close panel"]
+            XCTAssertTrue(close.waitForExistence(timeout: 3))
+            let panelTop = close.frame.minY - 12
+            if percent == 150 {
+                XCTAssertEqual(panelTop, typingTop, accuracy: 1)
+            } else if UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertLessThan(panelTop, typingTop - 30)
+                if let compactPanelTop { XCTAssertEqual(panelTop, compactPanelTop, accuracy: 1) }
+                compactPanelTop = panelTop
+            }
+            captureComposition(app, "Saved Text height \(percent)")
+            close.tap()
+            XCTAssertEqual(bookmark.frame.minY - 10, typingTop, accuracy: 1)
+            XCTAssertEqual(app.buttons["key.က"].frame, originalKey)
+            openKeyboardPreferences(in: app)
+            XCTAssertEqual(try readHeight(in: app), percent)
+        }
     }
 
     func testSaveInAppAndInsertTwiceFromKeyboard() throws {
@@ -1893,12 +1966,14 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 3))
         list.buttons.firstMatch.tap()
         returnToPractice(in: app, language: "Burmese")
-        menuChoice("Saved Text", in: app).tap()
+        if pin { menuChoice("Saved Text", in: app).tap() }
+        else { app.buttons["toolbarSavedText"].tap() }
         let card = app.buttons["ကခ"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 3))
         captureComposition(app, "Saved text")
         let before = app.textViews["practice"].value as? String
         card.press(forDuration: 0.8)
+        captureComposition(app, "Saved preview")
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 2))
         XCTAssertEqual(app.textViews["practice"].value as? String, before)
         if pin {
@@ -1909,6 +1984,16 @@ final class TypingTests: XCTestCase {
             app.buttons["Unpin"].tap()
         } else { app.buttons["Back"].firstMatch.tap() }
         card.tap()
+        card.tap()
+        let undo = app.buttons["savedTextUndo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        XCTAssertEqual(app.textViews["practice"].value as? String, "ကခကခ")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.exists)
+        captureComposition(app, "Saved Text Undo")
+        undo.tap()
+        XCTAssertEqual(app.textViews["practice"].value as? String, "ကခ")
+        XCTAssertFalse(undo.exists)
+        XCTAssertTrue(app.staticTexts["Saved Text"].exists)
         card.tap()
         app.buttons["Close panel"].tap()
         XCTAssertEqual(app.textViews["practice"].value as? String, "ကခကခ")
@@ -1931,13 +2016,13 @@ final class TypingTests: XCTestCase {
         XCTAssertGreaterThan(mic.frame.midX, field.frame.midX)
         let hide = app.buttons["hideKeyboard"]
         let menu = app.buttons["MBoard Menu"]
-        let themes = app.buttons["toolbarThemes"]
-        XCTAssertTrue(themes.isHittable)
+        let savedText = app.buttons["toolbarSavedText"]
+        XCTAssertTrue(savedText.isHittable)
         XCTAssertTrue(hide.isHittable)
         let translate = app.buttons["toolbarTranslate"]
         XCTAssertTrue(translate.isHittable)
         XCTAssertEqual(hide.frame.midX, field.frame.midX, accuracy: 1)
-        for (left, right) in [(menu, themes), (themes, hide), (hide, translate), (translate, mic)] {
+        for (left, right) in [(menu, savedText), (savedText, hide), (hide, translate), (translate, mic)] {
             XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1)
             XCTAssertEqual(left.frame.maxX, right.frame.minX, accuracy: 1)
         }
@@ -1953,7 +2038,7 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(app.buttons["Space"].frame.maxY, spaceBottom, accuracy: 1)
             XCTAssertLessThanOrEqual(notice.frame.maxY, toolbarBottom)
             XCTAssertFalse(hide.exists)
-            XCTAssertFalse(themes.exists)
+            XCTAssertFalse(savedText.exists)
             XCTAssertEqual(mic.frame.width, 36, accuracy: 1)
             XCTAssertFalse(app.otherElements["speechSetupPanel"].exists)
         }
@@ -3433,11 +3518,11 @@ final class TypingTests: XCTestCase {
             let table = app.tables["keyboardPreferences"].frame
             XCTAssertLessThanOrEqual(table.width, min(760, window.width) + 1)
             XCTAssertEqual(table.midX, window.midX, accuracy: 1)
-            XCTAssertTrue(preferenceChoice("keyboardHeight.taller", in: app).isHittable)
+            XCTAssertTrue(heightSlider(in: app).isHittable)
         }
-        func choose(_ style: String) {
+        func choose(_ percent: Int) {
             openKeyboardPreferences(in: app)
-            preferenceChoice("keyboardHeight." + style, in: app).tap()
+            setHeight(percent, in: app)
             returnToPractice(in: app)
         }
         app.launch()
@@ -3445,9 +3530,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         openKeyboardPreferences(in: app)
         assertPreferencesFit()
-        let original = try XCTUnwrap(["default", "taller"].first {
-            preferenceChoice("keyboardHeight." + $0, in: app).isSelected
-        })
+        let original = try readHeight(in: app)
         captureComposition(app, "Keyboard Height choices")
         returnToPractice(in: app)
         let oldNumbers = setNumberRow(enabled: false, in: app)
@@ -3470,9 +3553,9 @@ final class TypingTests: XCTestCase {
         app.buttons["key.က"].tap()
         for language in ["Burmese", "English"] {
             selectKeyboard(language, in: app)
-            choose("default")
+            choose(100)
             let standard = app.buttons["Space"].frame.height
-            choose("taller")
+            choose(120)
             let tall = app.buttons["Space"].frame.height
             XCTAssertEqual(tall, standard * 1.20, accuracy: 1)
             if language == "English" { expectedEnglishHeight = tall }
@@ -3483,10 +3566,10 @@ final class TypingTests: XCTestCase {
             app.buttons["Show symbols"].tap()
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
             // Reopen the symbol page when the host starts a new typing session.
-            choose("default")
+            choose(100)
             XCTAssertTrue((field.value as? String)?.contains("က") == true)
             if app.buttons["Show symbols"].exists { app.buttons["Show symbols"].tap() }
-            choose("taller")
+            choose(120)
             if app.buttons["Show symbols"].exists { app.buttons["Show symbols"].tap() }
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
             app.buttons["More symbols"].tap()
@@ -3510,7 +3593,7 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("English", in: app)
         openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("keyboardHeight.taller", in: app).isSelected)
+        XCTAssertEqual(try readHeight(in: app), 120)
         returnToPractice(in: app)
         let portraitHeight = app.buttons["Space"].frame.height
         XCTAssertEqual(portraitHeight, expectedEnglishHeight, accuracy: 1)
@@ -3521,7 +3604,7 @@ final class TypingTests: XCTestCase {
         openKeyboardPreferences(in: app)
         rotate(.landscapeLeft)
         assertPreferencesFit()
-        XCTAssertTrue(preferenceChoice("keyboardHeight.taller", in: app).isSelected)
+        XCTAssertEqual(try readHeight(in: app), 120)
         captureComposition(app, "Keyboard Height choices after rotation")
         rotate(.portrait)
         assertPreferencesFit()
@@ -3532,13 +3615,13 @@ final class TypingTests: XCTestCase {
         let landscapeHeight = app.buttons["Space"].frame.height
         XCTAssertTrue(app.buttons["Delete"].firstMatch.isHittable)
         rotate(.portrait)
-        choose("default")
+        choose(100)
         rotate(.landscapeLeft)
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertEqual(app.buttons["Space"].frame.height, landscapeHeight, accuracy: 1)
         }
         rotate(.portrait)
-        choose("taller")
+        choose(120)
         XCTAssertEqual(app.buttons["Space"].frame.height, portraitHeight, accuracy: 1)
     }
 
@@ -3554,11 +3637,11 @@ final class TypingTests: XCTestCase {
         let digit = app.buttons["key.1"]
         let originalNumbers = digit.exists
         openKeyboardPreferences(in: app)
-        let originalHeight = preferenceChoice("keyboardHeight.taller", in: app).isSelected ? "taller" : "default"
+        let originalHeight = try readHeight(in: app)
 
-        func apply(_ height: String, numbers: Bool) {
+        func apply(_ height: Int, numbers: Bool) {
             preferenceChoice(numbers ? "numberRow.on" : "numberRow.off", in: app).tap()
-            preferenceChoice("keyboardHeight." + height, in: app).tap()
+            setHeight(height, in: app)
             returnToPractice(in: app, language: "English")
         }
         addTeardownBlock {
@@ -3567,7 +3650,7 @@ final class TypingTests: XCTestCase {
             self.selectKeyboard(originalLanguage, in: app)
         }
 
-        for (height, numbers) in [("default", false), ("taller", false), ("taller", true), ("default", true)] {
+        for (height, numbers) in [(100, false), (120, false), (120, true), (100, true)] {
             if !app.navigationBars["Keyboard Preferences"].exists { openKeyboardPreferences(in: app) }
             apply(height, numbers: numbers)
             XCTAssertEqual(digit.exists, numbers)
@@ -4471,8 +4554,8 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(preferenceChoice("numberRow.on", in: app).label, "ပင်မကီးဘုတ်တွင်ပြပါ")
         XCTAssertEqual(preferenceChoice("numberRow.off", in: app).label, "ပင်မကီးဘုတ်တွင်မပြပါနှင့်")
         XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.3"].label, "၁၂၃ ဂဏန်းတန်း")
-        XCTAssertEqual(preferenceChoice("keyboardHeight.default", in: app).label, "ပုံမှန်အတိုင်းထားမည်")
-        XCTAssertEqual(preferenceChoice("keyboardHeight.taller", in: app).label, "ပိုမြှင့်ထားမည်")
+        XCTAssertTrue(heightSlider(in: app).isHittable)
+        XCTAssertFalse(table.cells["keyboardHeight.taller"].exists)
         XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.4"].label, "ကီးဘုတ်အမြင့်")
         captureComposition(app, "Burmese layout options")
         XCTAssertEqual(preferenceChoice("keycapFontSize.default", in: app).label, "ကြီးမည်")
@@ -5334,7 +5417,7 @@ final class TypingTests: XCTestCase {
         changeVisibility(to: false)
         let translate = app.buttons["toolbarTranslate"]
         XCTAssertFalse(translate.exists)
-        let items = ["MBoard Menu", "toolbarThemes", "hideKeyboard", "speechMic"].map { app.buttons[$0] }
+        let items = ["MBoard Menu", "toolbarSavedText", "hideKeyboard", "speechMic"].map { app.buttons[$0] }
         for (first, next) in zip(items, items.dropFirst()) {
             XCTAssertEqual(first.frame.width, next.frame.width, accuracy: 1)
             XCTAssertEqual(first.frame.maxX, next.frame.minX, accuracy: 1)

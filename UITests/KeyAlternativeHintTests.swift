@@ -272,15 +272,15 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }
             + KeyboardLayout.letters(.burmese, shift: true, numberRow: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
-        for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
-                                               (39, 43, 1, 100), (95, 60, 1.3, 100),
-                                               (28, 26, 1, 150), (95, 48, 1.3, 150), (30, 32, 1, 80)] {
+        for (width, height, scale, size) in [(CGFloat(28), CGFloat(41), CGFloat(1), KeycapFontSize.default),
+                                               (39, 43, 1, .default), (95, 60, 1.3, .default),
+                                               (28, 26, 1, .default), (95, 48, 1.3, .default), (30, 32, 1, .smaller)] {
             for letter in letters {
                 let title = LetterKey.label(for: letter.text)
                 let description = "\(title), \(width) × \(height), scale \(scale)"
                 let key = KeyButton(title: title)
                 key.frame = CGRect(x: 0, y: 0, width: width, height: height)
-                key.updateSizing(scale: scale, burmesePercent: percent)
+                key.updateSizing(scale: scale, fontSize: size)
                 key.surface = .transparent
                 key.layer.borderWidth = 0
                 key.layer.shadowOpacity = 0

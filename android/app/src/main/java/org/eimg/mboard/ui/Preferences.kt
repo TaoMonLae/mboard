@@ -53,10 +53,13 @@ class Preferences : MBoardActivity() {
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
                     "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")
-                sizing = settingRow("Resize keyboard", kind = RowKind.CHOICE) {
+                sizing = settingRow("ကီးဘုတ်အမြင့်", kind = RowKind.CHOICE) {
                     resizeDialog(prefs, ::updateSizing)
                 }
                 item(sizing, 0)
+                choice("မြန်မာကီးစာလုံးအရွယ်အစား", listOf("ကြီးမည်", "သေးမည်"), if (prefs.small) 1 else 0) {
+                    prefs.set("small", it == 1)
+                }
                 item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
                     startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
                 }, 0)
@@ -127,8 +130,7 @@ class Preferences : MBoardActivity() {
     }
 
     private fun updateSizing() {
-        val size = prefs.size
-        sizing.text = settingText("Resize keyboard", "အမြင့် ${size.height}% · မြန်မာ ${size.burmese}% · English ${size.english}%", colors.accent)
+        sizing.text = settingText("ကီးဘုတ်အမြင့်", getString(R.string.size_percent, prefs.heightPercent), colors.accent)
     }
 
     private fun LinearLayout.choose(key: String, caption: String, initial: Int, vararg choices: String,

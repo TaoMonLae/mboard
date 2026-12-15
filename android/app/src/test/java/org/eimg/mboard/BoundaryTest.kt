@@ -222,6 +222,13 @@ class BoundaryTest {
             }
             fields[0].setText("Greeting")
             fields[1].setText("မင်္ဂလာပါ\nHello")
+            // A keyboard may commit an entire clipboard entry in a single edit.
+            for ((field, limit) in fields.zip(listOf(80, 4096))) {
+                val original = field.text.toString()
+                field.setSelection(0, field.length())
+                field.onCreateInputConnection(EditorInfo())!!.commitText("x".repeat(limit + 1), 1)
+                assertEquals(original, field.text.toString())
+            }
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
             val store = SavedText(screen)
             val entry = store.load()!!.single()
@@ -238,12 +245,11 @@ class BoundaryTest {
         val prefs = Prefs(activity)
         prefs.set("taller", true)
         prefs.set("small", true)
-        assertEquals(120, prefs.size.height)
-        assertEquals(85, prefs.size.burmese)
-        assertEquals(100, prefs.size.english)
+        assertEquals(120, prefs.heightPercent)
+        assertTrue(prefs.small)
         Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
             val row = controller.get().window.decorView.descendants().filterIsInstance<Button>()
-                .single { it.text.startsWith("Resize keyboard") }
+                .single { it.text.startsWith("ကီးဘုတ်အမြင့်") }
             assertTrue(row.text.contains("120%"))
             fun reset(end: String) {
                 row.performClick()
@@ -253,10 +259,15 @@ class BoundaryTest {
                 buttons.single { it.text == end }.performClick()
             }
             reset("Cancel")
-            assertEquals(120, prefs.size.height)
+            assertEquals(120, prefs.heightPercent)
             reset("Done")
-            assertEquals(100, prefs.size.height)
-            assertEquals(100, prefs.size.burmese)
+            assertEquals(100, prefs.heightPercent)
+            assertTrue(prefs.small)
+            controller.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { it.text.startsWith("မြန်မာကီးစာလုံးအရွယ်အစား") }.performClick()
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(list.adapter.getView(0, null, list), 0, list.getItemIdAtPosition(0))
+            assertFalse(prefs.small)
             assertFalse(row.text.contains("120%"))
         }
     }

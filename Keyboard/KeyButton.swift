@@ -47,8 +47,7 @@ final class KeyButton: UIButton {
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
     private var keyScale: CGFloat = 1
-    private var myanmarLabelScale: CGFloat = 1
-    private var englishLabelScale: CGFloat = 1
+    private var fontSize = KeycapFontSize.default
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
     private var characterGlyphMetrics: GlyphMetrics?
@@ -162,23 +161,15 @@ final class KeyButton: UIButton {
     }
 
     private func updatePrimaryFont() {
-        let title = keyTitle ?? ""
-        let myanmar = title.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
-        let factor = myanmar ? myanmarLabelScale : englishLabelScale
-        let primarySize = modifier ? 16 * min(1, factor) : 23 * factor
-        keyLabel.font = Self.labelFont(for: title, size: primarySize * keyScale,
-                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
+        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * keyScale,
+                                      myanmarScale: (modifier ? 0.91 : Self.myanmarCharacterScale) * fontSize.scale)
         updatePrimaryLabelMetrics()
     }
 
-    func updateSizing(scale: CGFloat, fontSize: KeycapFontSize = .default,
-                      burmesePercent: Int? = nil, englishPercent: Int = 100) {
-        let myanmar = burmesePercent.map { CGFloat($0) / 100 } ?? fontSize.scale
-        let english = CGFloat(englishPercent) / 100
-        guard keyScale != scale || myanmarLabelScale != myanmar || englishLabelScale != english else { return }
+    func updateSizing(scale: CGFloat, fontSize: KeycapFontSize = .default) {
+        guard keyScale != scale || self.fontSize != fontSize else { return }
         keyScale = scale
-        myanmarLabelScale = myanmar
-        englishLabelScale = english
+        self.fontSize = fontSize
         updatePrimaryFont()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {

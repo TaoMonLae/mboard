@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
+import org.eimg.mboard.ui.SavedText
+import org.eimg.mboard.ui.Snippet
 
 /** Run only on a disposable test image with MBoard enabled. */
 class Smoke : Instrumentation() {
@@ -91,7 +93,7 @@ class Smoke : Instrumentation() {
 
     private fun noPrivateTools() {
         val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
-        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Set up dictation", "Translate draft"))
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Set up dictation", "Translate draft", "Saved Text"))
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
@@ -101,6 +103,25 @@ class Smoke : Instrumentation() {
             "am start -S -W -n org.eimg.mboard.probe/.Editors"
         )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
         field("prose", "က")
+        val store = SavedText(targetContext)
+        val sample = listOf(Snippet("ကခ", "Test reply"))
+        check(store.save(emptyList(), sample))
+        try {
+            tap("Saved Text")
+            tap("Test reply")
+            checkText("prose", "ကခ")
+            tap("Test reply")
+            checkText("prose", "ကခကခ")
+            tap("Undo saved text")
+            checkText("prose", "ကခ")
+            tap("Close panel")
+            tap("Delete")
+            checkText("prose", "က")
+            tap("Delete")
+            awaitResult("Saved Text cleared") { editor("prose")?.isShowingHintText == true }
+        } finally {
+            check(store.save(sample, emptyList()))
+        }
         tap("ေ")
         tap("က")
         checkText("prose", "ကေ")

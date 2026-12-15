@@ -109,7 +109,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.toolbar(emptyList())
         session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
-        editor.restart(rules.prose, allowDictation = rules.canDictate)
+        editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
         if (restarting || !editor.usable) editor.finish()
         selectionStart = info.initialSelStart
         selectionEnd = info.initialSelEnd
@@ -138,7 +138,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onStartInputView(info, restarting)
         clearInteractions()
         active = true
-        editor.restart(rules.prose, allowDictation = rules.canDictate)
+        editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
         writing?.clear()
         val saved = hiddenPhrase
         clearHidden()
@@ -148,7 +148,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             if (remaining > 0) {
                 pendingPhrase = saved.phrase
                 main.postDelayed(expirePhrase, remaining)
-                editor.readForDictation(256)?.let {
+                editor.readForExplicitEdit(256)?.let {
                     selectionStart = it.position
                     selectionEnd = it.position + it.selected.length
                 }
@@ -261,6 +261,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 if (listening != null) anchored = null else return dismiss()
             }
         }
+        (tray as? SavedTextTray)?.selectionChanged(newSelStart, newSelEnd)
         if (tray != null || resizing != null) return
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
         if (changed) voiceNotice = null
@@ -311,6 +312,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             shouldCapitalize(editor.read(128))) Shift.AUTO else Shift.OFF
     }
 
+    private fun currentLayout(): Layout {
+        val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
+        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch)
+    }
+
     private fun render(force: Boolean = false) {
         if (force) {
             panelPalette = when (val id = prefs.theme) {
@@ -318,8 +324,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 else -> resolvePalette()
             }
         }
-        val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        surface?.render(Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch), force)
+        surface?.render(currentLayout(), force)
         if (active) writing?.request(my, shift, layer == Layer.LETTERS)
         toolbar()
     }
@@ -371,7 +376,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
             if (rules.canDictate) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
-            option(R.drawable.ic_keyboard, "Resize keyboard", "Height and keycap text") { resize() }
+            option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize() }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
             if (rules.prose) {
@@ -402,10 +407,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun savedText() {
-        val panel = panel("Saved Text")
+        if (!active || !rules.canDictate) return
         val epoch = editor.epoch
-        savedTextPanel(panel, { active && tray === panel && editor.epoch == epoch && rules.canDictate },
-            { editor.usable && editor.write(it) }) { id ->
+        lateinit var panel: SavedTextTray
+        fun current() = active && tray === panel && editor.epoch == epoch && rules.canDictate
+        panel = showPanel(SavedTextTray(this, VerifiedEdits(editor, editor::readForExplicitEdit),
+            { current() && editor.usable }, ::dismiss))
+        savedTextPanel(panel, ::current) { id ->
             closePanel()
             startActivity(Intent(this, SavedTextActivity::class.java).putExtra("edit", id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -416,15 +424,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val board = surface ?: return
         clearInteractions()
         val epoch = editor.epoch
-        val controls = Resize(this, prefs.size, { draft, tab ->
-            if (active && editor.epoch == epoch && resizing != null) {
-                val previewMy = if (tab == 0) my else tab == 1
-                board.render(Layout(previewMy, Layer.LETTERS, Shift.OFF, FieldRules(), prefs.numbers,
-                    returnLabel, languageSwitch = languageSwitch), draft = draft)
-            }
+        lateinit var controls: Resize
+        fun current() = active && editor.epoch == epoch && resizing === controls
+        controls = Resize(this, prefs.heightPercent, { draft ->
+            if (current()) board.render(currentLayout(), draft = draft)
         }) { draft ->
-            if (active && editor.epoch == epoch && resizing != null) {
-                if (draft != null) prefs.size = draft
+            if (current()) {
+                if (draft != null) prefs.heightPercent = draft
                 dismiss()
             }
         }
@@ -547,7 +553,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!prefs.keyboardDictation || !canRecord()) {
             return showVoiceNotice(getString(R.string.mic_setup), setup = true)
         }
-        val at = editor.readForDictation(256)
+        val at = editor.readForExplicitEdit(256)
         if (at == null || !at.collapsed || !editor.usable) {
             return showVoiceNotice("စာမရွေးဘဲ တစ်ချက်တို့ပါ။")
         }
@@ -556,7 +562,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             feedback = { feedback(false) }, problem = { showVoiceNotice(it.substringBefore("။ ")) }) { text ->
             when {
                 !voiceAllowed() || text.isBlank() -> dismiss()
-                anchored === at && at.matches(editor.readForDictation(256)) ->
+                anchored === at && at.matches(editor.readForExplicitEdit(256)) ->
                     applyReviewed(at, 0, Transcript.insertion(at, text, prefs.spacing),
                         automatic = true, dictation = true)
                 else -> {
@@ -596,7 +602,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun insertPhrase(phrase: PendingPhrase) {
         if (!canInsert(phrase)) return
         session.finish()
-        val here = editor.readForDictation(256)
+        val here = editor.readForExplicitEdit(256)
         if (here == null || !here.collapsed || !editor.usable) {
             surface?.announceForAccessibility("Place the cursor without selecting text.")
             return
@@ -679,8 +685,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                     }
                 }
             }
-        } else {
-            tools += Tool("", "Keyboard themes", icon = R.drawable.ic_brush) { themes() }
+        } else if (rules.canDictate) {
+            tools += Tool("", "Saved Text", icon = R.drawable.ic_saved_text) { savedText() }
         }
         if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
             enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)

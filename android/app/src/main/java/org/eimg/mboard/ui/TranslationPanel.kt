@@ -159,7 +159,7 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         if (alignStart || overflow) super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         if (expanded || body.measuredHeight - scroll.measuredHeight <= passage.lineHeight) return
         val cfg = resources.configuration
-        if (prefs.size.height > 100 || prefs.numbers || cfg.screenWidthDp >= cfg.screenHeightDp ||
+        if (prefs.heightPercent > 100 || prefs.numbers || cfg.screenWidthDp >= cfg.screenHeightDp ||
             Dimensions.tablet(cfg.screenWidthDp, cfg.screenHeightDp)) return
         val targetHeight = minOf(measuredHeight + context.dp(60), context.dp(cfg.screenHeightDp / 2))
         if (targetHeight < measuredHeight + context.dp(30)) return

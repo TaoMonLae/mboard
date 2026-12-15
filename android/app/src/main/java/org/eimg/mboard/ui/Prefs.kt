@@ -35,15 +35,10 @@ internal class Prefs(context: Context) {
     val alternates get() = choice("alternates", 0, 3)
     val numbers get() = flag("numbers")
     val hints get() = flag("hints")
-    var size: KeyboardSize
-        get() = KeyboardSize(
-            data.getInt("heightPercent", if (flag("taller")) 120 else 100).coerceIn(75, 150),
-            data.getInt("myPercent", if (flag("small")) 85 else 100).coerceIn(80, 150),
-            data.getInt("enPercent", 100).coerceIn(80, 150))
-        set(value) {
-            data.edit().putInt("heightPercent", value.height).putInt("myPercent", value.burmese)
-                .putInt("enPercent", value.english).apply()
-        }
+    var heightPercent: Int
+        get() = data.getInt("heightPercent", if (flag("taller")) 120 else 100).coerceIn(75, 150)
+        set(value) = set("heightPercent", value.coerceIn(75, 150))
+    val small get() = flag("small")
     val holdIndex get() = choice("hold", 0, 3)
     val hold get() = listOf(210L, 335L, 500L)[holdIndex]
     val hapticMode get() = choice("haptic", 2, 3)

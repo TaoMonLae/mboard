@@ -109,7 +109,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         } else panel(null)
     }
 
-    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0, draft: KeyboardSize? = null) {
+    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0, draft: Int? = null) {
         if (draft == null && !force && layout == current && budget == heightLimit) return
         val previous = current
         // Preserve the second pointer when a sentence capital is consumed.
@@ -137,8 +137,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         // Reserve the same total space across languages and punctuation pages.
         // Distribute rounding pixels instead of clipping the last row of emoji search.
         val targetRows = if (layout.numeric) lines.size else if (layout.numberRow) 6 else 5
-        val sizing = draft ?: prefs.size
-        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, sizing.height)
+        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, draft ?: prefs.heightPercent)
         val fixed = context.dp(size.toolbar) + context.dp(4)
         val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
             else if (tablet) context.dp(size.row * targetRows)
@@ -156,7 +155,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         }
         bar.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
         rows.setPadding(context.dp(2), 0, context.dp(2), context.dp(4))
-        val font = sizing.font(size.font, layout.my)
+        val font = size.font - if (layout.my && prefs.small) 3 else 0
         val metrics = BurmeseMetrics(context, font)
         for ((index, line) in lines.withIndex()) {
             val strip = context.row()
