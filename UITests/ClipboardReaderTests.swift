@@ -19,6 +19,25 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
+    @MainActor func testPreviewPasteRejectsChangedClipboardAndAllowsImmediateRetry() async throws {
+        let board = UIPasteboard.general
+        defer { board.items = [] }
+        let paste = PreviewPaste()
+        let stale = expectation(description: "Old copy discarded")
+        stale.isInverted = true
+        board.string = "First"
+        paste.load([NSItemProvider(object: "First" as NSString)]) { _ in stale.fulfill() }
+        board.string = "Second"
+        await fulfillment(of: [stale], timeout: 0.3)
+        let result = expectation(description: "Latest copy delivered")
+        board.string = "Third"
+        paste.load([NSItemProvider(object: "Third" as NSString)]) { text in
+            XCTAssertEqual(text, "Third")
+            result.fulfill()
+        }
+        await fulfillment(of: [result], timeout: 2)
+    }
+
     @MainActor func testReadablePasteboardDeliversTextWithoutSecondAction() async throws {
         UIPasteboard.general.string = "Copied once"
         let read = ClipboardRead { true }

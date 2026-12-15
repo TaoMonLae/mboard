@@ -3,6 +3,7 @@ import Darwin
 import os
 import SwiftUI
 
+import UniformTypeIdentifiers
 import WebKit
 
 /// Keep scripts bundled. Only allow verified voice data from the shared folder. Stream weights to WebContent
@@ -462,6 +463,7 @@ struct SpeechPreparationLabel: View {
 #if !MSPEECH_LITE
 struct SpeechPanel: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactSize: CGFloat = 14
+    @State private var pasteRequest = PreviewPaste()
     @State var text: String
     @ObservedObject var voice: ReadAloud
     let fullAccess: Bool
@@ -548,23 +550,23 @@ struct SpeechPanel: View {
     private var paste: some View {
         Group {
             if fullAccess {
-                PasteButton(payloadType: String.self) { strings in
+                PasteButton(supportedContentTypes: [.plainText]) { providers in
                     guard current() else { return }
-                    guard strings.count == 1, let value = strings.first else {
-                        voice.stop("No readable text to paste")
-                        return
+                    pasteRequest.load(providers) { value in
+                        guard current() else { return }
+                        guard let value, !value.utf8.contains(0), value.contains(where: { !$0.isWhitespace }) else {
+                            voice.stop("No readable text to paste")
+                            return
+                        }
+                        guard !TranslationDraft.oversized(value) else {
+                            voice.stop(ReadAloud.limitMessage)
+                            return
+                        }
+                        voice.stop()
+                        text = value
                     }
-                    guard !TranslationDraft.oversized(value) else {
-                        voice.stop(ReadAloud.limitMessage)
-                        return
-                    }
-                    guard !value.utf8.contains(0), value.contains(where: { !$0.isWhitespace }) else {
-                        voice.stop("No readable text to paste")
-                        return
-                    }
-                    voice.stop()
-                    text = value
                 }
+                .onDisappear { pasteRequest.cancel() }
             } else {
                 Button { voice.stop("Paste requires Allow Full Access.") } label: {
                     Label("Paste", systemImage: "doc.on.clipboard")

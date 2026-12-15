@@ -2878,8 +2878,8 @@ private extension KeyboardViewController {
         let voice = ReadAloud(host: view)
         if tooLong { voice.stop(ReadAloud.limitMessage) }
         readAloud = voice
-        startReview(request, at: editHost.context, timeout: 900)
         let fullAccess = hasFullAccess
+        startReview(request, at: editHost.context, timeout: 900, requiresAccess: fullAccess)
         let card = SpeechPanel(text: text, voice: voice, fullAccess: fullAccess, current: { [weak self] in
             guard let self else { return false }
             return translationRequest == request && translationEligible && translationAnchor == editHost.context

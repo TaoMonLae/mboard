@@ -52,4 +52,5 @@ jobs:
           bash ci/smoke.sh assist
           bash ci/smoke.sh editing
           bash ci/smoke.sh aloud
+          bash ci/smoke.sh reader
           bash ci/editors.sh

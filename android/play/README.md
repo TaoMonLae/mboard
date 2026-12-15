@@ -1,6 +1,10 @@
-# MBoard for Android · first Google Play release
+# MBoard for Android · Google Play
 
-The [current source](../README.md) is 0.5.0 (14). The listing, signed bundle and submission results below describe the earlier Play submission.
+The [0.5.0 candidate](../README.md) uses version code 14. The English and Burmese listing text, reviewer instructions and web sources in this directory target that build. The screenshots are from 0.4.2. Check them against the new toolbar and MSpeech Lite controls before submission.
+
+Before rollout, test a Play-signed upgrade from the direct 0.4.3 APK (13). Verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
+
+## Previous submission
 
 **0.4.2 (11) · org.eimg.mboard · December 14, 2026**
 
@@ -22,7 +26,7 @@ The signed version 11 bundle passed bundletool validation and signature verifica
 
 Seven instrumented suites passed on a disposable Android 15 ARM64 emulator using the debug APK from the same source snapshot. They covered typing, keyboard tools, editing, external editors, Burmese ↔ English translation, long Japanese translations and the translation review controls. The real models translated all 32 English lines and all 12 Burmese paragraphs into Japanese. Both Add below and Replace could be undone. Physical device testing and checks on Play-delivered builds remain separate.
 
-## Listing
+## Candidate listing
 
 Open [the visual preview](preview.html). The public support contact is **eimg@fairwayweb.com**. No ads, account or in-app purchases appear in this build.
 

@@ -7,7 +7,7 @@
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
 | Previous release | 0.4.1 (27) |
-| Development version | 0.5.0 (30), app and keyboard extension |
+| Release candidate | 0.5.0 (30), app and keyboard extension |
 | Submitted version | 0.4.2 (28), app and keyboard extension |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
@@ -17,11 +17,11 @@
 
 Apple received 0.4.2 (28) with five screenshots each for iPhone and iPad. At submission, App Store Connect showed Waiting for Review, automatic release after approval, no phased rollout and all 175 storefronts enabled. Check [App Store Connect](https://appstoreconnect.apple.com/apps/6839504034/distribution) for live status.
 
-The submitted build passed 207 Swift package tests. The delayed Paste fix and new keyboard tools are included in the [0.5.0 development build](CHANGELOG.md). Keep signed archives and debug symbols outside Git.
+The submitted build passed 207 Swift package tests. The delayed Paste fix and new keyboard tools are included in the [0.5.0 release candidate](CHANGELOG.md). Keep signed archives and debug symbols outside Git.
 
 ## Promotional text
 
-Speak in Burmese to write a message, translate your draft or read a copied reply in Burmese. Voice typing works offline. Download the translation model once.
+Dictate in Burmese, listen to Burmese and English text offline, and save replies you use often. Download the translation model once to translate drafts and messages.
 
 ## Description
 
@@ -31,7 +31,7 @@ Speak in Burmese
 Tap the keyboard microphone, speak and pause to insert a phrase. To use voice typing, enable it in MBoard and allow Microphone and Full Access. Speech recognition runs offline with a built-in model.
 
 Translate a draft
-Place the cursor at the end of a Burmese draft and tap Translate. Review the English result, copy it, add it below your draft or replace the original when the entire draft is visible.
+Place the cursor at the end of a Burmese draft and tap Translate Draft. Review the English result, copy it, add it below your draft or replace the original when the entire draft is visible.
 
 Read a reply in Burmese
 Copy a message and choose Read in Burmese from the MBoard logo menu. Check the detected language and change it if needed. Reading copied text requires Full Access and leaves your draft untouched.
@@ -39,10 +39,19 @@ Copy a message and choose Read in Burmese from the MBoard logo menu. Check the d
 Download the 424 MB model once in MBoard under Translation. Burmese and English translation then works offline. On iOS 18 or later, additional languages use Apple Translation through English and may need a separate language download.
 
 Keep voice notes
-Open the MSpeech tab to record a short note, even before installing the keyboard. Browse transcripts by date, translate a saved note and copy either version. Notes stay on your device.
+Open the MSpeech tab to record a short note, even before installing the keyboard. Browse transcripts by date, edit a saved note, listen to it or translate it. Notes stay on your device.
+
+Listen offline
+Tap the speaker on the keyboard to listen to a draft without changing it. In MSpeech, type or paste Burmese and English text to hear it aloud. Htet Myat is included. Preview three more voices offline and download the ones you want.
 
 Make the keyboard yours
-Type the Burmese e vowel before or after the consonant. Hold keys for stacked consonants or English accents. Search emoji in either language, turn on the number row or choose a color or photo theme. Typing, suggestions, emoji and draft translation work with Full Access off.
+Type the Burmese e vowel before or after the consonant. Hold keys for stacked consonants or English accents. Adjust keyboard height and letter sizes, save reusable replies in Saved Text, search emoji in either language, turn on the number row or choose a color or photo theme. Typing, suggestions, emoji and draft translation work with Full Access off.
+
+## What’s New in 0.5.0
+
+Listen to drafts, copied messages and notes in Burmese and English. One voice is included and three more are available to download.
+
+Save your favorite replies, paste a recent copy from the toolbar and edit voice notes in MSpeech Lite. Adjust keyboard height and letter sizes, and hold Burmese keys for more Burmese and Pali combinations.
 
 ## What’s New in 0.4.2
 
@@ -50,15 +59,17 @@ Copy a message, open the MBoard logo menu and tap Read in Burmese. Check the det
 
 Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal in Keyboard Preferences under Haptic Strength for the previous feel.
 
-## App Review notes
+## App Review notes for 0.5.0
 
-Typing and draft translation work without Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 424 MB model in MBoard → Translation.
+Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or open MSpeech → အသံထွက်ဖတ်ရန် before enabling the keyboard. Playback needs no microphone. Optional voices download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 424 MB model in MBoard → Translation.
 
-## Screenshots
+## Screenshots submitted with 0.4.2
 
 The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, direct translation, a translated MSpeech Lite note, dark typing and emoji in that order. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original PNG sizes are 1320 × 2868 and 2064 × 2752.
 
 ## Physical device checks
 
+- With Full Access off, listen to a bilingual draft and insert a saved reply. With access on, try a new copy during Paste, then paste again. Check that the draft survives playback, Stop and switching apps. After using translation and Saved Text, play a long passage, disconnect headphones, stop and start keyboard dictation.
+- Preview, download, select and remove a voice. Check that the keyboard and MSpeech Lite use the same voice and fall back to Htet Myat. Edit a sample note, reopen it and verify that its previous translation is gone.
 - Check microphone permission denial, interruptions, backgrounding, lock, rapid restart, repeated long phrases, memory use and typing in several host apps on physical devices. A speech fixture checks inference for one recording. Broader accuracy testing needs a held-out multi-speaker corpus.
 - Check Translate with MBoard on a physical iPhone with MBoard 0.5.0 and the current MSpeech app. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.

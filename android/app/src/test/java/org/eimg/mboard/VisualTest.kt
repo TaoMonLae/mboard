@@ -84,6 +84,26 @@ class VisualTest {
         }
     }
 
+    @Test fun floatingReaderFitsAllControlsAtMinimumWidth() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val panel = SpeechPanel(ctx) {}
+            panel.show("Hello", 5)
+            panel.playback("Paused", true, true)
+            capture("ReadAloudFloating", panel, ctx.dp(280), ctx.dp(212))
+            val row = panel.buttons
+            val resume = row.descendants().single { it.contentDescription == "Resume" }
+            val stop = row.descendants().single { it.contentDescription == "Stop" }
+            assertTrue(resume.right <= row.width - row.paddingRight)
+            assertEquals(ctx.dp(48), resume.width)
+            assertEquals(ctx.dp(48), stop.width)
+            assertTrue(stop.left >= row.getChildAt(0).right)
+            val rates = row.descendants().filterIsInstance<TextView>()
+            assertEquals(3, rates.count())
+            for (rate in rates) assertEquals(rate.text.length, rate.layout.getLineEnd(0))
+        }
+    }
+
     @Test fun labelLimitsFollowActualKeySpaceAndKeepTheSavedSize() {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()

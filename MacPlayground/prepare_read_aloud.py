@@ -10,7 +10,7 @@ from myanmar_tts.api import StableTTSAPI, load_and_resample_audio
 from myanmar_tts.text import symbols
 
 REV = "462c8b95b7dc50fb4d1cbf18c49642e247c75ec8"
-ASSETS = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/assets/speech"
+ASSETS = pathlib.Path(__file__).resolve().parent / ".build"
 CACHE = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path.home() / ".cache/mboard-tts"
 
 
@@ -26,6 +26,7 @@ def fetch(name, sha):
 
 @torch.inference_mode()
 def pack():
+    ASSETS.mkdir(exist_ok=True)
     torch.set_num_threads(1)
     api = StableTTSAPI(
         fetch("model_fp16.pt", "48c778d162141ed399a17be67c1fa5bbd15377fbf26e319cf5189f2080a71ef3"),

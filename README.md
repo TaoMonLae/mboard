@@ -11,13 +11,13 @@
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
-MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model.
+MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model. Version 0.5.0 adds offline [Read Aloud](#read-aloud) in Burmese and English, Saved Text and Quick Paste.
 
-The source tree is at **0.5.0** for iOS and iPadOS (build 30) and Android (build 14). This guide includes features in development. See the [changelog](CHANGELOG.md) for earlier releases.
+The source tree is at **0.5.0** for iOS and iPadOS (build 30) and Android (build 14). This guide covers the release candidate. See the [changelog](CHANGELOG.md) for earlier releases.
 
 ## Android
 
-The current direct APK is 0.4.3 (build 13). Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
+Version 0.5.0 also adds a [floating keyboard and optional clipboard history](android/README.md#keyboard-tools) on Android. The current direct APK is 0.4.3 (build 13). Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
 
 [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 

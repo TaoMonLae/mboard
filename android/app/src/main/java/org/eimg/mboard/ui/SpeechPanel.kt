@@ -84,6 +84,15 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         playback("", false, false)
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // Reserve both 48 dp buttons even while idle so Play stays in place
+        // when Stop appears on a narrow floating keyboard.
+        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight -
+            buttons.paddingLeft - buttons.paddingRight - 2 * context.dp(48) - context.dp(8)
+        speeds.layoutParams.width = room.coerceIn(0, context.dp(166))
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     override fun tapFeedback() {
         prefs.hapticEffect(false)?.let { performHapticFeedback(it) }
     }

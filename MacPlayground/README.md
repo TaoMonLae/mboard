@@ -66,7 +66,7 @@ One worker runs at a time and exits after each recording. Repeated runs may bene
 
 | Voice | Implementation |
 | --- | --- |
-| Freococo Original and Brisk | [MyanmarTTS](https://huggingface.co/freococo/MyanmarTTS), MBoard's packed sample 0 and shared Accelerate renderer. See [MBoard notices](../THIRD_PARTY_NOTICES.md). |
+| Freococo Original and Brisk | [MyanmarTTS](https://huggingface.co/freococo/MyanmarTTS), MBoard's packed sample 0 and Voice Lab Accelerate renderer. See [MBoard notices](../THIRD_PARTY_NOTICES.md). |
 | Shoon, Thazin, Ko Banyar, Htet Myat | [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors. Kokoro-based Burmese and English speech synthesis, ONNX CPU. Apache 2.0. Setup retains LICENSE and NOTICE with the model. |
 | MMS | [Meta MMS Burmese](https://huggingface.co/facebook/mms-tts-mya), [ONNX conversion](https://huggingface.co/233contentisContent/mms-tts-mya-onnx), CC BY-NC 4.0. Only characters in its vocabulary are spoken. |
 | F5 Myanmar | [Freococo F5 Myanmar v2](https://huggingface.co/freococo/F5-Myanmar-TTS), CC BY-NC 4.0. Uses the published reference clip and transcript, 24 sampling steps and [Vocos](https://huggingface.co/charactr/vocos-mel-24khz). |
@@ -83,7 +83,7 @@ Use Apple Silicon, macOS 14 or later, current Xcode command line tools and [uv](
 open "MBoard Voice Lab.app"
 ```
 
-Setup requires network access to fetch missing dependencies and weights. It prepares the shared ignored MBoard pack if absent, installs three isolated Python 3.12 environments, verifies the files pinned in `models.json`, creates the experimental Nara packs, builds an ad hoc signed app, and renders the example. The inference environments use different Transformers versions. Conversion uses an isolated ONNX environment. Rerun setup to resume an interrupted download. No phone build or installation is involved.
+Setup requires network access to fetch missing dependencies and weights. It prepares the Freococo comparison pack at `.build/Burmese.mbt` if absent, installs three isolated Python 3.12 environments, verifies the files pinned in `models.json`, creates the experimental Nara packs, builds an ad hoc signed app, and renders the example. The inference environments use different Transformers versions. Conversion uses an isolated ONNX environment. Rerun setup to resume an interrupted download. No phone build or installation is involved.
 
 For incremental work, quit the app, then use the individual steps below.
 

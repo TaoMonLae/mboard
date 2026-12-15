@@ -8,9 +8,9 @@ if [[ "$(uname -sm)" != "Darwin arm64" ]]; then
 fi
 command -v uv >/dev/null || { echo "Install uv to prepare Voice Lab." >&2; exit 1; }
 mkdir -p .build
-if [[ ! -f ../android/app/src/main/assets/speech/Burmese.mbt ]]; then
+if [[ ! -f .build/Burmese.mbt ]]; then
     uv run --no-project --python 3.12 --with torch==2.8.0 --with torchaudio==2.8.0 \
-      --with myanmartts==1.0.2 python ../android/tools/prepare_read_aloud.py
+      --with myanmartts==1.0.2 python prepare_read_aloud.py
 fi
 
 # Pinned environments contain the runtime dependencies only. F5's training

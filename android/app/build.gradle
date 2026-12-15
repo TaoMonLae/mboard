@@ -49,7 +49,7 @@ android {
     androidResources {
         noCompress += ["ort", "nara"]
         // Android uses the existing native runtime with inline memory-mapped weights.
-        ignoreAssetsPattern = "*.mbt:*.wasm:*.mjs:ort.wasm.min.js:encoder.bin:decoder.bin:encoder.onnx:decoder.onnx"
+        ignoreAssetsPattern = "*.mbt:*.wasm:*.mjs:ort.wasm.min.js:encoder.bin:decoder.bin:encoder.onnx:decoder.onnx:index.html:render.js:rules.json"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

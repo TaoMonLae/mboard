@@ -1,10 +1,10 @@
 # MBoard for Android • မြန်မာ / English
 
-MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji, Burmese recognition and the Htet Myat reading voice are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-The source tree is at **0.5.0 (build 14)**. This guide includes features in development. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
+The source tree is at **0.5.0 (build 14)**. This guide covers the release candidate. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
 
 ## Keyboard tools
 
@@ -55,11 +55,11 @@ Tap the speaker beside a saved note to read its full text. Opening the note keep
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
 
-Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and mode switching.
+Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and mode switching. With the three optional voice ZIPs available locally, run `bash ci/smoke.sh voices ../releases/voices-v1` to check offline samples, verified installation, synthesis, removal and fallback. Each run clears MBoard data on the emulator.
 
 Opening MSpeech history upgrades the local note database from schema 1 to 2 and preserves the existing result. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 
-Work from this directory in the repository or the top level of the standalone ZIP. Gradle reads the light and dark MBoard marks from `Shared/Brand.xcassets/MBoardMark.imageset` in the repository or `brand/` in a standalone export. Use an authorized SDK with Platform 36 (also install 35 for the pinned test environment), Build Tools 35.0.0 and Platform Tools, JDK 21, Bash and Python 3.11+. Set `JAVA_HOME` and `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` to PATH. Gradle 8.10.2, AGP 8.8.2 and Kotlin 2.1.10 and Compose Material 3 1.4.0 are pinned. The project disables automatic SDK installation. The first build resolves the wrapper, Maven dependencies and Robolectric Android runtime. Add `--offline` to reuse a populated cache.
+Work from this directory in the repository or the top level of the standalone ZIP. Gradle reads the light and dark MBoard marks from `Shared/Brand.xcassets/MBoardMark.imageset` in the repository or `brand/` in a standalone export. Use an authorized SDK with Platform 36 (also install 35 for the pinned test environment), Build Tools 35.0.0 and Platform Tools, JDK 21, Bash and Python 3.11+. Set `JAVA_HOME` and `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` to PATH. Gradle 8.10.2, AGP 8.8.2 and Kotlin 2.1.10 and Compose Material 3 1.4.0 are pinned. The project disables automatic SDK installation and limits Gradle to four workers to bound memory use while packaging both offline speech models. The first build resolves the wrapper, Maven dependencies and Robolectric Android runtime. Add `--offline` to reuse a populated cache.
 
 ```sh
 # Run from android/ or the extracted source root.

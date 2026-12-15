@@ -91,6 +91,31 @@ final class QuickPasteTarget: UIButton {
     }
 }
 
+/// Capture the revision when the system gives us the providers, so a new
+/// copy can be pasted immediately without waiting for a toolbar refresh.
+@MainActor final class PreviewPaste {
+    private var request: UUID?
+
+    func cancel() { request = nil }
+
+    func load(_ providers: [NSItemProvider], deliver: @escaping (String?) -> Void) {
+        cancel()
+        guard providers.count == 1, let provider = providers.first else { deliver(nil); return }
+        let id = UUID()
+        let revision = UIPasteboard.general.changeCount
+        request = id
+        provider.loadObject(ofClass: NSString.self) { [weak self] object, _ in
+            let text = object as? String
+            DispatchQueue.main.async {
+                guard let self, self.request == id else { return }
+                self.cancel()
+                guard revision == UIPasteboard.general.changeCount else { return }
+                deliver(text)
+            }
+        }
+    }
+}
+
 /// Keep the keyboard backdrop visible, including the space around the system globe.
 class KeyboardToolPanel: UIView {
     let heading = UILabel()
@@ -166,7 +191,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     private let notice = UILabel()
     private var pasteButton: UIPasteControl?
     private var reviewing = false
-    private var pasteRequest: UUID?
+    private let pasteRequest = PreviewPaste()
     private let undoButton = TranslationButton.make("Undo", identifier: "savedTextUndo", style: .action(destructive: false))
     var undoInsertion: ((UUID) -> Void)?
     var undoID: UUID? { didSet { updateHeader() } }
@@ -190,7 +215,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         undoButton.configuration?.imagePadding = 6
         undoButton.addAction(UIAction { [weak self] _ in
             guard let self, let undoID, current(), !reviewing else { return }
-            pasteRequest = nil
+            pasteRequest.cancel()
             undoInsertion?(undoID)
         }, for: .touchUpInside)
         undoButton.translatesAutoresizingMaskIntoConstraints = false
@@ -247,7 +272,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
     private func setPage(review: Bool) {
-        pasteRequest = nil
+        pasteRequest.cancel()
         reviewing = review
         updateHeader()
         pasteButton?.isHidden = review
@@ -345,7 +370,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
 
     private func insertSavedItem(_ item: SavedText) {
         guard current(), !reviewing else { return }
-        pasteRequest = nil
+        pasteRequest.cancel()
         do {
             if let newer = try store.changes(since: snapshot), !newer.items.contains(item) {
                 return message("Reopen Saved Text to refresh.")
@@ -470,21 +495,14 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     override func paste(itemProviders: [NSItemProvider]) {
         guard writable, current(), !reviewing else { return }
         // Even a rejected second paste supersedes an earlier provider still loading.
-        pasteRequest = nil
+        pasteRequest.cancel()
         guard items.count < SavedTextStore.limit else { return message("Remove an item first (128 limit).") }
-        guard itemProviders.count == 1, let provider = itemProviders.first else { return message("Paste one text item.") }
-        let request = UUID()
-        pasteRequest = request
-        provider.loadObject(ofClass: NSString.self) { [weak self] object, _ in
-            let text = object as? String
-            DispatchQueue.main.async {
-                guard let self, self.pasteRequest == request, self.current() else { return }
-                self.pasteRequest = nil
-                guard let text, SavedText(text: text).valid else {
-                    return self.message("Paste one text item up to 4096 characters.")
-                }
-                self.review(SavedText(text: text), adding: true)
+        pasteRequest.load(itemProviders) { [weak self] text in
+            guard let self, self.current() else { return }
+            guard let text, SavedText(text: text).valid else {
+                return self.message("Paste one text item up to 4096 characters.")
             }
+            self.review(SavedText(text: text), adding: true)
         }
     }
 

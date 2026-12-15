@@ -200,7 +200,7 @@ struct Clip {
         let task = Process()
         task.currentDirectoryURL = root
         if voice.native {
-            let pack = root.deletingLastPathComponent().appendingPathComponent("android/app/src/main/assets/speech/Burmese.mbt")
+            let pack = root.appendingPathComponent(".build/Burmese.mbt")
             task.executableURL = root.appendingPathComponent(".build/voice")
             task.arguments = [pack.path, url.path, String(scale(key))]
         } else {

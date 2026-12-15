@@ -4,6 +4,10 @@
 
 ### Both platforms
 
+- Listen to Burmese, English or mixed text offline with **Read Aloud** on the keyboard and in MSpeech Lite. Try the included Htet Myat voice or preview and download Shoon, Thazin or Ko Banyar. Change speed, pause and replay without editing your draft.
+- Tap the speaker on a saved note or hear a Burmese result from **Read in Burmese**. Find Burmese guides for listening and translation in Help & Info.
+- Use **Translate Draft** for your own text and **Read in Burmese** for a copied message. When an additional language is unavailable, **Show English** lets you review a draft without changing the preferred language.
+- Hold Burmese keys for more stacked consonants, Pali combinations, medials and vowels. Double-tap ဝ for ွ when double-tap alternates are enabled.
 - Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences. Resize Burmese and English key labels separately. Each slider adapts to the available space and preserves your previous size choice.
 - Save replies, addresses and links on your device with **Saved Text**. Tap the bookmark or open it from the logo menu. Hold a card to preview it or tap to insert it. Undo appears in the header when the keyboard can verify the edit.
 - **Quick Paste** offers a temporary Paste button when the toolbar is idle. Tap to insert copied text and use Undo when available. Turn it off from the logo menu. Themes remains available there too.
@@ -11,6 +15,9 @@
 
 ### Android · Build 14
 
+- Float the keyboard over an app, move it by the bottom bar and resize it from a corner. Tap the dock icon to return to the full-width keyboard.
+- Optionally enable **Clipboard history** in Keyboard Preferences to see up to ten recent copies in Saved Text. Copies stay in memory for up to an hour. Turning history off clears them.
+- Use **Show English** on an MSpeech note when an additional language pack fails. Save that preview only if you choose to.
 - Browse emoji in one scrolling grid, jump to any of nine categories and open all search matches. Saving your first recent emoji keeps the grid in place for repeated taps.
 - Use offline dictation in private text fields that disable learning. The microphone stays disabled for passwords and non-text input.
 - Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses. Restore double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
@@ -18,10 +25,13 @@
 
 ### iOS and iPadOS · Build 30
 
+- Edit a saved MSpeech Lite transcript. MBoard keeps its date and removes obsolete translations while preserving results still used by another version.
+- Open the native logo menu for keyboard tools. Hide Keyboard stays available beside Quick Paste.
+- Retry stalled Apple translations, or use the English preview when available.
 - Use the microphone in search boxes, browser address bars and email fields.
 - Quick Paste requires Full Access and respects the switch across apps. With Full Access off, manage Saved Text in the app and insert entries from the keyboard.
 - Hide Undo when pasting or inserting saved text would join a neighboring character, even if the editor shows only the inserted text.
-- Read in Burmese ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
+- Read in Burmese, Read Aloud and Saved Text ignore delayed Paste results if the clipboard has changed. Tap Paste again to read the new text.
 
 ## 0.4.3 · Android direct APK (13) · December 15, 2026
 

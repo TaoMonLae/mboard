@@ -5,12 +5,17 @@ Type and edit
 • Use word suggestions, add your own shortcuts or turn on local word learning. Learning and automatic replacements start off.
 • Hold Space and drag to move the cursor. Open Text editing from the MBoard logo to select text or move by word.
 • Search emoji in Burmese or English. Choose a number row, a light or dark keyboard, a color or a photo.
+• Save replies in Saved Text or tap Quick Paste to insert a recent copy. Clipboard history is optional and starts off.
+• Float the keyboard, resize it and adjust Burmese and English letter sizes separately.
+
+Listen offline
+Tap the speaker above the keys to hear a draft, or open MSpeech to listen to typed or pasted text. Read Aloud works in Burmese and English. Htet Myat is included. Preview three other voices offline and download the ones you want.
 
 Speak in Burmese
 Tap the keyboard microphone and pause to insert a phrase. To keep a transcript, open MSpeech in the app to record short notes, even before setting up the keyboard. MSpeech saves the transcript on your device. You can edit, translate, copy, share or delete it. Audio is discarded after processing. Microphone permission is optional.
 
 Translate a draft
-Download the 424 MB model once in Translation. Place the cursor at the end of your Burmese draft and tap Translate. Review the English result, copy it, replace your draft or keep both versions. To read a message in Burmese, copy it and choose Read in Burmese from the keyboard menu.
+Download the 424 MB model once in Translation. Place the cursor at the end of your Burmese draft and tap Translate Draft. Review the English result, copy it, replace your draft or keep both versions. To read a message in Burmese, copy it and choose Read in Burmese from the keyboard menu.
 
 Additional languages use separate Google language packs and translate through English. Translation works offline after setup. Review speech and translation results before sharing them.
 

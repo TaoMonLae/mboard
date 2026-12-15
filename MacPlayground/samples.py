@@ -10,7 +10,7 @@ import packs
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / ".build"
-PACK = ROOT.parent / "android/app/src/main/assets/speech/Burmese.mbt"
+PACK = BUILD / "Burmese.mbt"
 DEST = BUILD / "samples"
 TEXT = (ROOT / "Sample.txt").read_text().strip()
 VOICES = ["normal", "brisk", "shoon", "thazin", "ko-banyar", "htet-myat", "mms", "f5", "vox"]

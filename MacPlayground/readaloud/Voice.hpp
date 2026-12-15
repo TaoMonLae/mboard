@@ -1,6 +1,6 @@
 #pragma once
 // Freococo MyanmarTTS + Vocos, single fixed voice. The pack order is defined in
-// android/tools/prepare_read_aloud.py. Signed app resources only, no user-supplied graphs.
+// MacPlayground/prepare_read_aloud.py. Use only the locally generated lab pack.
 #include <algorithm>
 #include <cmath>
 #include <complex>
