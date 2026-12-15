@@ -1,16 +1,16 @@
 # MBoard for Android • မြန်မာ / English
 
-Version 0.4.3 is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji and Burmese recognition are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
+The source tree is at **0.5.0 (build 14)**. This guide includes features in development. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
 
 ## Keyboard tools
 
 - Tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
-- Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Each starts at 75% and stops where typical letters fit, up to 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
-- **Quick Paste** offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
+- Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
+- **Quick Paste** is on by default. It offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
 - Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu to insert a reusable reply, address or link. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
 
 ## First five minutes
@@ -138,6 +138,6 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 ## Verification and provenance
 
 - To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The guide uses Android 15 Robolectric renders. Use the device checklist for interaction testing.
-- To save a reproducible Android build, run `bash ci/export.sh 0.4.3-13 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
+- To save a reproducible Android build, run `bash ci/export.sh 0.5.0-14 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
 - Use `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` with a new scratch directory and the same debug key. This checks hashes, compares the standalone source ZIP to the Git bundle, rebuilds and compares the four APKs. To restore the repository, run `git clone -b main /path/to/mboard.bundle /new/path/mboard`.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Help & Info**.

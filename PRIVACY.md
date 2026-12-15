@@ -6,7 +6,7 @@ MBoard processes typing, suggestions, emoji searches and optional offline dictat
 
 ## Optional Full Access for haptic feedback
 
-Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for reading copied text on request, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and optional local communication with MSpeech. The keyboard makes no network requests and does not record which keys produced a vibration.
+Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for Quick Paste availability checks, reading copied text on request, managing Saved Text from the keyboard, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and optional local communication with MSpeech. The keyboard makes no network requests and does not record which keys produced a vibration.
 
 **နှိပ်လိုက်တိုင်း** (Every Keypress) is the default feedback preference. You can save any haptic choice in Keyboard Preferences. The keyboard checks Full Access before producing feedback. You control the permission separately in **Settings → General → Keyboard → Keyboards → MBoard**. You can leave it off or revoke it at any time and continue typing, using suggestions and selecting alternates. Choosing **ပိတ်ထားပါ** (Off) in the Haptic Feedback section disables vibration. To revoke Full Access, turn it off in iOS Settings.
 
@@ -50,11 +50,11 @@ MBoard detects the language and translates on the device. The copied text, inter
 
 ## Quick Paste
 
-With Allow Full Access, the keyboard can check whether the clipboard contains text and whether it has changed while you use an eligible text field. Quick Paste shows a temporary Paste button without displaying the copied text. Only tapping it requests the content for insertion. iOS may ask permission. MBoard keeps edit context in memory for Undo and keeps no clipboard history. You can turn off Quick Paste in the MBoard logo menu.
+Quick Paste is on by default. With Allow Full Access, the keyboard can check whether the clipboard contains text and whether it has changed while you use an eligible text field. Quick Paste shows a temporary Paste button without displaying the copied text. Only tapping it requests the content for insertion. iOS may ask permission. MBoard keeps edit context in memory for Undo and keeps no clipboard history. You can turn off Quick Paste in the MBoard logo menu.
 
 ## Saved Text
 
-Saved Text keeps the entries you choose to save in a protected file on this device, shared by MBoard and its keyboard and excluded from backups. The keyboard can display and insert these entries with Full Access off. It uses nearby text to verify an insertion and temporarily remembers replaced text so you can undo it while the panel is open. With Full Access you can also choose Paste, review the text and save it from the keyboard. MBoard does not monitor your clipboard. Only save text you are comfortable displaying on the keyboard. Delete entries in Keyboard Preferences → Saved Text. Deleting an entry leaves copies already inserted in other apps.
+Saved Text keeps the entries you choose to save in a protected file on this device, shared by MBoard and its keyboard and excluded from backups. The keyboard can display and insert these entries with Full Access off. It uses nearby text to verify an insertion and temporarily remembers replaced text so you can undo it while the panel is open. With Full Access you can also choose Paste, review the text and save it from the keyboard. Saved Text never adds clipboard items automatically. Only save text you are comfortable displaying on the keyboard. Delete entries in Keyboard Preferences → Saved Text. Deleting an entry leaves copies already inserted in other apps.
 
 ## What the keyboard remembers
 

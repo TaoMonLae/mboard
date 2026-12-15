@@ -7,6 +7,7 @@
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
 | Previous release | 0.4.1 (27) |
+| Development version | 0.5.0 (30), app and keyboard extension |
 | Submitted version | 0.4.2 (28), app and keyboard extension |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
@@ -16,7 +17,7 @@
 
 Apple received 0.4.2 (28) with five screenshots each for iPhone and iPad. At submission, App Store Connect showed Waiting for Review, automatic release after approval, no phased rollout and all 175 storefronts enabled. Check [App Store Connect](https://appstoreconnect.apple.com/apps/6839504034/distribution) for live status.
 
-The submitted build passed 207 Swift package tests. The later clipboard fix for delayed Paste results is [unreleased](CHANGELOG.md#unreleased). Keep signed archives and debug symbols outside Git.
+The submitted build passed 207 Swift package tests. The delayed Paste fix and new keyboard tools are included in the [0.5.0 development build](CHANGELOG.md). Keep signed archives and debug symbols outside Git.
 
 ## Promotional text
 
@@ -60,4 +61,4 @@ The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets sho
 ## Physical device checks
 
 - Check microphone permission denial, interruptions, backgrounding, lock, rapid restart, repeated long phrases, memory use and typing in several host apps on physical devices. A speech fixture checks inference for one recording. Broader accuracy testing needs a held-out multi-speaker corpus.
-- Check Translate with MBoard on a physical iPhone with MBoard 0.4.2 and the current MSpeech app. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.
+- Check Translate with MBoard on a physical iPhone with MBoard 0.5.0 and the current MSpeech app. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.

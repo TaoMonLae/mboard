@@ -7,15 +7,17 @@
 <a href="https://apps.apple.com/app/id6839504034"><img src="docs/images/badges/app-store.svg" alt="Download on the App Store" height="40" align="middle"></a>
 <a href="https://play.google.com/store/apps/details?id=org.eimg.mboard"><img src="docs/images/badges/google-play.png" alt="Get it on Google Play" height="60" align="middle"></a>
 
-[**Download APK · 0.4.3**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
+[**Download APK**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
 MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model.
 
+The source tree is at **0.5.0** for iOS and iPadOS (build 30) and Android (build 14). This guide includes features in development. See the [changelog](CHANGELOG.md) for earlier releases.
+
 ## Android
 
-Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
+The current direct APK is 0.4.3 (build 13). Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
 
 [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 
@@ -27,7 +29,7 @@ The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictat
 
 Requires iOS or iPadOS 16 or later.
 
-Version 0.4.3 (build 29) is in development. The 0.4.2 update (build 28) was submitted to Apple on December 14, 2026. It adds Read in Burmese for copied messages. [Release notes](CHANGELOG.md) · [App Store submission](APP_STORE.md)
+The [0.4.2 App Store submission](APP_STORE.md) (build 28) added Read in Burmese for copied messages.
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="MBoard keyboard with Translate beside the microphone"></a>
@@ -97,7 +99,7 @@ The completed phrase inserts automatically while the original cursor remains unc
 
 After a phrase inserts, tap the blue **Undo** action in the suggestion area to remove that latest phrase once. This works with built-in dictation, Back Tap shortcuts and MSpeech, including with Word Suggestions off. Typing, moving the cursor, closing the keyboard or manually starting another phrase dismisses Undo. With Back Tap, Undo stays available between phrases and after stopping during silence. The next draft or transcription replaces it. It appears only when the host exposes and confirms the full inserted phrase at the unchanged cursor.
 
-Built-in dictation records only when you tap the microphone icon. Enabling the switch or opening the keyboard does not start recording. The microphone closes automatically after detecting the end of your speech (about 1.7 seconds of silence); it stays off until you tap again. Capture and recognition work fully offline with the bundled model. No audio recording is saved or uploaded: audio stays in memory through recognition and is then discarded. Dictated words do not train suggestions. Dictation is unavailable in restricted fields and emoji search. If capture fails, check MBoard’s Microphone permission and Full Access, then retry or use MSpeech. [Dictation privacy](PRIVACY.md#optional-on-demand-keyboard-dictation)
+Built-in dictation records only when you tap the microphone icon. Enabling the switch or opening the keyboard does not start recording. The microphone closes automatically after detecting the end of your speech (about 1.7 seconds of silence); it stays off until you tap again. Capture and recognition work fully offline with the bundled model. No audio recording is saved or uploaded: audio stays in memory through recognition and is then discarded. Dictated words do not train suggestions. You can dictate in search boxes, browser address bars and email fields. The microphone stays unavailable for passwords, one-time codes, payment details, phone and numeric fields, and emoji search. If capture fails, check MBoard’s Microphone permission and Full Access, then retry or use MSpeech. [Dictation privacy](PRIVACY.md#optional-on-demand-keyboard-dictation)
 
 <a id="voice-typing-with-mspeech"></a>
 
@@ -144,7 +146,7 @@ Use MBoard and standalone MSpeech 0.4.0 or later. Install the English model (424
 
 By default, the idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Translate** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. Suggestions, calculations, dictation and Undo use the middle space when needed. You can always find **Themes** and **Hide Keyboard** in the logo menu.
 
-With **Allow Full Access**, **Quick Paste** can show a Paste button in the center for one minute after the keyboard first detects copied text. Tap it to insert one text item. iOS may ask permission. Typing dismisses the button. You can turn off **Quick Paste** in the logo menu.
+**Quick Paste** is on by default. With **Allow Full Access**, it can show a Paste button in the center for one minute after the keyboard first detects copied text. Tap it to insert one text item. iOS may ask permission. Typing dismisses the button. You can turn off **Quick Paste** in the logo menu.
 
 Under **MBoard → Translation**, turn off **Show Translation in Keyboard** to hide the Translate button and both translation menu items. The other four buttons spread out evenly. Your downloads and saved languages are preserved. Saved notes and Back Tap keep working.
 
@@ -152,7 +154,7 @@ Under **MBoard → Translation**, turn off **Show Translation in Keyboard** to h
 - To have MBoard choose ာ or ါ while typing, open **Keyboard Preferences → ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်** and choose **ပြင်ပါ**. The setting starts off. Both vowel keys keep their own forms after ပ္ပ and ဏ္ဍ.
 - Tap the MBoard logo → **Resize Keyboard**. Tap the height slider or drag its handle. **Reset** previews 100%, **×** discards changes and **✓** saves. The keyboard fits the available space.
 - In the app, open **Keyboard Preferences → Saved Text** to add a reusable reply, address or link. Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu. Tap a card to insert it. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold to preview. With Full Access, you can also paste and review a new item before saving it in the keyboard.
-- Tap the logo → **Key Label Size** to preview lettering for the current language. Use **Keyboard Preferences** for separate Burmese and English sliders. Each starts at 75% and stops where typical letters fit, up to 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 90% for Burmese. Wide or tall characters shrink to fit their keys.
+- Tap the logo → **Key Label Size** to preview lettering for the current language. Use **Keyboard Preferences** for separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 90% for Burmese. Wide or tall characters shrink to fit their keys.
 - Use **ကီးဘုတ်အမြင့်** (Keyboard Height) in Keyboard Preferences to adjust the same height from 75% to 150%. The slider saves immediately. Short windows limit the extra height. App settings, tips and privacy text use a centered, readable column on wide iPads.
 - With **Number Row** on, Burmese **Shift** shows symbols above the top letters’ hold alternatives. English automatic capitals and Caps Lock keep digits; manual one-shot Shift shows symbols.
 - Tap **?123** or **?၁၂၃** for numbers and common symbols, including `= % < > [ ] { } \ |`. **÷×** opens more symbols such as `≤ ≥ ≠ ± … —`. Tap the digit-labeled key to return, or **abc** / **ကခ** for letters.

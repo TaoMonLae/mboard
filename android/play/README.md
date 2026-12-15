@@ -1,5 +1,7 @@
 # MBoard for Android · first Google Play release
 
+The [current source](../README.md) is 0.5.0 (14). The listing, signed bundle and submission results below describe the earlier Play submission.
+
 **0.4.2 (11) · org.eimg.mboard · December 14, 2026**
 
 Fairway Technology submitted the free app to Google Play on December 14. At submission, production showed **In review** with a full rollout to all 178 destinations, including the rest of the world. Managed publishing was off, allowing automatic publication after approval. Play App Signing is enabled. The internal test track remains a separate unpublished draft.

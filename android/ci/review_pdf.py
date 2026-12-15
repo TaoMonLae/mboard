@@ -18,7 +18,7 @@ pdf = Canvas(str(output), pagesize=(W, H), pageCompression=True)
 pdf.setTitle("MBoard for Android | Visual review")
 pdf.setAuthor("MBoard")
 pdf.setCreator("MBoard Android visual review")
-pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.4.3")
+pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.5.0")
 page = 0
 seen = set()
 
@@ -105,7 +105,7 @@ def keys(title, name, intro, action, expectation):
     finish()
 
 
-start("Android   /   0.4.3", "Burmese and English")
+start("Android   /   0.5.0", "Burmese and English")
 paragraph("A visual guide to the MBoard keyboard, voice notes and offline translator.", 112, size=17, lead=22)
 view("Myanmar", 166, 392, 339)
 label("Open a section", 541, 18, bold=True)
@@ -140,19 +140,24 @@ keys("Password fields", "Password",
      "Use an invented password in a marked test field.",
      "Check for literal key order and a disabled microphone. Suggestions, emoji and translation should be absent. No input should become a learned word.")
 phone("Preferences", "Choose typing behavior", "Preferences",
-      "Personal learning and automatic shortcut expansion start off. Turning learning off stops its use. Open Shortcuts and learned words to erase saved entries.")
-phone("Preferences", "Haptic feedback", "Feedback",
-      "Feedback starts on Every tap. Try Alternates and Off. Your phone controls the intensity of the standard keyboard tap.")
-keys("Keyboard tools", "Tools",
-     "Choose Translate for your draft or Read in Burmese for copied text. Restricted fields omit actions that need access to text or audio.",
-     "Start a translation, move the caret and check the draft.",
-     "Changing the selection should dismiss the review and leave your draft untouched.")
+      "Adjust keyboard height and the Burmese and English key labels separately. Try a taller keyboard, then check the label sizes available for each language.")
+phone("Preferences", "Feedback and Quick Paste", "Feedback",
+      "Choose Every tap, Alternates or Off for vibration. Quick Paste offers recently copied text for one minute. Tap Paste to insert it. You can turn it off here.")
+start("Typing", "Keyboard tools")
+paragraph("Open the logo menu to translate, resize the keyboard or choose Saved Text.", 112)
+view("Tools", 156, 392, 228)
+label("Saved Text", 417, 19, bold=True)
+paragraph("Tap Manage to write a reply or Paste to save to review copied text. Tap a saved card to insert it. Hold to preview.", 445)
+view("EmptySavedText", 495, 392, 220)
+finish()
 phone("Preferences", "Colors and photos", "Themes",
       "Follow the system, choose a fixed palette or select one photo. MBoard stores a resized copy without the original metadata. You can remove the copy.")
-phone("Speech", "MSpeech Lite", "VoiceNotes",
+phone("Speech", "MSpeech Lite", "SpeechTab",
       "Record up to 20 seconds of Burmese. Pause to save the text locally. Audio stays in memory. Keyboard dictation inserts at the unchanged cursor and offers Undo.")
-phone("Translation", "Review before editing", "Translate",
-      "Tap Translate at the end of your draft. Hold Translate to read copied text in Burmese without editing the draft.")
+keys("Review before editing", "DraftReview",
+     "Tap Translate at the end of your draft. Hold Translate to read copied text in Burmese without editing the draft.",
+     "Tap Copy beside Close, then close the review.",
+     "The original draft stays in place. The translation is on the clipboard.")
 phone("Translation", "Download the model", "Models",
       "Tap Download Model (424 MB). MBoard verifies the download before use. Test both directions in airplane mode and review meaning with a fluent reader.")
 
@@ -187,7 +192,9 @@ for i, (heading, detail) in enumerate([
     check_bottom(paragraph(detail, y+23, 14, 58, 356, lead=18), y+82)
 paragraph("The images come from Android Views rendered by Robolectric. See DEVICE_CHECKLIST.md for the full device pass.", 695, 13, lead=17)
 finish()
-if seen != {file.stem for file in source.glob("*.png")} or page != 17:
+# VisualTest also renders intermediate states for regression checks.
+# ImageReader above requires every selected guide image to exist.
+if len(seen) != 18 or page != 17:
     raise ValueError("Check preview list and page count")
 pdf.save()
 print(f"Wrote {page} pages with {len(seen)} native Android View renders")

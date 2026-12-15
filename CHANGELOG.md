@@ -1,28 +1,27 @@
 # Changelog
 
-## Unreleased · Android
+## 0.5.0 · Unreleased
 
-- Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences.
-- Resize Burmese and English key lettering separately. The sliders adapt to the available key space and carry over the previous Burmese size choice.
-- Quick Paste shows a temporary Paste button when the toolbar is idle. Tap to insert copied text, then use Undo when available. Turn Quick Paste off in the logo menu.
-- Save replies and other reusable text on your device. Open Saved Text from the toolbar bookmark or the logo menu. Tap a card to insert it and use Undo in the header when available. Themes stays in the logo menu.
-- Use offline dictation in private text fields. Key labels now use regular weight and the smaller globe leaves more room for Space.
-- Browse emoji in one scrolling grid, jump to any of nine categories and open all search matches.
-- Find emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 on supported devices.
+### Both platforms
 
-- Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses.
-- Fix double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
-
-## Unreleased · iOS 0.4.3 (29)
-
-- Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences.
-- Resize Burmese and English key lettering separately. The sliders adapt to the available key space and carry over the previous Burmese size choice.
-- With Allow Full Access, Quick Paste shows a temporary Paste button when the toolbar is idle. Tap to insert copied text, then use Undo when available. Turn Quick Paste off in the logo menu.
-- Save replies and other reusable text on your device. Open Saved Text from the toolbar bookmark or the logo menu. Tap a card to insert it and use Undo in the header when available. Themes stays in the logo menu.
+- Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences. Resize Burmese and English key labels separately. Each slider adapts to the available space and preserves your previous size choice.
+- Save replies, addresses and links on your device with **Saved Text**. Tap the bookmark or open it from the logo menu. Hold a card to preview it or tap to insert it. Undo appears in the header when the keyboard can verify the edit.
+- **Quick Paste** offers a temporary Paste button when the toolbar is idle. Tap to insert copied text and use Undo when available. Turn it off from the logo menu. Themes remains available there too.
 - Search emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 where supported.
 
+### Android · Build 14
+
+- Browse emoji in one scrolling grid, jump to any of nine categories and open all search matches. Saving your first recent emoji keeps the grid in place for repeated taps.
+- Use offline dictation in private text fields that disable learning. The microphone stays disabled for passwords and non-text input.
+- Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses. Restore double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
+- Use regular-weight key labels and a smaller globe to leave more room for Space. Translation panels now put Close on the right, next to Copy when a result is ready.
+
+### iOS and iPadOS · Build 30
+
 - Use the microphone in search boxes, browser address bars and email fields.
-- Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
+- Quick Paste requires Full Access and respects the switch across apps. With Full Access off, manage Saved Text in the app and insert entries from the keyboard.
+- Hide Undo when pasting or inserting saved text would join a neighboring character, even if the editor shows only the inserted text.
+- Read in Burmese ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.
 
 ## 0.4.3 · Android direct APK (13) · December 15, 2026
 
