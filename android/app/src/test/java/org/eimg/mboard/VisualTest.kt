@@ -378,6 +378,10 @@ class VisualTest {
         capture("Myanmar", keys, 720, keys.boardHeight)
         val keyViews = keys.descendants().filterIsInstance<KeyCap>().toList()
         assertTrue(keyViews.size >= 44)
+        assertTrue(keyViews.all { it.typeface == android.graphics.Typeface.DEFAULT && !it.paint.isFakeBoldText })
+        val globe = keyViews.single { it.contentDescription == "Switch to English" }
+        val period = keyViews.single { it.contentDescription == "။" }
+        assertEquals(1.2f * period.width, globe.width.toFloat(), 2f)
         val secondRow = keyViews.filter { it.contentDescription in listOf("က", "န", "တ", "စ") }
         assertEquals(4, secondRow.size)
         assertEquals(1, secondRow.map { it.baseline }.distinct().size)

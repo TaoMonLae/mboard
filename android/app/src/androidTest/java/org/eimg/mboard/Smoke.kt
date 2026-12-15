@@ -93,9 +93,13 @@ class Smoke : Instrumentation() {
         check(root.findAccessibilityNodeInfosByText("Undo edit").isEmpty()) { "Undo after suggestion" }
     }
 
-    private fun noPrivateTools() {
+    private fun checkPrivateTools(allowDictation: Boolean = false) {
         val root = uiAutomation.windows.first { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }.root!!
-        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Set up dictation", "Translate draft"))
+        val mic = if (allowDictation) "Set up dictation" else "Dictation unavailable in this field"
+        check(root.findAccessibilityNodeInfosByText(mic).any { it.isEnabled == allowDictation }) {
+            "Expected microphone state: $mic"
+        }
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft"))
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
@@ -157,7 +161,7 @@ class Smoke : Instrumentation() {
         checkText("result", "Action received")
 
         field("amount", "1")
-        noPrivateTools()
+        checkPrivateTools()
         for (key in "-12.3") tap(key.toString())
         checkText("amount", "-12.3")
         tap("Delete")
@@ -170,27 +174,31 @@ class Smoke : Instrumentation() {
             val ime = uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             ime?.root?.findAccessibilityNodeInfosByText("Emoji")?.isEmpty() == true
         }
-        noPrivateTools()
+        checkPrivateTools()
         tap("a")
         tap("b")
         awaitResult("Masked characters") {
             val value = editor("secret")
             value?.isPassword == true && value.text?.length == 2
         }
-        field("private_field", "a")
-        noPrivateTools()
+        field("private_field", "Set up dictation")
+        checkPrivateTools(allowDictation = true)
         tap("Switch to Burmese")
         tap("ေ")
         tap("က")
         checkText("private_field", "ေက")
 
-        for ((name, key) in listOf("search" to "Search", "url" to "Go")) {
-            field(name, key)
+        fun checkSetup(name: String) {
             tap("Set up dictation")
             awaitResult("Microphone setup in $name") {
                 val ime = uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 ime?.root?.findAccessibilityNodeInfosByText("Open dictation setup")?.any { it.isEnabled } == true
             }
+        }
+        checkSetup("private_field")
+        for ((name, key) in listOf("search" to "Search", "url" to "Go")) {
+            field(name, key)
+            checkSetup(name)
         }
     }
 

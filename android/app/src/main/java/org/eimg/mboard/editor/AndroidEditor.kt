@@ -169,7 +169,7 @@ internal class AndroidEditor(private val connection: () -> InputConnection?, pri
 
     override fun read(radius: Int) = if (readable) window(radius) else null
 
-    // In URL and email fields, only explicit dictation and its Undo may read surrounding text.
+    // In private text, URL and email fields, only dictation and its Undo may read surrounding text.
     override fun readForDictation(radius: Int) = if (dictationReadable) window(radius) else null
 
     private fun window(radius: Int): Window? {

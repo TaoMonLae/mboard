@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -138,6 +139,7 @@ internal class KeyCap(
             else -> palette.card
         }
         isAllCaps = false
+        typeface = Typeface.DEFAULT
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
         contentDescription = key.name
@@ -180,7 +182,8 @@ internal class KeyCap(
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(w, h, oldWidth, oldHeight)
         icon?.let {
-            val size = minOf(context.dp(scaled(24)), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
+            val iconSize = scaled(if (language) 20 else 24)
+            val size = minOf(context.dp(iconSize), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
             val x = (w - size) / 2
             val y = (h - size) / 2
             it.setBounds(x, y, x + size, y + size)

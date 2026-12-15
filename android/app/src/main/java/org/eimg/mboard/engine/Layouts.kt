@@ -175,8 +175,8 @@ internal object Layouts {
                 if (letters) "Symbols" else "Letters", 1.5f),
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
             Key(if (my) "Switch to English" else "Switch to Burmese",
-                command = Command.LANGUAGE, weight = 1.4f, active = true).takeIf { languageSwitch },
-            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", if (languageSwitch) 3.6f else 5f),
+                command = Command.LANGUAGE, weight = 1.2f, active = true).takeIf { languageSwitch },
+            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", if (languageSwitch) 3.8f else 5f),
             end, enter(action)
         )
         rows

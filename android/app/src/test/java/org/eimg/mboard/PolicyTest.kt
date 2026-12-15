@@ -14,7 +14,10 @@ class PolicyTest {
             val rules = fieldRules(TYPE_CLASS_TEXT or variation, 0)
             assertFalse(rules.assist)
             assertTrue(rules.canDictate)
-            assertFalse(fieldRules(TYPE_CLASS_TEXT or variation, IME_FLAG_NO_PERSONALIZED_LEARNING).canDictate)
+            val privateText = fieldRules(TYPE_CLASS_TEXT or variation, IME_FLAG_NO_PERSONALIZED_LEARNING)
+            assertTrue(privateText.canDictate)
+            assertFalse(privateText.assist)
+            assertFalse(privateText.prose)
         }
         assertTrue(fieldRules(TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_SHORT_MESSAGE, 0).assist)
     }
@@ -22,7 +25,12 @@ class PolicyTest {
     @Test fun sensitiveFieldsAreLiteral() {
         for (variation in listOf(TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
-            assertTrue(fieldRules(TYPE_CLASS_TEXT or variation or TYPE_TEXT_FLAG_MULTI_LINE, 0).sensitive)
+            val type = TYPE_CLASS_TEXT or variation or TYPE_TEXT_FLAG_MULTI_LINE
+            for (flags in listOf(0, IME_FLAG_NO_PERSONALIZED_LEARNING)) {
+                val rules = fieldRules(type, flags)
+                assertTrue(rules.sensitive)
+                assertFalse(rules.canDictate)
+            }
         }
         assertTrue(fieldRules(TYPE_CLASS_NUMBER or TYPE_NUMBER_VARIATION_PASSWORD, 0).sensitive)
         assertTrue(fieldRules(TYPE_CLASS_TEXT, IME_FLAG_NO_PERSONALIZED_LEARNING).sensitive)

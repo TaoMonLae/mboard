@@ -339,11 +339,47 @@ class KeyboardTest {
         assertEquals("example.org", field.text.toString())
     }
 
+    @Test fun privateChatAllowsExplicitDictationAndUndoWithoutOrdinaryTextReads() {
+        val callbacks = voice()
+        val type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        val flags = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        var reads = 0
+        val field = start(type, options = flags) { host ->
+            object : InputConnectionWrapper(host, false) {
+                override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int):
+                    android.view.inputmethod.SurroundingText? {
+                    reads++
+                    return super.getSurroundingText(beforeLength, afterLength, flags)
+                }
+                override fun performEditorAction(actionCode: Int): Boolean = error("Unexpected submission")
+            }
+        }
+        tap("က")
+        assertEquals(0, reads)
+        assertTrue(callbacks.isEmpty())
+        assertFalse(view.descendants().any { it.contentDescription == "Translate draft" })
+        tap("Burmese dictation", "Finish dictation")
+        callbacks.single()(VoiceUpdate.Result("ရန်ကုန်"))
+        assertTrue(reads > 0)
+        assertTrue(field.text.toString().endsWith("ရန်ကုန်"))
+        tap("Undo dictation")
+        assertEquals("က", field.text.toString())
+        org.eimg.mboard.speech.Notebook(activity).use { assertTrue(it.list().isEmpty()) }
+
+        tap("Burmese dictation")
+        val next = start(type, options = flags)
+        callbacks.last()(VoiceUpdate.Result("late"))
+        assertEquals("", next.text.toString())
+        assertFalse(view.descendants().any { it.contentDescription == "Insert dictation" })
+    }
+
     @Test fun restrictedFieldsKeepADisabledMicAndNeverRecord() {
         val callbacks = voice()
         for ((type, options) in listOf(
             (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) to 0,
-            (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI) to EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,
+            (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD) to EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,
+            (InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) to 0,
             InputType.TYPE_CLASS_NUMBER to 0
         )) {
             start(type, options = options)
