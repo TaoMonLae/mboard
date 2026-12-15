@@ -250,6 +250,8 @@ final class DirectTranslationTests: XCTestCase {
         var inserted = [String]()
         let panel = SavedTextPanel(store: store, writable: true, current: { true },
                                    insert: { inserted.append($0) }, close: {})
+        panel.frame = CGRect(x: 0, y: 0, width: 375, height: 345)
+        panel.layoutIfNeeded()
         let card = try XCTUnwrap(descendants(panel).compactMap { $0 as? UIButton }.first { $0.accessibilityLabel == "Reply" })
         for tap in [true, false] {
             let stale = XCTNSPredicateExpectation(predicate: NSPredicate(format: "text == 'Preview'"), object: panel.heading)
@@ -262,6 +264,59 @@ final class DirectTranslationTests: XCTestCase {
         }
         XCTAssertEqual(inserted, ["Reply"])
         XCTAssertEqual(try store.load().map(\.text), ["Reply"])
+    }
+
+    @MainActor func testSavedTextReusesRowsAndReturnsToPreviewedItem() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let items = (0..<SavedTextStore.limit).map { index in
+            let prefix = "Reply \(index) "
+            let text = prefix + String(repeating: "က", count: 4096 - prefix.utf16.count)
+            return SavedText(title: "Title \(index)", text: text, pinned: index == 0)
+        }
+        try store.save(items, replacing: [])
+        var inserted = [String]()
+        let panel = SavedTextPanel(store: store, writable: false, current: { true },
+                                   insert: { inserted.append($0) }, close: {})
+        let columns = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 1
+        panel.frame = CGRect(x: 0, y: 0, width: columns == 2 ? 800 : 375, height: 345)
+        panel.layoutIfNeeded()
+        let table = try XCTUnwrap(descendants(panel).compactMap { $0 as? UITableView }.first)
+        var cells = Set<UITableViewCell>()
+        let rowCount = items.count / columns
+        for row in stride(from: 0, to: rowCount, by: 3) {
+            table.scrollToRow(at: IndexPath(row: row, section: 0), at: .top, animated: false)
+            table.layoutIfNeeded()
+            for cell in table.visibleCells { cells.insert(cell) }
+        }
+        XCTAssertLessThan(cells.count, rowCount / 2)
+        let path = IndexPath(row: rowCount - 1, section: 0)
+        table.scrollToRow(at: path, at: .middle, animated: false)
+        table.layoutIfNeeded()
+        let last = try XCTUnwrap(items.last)
+        let cell = try XCTUnwrap(table.cellForRow(at: path))
+        let button = try XCTUnwrap(descendants(cell).compactMap { $0 as? UIButton }.first {
+            $0.accessibilityLabel == last.title + ", " + String(last.text.prefix(96))
+        })
+        let offset = table.contentOffset.y
+        let preview = try XCTUnwrap(button.accessibilityCustomActions?.first)
+        XCTAssertEqual(preview.actionHandler?(preview), true)
+        let label = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextPreview" } as? UILabel)
+        XCTAssertEqual(label.text, last.text)
+        panel.leading.sendActions(for: .touchUpInside)
+        panel.layoutIfNeeded()
+        XCTAssertTrue(table.cellForRow(at: path) === cell)
+        XCTAssertEqual(table.contentOffset.y, offset, accuracy: 1)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(inserted, [last.text])
+
+        // A concurrent app edit must still invalidate the displayed card.
+        var updated = items
+        updated[items.count - 1].text = "Changed"
+        try store.save(updated, replacing: items)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(inserted, [last.text])
     }
 
     @MainActor func testSavedTextRowsAndTitlePreview() throws {

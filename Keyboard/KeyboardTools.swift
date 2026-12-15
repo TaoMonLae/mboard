@@ -140,16 +140,17 @@ final class SizePanel: KeyboardToolPanel {
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 }
 
-final class SavedTextPanel: KeyboardToolPanel {
+final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     private let store: SavedTextStore
     private let writable: Bool
     private let current: () -> Bool
     private let insert: (String) -> Void
     private let close: () -> Void
-    private var items = [SavedText]()
+    private var snapshot: SavedTextStore.Snapshot?
+    private var items: [SavedText] { snapshot?.items ?? [] }
     private let content = UIStackView()
-    private let scroll = UIScrollView()
-    private let grid = UIStackView()
+    private let columns = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 1
+    private let table = UITableView(frame: .zero, style: .plain)
     private let notice = UILabel()
     private var pasteButton: UIPasteControl?
     private var reviewing = false
@@ -216,22 +217,18 @@ final class SavedTextPanel: KeyboardToolPanel {
         notice.textColor = .secondaryLabel
         notice.font = .preferredFont(forTextStyle: .footnote)
         notice.setContentCompressionResistancePriority(.required, for: .vertical)
-        scroll.contentInsetAdjustmentBehavior = .never
+        table.dataSource = self
+        table.backgroundColor = .clear
+        table.separatorStyle = .none
+        table.allowsSelection = false
+        table.isPrefetchingEnabled = false
+        table.estimatedRowHeight = 70
+        table.rowHeight = UITableView.automaticDimension
+        table.contentInsetAdjustmentBehavior = .never
         if #available(iOS 26, *) {
-            scroll.topEdgeEffect.isHidden = true
-            scroll.bottomEdgeEffect.isHidden = true
+            table.topEdgeEffect.isHidden = true
+            table.bottomEdgeEffect.isHidden = true
         }
-        grid.axis = .vertical
-        grid.spacing = 8
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        scroll.addSubview(grid)
-        NSLayoutConstraint.activate([
-            grid.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            grid.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            grid.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            grid.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            grid.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-        ])
         showLibrary()
     }
 
@@ -261,29 +258,51 @@ final class SavedTextPanel: KeyboardToolPanel {
 
     private func showLibrary() {
         setPage(review: false)
-        content.addArrangedSubview(scroll)
-        grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        do { items = try store.load() }
-        catch { return message("Couldn’t open Saved Text.") }
+        do {
+            if let change = try store.changes(since: snapshot) {
+                snapshot = change
+                table.reloadData()
+            }
+        } catch {
+            snapshot = nil
+            table.reloadData()
+            return message("Couldn’t open Saved Text.")
+        }
         if items.isEmpty {
             let empty = TranslationResultScroll()
             empty.result = "သိမ်းထားသောစာများ\nAdd text in MBoard → Keyboard Preferences → Saved Text."
-            scroll.removeFromSuperview()
             content.addArrangedSubview(empty)
-            return
-        }
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            for index in stride(from: 0, to: items.count, by: 2) {
-                let row = UIStackView()
-                row.spacing = grid.spacing
-                row.distribution = .fillEqually
-                row.addArrangedSubview(card(at: index))
-                row.addArrangedSubview(index + 1 < items.count ? card(at: index + 1) : UIView())
-                grid.addArrangedSubview(row)
-            }
         } else {
-            for index in items.indices { grid.addArrangedSubview(card(at: index)) }
+            // Returning from Preview keeps the same cells and scroll position.
+            content.addArrangedSubview(table)
         }
+    }
+
+    private var rowCount: Int { (items.count + columns - 1) / columns }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        items.isEmpty ? 0 : rowCount + 1
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if indexPath.row == rowCount {
+            return tableView.dequeueReusableCell(withIdentifier: "hint") ?? hintCell()
+        }
+        let start = indexPath.row * columns
+        let count = min(columns, items.count - start)
+        let identifier = count == 1 ? "single" : "pair"
+        let row = tableView.dequeueReusableCell(withIdentifier: identifier) as? Row
+            ?? Row(identifier: identifier, count: count, columns: columns)
+        for (offset, card) in row.cards.enumerated() {
+            card.configure(items[start + offset], panel: self)
+        }
+        return row
+    }
+
+    private func hintCell() -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: "hint")
+        cell.backgroundColor = .clear
+        cell.selectionStyle = .none
         let hint = UILabel()
         hint.accessibilityIdentifier = "savedTextHint"
         hint.numberOfLines = 0
@@ -293,89 +312,139 @@ final class SavedTextPanel: KeyboardToolPanel {
             string: "ထည့်ရန် တို့ပါ။ ကြည့်ရန် ဖိထားပါ။\nပြင်ရန် MBoard App Settings ကို ကြည့်ပါ။",
             attributes: [.font: font, .paragraphStyle: TranslationTypography.paragraph(font, alignment: .center)]
         )
-        grid.addArrangedSubview(hint)
-    }
-
-    private func cardLabel(_ text: String, lines: Int, weight: UIFont.Weight = .regular) -> UILabel {
-        let label = UILabel()
-        let font = UIFontMetrics(forTextStyle: .callout).scaledFont(
-            for: .systemFont(ofSize: 16, weight: weight), maximumPointSize: 23
-        )
-        label.attributedText = NSAttributedString(string: text, attributes: [
-            .font: font, .paragraphStyle: TranslationTypography.paragraph(font, alignment: .natural)
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        cell.contentView.addSubview(hint)
+        NSLayoutConstraint.activate([
+            hint.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+            hint.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+            hint.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor),
+            hint.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor)
         ])
-        label.numberOfLines = lines
-        label.lineBreakMode = .byTruncatingTail
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return label
+        return cell
     }
 
-    private func card(at index: Int) -> UIButton {
-        let item = items[index]
-        let button = UIButton(type: .system)
-        var configuration: UIButton.Configuration
-        if #available(iOS 26, *) {
-            configuration = .glass()
-        } else {
-            configuration = .gray()
+    private func insertSavedItem(_ item: SavedText) {
+        guard current(), !reviewing else { return }
+        pasteRequest = nil
+        do {
+            if let newer = try store.changes(since: snapshot), !newer.items.contains(item) {
+                return message("Reopen Saved Text to refresh.")
+            }
+        } catch { return message("Reopen Saved Text to refresh.") }
+        insert(item.text)
+    }
+
+    private final class Row: UITableViewCell {
+        let cards: [Card]
+
+        init(identifier: String, count: Int, columns: Int) {
+            cards = (0..<count).map { _ in Card(frame: .zero) }
+            super.init(style: .default, reuseIdentifier: identifier)
+            selectionStyle = .none
+            backgroundColor = .clear
+            let row = UIStackView(arrangedSubviews: cards)
+            row.spacing = 8
+            row.distribution = .fillEqually
+            if count < columns { row.addArrangedSubview(UIView()) }
+            row.translatesAutoresizingMaskIntoConstraints = false
+            contentView.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+                row.topAnchor.constraint(equalTo: contentView.topAnchor),
+                row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8)
+            ])
         }
-        configuration.cornerStyle = .fixed
-        configuration.background.cornerRadius = 14
-        configuration.contentInsets = .zero
-        button.configuration = configuration
-        let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let preview = String(item.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(96))
-        let line = UIStackView()
-        line.isUserInteractionEnabled = false
-        line.alignment = .center
-        line.spacing = 5
-        if item.pinned {
-            let pin = UIImageView(image: UIImage(systemName: "pin.fill"))
+
+        required init?(coder: NSCoder) { fatalError("Programmatic view") }
+    }
+
+    private final class Card: UIButton {
+        private let pin = UIImageView(image: UIImage(systemName: "pin.fill"))
+        private let heading = UILabel()
+        private let body = UILabel()
+        private weak var panel: SavedTextPanel?
+        private var item: SavedText?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            var style: UIButton.Configuration
+            if #available(iOS 26, *) {
+                style = .glass()
+            } else {
+                style = .gray()
+            }
+            style.cornerStyle = .fixed
+            style.background.cornerRadius = 14
+            style.contentInsets = .zero
+            configuration = style
             pin.preferredSymbolConfiguration = .init(textStyle: .caption1)
             pin.setContentHuggingPriority(.required, for: .horizontal)
-            line.addArrangedSubview(pin)
-        }
-        if title.isEmpty {
-            line.addArrangedSubview(cardLabel(preview, lines: 2))
-        } else {
-            let heading = cardLabel(title, lines: 1, weight: .semibold)
-            let body = cardLabel(preview, lines: 1)
-            body.textColor = .secondaryLabel
             let labels = UIStackView(arrangedSubviews: [heading, body])
             labels.axis = .vertical
             labels.spacing = 4
-            line.addArrangedSubview(labels)
+            let line = UIStackView(arrangedSubviews: [pin, labels])
+            line.isUserInteractionEnabled = false
+            line.alignment = .center
+            line.spacing = 5
+            line.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(line)
+            NSLayoutConstraint.activate([
+                line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+                line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+                line.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+                line.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+                heightAnchor.constraint(greaterThanOrEqualToConstant: 54)
+            ])
+            accessibilityHint = "Insert saved text. Hold to preview."
+            addTarget(self, action: #selector(tap), for: .touchUpInside)
+            addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold)))
+            accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Preview") { [weak self] _ in
+                self?.preview() ?? false
+            }]
         }
-        line.translatesAutoresizingMaskIntoConstraints = false
-        button.addSubview(line)
-        NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 12),
-            line.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -12),
-            line.topAnchor.constraint(equalTo: button.topAnchor, constant: 10),
-            line.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -10),
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 54)
-        ])
-        let caption = title.isEmpty ? preview : title + ", " + preview
-        button.accessibilityLabel = item.pinned ? "Pinned, " + caption : caption
-        button.accessibilityHint = "Insert saved text. Hold to preview."
-        button.addAction(UIAction { [weak self] _ in
-            guard let self, current(), !reviewing else { return }
-            pasteRequest = nil
-            guard (try? store.load().contains(item)) == true else { return message("Reopen Saved Text to refresh.") }
-            insert(item.text)
-        }, for: .touchUpInside)
-        button.tag = index
-        button.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold)))
-        button.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Preview") { [weak self] _ in
-            self?.review(item, adding: false)
-            return true
-        }]
-        return button
-    }
 
-    @objc private func hold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, let index = gesture.view?.tag, items.indices.contains(index) else { return }
-        review(items[index], adding: false)
+        required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+        private func setText(_ text: String, on label: UILabel, lines: Int, weight: UIFont.Weight = .regular) {
+            let font = UIFontMetrics(forTextStyle: .callout).scaledFont(
+                for: .systemFont(ofSize: 16, weight: weight), maximumPointSize: 23
+            )
+            label.attributedText = NSAttributedString(string: text, attributes: [
+                .font: font, .paragraphStyle: TranslationTypography.paragraph(font, alignment: .natural)
+            ])
+            label.numberOfLines = lines
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+
+        func configure(_ item: SavedText, panel: SavedTextPanel) {
+            self.panel = panel
+            self.item = item
+            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let preview = String(item.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(96))
+            pin.isHidden = !item.pinned
+            heading.isHidden = title.isEmpty
+            setText(title, on: heading, lines: 1, weight: .semibold)
+            setText(preview, on: body, lines: title.isEmpty ? 2 : 1)
+            body.textColor = title.isEmpty ? .label : .secondaryLabel
+            let caption = title.isEmpty ? preview : title + ", " + preview
+            accessibilityLabel = item.pinned ? "Pinned, " + caption : caption
+        }
+
+        @objc private func tap() {
+            if let item { panel?.insertSavedItem(item) }
+        }
+
+        @objc private func hold(_ gesture: UILongPressGestureRecognizer) {
+            if gesture.state == .began { _ = preview() }
+        }
+
+        private func preview() -> Bool {
+            guard let item, let panel, !panel.reviewing, panel.current() else { return false }
+            panel.review(item, adding: false)
+            return true
+        }
     }
 
     override func paste(itemProviders: [NSItemProvider]) {
