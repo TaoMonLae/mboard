@@ -20,6 +20,7 @@
         <activity android:name=".ui.Learning" android:exported="false"/>
         <activity android:name=".ui.SavedTextActivity" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
+        <activity android:name=".ui.ReadingVoicesActivity" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <!-- ComponentActivity dispatches Back to the recording and draft guards. -->

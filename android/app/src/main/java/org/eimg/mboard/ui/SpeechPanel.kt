@@ -6,11 +6,15 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
+import android.widget.PopupMenu
+import org.eimg.mboard.speech.ReadingVoice
+import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.R
 
 /** A reading surface with fixed transport controls. Only the passage scrolls. */
 @SuppressLint("ViewConstructor")
 internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, "Read Aloud", close) {
+    private val voices = ReadingVoices(context)
     private val palette = context.colors
     private val prefs = Prefs(context)
     private val count = context.label("", 12f, palette.muted)
@@ -77,6 +81,26 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         }
     }
 
+    fun bindVoices(choose: (ReadingVoice) -> Unit) {
+        if (voices.installed().size < 2) return
+        heading.setOnClickListener {
+            if (!live) return@setOnClickListener
+            tapFeedback()
+            val choices = voices.installed()
+            PopupMenu(context, heading).apply {
+                choices.forEachIndexed { index, voice ->
+                    menu.add(0, index, index, voice.title).isChecked = voice == voices.selected
+                }
+                menu.setGroupCheckable(0, true, true)
+                setOnMenuItemClickListener { item ->
+                    if (live) choose(choices[item.itemId])
+                    true
+                }
+                show()
+            }
+        }
+    }
+
     private fun selectSpeed(rate: Float) {
         rates.forEachIndexed { i, value ->
             val selected = value == rate
@@ -105,7 +129,9 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     }
 
     fun playback(status: String, active: Boolean, paused: Boolean) {
-        heading.text = if (active) status else "Read Aloud"
+        val menu = voices.installed().size > 1
+        val title = if (active) status else if (menu) voices.selected.title else "Read Aloud"
+        heading.text = if (menu) context.getString(R.string.speech_voice_menu, title) else title
         val error = !active && status.isNotEmpty()
         notice.visibility = if (error) VISIBLE else GONE
         notice.text = if (error) status else ""

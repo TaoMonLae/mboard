@@ -4,7 +4,7 @@ MBoard’s original code is distributed under the [MIT license](LICENSE). The fo
 
 | Material | Source and use | Included notice |
 | --- | --- | --- |
-| Burmese Read Aloud | [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1/tree/3bb67349a64aa700c48964687f02c69635d4eeb9) by Nara contributors. Htet Myat Mixed INT4/INT8 conversion, Burmese pronunciation port and windowed audio. | [Apache 2.0 and notice](android/app/src/main/assets/licenses/NaraMini.txt) |
+| Burmese Read Aloud | [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1/tree/3bb67349a64aa700c48964687f02c69635d4eeb9) by Nara contributors. Htet Myat, Shoon, Thazin and Ko Banyar samples and [mobile packs](https://github.com/eimg/mboard/releases/tag/voices-v1). MBoard Mixed INT4/INT8 conversion, Burmese pronunciation port and windowed audio. | [Apache 2.0 and notice](android/app/src/main/assets/licenses/NaraMini.txt) |
 | Read Aloud English pronunciations | [CMUdict](https://github.com/cmusphinx/cmudict) from the cmudict 1.1.1 data files, converted to Nara phonemes. | [Carnegie Mellon University notice](android/app/src/main/assets/licenses/NaraMini.txt) |
 | iOS Read Aloud runtime | [ONNX Runtime Web 1.24.2](https://github.com/microsoft/onnxruntime/tree/v1.24.2/js/web) by Microsoft | [MIT](Dictation/Runtime-LICENSE.txt) and bundled runtime notices |
 | Mac Voice Lab comparison | [Freococo MyanmarTTS](https://huggingface.co/freococo/MyanmarTTS/tree/462c8b95b7dc50fb4d1cbf18c49642e247c75ec8) fixed sample 0 voice, FP16 packed model and Vocos vocoder. | [CC0 weights and sample, MIT supporting code and vocoder](android/app/src/main/assets/licenses/MyanmarTTS.txt) |

@@ -10,7 +10,8 @@ The source tree is at **0.5.0 (build 14)**. This guide includes features in deve
 
 - Tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
 - Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
-- Tap the speaker icon or choose **Read Aloud** from the logo menu. When suggestions appear, tap the left chevron beside the microphone to show the full toolbar. Check your draft, or tap the clipboard icon to replace the preview. The limit is 2,000 written units and 32 KiB, counting Burmese stacks together. Select a speed and tap Play to hear Htet Myat offline. On devices with enough free memory, the keyboard prepares the first sentence silently and keeps completed audio for quick replay while the preview is open. Your draft stays unchanged.
+- Open **MBoard → အသံထွက်ဖတ်ပြခြင်း** above Translation. Tap ▶ to hear any voice offline. Htet Myat is included. Download Shoon, Thazin or Ko Banyar (about 58 MB each), then tap a name to select it. Use **⋯ → Remove Voice** to free space. Removing the selected voice restores Htet Myat. With more than one voice installed, tap the name in the Read Aloud header to switch. The same voice reads Burmese translations. [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors, [optimized for MBoard](https://github.com/eimg/mboard/releases/tag/voices-v1).
+- Tap the speaker icon or choose **Read Aloud** from the logo menu. When suggestions appear, tap the left chevron beside the microphone to show the full toolbar. Check your draft, or tap the clipboard icon to replace the preview. The limit is 2,000 written units and 32 KiB, counting Burmese stacks together. Select a speed and tap Play to hear the selected voice offline. On devices with enough free memory, the keyboard prepares the first sentence silently and keeps completed audio for quick replay while the preview is open. Your draft stays unchanged.
 - **Quick Paste** is on by default. It offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
 - Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu to insert a reusable reply, address or link. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
 
@@ -38,9 +39,17 @@ Open **Themes** to select Auto, Light or Dark for the app. On Android 12 and new
 
 For development, see the [specification](ANDROID_SPEC.md) and [device checklist](DEVICE_CHECKLIST.md). The debug APK is for testing. The submitted Play release uses a signed Android App Bundle.
 
+## Listen in MSpeech Lite
+
+Open **MSpeech → Read Aloud** to type or paste Burmese, English or a mix of both. Tap **Read Aloud** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching between Voice Notes and Read Aloud stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
+
+Tap the speaker beside a saved note to read its full text. Opening the note keeps its playback controls. Burmese and English translation results have a separate speaker. The reader retains its draft across rotation in memory. Leaving MSpeech can discard the draft. Keep text within 2,000 written units and 32 KiB.
+
 ## Build
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
+
+Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and mode switching.
 
 Opening MSpeech history upgrades the local note database from schema 1 to 2 and preserves the existing result. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 

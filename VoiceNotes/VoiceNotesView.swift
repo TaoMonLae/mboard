@@ -13,6 +13,9 @@ private extension View {
 
 struct VoiceNotesView: View {
     @ObservedObject var session: RecordingSession
+    @StateObject private var speech = NoteSpeech()
+    @State private var readingText = false
+    @State private var readerDraft = ReaderDraft()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.timeZone) private var timeZone
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -62,49 +65,93 @@ struct VoiceNotesView: View {
             savedDates.insert(historyCalendar.startOfDay(for: latest.created))
         }
         let hasCalendar = savedDates.count >= HistoryDatePicker.minimumSavedDays
-        return recorder(days: days, savedDates: savedDates)
-            .recorderScrollEdge()
-            .toolbar {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    if hasCalendar {
-                        Button {
-                            guard let newest = savedDates.max() else { return }
-                            let day = visibleHistory.topDay().flatMap { savedDates.contains($0) ? $0 : nil } ?? newest
-                            calendarStart = .init(day: day)
-                        } label: {
-                            Label("ရက်စွဲအလိုက် ရှာရန်", systemImage: "calendar")
+        return VStack(spacing: 0) {
+            Picker("MSpeech mode", selection: $readingText) {
+                Text("Voice Notes").tag(false)
+                Text("Read Aloud").tag(true)
+            }
+            .pickerStyle(.segmented).disabled(session.phase != .ready)
+            .padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: 640)
+            if readingText {
+                TextReader(draft: $readerDraft, voice: speech.voice)
+            } else {
+                recorder(days: days, savedDates: savedDates)
+                    .recorderScrollEdge()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background((readingText ? Color(uiColor: .systemGroupedBackground) : listBackground).ignoresSafeArea())
+        .background(NoteSpeechHost(speech: speech).frame(width: 1, height: 1).allowsHitTesting(false))
+        .environmentObject(speech)
+        .onChange(of: readingText) { _ in speech.close() }
+        .onChange(of: session.phase) { phase in if phase != .ready { speech.close() } }
+        .onDisappear { speech.close() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            speech.close()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            speech.close()
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if readingText {
+                    PasteButton(payloadType: String.self) { values in
+                        guard readingText else { return }
+                        speech.close()
+                        guard values.count == 1, let value = values.first,
+                              !value.utf8.contains(0), !value.allSatisfy(\.isWhitespace) else {
+                            readerDraft.notice = "No readable text to paste."
+                            return
                         }
-                        .accessibilityIdentifier("historyCalendar")
-                        .disabled(session.phase != .ready)
+                        guard !TranslationDraft.oversized(value) else {
+                            readerDraft.notice = ReadAloud.limitMessage
+                            return
+                        }
+                        readerDraft = ReaderDraft(text: value)
                     }
-                    settingsMenu
-                }
-            }
-            .alert("History could not be cleared. Try again.", isPresented: $clearFailed) {
-                Button("OK", role: .cancel) {}
-            }
-            .alert("Clear all history?", isPresented: $confirmingClear) {
-                Button("Clear History", role: .destructive) {
-                    do {
-                        try session.clearHistory()
-                        expandedTranslations.removeAll()
+                    .buttonBorderShape(.capsule).labelStyle(.titleAndIcon)
+                    .accessibilityIdentifier("readerPaste")
+                } else if hasCalendar {
+                    Button {
+                        speech.close()
+                        guard let newest = savedDates.max() else { return }
+                        let day = visibleHistory.topDay().flatMap { savedDates.contains($0) ? $0 : nil } ?? newest
+                        calendarStart = .init(day: day)
+                    } label: {
+                        Label("ရက်စွဲအလိုက် ရှာရန်", systemImage: "calendar")
                     }
-                    catch { clearFailed = true }
+                    .accessibilityIdentifier("historyCalendar")
+                    .disabled(session.phase != .ready)
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This permanently deletes every saved transcript and translation on this device.")
+                if !readingText { settingsMenu }
             }
-            .sheet(isPresented: $showingInformation) { AppInformation() }
-            .sheet(isPresented: $showingAbout) { AboutMSpeech() }
+        }
+        .alert("History could not be cleared. Try again.", isPresented: $clearFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert("Clear all history?", isPresented: $confirmingClear) {
+            Button("Clear History", role: .destructive) {
+                speech.close()
+                do {
+                    try session.clearHistory()
+                    expandedTranslations.removeAll()
+                }
+                catch { clearFailed = true }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes every saved transcript and translation on this device.")
+        }
+        .sheet(isPresented: $showingInformation) { AppInformation() }
+        .sheet(isPresented: $showingAbout) { AboutMSpeech() }
     }
 
     private var settingsMenu: some View {
         Menu {
-            Button { showingAbout = true } label: {
+            Button { speech.close(); showingAbout = true } label: {
                 Label("About MSpeech", systemImage: "waveform")
             }.accessibilityIdentifier("aboutMSpeech")
-            Button { showingInformation = true } label: {
+            Button { speech.close(); showingInformation = true } label: {
                 Label(AppInformation.title, systemImage: "info.circle")
             }.accessibilityIdentifier("appInformation")
             Button(role: .destructive) { confirmingClear = true } label: {
@@ -161,6 +208,7 @@ struct VoiceNotesView: View {
             Alert(title: Text("Delete transcript?"),
                   message: Text("This deletes the transcript, all its versions and their translations."),
                   primaryButton: .destructive(Text("Delete")) {
+                      speech.close()
                       session.delete(entry)
                       expandedTranslations[entry.id] = nil
                   },
@@ -301,6 +349,7 @@ struct VoiceNotesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if saved {
+                    NoteSpeaker(source: .note(entry.id), text: displayedText)
                     TranslationToggle(selection: selection, defaultTarget: defaultTarget)
                 }
                 CopyTranscriptButton(text: displayedText, inReader: false)
@@ -309,6 +358,7 @@ struct VoiceNotesView: View {
                     Menu {
                         if !entry.alternatives.isEmpty {
                             Picker("စာသား ရွေးရန်", selection: Binding(get: { alternate?.model }, set: { choice in
+                                speech.close()
                                 session.selectModel(choice, for: entry.id)
                             })) {
                                 Text("Freococo").tag(nil as SpeechModel?)
@@ -369,6 +419,7 @@ struct VoiceNotesView: View {
         let listening = session.phase == .recording
         let busy = session.phase == .requesting || session.phase == .transcribing
         return Button {
+            speech.close()
             if listening { session.stop() } else { Task { await session.record() } }
         } label: {
             VStack(spacing: 24) {
@@ -525,6 +576,7 @@ struct NoteText: View {
 }
 
 private struct TranscriptBody: View {
+    @EnvironmentObject private var speech: NoteSpeech
     let session: RecordingSession
     let entry: SavedTranscript
     let saved: Bool
@@ -552,6 +604,7 @@ private struct TranscriptBody: View {
                 .accessibilityIdentifier("expandTranscript")
             }
         }
+        .onChange(of: selection) { _ in speech.stopTranslation(entry.id) }
         .onPreferenceChange(PreviewOverflow.self) { truncated = $0 }
         .sheet(isPresented: $reading) {
             NavigationStack {
@@ -572,6 +625,7 @@ private struct TranscriptBody: View {
                     SheetCloseItem(identifier: "closeTranscript") { reading = false }
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if saved {
+                            NoteSpeaker(source: .note(entry.id), text: entry.displayedText)
                             TranslationToggle(selection: $selection, defaultTarget: defaultTarget, inReader: true)
                         }
                         CopyTranscriptButton(text: entry.displayedText, inReader: true)
@@ -595,6 +649,7 @@ private struct TranscriptBody: View {
             .font(preview && latest ? .title2.weight(.medium) : .body)
             .lineSpacing(leading)
             .padding(.vertical, leading / 2)
+        if saved { NotePlayback(source: .note(entry.id)) }
         if saved, let selection {
             let request = NoteTranslationRequest(entry, target: selection)
             Divider().padding(.top, 8).id("translationStart")

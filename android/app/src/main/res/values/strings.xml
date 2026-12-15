@@ -1,4 +1,5 @@
 <resources>
+    <string name="speech_voice_menu">%1$s ▾</string>
     <string name="size_percent">%1$d%%</string>
     <color name="dialog_surface">#FFFFFF</color>
     <style name="MBoardDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">

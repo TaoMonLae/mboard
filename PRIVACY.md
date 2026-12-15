@@ -24,6 +24,8 @@ Dictated text is inserted into the active field and excluded from keyboard learn
 
 ## Voice notes in MSpeech Lite
 
+MSpeech Lite reads typed or pasted text, saved notes and supported translations on the device. The reader accesses clipboard text when you paste. It keeps the draft and Undo text in memory only, outside note history. It does not save generated audio or request microphone access for playback.
+
 When you tap the microphone in MSpeech Lite, MBoard recognizes speech offline using the keyboard’s bundled model. Voice notes require microphone permission. You can record notes without installing the keyboard or enabling Full Access. Recording ends when you stop, pause, leave the tab, put the app in the background or reach 20 seconds. Audio stays in memory during capture and recognition and is then discarded. MBoard does not upload speech or transcripts.
 
 MBoard saves the text and date in private app storage, separate from the keyboard and the standalone MSpeech app. History may be included in device backups. If an earlier build saved several versions of a note, MBoard keeps those versions and your selection. Delete a note from its menu or use Clear History to remove all saved notes. Copy places the displayed text on the system clipboard. Share sends it to the destination you choose. MBoard remembers your last selected tab locally.
@@ -38,7 +40,9 @@ When you start a keyboard session in MSpeech, that app owns the microphone and r
 
 ## Optional keyboard translation
 
-**Read Aloud** uses the on-device Nara Mini Htet Myat voice. Opening the panel previews your draft if the keyboard can verify it. Tapping Paste with Full Access lets you replace the preview with copied text. You can also play a Burmese result from Read in Burmese. Playback starts only when you tap Read Aloud in the preview. The keyboard keeps text and audio in memory for the session, does not add them to history or learning, and sends neither to a server.
+**Read Aloud** includes Htet Myat and four offline voice samples. If you download Shoon, Thazin or Ko Banyar, GitHub and its delivery service receive the requested file name, your IP address and ordinary download information. Only the app downloads voice files. The keyboard and app share verified voices and the selected name on your device. You can remove downloaded voices in **အသံထွက်ဖတ်ပြခြင်း**.
+
+Speech synthesis runs offline. Opening the panel previews your draft if the keyboard can verify it. Tapping Paste with Full Access lets you replace the preview with copied text. You can also play a Burmese result from Read in Burmese. Playback starts only when you tap Read Aloud in the preview. The keyboard keeps text and audio in memory for the session, does not add them to history or learning, and sends neither to a server.
 
 Tapping **Translate** on the keyboard processes the verified draft on this device. Direct translation keeps the draft and preview in memory and saves only the last successful target language as a keyboard preference. It does not send your text to MSpeech or a server. With Full Access, choosing **Set Up in MBoard** shares a temporary setup timestamp with the MBoard app. You open the app yourself.
 

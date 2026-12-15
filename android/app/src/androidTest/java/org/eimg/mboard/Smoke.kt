@@ -288,6 +288,58 @@ class Smoke : Instrumentation() {
         }
     }
 
+    private fun checkLiteReader() {
+        val activity = startActivitySync(Intent(targetContext, org.eimg.mboard.ui.VoiceNotes::class.java)
+            .putExtra(org.eimg.mboard.ui.SPEECH_TAB, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        try {
+            awaitResult("MSpeech focus") { activity.hasWindowFocus() }
+            fun visible(value: String): View? {
+                val hits = ArrayList<View>()
+                activity.window.decorView.findViewsWithText(hits, value,
+                    View.FIND_VIEWS_WITH_TEXT or View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                return hits.firstOrNull {
+                    it.isShown && ((it as? android.widget.TextView)?.text?.toString() == value ||
+                        it.contentDescription?.toString() == value)
+                }
+            }
+            fun click(value: String) {
+                runOnMainSync { check(visible(value)?.performClick() == true) { "Missing $value" } }
+                waitForIdleSync()
+            }
+            fun waitFor(value: String) {
+                awaitResult("Reader missing $value") {
+                    var shown = false
+                    runOnMainSync { shown = visible(value) != null }
+                    shown
+                }
+            }
+            click("Read Aloud")
+            val sample = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
+            runOnMainSync {
+                activity.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("sample", sample))
+            }
+            click("Paste")
+            waitFor(sample)
+            click("Read text aloud")
+            waitFor("Reading aloud")
+            click("Pause")
+            waitFor("Resume")
+            click("1.2×")
+            click("Resume")
+            click("Stop")
+            click("Clear")
+            click("Undo")
+            click("Voice Notes")
+            click("Read Aloud")
+            waitFor(sample)
+            runOnMainSync { check(visible("Stop") == null) }
+        } finally {
+            runOnMainSync { activity.finish() }
+        }
+    }
+
     override fun onStart() {
         var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
@@ -310,6 +362,42 @@ class Smoke : Instrumentation() {
             }
             if (suite == "translation") {
                 translations()
+                return@runCatching
+            }
+            if (suite == "voices") {
+                val library = org.eimg.mboard.speech.ReadingVoices(targetContext)
+                check(library.installed().size == 1) { "Requires a new disposable test profile" }
+                val samples = mutableSetOf<Int>()
+                for (choice in org.eimg.mboard.speech.ReadingVoice.entries) {
+                    targetContext.assets.openFd("voices/${choice.id}.m4a").use {
+                        val player = android.media.MediaPlayer()
+                        try {
+                            player.setDataSource(it)
+                            player.prepare()
+                            check(player.duration in 3000..7000)
+                        } finally { player.release() }
+                    }
+                    if (choice.included) continue
+                    val pack = library.pack(choice)
+                    check(targetContext.cacheDir.resolve(pack.zip.name).isFile)
+                    targetContext.cacheDir.resolve(pack.zip.name).copyTo(pack.partial, overwrite = true)
+                    pack.download(org.eimg.mboard.translation.ModelPack.Work(pack.zip.bytes))
+                    check(pack.ready() && library.selected.included)
+                    library.select(choice)
+                    check(library.selected == choice)
+                    org.eimg.mboard.speech.Nara(targetContext.assets, false, pack.folder).use { model ->
+                        var frames = 0
+                        var hash = 1
+                        model.render(org.json.JSONArray("""[{"symbols":["miɴ→","ɡə","la→","pa→","."],"sentenceEnd":true}]"""),
+                            java.util.concurrent.atomic.AtomicBoolean()) { pcm, _, _ ->
+                            frames += pcm.size
+                            hash = hash * 31 + pcm.contentHashCode()
+                        }
+                        check(frames > 1000 && samples.add(hash))
+                    }
+                    library.remove(choice)
+                    check(library.selected.included && !pack.ready())
+                }
                 return@runCatching
             }
             if (suite == "aloud") {
@@ -356,6 +444,10 @@ class Smoke : Instrumentation() {
                         check(result.poll(90, java.util.concurrent.TimeUnit.SECONDS) == expected)
                     }
                 } finally { runOnMainSync { voice.cancel() } }
+                return@runCatching
+            }
+            if (suite == "reader") {
+                checkLiteReader()
                 return@runCatching
             }
             if (suite == "speech") {

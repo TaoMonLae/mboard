@@ -81,6 +81,50 @@ class PrivateDataTest {
         return send
     }
 
+    @Test fun textReaderStaysPrivateAcrossModesAndRotationAndRejectsOversizedPaste() {
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
+        fun clip(value: String) = clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", value))
+        clip("မင်္ဂလာပါ။ Hello.")
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            fun views() = controller.get().window.decorView.descendants()
+            fun tap(name: String) = views().single {
+                it.isShown && it.contentDescription != "Read text aloud" &&
+                    ((it as? TextView)?.text?.toString() == name || it.contentDescription == name)
+            }.performClick()
+            fun field() = views().filterIsInstance<EditText>().single()
+            tap("Read Aloud")
+            assertTrue(field().text.isEmpty())
+            assertFalse(field().isSaveEnabled)
+            assertFalse(views().any { it.isShown && it.contentDescription == "Record Burmese" })
+            tap("Paste")
+            assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            clip("a".repeat(2001))
+            tap("Paste")
+            assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            tap("Clear")
+            assertTrue(field().text.isEmpty())
+            tap("Undo")
+            tap("Voice Notes")
+            assertTrue(views().none { it is EditText })
+            tap("Read Aloud")
+            assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            controller.recreate()
+            assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            field().setText("a".repeat(2001))
+            assertFalse(views().single { it.contentDescription == "Read text aloud" }.isEnabled)
+            assertEquals(2001, field().length())
+            views().single { it.contentDescription == "Voice, Htet Myat" }.performClick()
+            val picker = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals("Htet Myat", picker.listView.adapter.getItem(0))
+            picker.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("org.eimg.mboard.ui.ReadingVoicesActivity",
+                shadowOf(controller.get()).nextStartedActivity.component?.className)
+            Notebook(app).use { assertTrue(it.list().isEmpty()) }
+        }
+    }
+
     @Test fun speechTabShowsDraftAndOnlySavesEachFinalResultOnce() {
         val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
@@ -263,11 +307,13 @@ class PrivateDataTest {
         Robolectric.buildActivity(Translate::class.java, intent).setup().use { controller ->
             val labels = controller.get().window.decorView.descendants().filterIsInstance<TextView>()
             await("Last saved language") { labels.any { it.text.toString() == "こんにちは" } }
+            assertFalse(controller.get().window.decorView.descendants().any { it.contentDescription == "Read translation aloud" })
             labels.single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
             val list = ShadowAlertDialog.getLatestAlertDialog().listView
             assertEquals("English · Saved", list.adapter.getItem(0))
             list.performItemClick(null, 0, 0)
             await("Earlier saved language") { labels.any { it.text.toString() == "Hello" } }
+            assertTrue(controller.get().window.decorView.descendants().any { it.contentDescription == "Read translation aloud" })
             assertFalse(labels.any { it.text.toString() == "Download Model (424 MB)" })
         }
     }

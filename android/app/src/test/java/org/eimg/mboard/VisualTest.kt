@@ -241,6 +241,22 @@ class VisualTest {
         }
     }
 
+    @Test fun liteReaderFitsACompactPhone() {
+        val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
+            val main = it.get().findViewById<View>(android.R.id.content)
+            main.descendants().filterIsInstance<TextView>().single { it.text == "Read Aloud" }.performClick()
+            val field = main.descendants().filterIsInstance<android.widget.EditText>().single()
+            field.setText("မင်္ဂလာပါ။ Hello world. Please read this message aloud.")
+            capture("LiteReader", main, 720, 1560)
+            val play = main.descendants().single { it.contentDescription == "Read text aloud" }
+            assertTrue(play.isShown && play.isEnabled)
+            assertTrue(field.height > it.get().dp(180))
+            capture("LiteReaderNarrow", main, 640, 1280)
+            assertTrue(field.height > it.get().dp(100))
+        }
+    }
+
     @Test fun savedNotesKeepTheMicrophoneAboveTheTabs() {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         val app = org.robolectric.RuntimeEnvironment.getApplication()

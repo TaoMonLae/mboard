@@ -413,3 +413,14 @@ struct KeyboardScale: Codable, Equatable {
         return KeyboardPreferences.store(data, service: Self.service, file: file)
     }
 }
+
+extension KeyboardPreferences {
+    // The keyboard may read shared packs even when it cannot write group files.
+    private static let voiceService = "com.eimg.mboard.reading-voice"
+    static var readingVoiceID: String? {
+        read(service: voiceService, file: sharedFile).flatMap { String(data: $0, encoding: .utf8) }
+    }
+    static func saveReadingVoice(_ id: String) -> Bool {
+        store(Data(id.utf8), service: voiceService, file: sharedFile)
+    }
+}

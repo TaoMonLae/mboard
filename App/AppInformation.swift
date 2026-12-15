@@ -281,7 +281,7 @@ struct BurmeseGuideStep: View {
     }
 }
 
-private struct CreditsView: View {
+struct CreditsView: View {
     var body: some View {
         List {
             Section("MSpeech Lite") {
@@ -296,7 +296,10 @@ private struct CreditsView: View {
                 license("Apache License 2.0", "Model-LICENSE")
             }
             Section("Read Aloud") {
-                Link("Nara Mini · Htet Myat", destination: URL(string: "https://huggingface.co/YeeNyunn/nara-mini-v1")!)
+                Text("Nara contributors created Htet Myat, Shoon, Thazin and Ko Banyar. MBoard uses mixed INT4/INT8 quantization and windowed inference for mobile playback.")
+                Link("Nara Mini v1 · YeeNyunn/nara-mini-v1", destination: ReadingVoicesView.source)
+                Link("Nara Audio", destination: URL(string: "https://naraaudio.app")!)
+                Link("MBoard voice packs · GitHub", destination: ReadingVoicesView.release)
                 license("Nara Mini · Apache 2.0", "NaraMini")
             }
             Section("Offline Translation") {

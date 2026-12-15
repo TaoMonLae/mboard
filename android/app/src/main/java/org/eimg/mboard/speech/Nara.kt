@@ -7,32 +7,36 @@ import ai.onnxruntime.OrtSession
 import android.content.res.AssetManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-/** Htet Myat Mixed INT4/INT8 Windowed. Only used on the serial playback worker. */
-internal class Nara(private val assets: AssetManager, private val fast: Boolean) : AutoCloseable {
+/** Nara Mini Mixed INT4/INT8 Windowed. Only used on the serial playback worker. */
+internal class Nara(private val assets: AssetManager, private val fast: Boolean, val folder: File? = null) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL, "MBoard")
-    private val voice = assets.open("nara/pack/voice.json").bufferedReader().use { JSONObject(it.readText()) }
+    private val voice = (folder?.let { File(it, "voice.json").inputStream() } ?: assets.open("nara/pack/voice.json"))
+        .bufferedReader().use { JSONObject(it.readText()) }
     private val vocab = voice.getJSONObject("vocab")
     private val centers = voice.getJSONArray("centers")
     private val styles = voice.getJSONArray("styles")
 
     private fun session(name: String) = OrtSession.SessionOptions().use { opts ->
-        val graph = assets.openFd("nara-native/$name.nara").use { asset ->
-            asset.createInputStream().use {
-                it.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
-            }
-        }
         opts.setIntraOpNumThreads(3)
         opts.setInterOpNumThreads(1)
         opts.setCPUArenaAllocator(fast)
         opts.setMemoryPatternOptimization(false)
         opts.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL)
         opts.addConfigEntry("session.intra_op.allow_spinning", "0")
+        // Open by path so ONNX Runtime resolves the two external weight files locally.
+        if (folder != null) return@use env.createSession(File(folder, "$name.onnx").absolutePath, opts)
+        val graph = assets.openFd("nara-native/$name.nara").use { asset ->
+            asset.createInputStream().use {
+                it.channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
+            }
+        }
         env.createSession(graph, opts)
     }
 

@@ -549,6 +549,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             view.show(value, count)
             if (autoplay) voice.play(value) else voice.preview(value)
         }
+        view.bindVoices { choice ->
+            voice.changeVoice(choice)
+            if (text.isNotBlank()) voice.preview(text)
+        }
         view.bind(onPaste = {
             var oversized = false
             val pasted = explicitPaste(tooLong = { oversized = true })

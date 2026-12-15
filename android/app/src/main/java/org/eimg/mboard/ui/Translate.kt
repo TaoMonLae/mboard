@@ -59,6 +59,11 @@ class Translate : MBoardActivity() {
         review?.start()
     }
 
+    override fun onPause() {
+        review?.stopPlayback()
+        super.onPause()
+    }
+
     override fun onStop() {
         review?.stop()
         super.onStop()
@@ -73,8 +78,10 @@ internal class NoteReview(
     private val translator: Translator = reviewTranslator(),
     private val saved: Draft? = null,
     private val inlineSource: String? = null,
+    private val playback: NotePlayback = NotePlayback(host),
     private val onSaved: () -> Unit = {}
 ) {
+    private val audio = host.column()
     private var active = false
     private val inline get() = inlineSource != null
     private lateinit var field: TextView
@@ -159,7 +166,10 @@ internal class NoteReview(
 
     fun snapshot(): Draft? = sourceNote?.let { Draft(it, direction, last, lastSaved, card != null) }
 
+    fun stopPlayback() = playback.stop(audio)
+
     fun stop() {
+        stopPlayback()
         active = false
         Offline.forget(modelListener)
         if (sourceNote == null) generation++
@@ -210,6 +220,7 @@ internal class NoteReview(
     }
 
     private fun resetOutput() {
+        playback.stop(audio)
         saveButton = null
         Offline.forget(modelListener)
         card = null
@@ -272,13 +283,23 @@ internal class NoteReview(
         val version = generation
         with(output) {
             removeAllViews()
-            title(if (saved) "Saved translation" else "Review translation")
+            val heading = if (saved) "Saved translation" else "Review translation"
+            if (direction.incoming || direction.language == "en") {
+                item(host.row().apply {
+                    weighted(host.label(heading, 20f, host.colors.ink, true).apply {
+                        if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                    })
+                    addView(playback.speaker(audio, review.text, "Read translation aloud") { active && last === review },
+                        host.dp(48), host.dp(48))
+                })
+            } else title(heading)
             item(host.privateLabel(review.text, 19f).apply {
                 isSaveEnabled = false
                 background = host.tile(host.colors.card)
                 setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12))
                 setTextIsSelectable(true)
             })
+            item(audio, 0)
             if (direction.extra) item(ImageView(context).apply {
                 setImageDrawable(context.translationBadge())
                 contentDescription = "Translated by Google"

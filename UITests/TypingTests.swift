@@ -1780,6 +1780,104 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
     }
 
+    func testReadingVoiceSamples() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let card = app.cells["openReadingVoices"]
+        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
+        XCTAssertLessThan(card.frame.minY, app.cells["openTranslation"].frame.minY)
+        card.tap()
+        let included = app.buttons["select-htet-myat"]
+        XCTAssertTrue(included.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["download-htet-myat"].exists)
+        let previous = included.isSelected
+        for voice in ["htet-myat", "shoon", "thazin", "ko-banyar"] {
+            let sample = app.buttons["preview-" + voice]
+            XCTAssertTrue(sample.isHittable)
+            sample.tap()
+            XCTAssertTrue(sample.label.hasPrefix("Stop "))
+            XCTAssertEqual(included.isSelected, previous)
+        }
+        app.buttons["preview-ko-banyar"].tap()
+        captureComposition(app, "Offline voice samples")
+    }
+
+    func testReadingVoiceDownload() throws {
+        guard ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_DOWNLOAD"] == "1" else {
+            throw XCTSkip("Requires a disposable simulator with network access")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let card = app.cells["openReadingVoices"]
+        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
+        card.tap()
+        let download = app.buttons["download-shoon"]
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        download.tap()
+        let options = app.buttons["Options for Shoon"]
+        XCTAssertTrue(options.waitForExistence(timeout: 180))
+        XCTAssertTrue(app.buttons["select-htet-myat"].isSelected)
+        app.buttons["select-shoon"].tap()
+        XCTAssertTrue(app.buttons["select-shoon"].isSelected)
+        options.tap()
+        app.buttons["Remove Voice"].tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["select-htet-myat"].isSelected)
+    }
+
+    #if targetEnvironment(simulator)
+    func testReadingVoiceKeyboard() throws {
+        guard ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_KEYBOARD"] == "1" else {
+            throw XCTSkip("Requires a disposable simulator with Shoon installed")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let text = "မင်္ဂလာပါ။ ဒီနေ့ ရာသီဥတု သာယာလှပါတယ်။ Have a nice day!"
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let card = app.cells["openReadingVoices"]
+        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
+        card.tap()
+        let shoon = app.buttons["select-shoon"]
+        XCTAssertTrue(shoon.waitForExistence(timeout: 20))
+        shoon.tap()
+        XCTAssertTrue(shoon.isSelected)
+        app.navigationBars.buttons.firstMatch.tap()
+        if ProcessInfo.processInfo.environment["MBOARD_ENABLE_SIM_KEYBOARD"] == "1" {
+            let settings = app.cells["openSettings"]
+            for _ in 0..<3 where !settings.isHittable { app.tables.firstMatch.swipeDown() }
+            settings.tap()
+            openSystemSwitch()
+            app.activate()
+        }
+        let field = app.textViews["practice"]
+        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
+        field.tap()
+        selectKeyboard("English", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        let menu = app.buttons["speechVoice"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertTrue(menu.label.contains("Shoon"))
+        let play = app.buttons["speechPlay"]
+        play.tap()
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Reading aloud'"), object: menu)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 45), .completed)
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        menu.tap()
+        app.buttons["Htet Myat"].firstMatch.tap()
+        XCTAssertTrue(menu.label.contains("Htet Myat"))
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
+    }
+    #endif
+
     func testReadAloudEmptyField() {
         continueAfterFailure = false
         let app = XCUIApplication()

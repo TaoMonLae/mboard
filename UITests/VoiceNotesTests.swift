@@ -167,6 +167,75 @@ final class VoiceNotesTests: XCTestCase {
         return app
     }
 
+    func testReaderVoiceManagementKeepsText() throws {
+        let source = "မင်္ဂလာပါ။"
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
+        app.buttons["စာကို ကူးယူရန်"].tap()
+        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.buttons["readerPaste"].tap()
+        app.buttons["readerVoice"].tap()
+        app.buttons["Manage Voices"].tap()
+        let close = app.buttons["closeReaderVoices"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertEqual(app.textViews["readerText"].value as? String, source)
+        XCTAssertFalse(app.buttons["readerStop"].exists)
+    }
+
+    func testReaderPastePauseUndoAndModeSwitch() throws {
+        let source = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
+        app.buttons["စာကို ကူးယူရန်"].tap()
+        let reader = app.segmentedControls.buttons["Read Aloud"]
+        reader.tap()
+        let play = app.buttons["readerPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 4))
+        XCTAssertFalse(play.isEnabled)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        app.buttons["readerPaste"].tap()
+        let field = app.textViews["readerText"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, source)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "MSpeech Lite reader"
+        shot.lifetime = .keepAlways
+        add(shot)
+        play.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Pause'")).firstMatch.waitForExistence(timeout: 40))
+        play.tap()
+        XCTAssertEqual(play.label, "Resume")
+        app.buttons["readerStop"].tap()
+        let clear = app.buttons["readerClear"]
+        clear.tap()
+        XCTAssertFalse(play.isEnabled)
+        clear.tap()
+        XCTAssertEqual(field.value as? String, source)
+        play.tap()
+        app.segmentedControls.buttons["Voice Notes"].tap()
+        XCTAssertEqual(app.staticTexts["transcript"].label, source)
+        reader.tap()
+        XCTAssertFalse(app.buttons["readerStop"].exists)
+        XCTAssertEqual(field.value as? String, source)
+    }
+
+    func testNotePlaybackAndCachedTranslation() throws {
+        let source = "မင်္ဂလာပါ။ ဒီနေ့ ရုံးမသွားဘူး။"
+        let digest = Data(SHA256.hash(data: Data(source.utf8))).base64EncodedString()
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source,
+                               "translations": ["en/\(digest)": "Hello. I won't go to work today."]])
+        app.buttons["readNote"].tap()
+        XCTAssertTrue(app.buttons["pauseNote"].waitForExistence(timeout: 5))
+        app.buttons["pauseNote"].tap()
+        XCTAssertEqual(app.staticTexts["noteSpeechStatus"].label, "Paused")
+        app.buttons["toggleTranslation"].tap()
+        app.buttons["readTranslation"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'Reading aloud'"))
+            .firstMatch.waitForExistence(timeout: 40))
+        app.buttons["toggleTranslation"].tap()
+        XCTAssertTrue(app.buttons["stopNote"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["transcript"].label, source)
+    }
+
     private func requireNoteModel() throws {
         guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"],
               TranslationModel(root: URL(fileURLWithPath: group)

@@ -5,10 +5,18 @@ import SwiftUI
 
 import WebKit
 
-/// Serve only the signed resources in the keyboard. Stream weights to WebContent
+/// Keep scripts bundled. Only allow verified voice data from the shared folder. Stream weights to WebContent
 /// without building a model-sized Data object in the extension.
 @MainActor private final class VoiceAssets: NSObject, WKURLSchemeHandler {
+    private let folder: URL?
+    init(folder: URL?) { self.folder = folder }
     private var loads = [ObjectIdentifier: Task<Void, Never>]()
+
+    #if MSPEECH_LITE
+    private let resources = Bundle.keyboardResources
+    #else
+    private let resources = Bundle.main
+    #endif
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         let key = ObjectIdentifier(task)
@@ -18,7 +26,7 @@ import WebKit
             // the response headers to a stopped scheme task raises an exception.
             guard !Task.isCancelled else { return }
             guard let url = task.request.url, url.host == "local",
-                  let root = Bundle.main.url(forResource: "nara", withExtension: nil),
+                  let root = resources.url(forResource: "nara", withExtension: nil),
                   ["/index.html", "/frontend.js", "/render.js", "/pack/ort.wasm.min.js",
                    "/pack/ort-wasm-simd-threaded.mjs", "/pack/ort-wasm-simd-threaded.wasm",
                    "/pack/english.js", "/pack/rules.json", "/pack/voice.json", "/pack/encoder.onnx", "/pack/encoder.bin",
@@ -29,7 +37,14 @@ import WebKit
             let mime = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8",
                         "wasm": "application/wasm", "json": "application/json"][url.pathExtension] ?? "application/octet-stream"
             do {
-                let file = try FileHandle(forReadingFrom: root.appendingPathComponent(String(url.path.dropFirst())))
+                let resource: URL
+                if let folder, ["/pack/voice.json", "/pack/encoder.onnx", "/pack/encoder.bin",
+                                "/pack/decoder.onnx", "/pack/decoder.bin"].contains(url.path) {
+                    resource = folder.appendingPathComponent(url.lastPathComponent)
+                } else {
+                    resource = root.appendingPathComponent(String(url.path.dropFirst()))
+                }
+                let file = try FileHandle(forReadingFrom: resource)
                 defer { try? file.close() }
                 task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
                     headerFields: ["Content-Type": mime, "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"])!)
@@ -60,10 +75,10 @@ import WebKit
     private var ready = false
     private var failed = false
 
-    init(in host: UIView) {
+    init(in host: UIView, folder: URL?) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.setURLSchemeHandler(VoiceAssets(), forURLScheme: "mboard-voice")
+        configuration.setURLSchemeHandler(VoiceAssets(folder: folder), forURLScheme: "mboard-voice")
         page = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
         super.init()
         page.navigationDelegate = self
@@ -215,6 +230,17 @@ private struct SpeechReserve {
 }
 
 @MainActor final class ReadAloud: ObservableObject {
+    @Published private(set) var selected = ReadingVoice.selected
+    let choices = ReadingVoice.installed
+
+    func choose(_ choice: ReadingVoice, prepare: @escaping () async -> Void) {
+        guard selected != choice else { return }
+        guard choice.select() else { stop("Couldn’t select this voice."); return }
+        close()
+        selected = choice
+        prewarm(prepare: prepare)
+    }
+
     @Published private(set) var status = ""
     @Published private(set) var active = false
     @Published private(set) var paused = false
@@ -235,7 +261,7 @@ private struct SpeechReserve {
     init(host: UIView) { self.host = host }
 
     static let limitMessage = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
-    private static let preparing = "ခဏစောင့်ပါ..."
+    static let preparing = "ခဏစောင့်ပါ..."
     private static let memoryMessage = "Low keyboard memory. Try again."
     private var available: Int? {
         #if targetEnvironment(simulator)
@@ -256,7 +282,11 @@ private struct SpeechReserve {
             case .stop:
                 malloc_zone_pressure_relief(nil, 0)
                 if SpeechMemory.decision(available: available, needed: bytes, queued: 0) == .proceed { return true }
+                #if MSPEECH_LITE
+                close("Low memory. Try again.")
+                #else
                 close(Self.memoryMessage)
+                #endif
                 return false
             }
         }
@@ -280,13 +310,15 @@ private struct SpeechReserve {
             await prepare()
             guard !Task.isCancelled, let self, let host else { return }
             guard (try? await makeRoom(for: SpeechMemory.renderer)) == true else { return }
-            renderer = SpeechRenderer(in: host)
+            renderer = SpeechRenderer(in: host, folder: selected.folder)
             releaseWhenIdle()
         }
     }
 
     func start(_ text: String, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
         guard current(), !active else { return }
+        let choice = ReadingVoice.selected
+        if choice != selected { close(); selected = choice }
         guard !TranslationDraft.oversized(text) else { status = Self.limitMessage; return }
         idle?.cancel()
         active = true
@@ -411,6 +443,7 @@ private struct SpeechReserve {
     }
 }
 
+#if !MSPEECH_LITE
 struct SpeechPanel: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactSize: CGFloat = 14
     @State var text: String
@@ -424,8 +457,28 @@ struct SpeechPanel: View {
         let compact = count > 48 || text.split(whereSeparator: \.isNewline).count >= 3
         VStack(spacing: 0) {
             VStack(spacing: 1) {
-                Text(voice.active ? voice.status : "Read Aloud")
-                    .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                if voice.choices.count > 1 {
+                    Menu {
+                        ForEach(voice.choices) { choice in
+                            Button {
+                                if current() { voice.choose(choice, prepare: prepare) }
+                            } label: {
+                                if choice == voice.selected { Label(choice.name, systemImage: "checkmark") }
+                                else { Text(choice.name) }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(voice.active ? voice.status : voice.selected.name)
+                            Image(systemName: "chevron.down").font(.caption)
+                        }.font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    }.accessibilityLabel("Voice, " + voice.selected.name)
+                        .accessibilityValue(voice.status)
+                        .accessibilityIdentifier("speechVoice")
+                } else {
+                    Text(voice.active ? voice.status : "Read Aloud")
+                        .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                }
                 Text(verbatim: String(count.formatted()) + " / 2,000")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .accessibilityIdentifier("speechCount")
@@ -538,3 +591,4 @@ struct SpeechControls: View {
         }
     }
 }
+#endif

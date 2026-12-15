@@ -14,6 +14,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 import org.eimg.mboard.R
+import org.eimg.mboard.speech.ReadingVoices
 
 class Help : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
@@ -160,6 +161,8 @@ class Help : MBoardActivity() {
             "MBoard converts speech to text on this device and does not save audio files. " +
                 "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +
                 "Keyboard dictation stays out of this history.")
+        step("Read Aloud voices",
+            "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")
         step("Downloads and Google ML Kit",
             "MBoard uses internet access to download the English and Burmese model from Hugging Face and additional language packs from Google. " +
                 "ML Kit identifies copied languages and translates other languages through English on your device. " +
@@ -176,6 +179,13 @@ class Help : MBoardActivity() {
     private fun LinearLayout.credits() {
         title("Freococo MyanmarTranslator 210M Pro")
         note("Revision  " + org.eimg.mboard.translation.ModelPack.REVISION.take(12) + "  ·  Apache 2.0")
+        title("Nara Mini v1 · Nara contributors")
+        note("Htet Myat, Shoon, Thazin and Ko Banyar. MBoard uses mixed INT4/INT8 quantization and windowed inference for mobile playback.")
+        item(action("YeeNyunn/nara-mini-v1 ↗") { external(Intent.ACTION_VIEW, ReadingVoices.ORIGINAL) })
+        item(action("Nara Audio ↗") { external(Intent.ACTION_VIEW, "https://naraaudio.app") })
+        item(action("MBoard voice packs · GitHub ↗") {
+            external(Intent.ACTION_VIEW, ReadingVoices.RELEASES + "tag/" + ReadingVoices.VERSION)
+        })
         title("Open-source licenses")
         assets.list("licenses").orEmpty().sorted().forEach { file ->
             item(action(file.substringBeforeLast('.').replace('-', ' ')) { openNotice(file) })
@@ -217,7 +227,7 @@ class Help : MBoardActivity() {
         internal const val TRANSLATION = "ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"
         private const val TYPING = "Typing Tips"
         private const val PRIVACY = "Privacy Policy"
-        private const val CREDITS = "Credits and Licenses"
+        internal const val CREDITS = "Credits and Licenses"
         private val reader = Executors.newSingleThreadExecutor()
     }
 }

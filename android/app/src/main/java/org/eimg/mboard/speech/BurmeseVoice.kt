@@ -28,6 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoom(context),
                             private val report: (String, Boolean) -> Unit) {
     private val app = context.applicationContext
+    private val voices = ReadingVoices(app)
+    private var selected = voices.selected
     private val main = Handler(Looper.getMainLooper())
     private var frontend: WebView? = null
     private var ready = false
@@ -48,11 +50,19 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     private var model: Nara? = null
 
     private fun session(): Nara {
-        model?.let { return it }
+        val choice = voices.selected
+        val folder = if (choice.included) null else voices.pack(choice).folder
+        model?.let {
+            if (it.folder == folder) return it
+            it.close()
+            model = null
+        }
         val warm = idle
         idle = null
-        if (!fast) warm?.close()
-        val voice = if (fast && warm != null) warm else Nara(app.assets, fast)
+        val voice = if (fast && warm != null && warm.folder == folder) warm else {
+            warm?.close()
+            Nara(app.assets, fast, folder)
+        }
         model = voice
         return voice
     }
@@ -140,7 +150,22 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         pronounce()
     }
 
+    fun changeVoice(choice: ReadingVoice) {
+        if (closed.get()) return
+        voices.select(choice)
+        selected = voices.selected
+        stopPlayback()
+        replay = null
+        cachedText = null
+        report("", false)
+        worker.execute {
+            model?.close()
+            model = null
+        }
+    }
+
     fun play(text: String) {
+        if (selected != voices.selected) changeVoice(voices.selected)
         if (closed.get() || request?.started == true) return
         try { Passage.validate(text) } catch (e: Passage.Problem) {
             stop(if (e.oversized) LIMIT_MESSAGE else e.explanation)

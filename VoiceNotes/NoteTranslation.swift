@@ -159,6 +159,9 @@ struct NoteTranslationResult: View {
             }
             Spacer()
             if let result {
+                if request.target == .english {
+                    NoteSpeaker(source: .translation(request.id, request.cacheKey), text: result)
+                }
                 CopyTranscriptButton(text: result, inReader: !preview, translationLanguage: request.target.name)
                     .accessibilityIdentifier(preview ? "copyTranslation" : "copyFullTranslation")
             }
@@ -166,6 +169,9 @@ struct NoteTranslationResult: View {
         if let result {
             NoteText(text: result, preview: preview).font(.body)
                 .accessibilityIdentifier(preview ? "translationResult" : "fullTranslation")
+            if request.target == .english {
+                NotePlayback(source: .translation(request.id, request.cacheKey))
+            }
             if transient.unsaved[request.cacheKey] != nil {
                 Text("This translation couldn’t be saved.").font(.footnote).foregroundStyle(.secondary)
                 Button("Retry Save") { save(result) }

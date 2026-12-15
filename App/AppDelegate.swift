@@ -5,6 +5,12 @@ import notify
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == VoiceDownloads.identifier else { completionHandler(); return }
+        VoiceDownloads.shared.reconnect(completionHandler)
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
@@ -99,7 +105,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case practice
         case instruction(String)
         case openSettings
-        case onDemandDictation, translation, themes, information
+        case onDemandDictation, readingVoices, translation, themes, information
     }
 
     private let sections: [(title: String?, rows: [SetupRow])] = {
@@ -117,7 +123,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             ("Keyboard ထည့်ရန်", instructions)
         ]
         sections.append((nil, [.onDemandDictation]))
-        sections.append((nil, [.translation, .themes, .information]))
+        sections.append((nil, [.readingVoices, .translation, .themes, .information]))
         return sections
     }()
 
@@ -205,9 +211,24 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
                 toggle.isOn = directVoiceEnabled
             }
         }
+        if let cell = tableView.visibleCells.first(where: { $0.accessibilityIdentifier == "openReadingVoices" }) {
+            cell.contentConfiguration = voiceContent(for: cell)
+        }
         if let cell = tableView.visibleCells.first(where: { $0.accessibilityIdentifier == "openThemes" }) {
             cell.contentConfiguration = themeRowContent(for: cell)
         }
+    }
+
+    private func voiceContent(for cell: UITableViewCell) -> UIListContentConfiguration {
+        var content = cell.defaultContentConfiguration()
+        content.text = ReadingVoicesView.title
+        content.textProperties.color = view.tintColor
+        content.image = UIImage(systemName: "speaker.wave.2")
+        content.imageProperties.reservedLayoutSize = CGSize(width: 42, height: 28)
+        let voice = ReadingVoice.selected
+        content.secondaryText = voice.name + " · " + voice.gender
+        content.secondaryTextProperties.color = .secondaryLabel
+        return content
     }
 
     private func themeRowContent(for cell: UITableViewCell) -> UIListContentConfiguration {
@@ -342,6 +363,10 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             cell.accessoryView = toggle
             cell.selectionStyle = .none
             return cell
+        case .readingVoices:
+            content = voiceContent(for: cell)
+            cell.accessibilityIdentifier = "openReadingVoices"
+            cell.accessoryType = .disclosureIndicator
         case .translation:
             content.text = "Translation"
             content.image = UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble")
@@ -388,6 +413,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             openMBoardSystemSettings()
         case .information:
             openInformation()
+        case .readingVoices:
+            endTyping()
+            navigationController?.pushViewController(UIHostingController(rootView: ReadingVoicesView()), animated: true)
         case .translation:
             openTranslation()
         case .themes:

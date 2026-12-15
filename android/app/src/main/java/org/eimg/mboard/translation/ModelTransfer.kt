@@ -14,14 +14,14 @@ internal class ModelTransfer(private val open: (String) -> HttpURLConnection = {
     class InvalidModel : IOException()
     class Storage : IOException()
 
-    fun fetch(part: ModelPack.Part, file: File, work: ModelPack.Work) {
+    fun fetch(part: ModelPack.Part, file: File, work: ModelPack.Work, base: String = ModelPack.URL) {
         work.check()
         val offset = file.length()
         if (offset == part.bytes) {
             work.advance(offset.toInt())
             return
         }
-        val connection = open(ModelPack.URL + part.name)
+        val connection = open(base + part.name)
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000

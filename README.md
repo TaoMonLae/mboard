@@ -66,6 +66,12 @@ Freococo works offline immediately. History cards show up to five lines. Tap **E
 
 MSpeech Lite and the keyboard use the same bundled quantized Freococo model and minimal ONNX Runtime. The app keeps the transcript and discards the audio after recognition. If a shortcut is starting or standalone MSpeech is using the microphone, finish that session before recording a note. Previously saved transcript versions remain readable and selectable. **More (…) → About MSpeech** explains the difference in Burmese and links to the standalone app for additional models and retranscription.
 
+### Listen in MSpeech Lite
+
+Open **MSpeech → Read Aloud** to type or paste Burmese, English or a mix of both. Tap **Read Aloud** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching between Voice Notes and Read Aloud stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
+
+Tap the speaker on a saved note or in its expanded reader to read the entire selected transcript, including lines hidden in the preview. English translations have a separate speaker. Opening the expanded note keeps the same playback controls. Changing transcript version or deleting a note stops playback. Keep text within 2,000 written units and 32 KiB.
+
 ### Translate a saved note
 
 Tap **Translate** beside Copy on a saved note or in the expanded reader. The translation appears below the Burmese transcript. Tap again to hide it. Each text has a five-line preview. If either is longer, **Expand** shows both in full. The translation has its own Copy button. The note’s Copy and Share actions still use the complete selected transcript.
@@ -118,7 +124,9 @@ Earlier MSpeech builds also offer **MBoard တွင် အသံဖြင့်
 
 ## Read Aloud
 
-Tap the speaker icon on the keyboard or choose **MBoard → Read Aloud**. The preview shows your current draft if available. It accepts up to 2,000 written units and 32 KiB. A Burmese stack counts as one unit. Leave the cursor at the end without selecting text for best results. Tap **Paste** to replace the preview with copied text. Your draft stays unchanged. On iOS, Paste requires Allow Full Access. Tap **Read Aloud** to start the bundled Htet Myat voice offline. Longer sentences take more time to prepare. You can read English and Burmese together. Unfamiliar English words may be spelled out. Use Pause, Resume, Stop or the speed selector. You can also play the Burmese result in **Read in Burmese**.
+Open **MBoard → အသံထွက်ဖတ်ပြခြင်း** above Translation. Tap ▶ to hear any voice offline. Htet Myat is included. Download Shoon, Thazin or Ko Banyar (about 58 MB each), then tap a name to select it. Use **⋯ → Remove Voice** to free space. Removing the selected voice restores Htet Myat. With more than one voice installed, tap the name in the Read Aloud header to switch. The same voice reads Burmese translations. [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors, [optimized for MBoard](https://github.com/eimg/mboard/releases/tag/voices-v1).
+
+Tap the speaker icon on the keyboard or choose **MBoard → Read Aloud**. The preview shows your current draft if available. It accepts up to 2,000 written units and 32 KiB. A Burmese stack counts as one unit. Leave the cursor at the end without selecting text for best results. Tap **Paste** to replace the preview with copied text. Your draft stays unchanged. On iOS, Paste requires Allow Full Access. Tap **Read Aloud** to start the selected voice offline. Longer sentences take more time to prepare. You can read English and Burmese together. Unfamiliar English words may be spelled out. Use Pause, Resume, Stop or the speed selector. You can also play the Burmese result in **Read in Burmese**.
 
 ## Read copied text in Burmese
 

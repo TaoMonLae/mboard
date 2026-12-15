@@ -1,0 +1,113 @@
+[
+  {
+    "id": "shoon",
+    "bytes": 58351215,
+    "sha256": "ff9a798f0d1e060026ec1376ad6bd09ab29c4fb42cfb5863ee2505702c788489",
+    "files": [
+      {
+        "name": "voice.json",
+        "offset": 40,
+        "compressed": 18792,
+        "size": 40669
+      },
+      {
+        "name": "encoder.onnx",
+        "offset": 18874,
+        "compressed": 101955,
+        "size": 563131
+      },
+      {
+        "name": "encoder.bin",
+        "offset": 120870,
+        "compressed": 9652739,
+        "size": 10952384
+      },
+      {
+        "name": "decoder.onnx",
+        "offset": 9773651,
+        "compressed": 425904,
+        "size": 1371790
+      },
+      {
+        "name": "decoder.bin",
+        "offset": 10199596,
+        "compressed": 48146649,
+        "size": 54669984
+      }
+    ]
+  },
+  {
+    "id": "thazin",
+    "bytes": 58356626,
+    "sha256": "6fe5f940c3ba37a03119a4791f03293e8abbcc62cdb5be6bccab674e3c12e1fd",
+    "files": [
+      {
+        "name": "voice.json",
+        "offset": 40,
+        "compressed": 21251,
+        "size": 46149
+      },
+      {
+        "name": "encoder.onnx",
+        "offset": 21333,
+        "compressed": 101973,
+        "size": 563131
+      },
+      {
+        "name": "encoder.bin",
+        "offset": 123347,
+        "compressed": 9652543,
+        "size": 10952384
+      },
+      {
+        "name": "decoder.onnx",
+        "offset": 9775932,
+        "compressed": 425979,
+        "size": 1371790
+      },
+      {
+        "name": "decoder.bin",
+        "offset": 10201952,
+        "compressed": 48149704,
+        "size": 54669984
+      }
+    ]
+  },
+  {
+    "id": "ko-banyar",
+    "bytes": 58355127,
+    "sha256": "434b26a7546906a2d9937bb337089f4a64d073c817a5446fc388176200fb42f2",
+    "files": [
+      {
+        "name": "voice.json",
+        "offset": 40,
+        "compressed": 21293,
+        "size": 46161
+      },
+      {
+        "name": "encoder.onnx",
+        "offset": 21375,
+        "compressed": 101937,
+        "size": 563131
+      },
+      {
+        "name": "encoder.bin",
+        "offset": 123353,
+        "compressed": 9652363,
+        "size": 10952384
+      },
+      {
+        "name": "decoder.onnx",
+        "offset": 9775758,
+        "compressed": 426150,
+        "size": 1371790
+      },
+      {
+        "name": "decoder.bin",
+        "offset": 10201949,
+        "compressed": 48148208,
+        "size": 54669984
+      }
+    ]
+  }
+]

@@ -28,6 +28,13 @@ import java.time.ZoneId
 /** MSpeech Lite owns no audio files. Only finalized text goes into local history. */
 class VoiceNotes : MBoardActivity() {
     private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
+    private val playback by lazy { NotePlayback(this) }
+    private var reader: TextReader? = null
+    private var readerDraft = TextReader.Draft()
+    private lateinit var notebookActions: View
+    private lateinit var paste: View
+    private lateinit var modes: LinearLayout
+    private lateinit var page: LinearLayout
     private lateinit var calendar: View
     private val calendarHost by lazy { FrameLayout(this) }
     private lateinit var bottomSpace: View
@@ -86,11 +93,21 @@ class VoiceNotes : MBoardActivity() {
         calendar = iconButton(R.drawable.ic_calendar, "Choose date") { chooseDay() }.apply {
             visibility = View.GONE
         }
+        @Suppress("DEPRECATION")
+        val retained = lastCustomNonConfigurationInstance as? Retained
+        readerDraft = retained?.reader ?: TextReader.Draft()
         if (tab) {
             prefs.set(SPEECH_TAB, true)
             tabPage(true, ::home, dock) {
                 brandHeader(true) {
-                    addView(row().apply {
+                    paste = if (resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.15f) {
+                        iconButton(R.drawable.ic_clipboard, "Paste") { reader?.paste() }
+                    } else {
+                        action("Paste") { reader?.paste() }
+                    }
+                    paste.visibility = View.GONE
+                    addView(paste, -2, dp(48))
+                    notebookActions = row().apply {
                         background = tile(colors.card, 24)
                         addView(calendar, dp(48), dp(48))
                         addView(speechMenu("MSpeech options", colors.accent) {
@@ -102,22 +119,54 @@ class VoiceNotes : MBoardActivity() {
                                     enabled = hasHistory && canModify, destructive = true) { confirm(null) }
                             )
                         }, dp(48), dp(48))
-                    })
+                    }
+                    addView(notebookActions)
                 }
                 notebook()
             }
         } else page("MSpeech Lite", ::leave) { notebook() }
-        @Suppress("DEPRECATION")
-        val draft = lastCustomNonConfigurationInstance as? Draft
+        val draft = retained?.note
         if (draft == null) idle() else {
             if (draft.save?.automatic == null) review(draft.note, draft.text)
             draft.save?.let { observeSave(it) }
         }
+        if (retained?.reading == true) switchReader(true)
     }
 
     private val canModify get() = review == null && recorder == null && !saving
 
+    private fun switchReader(open: Boolean) {
+        if (!canModify || !tab || open == (reader != null)) return
+        playback.stop()
+        collapse()
+        if (open) {
+            reader = TextReader(this, playback, readerDraft).also {
+                readerDraft = TextReader.Draft()
+                page.item(it.panel, 16)
+                (it.panel.layoutParams as LinearLayout.LayoutParams).weight = 1f
+            }
+        } else {
+            reader?.let {
+                readerDraft = it.snapshot()
+                it.hideKeyboard()
+                page.removeView(it.panel)
+            }
+            reader = null
+        }
+        renderRecorder()
+        (page.parent as? ScrollView)?.scrollTo(0, 0)
+    }
+
     private fun LinearLayout.notebook() {
+        page = this
+        if (tab) {
+            modes = row().apply {
+                background = tile(colors.soft, 26)
+                weighted(action("Voice Notes") { switchReader(false) })
+                weighted(action("Read Aloud") { switchReader(true) })
+            }
+            item(modes, 14)
+        }
         options = column()
         item(options, 0)
         notice = label("", 15f, colors.accent, true).apply {
@@ -136,12 +185,16 @@ class VoiceNotes : MBoardActivity() {
         addView(calendarHost, 0, 0)
     }
 
+    private data class Retained(val note: Draft?, val reader: TextReader.Draft, val reading: Boolean)
+
     @Deprecated("Keep a draft in RAM only")
-    override fun onRetainCustomNonConfigurationInstance(): Any? =
-        (pending?.automatic ?: review?.text?.toString())?.let {
+    override fun onRetainCustomNonConfigurationInstance(): Any {
+        val draft = (pending?.automatic ?: review?.text?.toString())?.let {
             pending?.observer = null
             Draft(current, it, pending)
         }
+        return Retained(draft, reader?.snapshot() ?: readerDraft, reader != null)
+    }
 
     override fun onDestroy() {
         pending?.observer = null
@@ -179,6 +232,7 @@ class VoiceNotes : MBoardActivity() {
 
     override fun onResume() {
         super.onResume()
+        reader?.refreshVoice()
         updateOptions()
         listNotes()
         if (startOnResume) {
@@ -188,6 +242,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     override fun onPause() {
+        playback.stop()
         collapse()
         if (recorder != null) {
             idle()
@@ -242,6 +297,30 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun renderRecorder() {
+        if (tab) {
+            val reading = reader != null
+            for (i in 0..1) {
+                val selected = (i == 1) == reading
+                (modes.getChildAt(i) as Button).apply {
+                    isEnabled = canModify
+                    isSelected = selected
+                    alpha = if (canModify) 1f else .55f
+                    background = ripple(if (selected) colors.accent else 0, 26)
+                    setTextColor(if (selected) colors.onAccent else colors.ink)
+                }
+            }
+            paste.visibility = if (reading) View.VISIBLE else View.GONE
+            notebookActions.visibility = if (reading) View.GONE else View.VISIBLE
+            options.visibility = if (reading) View.GONE else View.VISIBLE
+            if (reading) {
+                if (notice.visibility == View.VISIBLE) message("")
+                controls.visibility = View.GONE
+                dock.visibility = View.GONE
+                history.visibility = View.GONE
+                bottomSpace.visibility = View.GONE
+                return
+            }
+        }
         val active = recorder != null || saving
         val compact = tab && (hasHistory || active)
         calendar.visibility = if (!active && review == null && hasHistory) View.VISIBLE else View.GONE
@@ -294,6 +373,7 @@ class VoiceNotes : MBoardActivity() {
                     setOnClickListener { stopRecording() }
                 }, size)
                 else -> addView(iconButton(R.drawable.ic_mic, "Record Burmese", colors.onAccent) {
+                    playback.stop()
                     if (canRecord()) record() else permission()
                 }.apply {
                     background = ripple(colors.accent, diameter / 2)
@@ -324,6 +404,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun leave() {
         when {
+            reader != null -> switchReader(false)
             inlineReview != null -> collapse()
             saving -> message("Saving note…")
             review != null -> discard()
@@ -368,6 +449,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun record() {
+        playback.stop()
         if (recorder != null || review != null || saving || isFinishing) return
         collapse()
         message("")
@@ -423,6 +505,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun review(note: Note?, text: String) {
+        playback.stop()
         collapse()
         recorder?.cancel()
         recorder = null
@@ -470,6 +553,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun chooseDay() {
+        playback.stop()
         val version = generation
         val zone = ZoneId.systemDefault()
         Notebook.run(this, { savedDays(zone) }) { result ->
@@ -491,6 +575,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun listNotes() {
+        playback.stop()
         collapse()
         val version = ++generation
         val page = before
@@ -536,11 +621,15 @@ class VoiceNotes : MBoardActivity() {
         background = tile(colors.card, 24)
         setPadding(dp(14), dp(2), dp(6), dp(8))
         val details = column()
+        val audio = column()
         val version = generation
         var translated = record.translation != null
         fun caption() = if (translated) "View saved translation" else "Translate"
         item(row().apply {
             weighted(label(clock.format(record.created), 14f, colors.accent, true))
+            addView(playback.speaker(audio, record.body, "Read note aloud") {
+                canModify && version == generation && reader == null
+            }, dp(48), dp(48))
             val button = iconButton(R.drawable.ic_translate, caption()) {}
             button.setOnClickListener {
                 if (!canModify || version != generation || isFinishing) return@setOnClickListener
@@ -551,7 +640,7 @@ class VoiceNotes : MBoardActivity() {
                 button.contentDescription = "Hide translation"
                 restoreIcon = { button.contentDescription = caption() }
                 inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
-                    inlineSource = record.body) {
+                    inlineSource = record.body, playback = playback) {
                     translated = true
                     if (expanded !== details) button.contentDescription = caption()
                 }.also { it.start() }
@@ -567,18 +656,36 @@ class VoiceNotes : MBoardActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             background = ripple(0, 8)
             isFocusable = true
-            setOnClickListener { reader(record) }
+            setOnClickListener { reader(record, audio) }
         }, 0)
+        item(audio, 0)
         item(details, 0)
     }
 
-    private fun reader(record: Note) {
+    private fun reader(record: Note, audio: LinearLayout) {
+        collapse()
+        val parent = audio.parent as LinearLayout
+        val index = parent.indexOfChild(audio)
+        parent.removeView(audio)
         val scroll = ScrollView(this)
         scroll.addView(privateLabel(record.body, 18f).apply {
             setTextIsSelectable(true)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         })
-        AlertDialog.Builder(this).setTitle(day.format(record.created)).setView(scroll)
+        val content = column().apply {
+            addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+            item(row().apply {
+                weighted(label(day.format(record.created), 16f, colors.ink, true))
+                addView(playback.speaker(audio, record.body, "Read note aloud"), dp(48), dp(48))
+                setPadding(dp(20), 0, dp(12), 0)
+            }, 0)
+            item(audio, 0)
+        }
+        AlertDialog.Builder(this).setView(content)
+            .setOnDismissListener {
+                content.removeView(audio)
+                parent.addView(audio, index)
+            }
             .setNeutralButton("Translate") { _, _ ->
                 startActivity(Intent(this, Translate::class.java).putExtra("note", record.id))
             }
@@ -605,6 +712,7 @@ class VoiceNotes : MBoardActivity() {
     )
 
     private fun confirm(record: Note?) {
+        playback.stop()
         if (!canModify) return message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
         AlertDialog.Builder(this).setTitle(if (record == null) "Delete all saved notes?" else "Delete this note?")
             .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များကိုလည်း ဖျက်ပါမည်။")

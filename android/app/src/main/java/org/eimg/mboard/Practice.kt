@@ -16,6 +16,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.compose.runtime.mutableIntStateOf
+import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.speech.canRecord
 import org.eimg.mboard.ui.*
 
@@ -31,9 +32,12 @@ class Practice : MBoardActivity() {
     private val setup = mutableIntStateOf(0)
     private lateinit var microphone: Switch
     private lateinit var allowMicrophone: Button
+    private lateinit var voices: Button
+    private val library by lazy { ReadingVoices(this) }
     private lateinit var theme: Button
     private val themeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "theme") updateThemeLabel()
+        if (key == ReadingVoices.KEY) updateVoiceLabel()
     }
     private var syncing = false
     private val imm by lazy { getSystemService(InputMethodManager::class.java) }
@@ -100,6 +104,10 @@ class Practice : MBoardActivity() {
                 item(allowMicrophone, 0)
             }
             group {
+                voices = settingRow(ReadingVoicesActivity.TITLE, icon = R.drawable.ic_read_aloud, kind = RowKind.PAGE) {
+                    open(ReadingVoicesActivity::class.java)
+                }
+                item(voices, 0)
                 item(settingRow("Translation", icon = R.drawable.ic_translate, kind = RowKind.PAGE) {
                     open(Models::class.java)
                 }, 0)
@@ -165,12 +173,18 @@ class Practice : MBoardActivity() {
         syncMicrophone()
         prefs.data.registerOnSharedPreferenceChangeListener(themeListener)
         updateThemeLabel()
+        updateVoiceLabel()
         refresh()
     }
 
     override fun onPause() {
         prefs.data.unregisterOnSharedPreferenceChangeListener(themeListener)
         super.onPause()
+    }
+
+    private fun updateVoiceLabel() {
+        val voice = library.selected
+        voices.text = settingText(ReadingVoicesActivity.TITLE, voice.title + " · " + voice.gender)
     }
 
     private fun updateThemeLabel() {

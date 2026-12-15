@@ -1,0 +1,129 @@
+import Foundation
+
+/// URLSession owns the transfers across app launches. Only the app may
+/// authenticate and publish a voice to the keyboard's shared container.
+@MainActor final class VoiceDownloads: NSObject, ObservableObject, @preconcurrency URLSessionDownloadDelegate {
+    static let shared = VoiceDownloads()
+    static let identifier = "com.eimg.mboard.voices-v1"
+    enum State: Equatable {
+        case downloading(Int64), paused(Int64), checking, failed
+    }
+    @Published private(set) var states: [ReadingVoice: State] = [:]
+    @Published private(set) var restoring = true
+    private var tasks: [ReadingVoice: URLSessionDownloadTask] = [:]
+    private var finishedEvents: (() -> Void)?
+    private var delivered = false
+    private lazy var session: URLSession = {
+        let config = URLSessionConfiguration.background(withIdentifier: Self.identifier)
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+    }()
+
+    override private init() {
+        super.init()
+        Task {
+            let pending = await session.allTasks
+            for case let task as URLSessionDownloadTask in pending {
+                guard let voice = identify(task), tasks[voice] == nil, states[voice] == nil,
+                      task.state == .running || task.state == .suspended else { continue }
+                tasks[voice] = task
+                states[voice] = task.state == .suspended ? .paused(task.countOfBytesReceived) : .downloading(task.countOfBytesReceived)
+            }
+            for pack in VoicePack.catalog where states[pack.id] == nil {
+                let file = archive(pack.id)
+                if FileManager.default.fileExists(atPath: file.path) { verify(pack, file) }
+            }
+            restoring = false
+        }
+    }
+
+    private func identify(_ task: URLSessionTask) -> ReadingVoice? {
+        guard let key = task.taskDescription, let voice = ReadingVoice(rawValue: key),
+              let pack = voice.pack, task.originalRequest?.url == pack.source else { return nil }
+        return voice
+    }
+    private func archive(_ voice: ReadingVoice) -> URL {
+        URL.cachesDirectory.appendingPathComponent("voices-v1-\(voice.rawValue).zip")
+    }
+    func start(_ pack: VoicePack) {
+        guard !restoring, tasks[pack.id] == nil, states[pack.id] != .checking, pack.id.folder == nil else { return }
+        let task = session.downloadTask(with: pack.source)
+        task.taskDescription = pack.id.rawValue
+        tasks[pack.id] = task
+        states[pack.id] = .downloading(0)
+        task.resume()
+    }
+    func toggle(_ voice: ReadingVoice) {
+        guard let task = tasks[voice] else { return }
+        if task.state == .running {
+            task.suspend()
+            states[voice] = .paused(task.countOfBytesReceived)
+        } else if task.state == .suspended {
+            task.resume()
+            states[voice] = .downloading(task.countOfBytesReceived)
+        }
+    }
+    func cancel(_ voice: ReadingVoice) {
+        guard let task = tasks.removeValue(forKey: voice) else { return }
+        task.cancel()
+        states[voice] = nil
+    }
+    func reconnect(_ completion: @escaping () -> Void) {
+        finishedEvents = completion
+        _ = session
+        finishIfReady()
+    }
+    private func finishIfReady() {
+        guard delivered, !states.values.contains(.checking), let completion = finishedEvents else { return }
+        finishedEvents = nil
+        delivered = false
+        completion()
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        delivered = true
+        finishIfReady()
+    }
+    func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask, didWriteData: Int64,
+                    totalBytesWritten bytes: Int64, totalBytesExpectedToWrite: Int64) {
+        guard let voice = identify(task), let pack = voice.pack, tasks[voice] === task else { return }
+        guard bytes <= pack.bytes else {
+            cancel(voice)
+            states[voice] = .failed
+            return
+        }
+        if case .downloading(let last) = states[voice], bytes / 131072 != last / 131072 {
+            states[voice] = .downloading(bytes)
+        }
+    }
+    func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard let voice = identify(task), let pack = voice.pack, restoring || tasks[voice] === task else { return }
+        tasks[voice] = nil
+        let destination = archive(voice)
+        do {
+            guard let response = task.response as? HTTPURLResponse, [200, 206].contains(response.statusCode) else {
+                throw URLError(.badServerResponse)
+            }
+            try FileManager.default.moveItem(at: location, to: destination)
+            verify(pack, destination)
+        } catch { states[voice] = .failed }
+    }
+    private func verify(_ pack: VoicePack, _ file: URL) {
+        states[pack.id] = .checking
+        Task {
+            let valid = await Task.detached(priority: .utility) {
+                defer { try? FileManager.default.removeItem(at: file) }
+                guard let root = VoicePack.root else { return false }
+                do { try pack.install(archive: file, in: root); return true }
+                catch { return false }
+            }.value
+            states[pack.id] = valid ? nil : .failed
+            finishIfReady()
+        }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard error != nil, let voice = identify(task), restoring || tasks[voice] === task else { return }
+        tasks[voice] = nil
+        states[voice] = .failed
+    }
+}
