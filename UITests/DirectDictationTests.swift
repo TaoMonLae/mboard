@@ -179,18 +179,27 @@ final class DirectTranslationTests: XCTestCase {
     }
 
     func testQuickPasteWindowExpiresAndDismissalSurvivesReopening() {
-        var offer = QuickPasteWindow()
+        let suite = "QuickPaste-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var offer = QuickPasteWindow(defaults: defaults)
         let now = Date()
         offer.observe(2, now: now)
-        XCTAssertEqual(offer.remaining(at: now), 60)
+        XCTAssertEqual(offer.remaining(for: 2, at: now), 60)
         offer.observe(2, now: now.addingTimeInterval(50))
-        XCTAssertEqual(offer.remaining(at: now.addingTimeInterval(60)), 0)
+        XCTAssertEqual(offer.remaining(for: 2, at: now.addingTimeInterval(60)), 0)
         offer.observe(3, now: now)
-        offer.dismiss()
+        offer.dismiss(3)
         offer.observe(3, now: now)
-        XCTAssertEqual(offer.remaining(at: now), 0)
+        XCTAssertEqual(offer.remaining(for: 3, at: now), 0)
         offer.observe(4, now: now)
-        XCTAssertEqual(offer.remaining(at: now), 60)
+        offer.dismiss(3) // An outgoing host's timer must not dismiss the new copy.
+        XCTAssertEqual(offer.remaining(for: 3, at: now), 0)
+        let other = QuickPasteWindow(defaults: defaults)
+        other.enabled = false
+        XCTAssertEqual(offer.remaining(for: 4, at: now), 0)
+        other.enabled = true
+        XCTAssertEqual(offer.remaining(for: 4, at: now), 60)
     }
 
     @MainActor func testQuickPasteDiscardsRetiredProvidersAndDoesNotRepeat() async throws {
@@ -222,6 +231,10 @@ final class DirectTranslationTests: XCTestCase {
                                    insert: { _ in }, close: {})
         let label = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextEmpty" } as? UILabel)
         let scroll = try XCTUnwrap(label.superview as? UIScrollView)
+        let readOnly = SavedTextPanel(store: SavedTextStore(root: root), writable: false, current: { true },
+                                      insert: { _ in }, close: {})
+        let guidance = try XCTUnwrap(descendants(readOnly).first { $0.accessibilityIdentifier == "savedTextEmpty" } as? UILabel)
+        XCTAssertFalse(try XCTUnwrap(guidance.text).contains("Paste"))
         for (width, height) in [(320, 285), (390, 345), (820, 345), (375, 176)] {
             panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
             panel.layoutIfNeeded()

@@ -62,6 +62,24 @@ class EmojiPanelTest {
         assertEquals(1, deletes)
     }
 
+    @Test fun firstRecentDoesNotMoveTheGridBetweenTaps() {
+        val panel = open()
+        panel.awaitButton("Flags")
+        val clock = shadowOf(Looper.getMainLooper())
+        clock.idleFor(50, TimeUnit.MILLISECONDS)
+        val grid = panel.descendants().filterIsInstance<android.widget.GridView>().single()
+        val top = grid.top
+        val first = (grid.getChildAt(0) as TextView).text.toString()
+        repeat(2) {
+            grid.performItemClick(grid.getChildAt(0), 0, 0L)
+            clock.idleFor(50, TimeUnit.MILLISECONDS)
+            assertEquals(top, grid.top)
+        }
+        assertEquals(listOf(first, first), inserted)
+        assertEquals(first, prefs.data.getString("recents", null))
+        panel.dispose()
+    }
+
     @Test fun categoryJumpsAndAllSearchMatchesStayInThePicker() {
         val panel = open()
         val clock = shadowOf(Looper.getMainLooper())

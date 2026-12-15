@@ -95,7 +95,9 @@ internal class EmojiPanel(
                 val old = prefs.data.getString("recents", "").orEmpty().split(' ')
                 val items = (listOf(emoji.glyph) + old).filter { it.isNotEmpty() }.distinct().take(8)
                 prefs.data.edit().putString("recents", items.joinToString(" ")).apply()
-                if (!fromRecent) updateRecents()
+                // Revealing the first recent here would push every grid target
+                // down one row between taps. Show it on the next browse instead.
+                if (!fromRecent && recentRow?.visibility == VISIBLE) updateRecents()
             }
             tick(false)
             if (variants.isNotEmpty()) back()

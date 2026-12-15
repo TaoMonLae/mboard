@@ -43,7 +43,11 @@ struct KeyboardEditUndo {
 
     mutating func recordSavedText(_ text: String, from before: HostContext, to after: HostContext, wasEmpty: Bool) {
         insertion = nil
-        guard !text.isEmpty, let visible = after.before, visible.hasSuffix(text) else { return }
+        // A UTF-16 window can start inside a grapheme. Check the neighbors
+        // from before the edit too, even when the new window shows only text.
+        guard !text.isEmpty, let visible = after.before, visible.hasSuffix(text),
+              ((before.before ?? "") + text).hasSuffix(text),
+              (text + (before.after ?? "")).hasPrefix(text) else { return }
         // The proxy can expose only a sliding suffix. A shorter, length-limited
         // insert can look complete if it repeats text already before the caret.
         // Never offer to delete that earlier text or part of a joined grapheme.

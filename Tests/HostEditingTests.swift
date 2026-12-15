@@ -530,6 +530,20 @@ final class HostEditingTests: XCTestCase {
         XCTAssertEqual(host.text, "abcd")
     }
 
+    @MainActor func testExplicitTextUndoRejectsJoinedCharactersAtClippedEdges() {
+        for (left, text, right) in [("က", "ိ", ""), ("", "က", "ိ"), ("👩", "🏽", "")] {
+            let host = EditingHost(left, right: right)
+            host.utf16Limit = text.utf16.count
+            let before = host.context
+            host.insert(text)
+            var undo = KeyboardEditUndo()
+            undo.recordPaste(text, from: before, to: host.context, wasEmpty: false)
+            XCTAssertNil(undo.available(at: host.context, eligible: true), host.text)
+            undo.recordSavedText(text, from: before, to: host.context, wasEmpty: false)
+            XCTAssertNil(undo.available(at: host.context, eligible: true), host.text)
+        }
+    }
+
     @MainActor func testQuickPasteUndoIsBoundToItsFieldAndRestoresSelection() throws {
         let host = EditingHost("Hi ", right: "!")
         host.selected = "old"

@@ -3,8 +3,17 @@ import UIKit
 /// The system supplies a change count, not the date of the copy. Remember only
 /// the version and its first observation during this keyboard process.
 struct QuickPasteWindow {
+    private let defaults: UserDefaults
     private(set) var count: Int?
     private var deadline = Date.distantPast
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    // A keyboard controller can outlive the host in which the user changed this.
+    var enabled: Bool {
+        get { defaults.object(forKey: "quickPaste") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "quickPaste") }
+    }
 
     mutating func observe(_ version: Int, now: Date = Date()) {
         guard version != count else { return }
@@ -12,9 +21,12 @@ struct QuickPasteWindow {
         deadline = now.addingTimeInterval(60)
     }
 
-    mutating func dismiss() { deadline = .distantPast }
+    mutating func dismiss(_ version: Int) {
+        if count == version { deadline = .distantPast }
+    }
 
-    func remaining(at now: Date = Date()) -> TimeInterval {
+    func remaining(for version: Int, at now: Date = Date()) -> TimeInterval {
+        guard count == version, enabled else { return 0 }
         let duration = deadline.timeIntervalSince(now)
         return (0...60).contains(duration) ? duration : 0
     }
@@ -269,13 +281,15 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
             return message("Couldn’t open Saved Text.")
         }
         if items.isEmpty {
-            let empty = TranslationResultScroll(
-                centeredMessage: """
+            let message = writable ? """
                 စာတိုများကို မှတ်သားထားရန်အတွက်
                 Paste လုပ်ပါ၊ သို့မဟုတ်
                 MBoard App → Settings → Saved\u{00A0}Text တွင်\u{00A0}စီမံပါ။
+                """ : """
+                စာတိုများကို မှတ်သားထားရန်အတွက်
+                MBoard App → Settings → Saved\u{00A0}Text တွင်\u{00A0}စီမံပါ။
                 """
-            )
+            let empty = TranslationResultScroll(centeredMessage: message)
             empty.label.accessibilityIdentifier = "savedTextEmpty"
             content.addArrangedSubview(empty)
         } else {

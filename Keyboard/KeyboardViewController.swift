@@ -128,7 +128,6 @@ final class KeyboardViewController: UIInputViewController {
     private let idleActions = UIStackView()
     private let savedTextButton = UIButton(type: .system)
     private static var copyWindow = QuickPasteWindow()
-    private var quickPasteEnabled = UserDefaults.standard.object(forKey: "quickPaste") as? Bool ?? true
     private var quickPaste: QuickPasteTarget?
     private var pasteExpiry: Timer?
     private var pasteCount: Int?
@@ -781,6 +780,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostBecameActive(_ notification: Notification) {
         guard isCurrentHost(notification) else { return }
         hostIsActive = true
+        configureSettingsMenu()
         refreshQuickPaste()
         quickPaste?.suspended = false
         if let clipboardRead, clipboardRead.pending {
@@ -857,10 +857,9 @@ final class KeyboardViewController: UIInputViewController {
             guard let self else { return }
             chooseLanguage(languageChoice == .burmeseOnly ? .burmese : .burmeseOnly)
         }
-        let paste = UIAction(title: "Quick Paste", state: quickPasteEnabled ? .on : .off) { [weak self] _ in
+        let paste = UIAction(title: "Quick Paste", state: Self.copyWindow.enabled ? .on : .off) { [weak self] _ in
             guard let self else { return }
-            quickPasteEnabled.toggle()
-            UserDefaults.standard.set(quickPasteEnabled, forKey: "quickPaste")
+            Self.copyWindow.enabled.toggle()
             refreshQuickPaste()
             configureSettingsMenu()
         }
@@ -2422,25 +2421,25 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func dismissQuickPaste() {
-        guard pasteCount != nil else { return }
-        Self.copyWindow.dismiss()
+        guard let pasteCount else { return }
+        Self.copyWindow.dismiss(pasteCount)
         clearQuickPaste()
     }
 
     @objc private func clipboardChanged(_ notification: Notification) {
-        if hostIsActive && quickPasteEnabled { refreshQuickPaste() }
+        if hostIsActive { refreshQuickPaste() }
     }
 
     private func refreshQuickPaste() {
         defer { updateToolbarLayout() }
-        guard quickPasteEnabled, hostIsActive, permitsDictation else {
+        guard Self.copyWindow.enabled, hostIsActive, permitsDictation else {
             clearQuickPaste()
             return
         }
         let clipboard = UIPasteboard.general
         let count = clipboard.changeCount
         Self.copyWindow.observe(count)
-        let remaining = Self.copyWindow.remaining()
+        let remaining = Self.copyWindow.remaining(for: count)
         guard remaining > 0, clipboard.hasStrings else {
             clearQuickPaste()
             return
@@ -2459,7 +2458,7 @@ final class KeyboardViewController: UIInputViewController {
     private func updateQuickPaste(available: Bool) -> Bool {
         if !hostIsActive && quickPaste?.suspended == true { return true }
         guard available, let count = pasteCount, let document = availableToolDocument,
-              Self.copyWindow.remaining() > 0, speechFieldAllowed, speechAccess else {
+              Self.copyWindow.remaining(for: count) > 0, speechFieldAllowed, speechAccess else {
             quickPaste?.retire()
             quickPaste = nil
             return false
@@ -2479,7 +2478,7 @@ final class KeyboardViewController: UIInputViewController {
     private func beginQuickPaste(count: Int, document: UUID) -> ((String?) -> Void)? {
         guard let button = quickPaste, button.count == count, button.document == document,
               availableToolDocument == document, permitsDictation, pasteCount == count,
-              Self.copyWindow.remaining() > 0, UIPasteboard.general.changeCount == count else {
+              Self.copyWindow.remaining(for: count) > 0, UIPasteboard.general.changeCount == count else {
             refreshQuickPaste()
             return nil
         }
@@ -2487,7 +2486,7 @@ final class KeyboardViewController: UIInputViewController {
         return { [weak self, weak button] text in
             guard let self, let button, quickPaste === button else { return }
             guard availableToolDocument == document, permitsDictation, pasteCount == count,
-                  Self.copyWindow.remaining() > 0, UIPasteboard.general.changeCount == count,
+                  Self.copyWindow.remaining(for: count) > 0, UIPasteboard.general.changeCount == count,
                   editHost.context == anchor else {
                 clearQuickPaste()
                 refreshQuickPaste()
