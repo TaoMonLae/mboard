@@ -124,28 +124,31 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
-    func testSmallerKeycapFontTracksTitleChangesAndDeviceScale() throws {
+    func testKeyLabelPercentTracksTitleChangesAndDeviceScale() throws {
         for scale in [CGFloat(1), 1.3] {
             for (latin, burmese, modifier) in [("a", "က", false), ("2", "၂", false), ("abc", "ကခ", true)] {
                 let key = KeyButton(title: latin, modifier: modifier)
                 key.frame = CGRect(x: 0, y: 0, width: 64, height: 60)
                 key.updateSizing(scale: scale)
                 let label = try XCTUnwrap(key.subviews.compactMap { $0 as? UILabel }.first { $0.text == latin })
-                let original = try pixels(of: key)
-                let latinSize = label.font.pointSize
-                key.setKeyTitle(burmese)
-                let burmeseSize = label.font.pointSize
-                let burmeseImage = try pixels(of: key)
-                key.updateSizing(scale: scale, fontSize: .smaller)
-                XCTAssertLessThan(label.font.pointSize, burmeseSize)
-                XCTAssertNotEqual(try pixels(of: key), burmeseImage)
-                key.setKeyTitle(latin)
-                XCTAssertEqual(label.font.pointSize, latinSize)
-                XCTAssertEqual(try pixels(of: key), original)
-                key.setKeyTitle(burmese)
-                XCTAssertLessThan(label.font.pointSize, burmeseSize)
-                key.updateSizing(scale: scale, fontSize: .default)
-                XCTAssertEqual(try pixels(of: key), burmeseImage)
+                for title in [latin, burmese] {
+                    key.setKeyTitle(title)
+                    let original = try pixels(of: key)
+                    let size = label.font.pointSize
+                    key.updateSizing(scale: scale, labelPercent: 90)
+                    if modifier {
+                        XCTAssertEqual(label.font.pointSize, size)
+                        XCTAssertEqual(try pixels(of: key), original)
+                    } else {
+                        XCTAssertLessThan(label.font.pointSize, size)
+                        XCTAssertNotEqual(try pixels(of: key), original)
+                        key.updateSizing(scale: scale, labelPercent: 150)
+                        XCTAssertGreaterThan(label.font.pointSize, size)
+                        XCTAssertNotEqual(try pixels(of: key), original)
+                    }
+                    key.updateSizing(scale: scale)
+                    XCTAssertEqual(try pixels(of: key), original)
+                }
             }
         }
     }

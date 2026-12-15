@@ -47,7 +47,7 @@ final class KeyButton: UIButton {
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
     private var keyScale: CGFloat = 1
-    private var fontSize = KeycapFontSize.default
+    private var labelPercent = 100
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
     private var characterGlyphMetrics: GlyphMetrics?
@@ -161,15 +161,16 @@ final class KeyButton: UIButton {
     }
 
     private func updatePrimaryFont() {
-        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * keyScale,
-                                      myanmarScale: (modifier ? 0.91 : Self.myanmarCharacterScale) * fontSize.scale)
+        let size = modifier ? 16 : 23 * CGFloat(labelPercent) / 100
+        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: size * keyScale,
+                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
         updatePrimaryLabelMetrics()
     }
 
-    func updateSizing(scale: CGFloat, fontSize: KeycapFontSize = .default) {
-        guard keyScale != scale || self.fontSize != fontSize else { return }
+    func updateSizing(scale: CGFloat, labelPercent: Int = 100) {
+        guard keyScale != scale || self.labelPercent != labelPercent else { return }
         keyScale = scale
-        self.fontSize = fontSize
+        self.labelPercent = labelPercent
         updatePrimaryFont()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {

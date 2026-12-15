@@ -9,6 +9,7 @@ The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local not
 ## Keyboard tools
 
 - Tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
+- Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders from 75% to 150%. Reset affects only the chosen slider. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
 - **Quick Paste** offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
 - Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu to insert a reusable reply, address or link. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
 

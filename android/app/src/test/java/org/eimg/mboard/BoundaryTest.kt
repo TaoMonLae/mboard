@@ -246,7 +246,7 @@ class BoundaryTest {
         prefs.set("taller", true)
         prefs.set("small", true)
         assertEquals(120, prefs.heightPercent)
-        assertTrue(prefs.small)
+        assertEquals(85, prefs.labelPercent(true))
         Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
             val row = controller.get().window.decorView.descendants().filterIsInstance<Button>()
                 .single { it.text.startsWith("ကီးဘုတ်အမြင့်") }
@@ -262,12 +262,23 @@ class BoundaryTest {
             assertEquals(120, prefs.heightPercent)
             reset("Done")
             assertEquals(100, prefs.heightPercent)
-            assertTrue(prefs.small)
-            controller.get().window.decorView.descendants().filterIsInstance<Button>()
-                .single { it.text.startsWith("မြန်မာကီးစာလုံးအရွယ်အစား") }.performClick()
-            val list = ShadowAlertDialog.getLatestAlertDialog().listView
-            list.performItemClick(list.adapter.getView(0, null, list), 0, list.getItemIdAtPosition(0))
-            assertFalse(prefs.small)
+            assertEquals(85, prefs.labelPercent(true))
+            val sizeRow = controller.get().window.decorView.descendants().filterIsInstance<Button>()
+                .single { it.text.startsWith("မြန်မာကီးစာလုံးအရွယ်အစား") }
+            assertTrue(sizeRow.text.contains("85%"))
+            sizeRow.performClick()
+            val buttons = ShadowAlertDialog.getLatestAlertDialog().window!!.decorView.descendants()
+                .filterIsInstance<Button>()
+            buttons.single { it.text == "Reset" }.performClick()
+            buttons.single { it.text == "Done" }.performClick()
+            assertEquals(100, Prefs(activity).labelPercent(true))
+            assertTrue(sizeRow.text.contains("100%"))
+            prefs.setLabelPercent(false, 200)
+            assertEquals(150, prefs.labelPercent(false))
+            assertEquals(100, prefs.labelPercent(true))
+            prefs.setLabelPercent(true, 25)
+            assertEquals(75, prefs.labelPercent(true))
+            assertEquals(100, prefs.heightPercent)
             assertFalse(row.text.contains("120%"))
         }
     }

@@ -11,7 +11,16 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     private enum Section: Int, CaseIterable {
         case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
-        case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools
+        case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools, englishLabelSize
+
+        var adjustment: KeyboardAdjustment? {
+            switch self {
+            case .keyboardHeight: return .height
+            case .keycapFontSize: return .burmeseLabels
+            case .englishLabelSize: return .englishLabels
+            default: return nil
+            }
+        }
 
         var title: String {
             switch self {
@@ -23,6 +32,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             case .numberRow: return "၁၂၃ ဂဏန်းတန်း"
             case .keyboardHeight: return "ကီးဘုတ်အမြင့်"
             case .keycapFontSize: return "မြန်မာကီးစာလုံးအရွယ်အစား"
+            case .englishLabelSize: return "အင်္ဂလိပ်ကီးစာလုံးအရွယ်အစား"
             case .haptics: return "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)"
             case .hapticStrength: return "တုန်ခါမှုအား (Haptic Strength)"
             case .tapSound: return "ခလုတ်နှိပ်သံ"
@@ -37,9 +47,10 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let example: String?
     }
 
-    private let sections = ([Section.tools] + Section.allCases.filter { $0 != .tools }).filter {
-        KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength)
-    }
+    private let sections: [Section] = [
+        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .keyboardHeight,
+        .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .longPressDelay, .aaCorrection
+    ].filter { KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength) }
     private let capitalizationStyles = CapitalizationStyle.allCases
     private let enabledStates = [true, false]
 
@@ -96,8 +107,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .haptics: return HapticMode.allCases.count + 1
         case .hapticStrength: return HapticStrength.allCases.count
         case .longPressDelay: return LongPressDelay.allCases.count
-        case .keyboardHeight: return 1
-        case .keycapFontSize: return KeycapFontSize.allCases.count
+        case .keyboardHeight, .keycapFontSize, .englishLabelSize: return 1
         }
     }
 
@@ -155,10 +165,9 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .keyboardHeight:
             return (Choice(id: "keyboardHeight", title: "Keyboard Height", example: nil), false)
         case .keycapFontSize:
-            let size = KeycapFontSize.allCases[indexPath.row]
-            return (Choice(id: "keycapFontSize." + size.rawValue,
-                           title: size == .default ? "ကြီးမည်" : "သေးမည်", example: nil),
-                    size == activeChoices.keycapFontSize)
+            return (Choice(id: "burmeseLabels", title: "Burmese Key Label Size", example: nil), false)
+        case .englishLabelSize:
+            return (Choice(id: "englishLabels", title: "English Key Label Size", example: nil), false)
         case .hapticStrength:
             let strength = HapticStrength.allCases[indexPath.row]
             let title = strength == .gentle ? "ညင်သာမည် (Gentle)" : "ပုံမှန် (Normal)"
@@ -216,13 +225,14 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let (choice, selected) = choice(at: indexPath)
         let cell = UITableViewCell()
-        if sections[indexPath.section] == .keyboardHeight {
+        if let setting = sections[indexPath.section].adjustment {
             cell.accessibilityIdentifier = choice.id
             cell.selectionStyle = .none
-            let control = KeyboardHeightControl(percent: scale.height)
+            let control = KeyboardSizeControl(setting, percent: scale[setting])
             control.changed = { [weak self] value in
-                guard let self, value != scale.height else { return }
-                let next = KeyboardScale(height: value)
+                guard let self, value != scale[setting] else { return }
+                var next = scale
+                next[setting] = value
                 if next.save() { scale = next }
                 else {
                     reloadChoices()
@@ -309,8 +319,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             updated.hapticFeedbackStrength = strength
         case .longPressDelay: updated.longPressDelay = LongPressDelay.allCases[indexPath.row]
         case .tapSound: updated.tapSound = indexPath.row == 1
-        case .tools, .keyboardHeight: return
-        case .keycapFontSize: updated.keycapFontSize = KeycapFontSize.allCases[indexPath.row]
+        case .tools, .keyboardHeight, .keycapFontSize, .englishLabelSize: return
         }
         guard updated != preferences else { return }
         do {

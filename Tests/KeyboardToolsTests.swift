@@ -12,6 +12,28 @@ final class KeyboardToolsTests: XCTestCase {
                        KeyboardScale(height: 75))
     }
 
+    func testOldBurmeseSizeMigratesIndependentlyOfHeightAndEnglish() throws {
+        var choices = KeyboardPreferences.Choices()
+        choices.keycapFontSize = .smaller
+        choices.keyboardHeight = .taller
+        XCTAssertEqual(KeyboardScale.current(choices, file: nil)[.burmeseLabels], 90)
+        let old = try JSONDecoder().decode(KeyboardScale.self, from: Data(#"{"height":115}"#.utf8))
+        var scale = old.migrating(choices)
+        XCTAssertEqual(scale[.height], 115)
+        XCTAssertEqual(scale[.burmeseLabels], 90)
+        XCTAssertEqual(scale[.englishLabels], 100)
+        scale[.englishLabels] = 999
+        scale[.burmeseLabels] = 100
+        let decoded = try JSONDecoder().decode(KeyboardScale.self, from: JSONEncoder().encode(scale))
+        XCTAssertEqual(decoded.migrating(choices)[.burmeseLabels], 100)
+        XCTAssertEqual(decoded[.englishLabels], 150)
+        XCTAssertEqual(decoded.height, 115)
+        scale[.height] = 75
+        scale[.burmeseLabels] = 1
+        XCTAssertEqual(scale[.burmeseLabels], 75)
+        XCTAssertEqual(scale[.englishLabels], 150)
+    }
+
     func testCustomHeightReservesEmojiAndHostSpace() {
         for language in [Language.burmese, .english] {
             for numbers in [false, true] {

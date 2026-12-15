@@ -385,7 +385,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
             }
             if (rules.canInsertText) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
-            option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize() }
+            option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize(Adjustment.HEIGHT) }
+            val labels = Adjustment.labels(my)
+            option(R.drawable.ic_label_size, "Key label size", labels.caption + " · " +
+                getString(R.string.size_percent, labels.read(prefs))) { resize(labels) }
             option(R.drawable.ic_edit, "Text editing") { editing() }
             option(R.drawable.ic_brush, "Keyboard themes") { themes() }
             if (rules.prose) {
@@ -433,17 +436,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
-    private fun resize() {
+    private fun resize(setting: Adjustment) {
         val board = surface ?: return
         clearInteractions()
         val epoch = editor.epoch
         lateinit var controls: Resize
         fun current() = active && editor.epoch == epoch && resizing === controls
-        controls = Resize(this, prefs.heightPercent, { draft ->
-            if (current()) board.render(currentLayout(), draft = draft)
+        controls = Resize(this, setting, setting.read(prefs), { draft ->
+            if (current()) {
+                if (setting == Adjustment.HEIGHT) board.render(currentLayout(), draft = draft)
+                else board.render(currentLayout(), labelPercent = draft)
+            }
         }) { draft ->
             if (current()) {
-                if (draft != null) prefs.heightPercent = draft
+                if (draft != null) setting.save(prefs, draft)
                 dismiss()
             }
         }

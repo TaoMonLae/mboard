@@ -2,19 +2,19 @@
 import UIKit
 
 /// Shared by the inline Settings row and the keyboard's live preview.
-final class KeyboardHeightControl: UIStackView {
+final class KeyboardSizeControl: UIStackView {
     private let slider = UISlider()
     private let valueLabel = UILabel()
     var changed: ((Int) -> Void)?
 
-    init(percent: Int) {
+    init(_ setting: KeyboardAdjustment, percent: Int) {
         super.init(frame: .zero)
         alignment = .center
         spacing = 10
         slider.minimumValue = 75
         slider.maximumValue = 150
-        slider.accessibilityIdentifier = "keyboardScale"
-        slider.accessibilityLabel = "Keyboard Height"
+        slider.accessibilityIdentifier = setting.identifier
+        slider.accessibilityLabel = setting.title
         slider.addTarget(self, action: #selector(slide), for: [.valueChanged, .touchUpInside, .touchUpOutside, .touchCancel])
         slider.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapTrack)))
         valueLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)

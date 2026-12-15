@@ -8,9 +8,26 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import org.eimg.mboard.R
 
-/** Own the height draft until Done. Keep the current layout and text sizing. */
+/** One setting per preview. Reset and Done leave the other two settings alone. */
+internal enum class Adjustment(val title: String, val caption: String, val my: Boolean?) {
+    HEIGHT("Keyboard height", "Height", null),
+    BURMESE("Burmese key label size", "မြန်မာ", true),
+    ENGLISH("English key label size", "English", false);
+
+    fun read(prefs: Prefs) = if (my == null) prefs.heightPercent else prefs.labelPercent(my)
+
+    fun save(prefs: Prefs, value: Int) {
+        if (my == null) prefs.heightPercent = value else prefs.setLabelPercent(my, value)
+    }
+
+    companion object {
+        fun labels(my: Boolean) = if (my) BURMESE else ENGLISH
+    }
+}
+
 @SuppressLint("ViewConstructor")
-internal class Resize(context: Context, initial: Int, private val preview: (Int) -> Unit,
+internal class Resize(context: Context, private val setting: Adjustment, initial: Int,
+    private val preview: (Int) -> Unit,
     finish: (Int?) -> Unit) : LinearLayout(context) {
     private var draft = initial
     private val slider = SeekBar(context)
@@ -27,10 +44,10 @@ internal class Resize(context: Context, initial: Int, private val preview: (Int)
     init {
         orientation = VERTICAL
         setBackgroundColor(context.colors.base)
-        setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
+        setPadding(context.dp(8), 0, context.dp(8), 0)
         item(context.row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(context.label("Height", 15f, context.colors.ink, true).apply {
+            addView(context.label(setting.caption, 15f, context.colors.ink, true).apply {
                 setPaddingRelative(context.dp(8), 0, 0, 0)
             })
             weighted(slider, height = -1)
@@ -59,26 +76,41 @@ internal class Resize(context: Context, initial: Int, private val preview: (Int)
     fun refresh() {
         slider.progress = (draft - 75) / 5
         value.text = context.getString(R.string.size_percent, draft)
-        slider.contentDescription = "Keyboard height " + value.text
+        slider.contentDescription = setting.title + " " + value.text
         preview(draft)
     }
 }
 
-internal fun Context.resizeDialog(prefs: Prefs, saved: () -> Unit) {
-    val panel = column()
+internal fun Context.resizeDialog(prefs: Prefs, setting: Adjustment, saved: () -> Unit) {
+    val panel = column().apply {
+        setBackgroundColor(colors.base)
+        setPadding(0, dp(6), 0, 0)
+    }
     val samples = row()
     val dialog = AlertDialog.Builder(this).setView(panel).create()
-    panel.item(Resize(this, prefs.heightPercent, { height ->
+    panel.item(Resize(this, setting, setting.read(prefs), { draft ->
+        val height = if (setting == Adjustment.HEIGHT) draft else prefs.heightPercent
         samples.removeAllViews()
-        listOf("က", "ဋ္ဌ", "A", "b").forEachIndexed { i, key ->
-            samples.weighted(label(key, if (i < 2 && prefs.small) 18f else 21f).apply {
+        val keys = when (setting) {
+            Adjustment.HEIGHT -> listOf("က", "ဋ္ဌ", "A", "b")
+            Adjustment.BURMESE -> listOf("က", "မ", "ဋ္ဌ", "၂")
+            Adjustment.ENGLISH -> listOf("A", "b", "g", "2")
+        }
+        for (key in keys) {
+            val my = key.first() in 'က'..'႟'
+            val percent = if (setting.my == my) draft else prefs.labelPercent(my)
+            samples.weighted(label(key).apply {
+                setSingleLine()
+                includeFontPadding = false
+                setAutoSizeTextTypeUniformWithConfiguration(10, (21 * percent + 50) / 100, 1,
+                    android.util.TypedValue.COMPLEX_UNIT_DIP)
                 gravity = Gravity.CENTER
                 background = tile(colors.card, 9)
             }, gap = 4, height = dp(56 * height / 100))
         }
     }) { draft ->
         if (draft != null) {
-            prefs.heightPercent = draft
+            setting.save(prefs, draft)
             saved()
         }
         dialog.dismiss()

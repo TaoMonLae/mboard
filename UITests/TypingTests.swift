@@ -1902,9 +1902,14 @@ final class TypingTests: XCTestCase {
     }
 
     private func setHeight(_ percent: Int, in app: XCUIApplication) {
-        let slider = heightSlider(in: app)
+        setSize(percent, row: "keyboardHeight", in: app)
+    }
+
+    private func setSize(_ percent: Int, row: String, in app: XCUIApplication) {
+        let cell = preferenceChoice(row, in: app)
+        let slider = cell.sliders.firstMatch
         if percent == 100 {
-            app.tables["keyboardPreferences"].buttons["Reset"].tap()
+            cell.buttons["Reset"].tap()
         } else if percent == 75 || percent == 150 {
             slider.adjust(toNormalizedSliderPosition: CGFloat(percent - 75) / 75)
         } else if slider.value as? String != "\(percent)%" {
@@ -4073,46 +4078,68 @@ final class TypingTests: XCTestCase {
         captureComposition(app, "Tap sound system setting at accessibility size")
     }
 
-    func testKeycapFontSizeWhenKeyboardReopens() {
+    func testKeycapFontSizeWhenKeyboardReopens() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         openKeyboardPreferences(in: app)
-        let previous = preferenceChoice("keycapFontSize.smaller", in: app).isSelected ? "smaller" : "default"
+        func read(_ row: String) throws -> Int {
+            let value = try XCTUnwrap(preferenceChoice(row, in: app).sliders.firstMatch.value as? String)
+            return try XCTUnwrap(Int(value.dropLast()))
+        }
+        let height = try readHeight(in: app)
+        let previousMY = try read("burmeseLabels")
+        let previousEN = try read("englishLabels")
         defer {
-            openKeyboardPreferences(in: app)
-            preferenceChoice("keycapFontSize." + previous, in: app).tap()
+            if app.buttons["resizeDone"].exists { app.buttons["Cancel"].firstMatch.tap() }
+            if !app.tables["keyboardPreferences"].exists { openKeyboardPreferences(in: app) }
+            setSize(previousMY, row: "burmeseLabels", in: app)
+            setSize(previousEN, row: "englishLabels", in: app)
         }
-        func selectSize(_ size: String) {
-            let choice = preferenceChoice("keycapFontSize." + size, in: app)
-            choice.tap()
-            XCTAssertTrue(choice.isSelected)
-            returnToPractice(in: app, language: "Burmese")
-        }
-
-        selectSize("default")
+        setSize(100, row: "burmeseLabels", in: app)
+        setSize(100, row: "englishLabels", in: app)
+        returnToPractice(in: app, language: "Burmese")
         let key = app.buttons["key.က"]
-        let usualFrame = key.frame
-        let usualImage = key.screenshot().pngRepresentation
+        let frame = key.frame
+        let original = key.screenshot().pngRepresentation
+        captureComposition(app, "iPhone-Burmese100")
+        menuChoice("Key Label Size", in: app).tap()
+        let slider = app.sliders["burmeseLabelSize"]
+        slider.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertEqual(slider.value as? String, "150%")
+        captureComposition(app, "iPhone-LabelPreview")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(key.frame, frame)
+        XCTAssertEqual(key.screenshot().pngRepresentation, original)
+        menuChoice("Key Label Size", in: app).tap()
+        slider.adjust(toNormalizedSliderPosition: 0)
+        app.buttons["resizeDone"].tap()
+        XCTAssertEqual(key.frame, frame)
+        XCTAssertNotEqual(key.screenshot().pngRepresentation, original)
+        captureComposition(app, "iPhone-Burmese75")
         app.buttons["Switch to English"].tap()
-        let englishKey = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.a")).firstMatch
-        let englishImage = englishKey.screenshot().pngRepresentation
-        let switchToBurmese = app.buttons["Switch to Burmese"]
-        let switchImage = switchToBurmese.screenshot().pngRepresentation
+        let a = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.a")).firstMatch
+        let latinFrame = a.frame
+        let latinImage = a.screenshot().pngRepresentation
         openKeyboardPreferences(in: app)
-        selectSize("smaller")
-        XCTAssertEqual(key.frame, usualFrame)
-        XCTAssertNotEqual(key.screenshot().pngRepresentation, usualImage)
-        app.buttons["Switch to English"].tap()
-        XCTAssertEqual(englishKey.screenshot().pngRepresentation, englishImage)
-        XCTAssertEqual(switchToBurmese.screenshot().pngRepresentation, switchImage)
-        switchToBurmese.tap()
+        XCTAssertEqual(try readHeight(in: app), height)
+        XCTAssertEqual(try read("burmeseLabels"), 75)
+        XCTAssertEqual(try read("englishLabels"), 100)
+        setSize(150, row: "englishLabels", in: app)
+        captureComposition(app, "iPhone-LabelSettings")
+        returnToPractice(in: app, language: "English")
+        XCTAssertEqual(a.frame, latinFrame)
+        XCTAssertNotEqual(a.screenshot().pngRepresentation, latinImage)
+        captureComposition(app, "iPhone-English150")
+        menuChoice("Key Label Size", in: app).tap()
+        XCTAssertEqual(app.sliders["englishLabelSize"].value as? String, "150%")
+        app.buttons["Reset"].tap()
+        app.buttons["resizeDone"].tap()
+        XCTAssertEqual(a.screenshot().pngRepresentation, latinImage)
+        app.buttons["Switch to Burmese"].tap()
+        XCTAssertNotEqual(key.screenshot().pngRepresentation, original)
         key.tap()
         XCTAssertEqual(app.textViews["practice"].value as? String, "က")
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("keycapFontSize.smaller", in: app).isSelected)
-        selectSize("default")
-        XCTAssertEqual(key.screenshot().pngRepresentation, usualImage)
     }
 
     func testOptionalKeyAlternativeHints() {
@@ -4636,8 +4663,8 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(table.cells["keyboardHeight.taller"].exists)
         XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.4"].label, "ကီးဘုတ်အမြင့်")
         captureComposition(app, "Burmese layout options")
-        XCTAssertEqual(preferenceChoice("keycapFontSize.default", in: app).label, "ကြီးမည်")
-        XCTAssertEqual(preferenceChoice("keycapFontSize.smaller", in: app).label, "သေးမည်")
+        XCTAssertTrue(preferenceChoice("burmeseLabels", in: app).sliders["burmeseLabelSize"].isHittable)
+        XCTAssertTrue(preferenceChoice("englishLabels", in: app).sliders["englishLabelSize"].isHittable)
         XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.5"].label, "မြန်မာကီးစာလုံးအရွယ်အစား")
         captureComposition(app, "Burmese keycap font size choices")
 

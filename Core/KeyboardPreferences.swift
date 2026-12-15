@@ -154,10 +154,9 @@ enum KeyboardHeight: String, CaseIterable, Codable {
     }
 }
 
-enum KeycapFontSize: String, CaseIterable, Codable {
+/// Decode the two pre-slider choices from existing preferences.
+enum KeycapFontSize: String, Codable {
     case `default`, smaller
-
-    var scale: CGFloat { self == .smaller ? 0.9 : 1 }
 }
 
 enum AlternateGesture: String, CaseIterable, Codable {
@@ -335,18 +334,78 @@ struct KeyboardPreferences: Codable, Equatable {
     }
 }
 
+enum KeyboardAdjustment {
+    case height, burmeseLabels, englishLabels
+
+    static func labels(for language: Language) -> Self {
+        language == .burmese ? .burmeseLabels : .englishLabels
+    }
+
+    var title: String {
+        switch self {
+        case .height: return "Keyboard Height"
+        case .burmeseLabels: return "Burmese Key Label Size"
+        case .englishLabels: return "English Key Label Size"
+        }
+    }
+
+    var identifier: String {
+        switch self {
+        case .height: return "keyboardScale"
+        case .burmeseLabels: return "burmeseLabelSize"
+        case .englishLabels: return "englishLabelSize"
+        }
+    }
+}
+
 /// A separate shared record lets the keyboard save adjustments even when the
 /// App Group preferences file is read-only. Old presets seed the first draft.
 struct KeyboardScale: Codable, Equatable {
     var height = 100
-    var bounded: Self { Self(height: min(150, max(75, height))) }
+    // Older records only contain height. Keep missing labels distinguishable
+    // from an explicit reset so the old Smaller choice is applied just once.
+    var burmeseLabelPercent: Int?
+    var englishLabelPercent: Int?
+
+    subscript(_ setting: KeyboardAdjustment) -> Int {
+        get {
+            switch setting {
+            case .height: return height
+            case .burmeseLabels: return burmeseLabelPercent ?? 100
+            case .englishLabels: return englishLabelPercent ?? 100
+            }
+        }
+        set {
+            let percent = Self.clamp(newValue)
+            switch setting {
+            case .height: height = percent
+            case .burmeseLabels: burmeseLabelPercent = percent
+            case .englishLabels: englishLabelPercent = percent
+            }
+        }
+    }
+
+    private static func clamp(_ value: Int) -> Int { min(150, max(75, value)) }
+
+    var bounded: Self {
+        Self(height: Self.clamp(height), burmeseLabelPercent: burmeseLabelPercent.map(Self.clamp),
+             englishLabelPercent: englishLabelPercent.map(Self.clamp))
+    }
+
+    func migrating(_ choices: KeyboardPreferences.Choices) -> Self {
+        var scale = bounded
+        if scale.burmeseLabelPercent == nil && choices.keycapFontSize == .smaller {
+            scale.burmeseLabelPercent = 90
+        }
+        return scale
+    }
 
     private static let service = "com.eimg.mboard.keyboard-scale"
 
     static func current(_ choices: KeyboardPreferences.Choices, file: URL? = KeyboardPreferences.sharedFile) -> Self {
         if let data = KeyboardPreferences.read(service: service, file: file),
-           let scale = try? JSONDecoder().decode(Self.self, from: data) { return scale.bounded }
-        return Self(height: choices.keyboardHeight == .taller ? 120 : 100)
+           let scale = try? JSONDecoder().decode(Self.self, from: data) { return scale.migrating(choices) }
+        return Self(height: choices.keyboardHeight == .taller ? 120 : 100).migrating(choices)
     }
 
     func save(file: URL? = KeyboardPreferences.sharedFile) -> Bool {

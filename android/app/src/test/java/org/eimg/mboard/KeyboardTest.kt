@@ -143,6 +143,34 @@ class KeyboardTest {
         assertEquals("hello", clipboard.primaryClip!!.getItemAt(0).text)
     }
 
+    @Test fun keyLabelPreviewResetsOnlyTheCurrentLanguageAndNeverChangesHeight() {
+        prefs.set("small", true)
+        prefs.setLabelPercent(false, 130)
+        prefs.heightPercent = 120
+        val field = start()
+        val board = view as Keys
+        val height = board.boardHeight
+        fun press(text: String) = view.descendants().filterIsInstance<android.widget.Button>()
+            .single { it.text == text }.performClick()
+        fun slider() = view.descendants().filterIsInstance<android.widget.SeekBar>().single()
+        tap("Keyboard tools", "Key label size")
+        assertEquals("Burmese key label size 85%", slider().contentDescription)
+        press("Reset")
+        assertEquals("Burmese key label size 100%", slider().contentDescription)
+        assertEquals(height, board.boardHeight)
+        press("Cancel")
+        assertEquals(85, prefs.labelPercent(true))
+        tap("Switch to English", "Keyboard tools", "Key label size")
+        assertEquals("English key label size 130%", slider().contentDescription)
+        press("Reset")
+        press("Done")
+        assertEquals(100, prefs.labelPercent(false))
+        assertEquals(85, prefs.labelPercent(true))
+        assertEquals(120, prefs.heightPercent)
+        assertEquals(height, board.boardHeight)
+        assertEquals("", field.text.toString())
+    }
+
     @Test fun resizePreviewsWithoutTypingAndCancelRestoresTheKeyboard() {
         prefs.heightPercent = 75
         val field = start()

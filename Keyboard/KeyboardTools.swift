@@ -109,14 +109,14 @@ class KeyboardToolPanel: UIView {
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 }
 
-final class HeightPanel: KeyboardToolPanel {
-    private let control: KeyboardHeightControl
+final class SizePanel: KeyboardToolPanel {
+    private let control: KeyboardSizeControl
     var controlsBottom: CGFloat { control.frame.maxY }
 
-    init(height: Int, preview: @escaping (Int) -> Void, finish: @escaping (Int?) -> Bool) {
-        control = KeyboardHeightControl(percent: height)
-        super.init(title: "Keyboard Height", closeLabel: "Cancel") { _ = finish(nil) }
-        var draft = height
+    init(_ setting: KeyboardAdjustment, percent: Int, preview: @escaping (Int) -> Void, finish: @escaping (Int?) -> Bool) {
+        control = KeyboardSizeControl(setting, percent: percent)
+        super.init(title: setting.title, closeLabel: "Cancel") { _ = finish(nil) }
+        var draft = percent
         let done = UIButton(type: .system)
         TranslationButton.installHeaderButton(done, image: "checkmark", in: self, leading: false)
         done.accessibilityLabel = "Done"

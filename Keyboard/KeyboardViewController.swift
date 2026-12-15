@@ -312,8 +312,7 @@ final class KeyboardViewController: UIInputViewController {
     private var hapticStrength = HapticStrength.gentle
     private var numberRow = false
     private var keyboardScale = KeyboardScale()
-    private var keycapFontSize = KeycapFontSize.default
-    private var heightDraft: Int?
+    private var sizeDraft: KeyboardScale?
     private var toolPanel: KeyboardToolPanel?
     private var toolDocument: UUID?
     private var showKeyAlternatives = false
@@ -580,7 +579,6 @@ final class KeyboardViewController: UIInputViewController {
         tapSound = choices.tapSound
         numberRow = choices.numberRow
         keyboardScale = .current(choices)
-        keycapFontSize = choices.keycapFontSize
         themeBehindToolbar = choices.themeBehindToolbar
         primaryLanguage = language.rawValue
         updateHostLayout(document: HostContext.identifier(textDocumentProxy), rebuildKeys: true)
@@ -610,7 +608,6 @@ final class KeyboardViewController: UIInputViewController {
         hapticMode = choices.haptics
         hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
-        keycapFontSize = choices.keycapFontSize
         let savedScale = KeyboardScale.current(choices)
         if keyboardScale != savedScale {
             cancelGestures()
@@ -690,7 +687,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if let panel = toolPanel as? HeightPanel { layoutHeightPreview(panel) }
+        if let panel = toolPanel as? SizePanel { layoutSizePreview(panel) }
         guard let start = reviewStartHeight, let top = reviewTop,
               reviewGrowth > 0, board.bounds.height > start else { return }
         reviewStartHeight = nil
@@ -713,13 +710,14 @@ final class KeyboardViewController: UIInputViewController {
         // The scene describes the available display/window, unlike view.bounds
         // whose height is the keyboard height we are currently requesting.
         let availableHeight = window.windowScene?.coordinateSpace.bounds.height ?? 0
+        let scale = sizeDraft ?? keyboardScale
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
                                     numberRow: numberRow && (emojiPicker == nil || isSearchingEmoji),
-                                    heightPercent: heightDraft ?? keyboardScale.height, theme: theme)
+                                    heightPercent: scale.height, theme: theme)
         for key in keyArea.keys {
-            key.updateSizing(scale: sizing.keyScale, fontSize: language == .burmese ? keycapFontSize : .default)
+            key.updateSizing(scale: sizing.keyScale, labelPercent: scale[.labels(for: language)])
         }
         let inset = sizing.verticalThemeInset
         if typingRows.directionalLayoutMargins.top != inset {
@@ -916,9 +914,13 @@ final class KeyboardViewController: UIInputViewController {
         savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
         if savedTextButton.isEnabled { items.append(savedText) }
         let resize = UIAction(title: "Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down")) { [weak self] _ in
-            self?.resizeKeyboard()
+            self?.resizeKeyboard(.height)
         }
-        menuButton.menu = UIMenu(children: items + [resize, themes, english, paste, suggestions, replacements, learned, hide])
+        let labels = UIAction(title: "Key Label Size", image: UIImage(systemName: "textformat.size")) { [weak self] _ in
+            guard let self else { return }
+            resizeKeyboard(.labels(for: language))
+        }
+        menuButton.menu = UIMenu(children: items + [resize, labels, themes, english, paste, suggestions, replacements, learned, hide])
     }
 
     private func attachPanel(_ panel: UIView) {
@@ -945,8 +947,8 @@ final class KeyboardViewController: UIInputViewController {
         toolPanel = panel
         clearSuggestions()
         attachPanel(panel)
-        if let height = panel as? HeightPanel {
-            layoutHeightPreview(height)
+        if let controls = panel as? SizePanel {
+            layoutSizePreview(controls)
             keyArea.isUserInteractionEnabled = false
         } else {
             setTypingHidden(true)
@@ -959,7 +961,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Leave the real key rows in their normal positions. Hide whole rows under
     /// the controls so dragging never crops a key or a stacked Myanmar mark.
-    private func layoutHeightPreview(_ panel: HeightPanel) {
+    private func layoutSizePreview(_ panel: SizePanel) {
         // Settle the rows and their sibling backdrop in the same layout pass.
         board.layoutIfNeeded()
         toolbar.alpha = 0
@@ -990,8 +992,8 @@ final class KeyboardViewController: UIInputViewController {
         reviewTop = nil
         reviewStartHeight = nil
         panel.removeFromSuperview()
-        if heightDraft != nil {
-            heightDraft = nil
+        if sizeDraft != nil {
+            sizeDraft = nil
             toolbar.alpha = 1
             rows.arrangedSubviews.forEach { $0.alpha = 1 }
             typingBackdrop.layer.mask = nil
@@ -1009,17 +1011,18 @@ final class KeyboardViewController: UIInputViewController {
         return HostContext.identifier(textDocumentProxy)
     }
 
-    private func resizeKeyboard() {
+    private func resizeKeyboard(_ setting: KeyboardAdjustment) {
         guard let document = availableToolDocument else { return }
-        heightDraft = keyboardScale.height
-        let controls = HeightPanel(height: keyboardScale.height, preview: { [weak self] value in
+        sizeDraft = keyboardScale
+        let controls = SizePanel(setting, percent: keyboardScale[setting], preview: { [weak self] value in
             guard let self, toolDocument == document else { return }
-            heightDraft = value
+            sizeDraft?[setting] = value
             updateKeyboardHeight()
         }) { [weak self] value in
             guard let self, toolDocument == document else { return false }
             if let value {
-                let draft = KeyboardScale(height: value)
+                var draft = keyboardScale
+                draft[setting] = value
                 guard draft.save() else { return false }
                 keyboardScale = draft
             }

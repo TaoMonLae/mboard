@@ -16,6 +16,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Calculator
 import org.eimg.mboard.engine.Layout
+import kotlin.math.roundToInt
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
     val undo: Boolean = false, val icon: Int = 0, val content: View? = null,
@@ -103,19 +104,34 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             else IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         if (controls != null) {
             cancelTouch()
-            addView(FrameLayout(context).apply {
-                isClickable = true
-                addView(controls, -1, -2)
+            addView(object : FrameLayout(context) {
+                init {
+                    isClickable = true
+                    addView(controls, -1, -2)
+                }
+
+                override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                    super.onLayout(changed, left, top, right, bottom)
+                    // Keep rows in their real positions, hiding any cut through by the slider.
+                    for (index in 0 until rows.childCount) {
+                        val row = rows.getChildAt(index)
+                        row.alpha = if (rows.top + row.top >= controls.bottom) 1f else 0f
+                    }
+                }
             }, -1, -1)
-        } else panel(null)
+        } else {
+            for (index in 0 until rows.childCount) rows.getChildAt(index).alpha = 1f
+            panel(null)
+        }
     }
 
-    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0, draft: Int? = null) {
-        if (draft == null && !force && layout == current && budget == heightLimit) return
+    fun render(layout: Layout, force: Boolean = false, heightLimit: Int = 0, draft: Int? = null,
+               labelPercent: Int? = null) {
+        if (draft == null && labelPercent == null && !force && layout == current && budget == heightLimit) return
         val previous = current
         // Preserve the second pointer when a sentence capital is consumed.
         // Only normal Latin letter keys may be carried across a case change.
-        if (draft == null && !force && previous != null && !layout.my && !layout.numeric &&
+        if (draft == null && labelPercent == null && !force && previous != null && !layout.my && !layout.numeric &&
             layout.layer == org.eimg.mboard.engine.Layer.LETTERS &&
             layout == previous.copy(shift = layout.shift) && budget == heightLimit &&
             caps.any { it.isPressed }) {
@@ -156,14 +172,15 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         }
         bar.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
         rows.setPadding(context.dp(2), 0, context.dp(2), context.dp(4))
-        val font = size.font - if (layout.my && prefs.small) 3 else 0
+        val percent = labelPercent ?: prefs.labelPercent(layout.my)
+        val font = (size.font * percent / 100f).roundToInt()
         val metrics = BurmeseMetrics(context, font)
         for ((index, line) in lines.withIndex()) {
             val strip = context.row()
             val height = content * (index + 1) / lines.size - content * index / lines.size
             rows.addView(strip, -1, height)
             for (key in line) {
-                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics, size.keyScale)
+                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics, size.keyScale, size.font)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }

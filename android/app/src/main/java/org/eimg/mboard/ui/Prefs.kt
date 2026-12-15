@@ -38,7 +38,14 @@ internal class Prefs(context: Context) {
     var heightPercent: Int
         get() = data.getInt("heightPercent", if (flag("taller")) 120 else 100).coerceIn(75, 150)
         set(value) = set("heightPercent", value.coerceIn(75, 150))
-    val small get() = flag("small")
+    // The old Smaller preset changed 21 to 18 on phones. The nearest step is 85%.
+    // Once set, even an explicit reset to 100% wins over the legacy flag.
+    fun labelPercent(my: Boolean): Int =
+        data.getInt(if (my) "burmeseLabelPercent" else "englishLabelPercent",
+            if (my && flag("small")) 85 else 100).coerceIn(75, 150)
+
+    fun setLabelPercent(my: Boolean, value: Int) =
+        set(if (my) "burmeseLabelPercent" else "englishLabelPercent", value.coerceIn(75, 150))
     val holdIndex get() = choice("hold", 0, 3)
     val hold get() = listOf(210L, 335L, 500L)[holdIndex]
     val hapticMode get() = choice("haptic", 2, 3)

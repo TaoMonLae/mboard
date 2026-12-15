@@ -3,6 +3,7 @@
 ## Unreleased · Android
 
 - Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences.
+- Resize Burmese and English key lettering separately. The new sliders carry over the previous Burmese size choice.
 - Quick Paste shows a temporary Paste button when the toolbar is idle. Tap to insert copied text, then use Undo when available. Turn Quick Paste off in the logo menu.
 - Save replies and other reusable text on your device. Open Saved Text from the toolbar bookmark or the logo menu. Tap a card to insert it and use Undo in the header when available. Themes stays in the logo menu.
 - Use offline dictation in private text fields. Key labels now use regular weight and the smaller globe leaves more room for Space.
@@ -15,6 +16,7 @@
 ## Unreleased · iOS 0.4.3 (29)
 
 - Adjust keyboard height with a live preview from the MBoard menu or Keyboard Preferences.
+- Resize Burmese and English key lettering separately. The new sliders carry over the previous Burmese size choice.
 - With Allow Full Access, Quick Paste shows a temporary Paste button when the toolbar is idle. Tap to insert copied text, then use Undo when available. Turn Quick Paste off in the logo menu.
 - Save replies and other reusable text on your device. Open Saved Text from the toolbar bookmark or the logo menu. Tap a card to insert it and use Undo in the header when available. Themes stays in the logo menu.
 - Search emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 where supported.

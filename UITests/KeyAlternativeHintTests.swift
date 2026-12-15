@@ -204,7 +204,9 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.english, shift: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
             + [KeyboardLayout.period, KeyboardLayout.burmesePeriod]
-        for (width, height, scale) in [(CGFloat(28), CGFloat(41), CGFloat(1)), (39, 43, 1), (70, 24, 1), (95, 60, 1.3)] {
+        for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
+                                                 (39, 43, 1, 100), (70, 24, 1, 100), (95, 60, 1.3, 100),
+                                                 (28, 41, 1, 150), (70, 24, 1, 150), (95, 60, 1.3, 150)] {
             for letter in keys where !letter.alternatives.isEmpty {
                 let description = "\(letter.text), \(width) × \(height), scale \(scale)"
                 let key = KeyButton(title: LetterKey.label(for: letter.text))
@@ -213,7 +215,7 @@ final class KeyAlternativeHintTests: XCTestCase {
                 key.surface = .transparent
                 key.layer.borderWidth = 0
                 key.layer.shadowOpacity = 0
-                key.updateSizing(scale: scale)
+                key.updateSizing(scale: scale, labelPercent: percent)
                 key.setAlternativeHint(letter.alternatives[letter.defaultIndex])
                 key.layoutIfNeeded()
                 let labels = key.subviews.compactMap { $0 as? UILabel }
@@ -272,15 +274,16 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }
             + KeyboardLayout.letters(.burmese, shift: true, numberRow: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
-        for (width, height, scale, size) in [(CGFloat(28), CGFloat(41), CGFloat(1), KeycapFontSize.default),
-                                               (39, 43, 1, .default), (95, 60, 1.3, .default),
-                                               (28, 26, 1, .default), (95, 48, 1.3, .default), (30, 32, 1, .smaller)] {
+        for (width, height, scale, size) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
+                                               (39, 43, 1, 100), (95, 60, 1.3, 100),
+                                               (28, 26, 1, 100), (95, 48, 1.3, 100), (30, 32, 1, 90),
+                                               (28, 26, 1, 150), (95, 60, 1.3, 150), (28, 41, 1, 75)] {
             for letter in letters {
                 let title = LetterKey.label(for: letter.text)
                 let description = "\(title), \(width) × \(height), scale \(scale)"
                 let key = KeyButton(title: title)
                 key.frame = CGRect(x: 0, y: 0, width: width, height: height)
-                key.updateSizing(scale: scale, fontSize: size)
+                key.updateSizing(scale: scale, labelPercent: size)
                 key.surface = .transparent
                 key.layer.borderWidth = 0
                 key.layer.shadowOpacity = 0

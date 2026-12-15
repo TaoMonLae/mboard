@@ -62,7 +62,7 @@ internal class KeyCap(
     context: Context, private var key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
     private val palette: Palette, private val font: Int, private val popup: KeyPopup,
-    private val metrics: BurmeseMetrics, private val keyScale: Float = 1f
+    private val metrics: BurmeseMetrics, private val keyScale: Float = 1f, private val baseFont: Int = font
 ) : Button(context) {
     private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
 
@@ -191,7 +191,11 @@ internal class KeyCap(
             return
         }
         val special = key.command != Command.TYPE
-        val size = if (special && key.label.length > 1) minOf(scaled(17), font) else font
+        val size = when {
+            !special -> font
+            key.label.length > 1 -> minOf(scaled(17), baseFont)
+            else -> baseFont
+        }
         val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' }
         val top = when {
             smile != null -> {

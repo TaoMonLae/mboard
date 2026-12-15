@@ -33,7 +33,7 @@ private fun LinearLayout.preferenceGroup(heading: String, content: LinearLayout.
 class Preferences : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var soundSettings: Button
-    private lateinit var sizing: Button
+    private val sizing = mutableMapOf<Adjustment, Button>()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -53,12 +53,12 @@ class Preferences : MBoardActivity() {
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
                     "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")
-                sizing = settingRow("ကီးဘုတ်အမြင့်", kind = RowKind.CHOICE) {
-                    resizeDialog(prefs, ::updateSizing)
-                }
-                item(sizing, 0)
-                choice("မြန်မာကီးစာလုံးအရွယ်အစား", listOf("ကြီးမည်", "သေးမည်"), if (prefs.small) 1 else 0) {
-                    prefs.set("small", it == 1)
+                for (setting in Adjustment.entries) {
+                    val button = settingRow(setting.preferenceTitle, kind = RowKind.CHOICE) {
+                        resizeDialog(prefs, setting, ::updateSizing)
+                    }
+                    sizing[setting] = button
+                    item(button, 0)
                 }
                 item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
                     startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
@@ -130,8 +130,16 @@ class Preferences : MBoardActivity() {
         item(settingSwitch(caption, prefs.flag(key, default)) { prefs.set(key, it) }, 0)
     }
 
+    private val Adjustment.preferenceTitle get() = when (this) {
+        Adjustment.HEIGHT -> "ကီးဘုတ်အမြင့်"
+        Adjustment.BURMESE -> "မြန်မာကီးစာလုံးအရွယ်အစား"
+        Adjustment.ENGLISH -> "အင်္ဂလိပ်ကီးစာလုံးအရွယ်အစား"
+    }
+
     private fun updateSizing() {
-        sizing.text = settingText("ကီးဘုတ်အမြင့်", getString(R.string.size_percent, prefs.heightPercent), colors.accent)
+        for ((setting, button) in sizing) {
+            button.text = settingText(setting.preferenceTitle, getString(R.string.size_percent, setting.read(prefs)), colors.accent)
+        }
     }
 
     private fun LinearLayout.choose(key: String, caption: String, initial: Int, vararg choices: String,
