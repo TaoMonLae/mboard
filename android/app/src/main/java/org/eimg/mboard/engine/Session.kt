@@ -87,8 +87,15 @@ internal class Session(private val editor: Editor) {
     /** Revise the previous tap from its original input, including reordered vowels. */
     fun revise(at: Window, alternate: String, correctAA: Boolean): Boolean {
         if (!composing || !at.collapsed || start < 0 || at.position != start + text.length ||
-            !at.left.endsWith(text) || !Burmese.accepts(alternate)) return false
-        update(Burmese.append(prior, alternate, correctAA, preceding))
+            !at.left.endsWith(text) || alternate.isEmpty()) return false
+        if (Burmese.accepts(alternate)) {
+            update(Burmese.append(prior, alternate, correctAA, preceding))
+        } else {
+            // ၎င်း, ၌ and ၍ are literal symbols. Replace the marked tap in one
+            // write, preserving any marks that were present before the tap.
+            update(prior + alternate)
+            finish()
+        }
         return true
     }
 

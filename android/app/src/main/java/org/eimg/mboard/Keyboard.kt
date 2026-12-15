@@ -701,7 +701,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 // Even a failed undo can leave a host-selected range. Never send a
                 // second, destructive key to a selection we didn't ask to erase.
                 if (edits.onDelete) return undo()
-                writing?.clear()
+                writing?.clear(forDelete = true)
                 edits.forget()
                 session.align(editor.read(96))
                 session.backspace()

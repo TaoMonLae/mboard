@@ -37,6 +37,8 @@ Repeat the two cases most sensitive to the software emulator. On Android 8–10,
 ## P1 · Typing and language quality
 
 - Type ေ then က then ျ then ာ then ့ and expect ကျော့. Try က + ္ + က for က္က. Hold ုံ then type က for င်္က. Check aa correction both ways. Compare tricky sequences against the original fixture on Burmese fonts from multiple vendors.
+- Enable double-tap alternates for Burmese and then for both languages. Check မ → ၎င်း, ပ → ၌ and င → ၍. With the setting off or taps more than 290 ms apart, expect two letters.
+- With suggestions visible, tap Delete rapidly and hold it through a word. Check that the row stays in place without flashing Themes, stale suggestions cannot insert text and the final suggestions or idle toolbar return after release.
 - Check the hold timing choices, sliding alternates at each edge, a quick Space swipe, held Space drag, cancellation, repeated Delete and lifting off the key. Verify cursor movement and deletion around surrogate pairs, emoji families and Myanmar clusters. Committed deletion is controlled by the host.
 - In Practice and an ordinary chat field, try all four capitalization modes with `ဒီနေ့ team meeting`. With every word enabled, accept `Thank` after Burmese and check the `You` prediction and uppercase Y before typing the deferred space. Verify that `docu` offers document, documents and documentary, and that `helo` still offers its quoted spelling.
 - Translate a long Burmese draft to English, then Japanese in the same review. Check the first, middle and last paragraphs, indentation, blank lines and numbers in both. Cancel during the second stage and check that the original remains unchanged.

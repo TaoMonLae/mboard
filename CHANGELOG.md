@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Android
+
+- Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses.
+- Fix double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
+
 ## Unreleased · iOS 0.4.3 (29)
 
 - Use the microphone in search boxes, browser address bars and email fields.

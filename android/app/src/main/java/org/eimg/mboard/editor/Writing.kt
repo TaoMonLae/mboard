@@ -56,8 +56,11 @@ internal class Writing(
         shownAt = null
     }
 
-    fun clear() {
-        invalidate()
+    private var deleting = false
+
+    fun clear(forDelete: Boolean = false) {
+        deleting = forDelete
+        invalidate(keepLabels = forDelete && prefs.suggest)
         deferred = null
         keep = null
         owned = null
@@ -71,8 +74,13 @@ internal class Writing(
         invalidate(keepLabels = prefs.suggest)
         if (!prefs.suggest) return
         val id = revision
+        // Held Delete repeats every 68 ms. Wait through repeats and their
+        // selection callbacks so intermediate prefixes never flash on screen.
+        val delay = if (deleting) 150L else 60L
         main.postDelayed({
+            deleting = false
             val at = editor.read(320)
+            if (revision != id) return@postDelayed
             if (at == null || !at.collapsed || at.left.isEmpty() ||
                 keep?.matches(at) == true && deferred == null) {
                 if (offers.isNotEmpty()) {
@@ -87,7 +95,7 @@ internal class Writing(
                 shownAt = at
                 redraw()
             }
-        }, 60)
+        }, delay)
     }
 
     fun candidates() = offers
@@ -117,6 +125,7 @@ internal class Writing(
 
     /** Returns true if a shortcut handled this key, including an uncertain commit. */
     fun before(value: String, my: Boolean, at: Window): Boolean {
+        deleting = false
         val literal = keep?.matches(at) == true
         val separate = pendingSpace(at) && !my && value.first().isLatinLetter()
         keep = null

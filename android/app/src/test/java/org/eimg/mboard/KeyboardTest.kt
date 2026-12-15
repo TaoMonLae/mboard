@@ -689,6 +689,76 @@ class KeyboardTest {
         assertTrue("Missing $label", view.descendants().any { it.contentDescription == label })
     }
 
+    @Test fun literalBurmeseAlternatesReplaceTheMarkedTapAndFinishIt() {
+        prefs.set("alternates", 1)
+        val field = start()
+        var expected = ""
+        for ((key, alternate) in listOf("မ" to "၎င်း", "ပ" to "၌", "င" to "၍")) {
+            tap(key)
+            assertEquals(expected + key, field.text.toString())
+            tap(key)
+            expected += alternate
+            assertEquals(expected, field.text.toString())
+            assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field.text))
+        }
+        tap("က", "က")
+        assertEquals(expected + "ဥ", field.text.toString())
+    }
+
+    @Test fun literalBurmeseAlternatesRespectTimingAndTheOriginalSegment() {
+        prefs.set("alternates", 2)
+        val field = start()
+        tap("မ")
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(310, java.util.concurrent.TimeUnit.MILLISECONDS)
+        tap("မ")
+        assertEquals("မမ", field.text.toString())
+        tap("ေ", "ပ", "ပ")
+        assertEquals("မမ\u200Cေ၌", field.text.toString())
+        prefs.set("alternates", 0)
+        tap("င", "င")
+        assertEquals("မမ\u200Cေ၌ငင", field.text.toString())
+    }
+
+    @Test fun rapidDeleteKeepsTheStripStableButRevokesOldTaps() {
+        prefs.myanmar = false
+        WordStore.saveShortcuts(prefs, listOf(Shortcut("abcd", "FullWord"), Shortcut("ab", "ShortWord")))
+        var reads = 0
+        val field = start(text = "abcd") { base -> object : InputConnectionWrapper(base, false) {
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int):
+                android.view.inputmethod.SurroundingText? {
+                reads++
+                return super.getSurroundingText(beforeLength, afterLength, flags)
+            }
+            override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode != KeyEvent.KEYCODE_DEL) return super.sendKeyEvent(event)
+                return event.action != KeyEvent.ACTION_DOWN || deleteSurroundingText(1, 0)
+            }
+        } }
+        val clock = shadowOf(android.os.Looper.getMainLooper())
+        awaitSuggestion("FullWord")
+        val original = view.descendants().single { it.contentDescription == "FullWord" }
+        repeat(2) {
+            val end = field.length()
+            tap("Delete")
+            service.onUpdateSelection(end, end, end - 1, end - 1, -1, -1)
+            val beforeRepeat = reads
+            clock.idleFor(68, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertEquals("No lookup between repeats", beforeRepeat, reads)
+            assertSame(original, view.descendants().firstOrNull { it.contentDescription == "FullWord" })
+            assertFalse(view.descendants().any { it.contentDescription == "Keyboard themes" })
+            original.performClick()
+            assertEquals("abcd".take(end - 1), field.text.toString())
+        }
+        clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
+        awaitSuggestion("ShortWord")
+        tap("ShortWord")
+        assertEquals("ShortWord", field.text.toString())
+        repeat(field.length()) { tap("Delete") }
+        clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals("", field.text.toString())
+        assertTrue(view.descendants().any { it.contentDescription == "Keyboard themes" })
+    }
+
     @Test fun doubleTapStillWorksAfterConfirmedInsertion() {
         prefs.myanmar = false
         prefs.set("alternates", 2)
