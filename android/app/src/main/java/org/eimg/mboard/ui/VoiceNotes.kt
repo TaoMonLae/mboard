@@ -31,7 +31,6 @@ class VoiceNotes : MBoardActivity() {
     private val playback by lazy { NotePlayback(this) }
     private var reader: TextReader? = null
     private var readerDraft = TextReader.Draft()
-    private lateinit var notebookActions: View
     private lateinit var paste: View
     private lateinit var modes: LinearLayout
     private lateinit var page: LinearLayout
@@ -66,10 +65,21 @@ class VoiceNotes : MBoardActivity() {
     private fun collapse() {
         inlineReview?.stop()
         inlineReview = null
+        if (expanded != null) reserveRecorderSpace(false)
         expanded?.removeAllViews()
         expanded = null
         restoreIcon?.invoke()
         restoreIcon = null
+    }
+
+    // Keep the same scroll range, but put the gap outside the viewport during review.
+    private fun reserveRecorderSpace(reserve: Boolean) {
+        if (!tab) return
+        val scroll = page.parent as ScrollView
+        val layout = scroll.layoutParams as FrameLayout.LayoutParams
+        layout.bottomMargin = if (reserve) bottomSpace.layoutParams.height else 0
+        scroll.layoutParams = layout
+        bottomSpace.visibility = if (reserve) View.GONE else View.VISIBLE
     }
     private var pending by mutableStateOf<Save?>(null)
     private val saving get() = pending != null
@@ -100,27 +110,23 @@ class VoiceNotes : MBoardActivity() {
             prefs.set(SPEECH_TAB, true)
             tabPage(true, ::home, dock) {
                 brandHeader(true) {
-                    paste = if (resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.15f) {
-                        iconButton(R.drawable.ic_clipboard, "Paste") { reader?.paste() }
-                    } else {
-                        action("Paste") { reader?.paste() }
-                    }
-                    paste.visibility = View.GONE
-                    addView(paste, -2, dp(48))
-                    notebookActions = row().apply {
+                    addView(row().apply {
                         background = tile(colors.card, 24)
+                        paste = iconButton(R.drawable.ic_clipboard, "Paste") { reader?.paste() }
+                        addView(paste, dp(48), dp(48))
                         addView(calendar, dp(48), dp(48))
                         addView(speechMenu("MSpeech options", colors.accent) {
-                            listOf(
-                                SpeechAction("Help & Info", R.drawable.ic_help) {
+                            buildList {
+                                add(SpeechAction("Manage Voices", R.drawable.ic_read_aloud,
+                                    enabled = canModify) { manageVoices() })
+                                add(SpeechAction("Help & Info", R.drawable.ic_help) {
                                     startActivity(Intent(this@VoiceNotes, Help::class.java))
-                                },
-                                SpeechAction("Clear History…", R.drawable.ic_trash,
-                                    enabled = hasHistory && canModify, destructive = true) { confirm(null) }
-                            )
+                                })
+                                if (reader == null) add(SpeechAction("Clear History…", R.drawable.ic_trash,
+                                    enabled = hasHistory && canModify, destructive = true) { confirm(null) })
+                            }
                         }, dp(48), dp(48))
-                    }
-                    addView(notebookActions)
+                    })
                 }
                 notebook()
             }
@@ -134,6 +140,13 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private val canModify get() = review == null && recorder == null && !saving
+
+    internal fun manageVoices() {
+        if (!canModify) return
+        playback.stop()
+        reader?.hideKeyboard()
+        startActivity(Intent(this, ReadingVoicesActivity::class.java))
+    }
 
     private fun switchReader(open: Boolean) {
         if (!canModify || !tab || open == (reader != null)) return
@@ -310,9 +323,9 @@ class VoiceNotes : MBoardActivity() {
                 }
             }
             paste.visibility = if (reading) View.VISIBLE else View.GONE
-            notebookActions.visibility = if (reading) View.GONE else View.VISIBLE
             options.visibility = if (reading) View.GONE else View.VISIBLE
             if (reading) {
+                calendar.visibility = View.GONE
                 if (notice.visibility == View.VISIBLE) message("")
                 controls.visibility = View.GONE
                 dock.visibility = View.GONE
@@ -619,14 +632,14 @@ class VoiceNotes : MBoardActivity() {
 
     private fun card(record: Note): View = column().apply {
         background = tile(colors.card, 24)
-        setPadding(dp(14), dp(2), dp(6), dp(8))
+        setPaddingRelative(dp(16), dp(4), dp(6), dp(12))
         val details = column()
         val audio = column()
         val version = generation
         var translated = record.translation != null
         fun caption() = if (translated) "View saved translation" else "Translate"
         item(row().apply {
-            weighted(label(clock.format(record.created), 14f, colors.accent, true))
+            weighted(label(clock.format(record.created), 14f, colors.muted))
             addView(playback.speaker(audio, record.body, "Read note aloud") {
                 canModify && version == generation && reader == null
             }, dp(48), dp(48))
@@ -637,8 +650,15 @@ class VoiceNotes : MBoardActivity() {
                 collapse()
                 if (closing) return@setOnClickListener
                 expanded = details
+                reserveRecorderSpace(true)
                 button.contentDescription = "Hide translation"
-                restoreIcon = { button.contentDescription = caption() }
+                button.isSelected = true
+                button.background = ripple(colors.soft, 24)
+                restoreIcon = {
+                    button.contentDescription = caption()
+                    button.isSelected = false
+                    button.background = ripple(0, 24)
+                }
                 inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
                     inlineSource = record.body, playback = playback) {
                     translated = true
@@ -646,13 +666,14 @@ class VoiceNotes : MBoardActivity() {
                 }.also { it.start() }
             }
             addView(button, dp(48), dp(48))
-            addView(iconButton(R.drawable.ic_copy, "Copy note") { copyPrivate(record.body) }, dp(48), dp(48))
+            addView(noteCopyButton("Copy note", record.body), dp(48), dp(48))
             addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
         }, 0)
         item(privateLabel(record.body, 18f).apply {
             maxLines = 5
             minHeight = dp(48)
-            setPadding(0, 0, dp(8), dp(4))
+            setPaddingRelative(0, dp(4), dp(10), dp(4))
+            setLineSpacing(dp(7).toFloat(), 1f)
             ellipsize = android.text.TextUtils.TruncateAt.END
             background = ripple(0, 8)
             isFocusable = true
@@ -667,33 +688,38 @@ class VoiceNotes : MBoardActivity() {
         val parent = audio.parent as LinearLayout
         val index = parent.indexOfChild(audio)
         parent.removeView(audio)
+        val dialog = AlertDialog.Builder(this).create()
         val scroll = ScrollView(this)
-        scroll.addView(privateLabel(record.body, 18f).apply {
-            setTextIsSelectable(true)
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+        scroll.addView(column().apply {
+            setPadding(dp(20), 0, dp(20), dp(16))
+            item(label(day.format(record.created) + " · " + clock.format(record.created), 14f, colors.muted))
+            item(privateLabel(record.body, 18f).apply {
+                setTextIsSelectable(true)
+                setLineSpacing(dp(7).toFloat(), 1f)
+            })
         })
         val content = column().apply {
-            addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
             item(row().apply {
-                weighted(label(day.format(record.created), 16f, colors.ink, true))
+                setPadding(dp(8), dp(8), dp(8), 0)
+                addView(iconButton(R.drawable.ic_close, "Close", colors.muted) { dialog.dismiss() }, dp(48), dp(48))
+                weighted(Space(context))
                 addView(playback.speaker(audio, record.body, "Read note aloud"), dp(48), dp(48))
-                setPadding(dp(20), 0, dp(12), 0)
+                addView(iconButton(R.drawable.ic_translate, "Translate") {
+                    dialog.dismiss()
+                    startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
+                }, dp(48), dp(48))
+                addView(noteCopyButton("Copy note", record.body), dp(48), dp(48))
             }, 0)
+            addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
             item(audio, 0)
         }
-        AlertDialog.Builder(this).setView(content)
-            .setOnDismissListener {
-                content.removeView(audio)
-                parent.addView(audio, index)
-            }
-            .setNeutralButton("Translate") { _, _ ->
-                startActivity(Intent(this, Translate::class.java).putExtra("note", record.id))
-            }
-            .setPositiveButton("Copy") { _, _ -> copyPrivate(record.body) }
-            .setNegativeButton("Close", null).create().apply {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                show()
-            }
+        dialog.setView(content)
+        dialog.setOnDismissListener {
+            content.removeView(audio)
+            parent.addView(audio, index)
+        }
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
     }
 
     private fun noteActions(record: Note) = listOf(

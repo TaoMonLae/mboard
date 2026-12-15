@@ -102,6 +102,16 @@ class PrivateDataTest {
             clip("a".repeat(2001))
             tap("Paste")
             assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            field().setSelection(field().length())
+            clip("a".repeat(2000))
+            field().onTextContextMenuItem(android.R.id.paste)
+            assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
+            field().selectAll()
+            field().onTextContextMenuItem(android.R.id.pasteAsPlainText)
+            assertEquals(2000, field().length())
+            field().selectAll()
+            clip("မင်္ဂလာပါ။ Hello.")
+            field().onTextContextMenuItem(android.R.id.paste)
             tap("Clear")
             assertTrue(field().text.isEmpty())
             tap("Undo")
@@ -206,6 +216,25 @@ class PrivateDataTest {
         Prefs(app).set(SPEECH_TAB, true)
         Robolectric.buildActivity(Practice::class.java, launcher).setup().use {
             assertTrue(shadowOf(it.get()).nextStartedActivity.getBooleanExtra(SPEECH_TAB, false))
+        }
+    }
+
+    @Test fun manageVoicesOpensTheSameLibraryFromBothModes() {
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val activity = controller.get()
+            val root = activity.window.decorView
+            fun manage() {
+                root.openMenu("MSpeech options").chooseMenu("Manage Voices")
+                assertEquals(org.eimg.mboard.ui.ReadingVoicesActivity::class.java.name,
+                    shadowOf(activity).nextStartedActivity.component?.className)
+            }
+            manage()
+            root.descendants().filterIsInstance<TextView>().single { it.text == "Read Aloud" }.performClick()
+            val draft = root.descendants().filterIsInstance<EditText>().single()
+            draft.setText("မင်္ဂလာပါ။")
+            manage()
+            assertEquals("မင်္ဂလာပါ။", draft.text.toString())
         }
     }
 
@@ -405,9 +434,30 @@ class PrivateDataTest {
             await("Note actions") { root.descendants().any { it.contentDescription == "View saved translation" } }
             root.descendants().single { it.contentDescription == "View saved translation" }.performClick()
             await("Saved inline") { root.descendants().filterIsInstance<TextView>().any { it.text.toString() == "မင်္ဂလာပါ" } }
+            val toggle = root.descendants().single { it.contentDescription == "Hide translation" }
+            assertTrue(toggle.isSelected)
+            val copy = root.descendants().single { it.contentDescription == "Copy translation" }
+            copy.performClick()
+            assertEquals("Copied", copy.contentDescription)
+            assertEquals("မင်္ဂလာပါ", app.getSystemService(android.content.ClipboardManager::class.java)
+                .primaryClip!!.getItemAt(0).text.toString())
+            root.descendants().single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
+            val chooser = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals("Translate again", chooser.getButton(AlertDialog.BUTTON_POSITIVE).text)
+            chooser.window!!.decorView.descendants().single { it.contentDescription == "Switch direction" }.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(root.descendants().any { it.contentDescription == "Read translation aloud" })
+            toggle.performClick()
+            assertFalse(toggle.isSelected)
             assertNull(shadowOf(it.get()).nextStartedActivity)
             root.descendants().filterIsInstance<TextView>().single { it.text.toString() == "Hello" }.performClick()
-            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            val controls = dialog.window!!.decorView.descendants()
+            controls.single { it.contentDescription == "Copy note" }.performClick()
+            assertTrue(dialog.isShowing)
+            assertEquals("Hello", app.getSystemService(android.content.ClipboardManager::class.java)
+                .primaryClip!!.getItemAt(0).text.toString())
+            controls.single { it.contentDescription == "Translate" }.performClick()
             shadowOf(Looper.getMainLooper()).idle()
             checkNotNull(shadowOf(it.get()).nextStartedActivity)
         }

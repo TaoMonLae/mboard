@@ -81,8 +81,12 @@ internal fun LinearLayout.brandHeader(speech: Boolean, actions: LinearLayout.() 
     with(ctx) {
         item(row().apply {
             addView(brandBadge(speech), dp(48), dp(48))
-            weighted(label(if (speech) "MSpeech Lite" else "MBoard",
-                if (speech) 23f else 26f, colors.ink, true), gap = 12)
+            val size = when {
+                !speech -> 26f
+                resources.configuration.screenWidthDp < 340 -> 19f
+                else -> 23f
+            }
+            weighted(label(if (speech) "MSpeech Lite" else "MBoard", size, colors.ink, true), gap = 12)
             actions()
         }, 0)
     }

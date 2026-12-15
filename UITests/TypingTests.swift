@@ -1788,6 +1788,7 @@ final class TypingTests: XCTestCase {
         let card = app.cells["openReadingVoices"]
         for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
         XCTAssertLessThan(card.frame.minY, app.cells["openTranslation"].frame.minY)
+        captureComposition(app, "Read Aloud card")
         card.tap()
         let included = app.buttons["select-htet-myat"]
         XCTAssertTrue(included.waitForExistence(timeout: 5))

@@ -39,7 +39,9 @@ class VisualTest {
         val out = File("build/reports/previews")
         out.mkdirs()
         File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue(width > 0 && height > 0 && bitmap.getPixel(4, 4) != Color.TRANSPARENT)
+        // Dialog corners are transparent outside the rounded surface.
+        val sample = if (name == "NoteLanguages") bitmap.getPixel(width / 2, height / 2) else bitmap.getPixel(4, 4)
+        assertTrue(width > 0 && height > 0 && sample != Color.TRANSPARENT)
         bitmap.recycle()
     }
 
@@ -254,6 +256,49 @@ class VisualTest {
             assertTrue(field.height > it.get().dp(180))
             capture("LiteReaderNarrow", main, 640, 1280)
             assertTrue(field.height > it.get().dp(100))
+        }
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    @Test fun savedNoteActionsFitWithAnInlineTranslation() {
+        val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.eimg.mboard.speech.Notebook(app).use { notes ->
+            val id = notes.save(null, "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။")
+            assertTrue(notes.attach(notes.find(id)!!, "en", "Hello. We have a meeting today."))
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use { screen ->
+            val main = screen.get().findViewById<View>(android.R.id.content)
+            fun action(name: String): View {
+                val deadline = System.nanoTime() + 10_000_000_000L
+                while (System.nanoTime() < deadline) {
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                    main.descendants().firstOrNull { it.contentDescription == name }?.let { return it }
+                    Thread.sleep(10)
+                }
+                error(name)
+            }
+            action("View saved translation").performClick()
+            val actions = listOf("Read note aloud", "Hide translation", "Copy note", "Note options",
+                "Read translation aloud", "Copy translation").map(::action)
+            val scroll = main.descendants().filterIsInstance<android.widget.ScrollView>().first()
+            val mic = action("Record Burmese")
+            val rings = mic.parent.parent as View
+            capture("NoteTranslation", main, 640, 1280)
+            assertTrue(scroll.bottom <= rings.top)
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
+            capture("NoteTranslationNarrow", main, 640, 1280)
+            val caption = main.descendants().filterIsInstance<TextView>()
+                .single { it.text.toString() == Translation("", false, false).explanation() }
+            assertEquals(1, caption.lineCount)
+            for (button in actions) {
+                assertTrue(button.isShown)
+                assertTrue(button.width >= screen.get().dp(48) && button.height >= screen.get().dp(48))
+            }
+            main.descendants().single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
+            val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            capture("NoteLanguages", dialog.window!!.decorView, 600, 1000)
+            dialog.dismiss()
         }
     }
 

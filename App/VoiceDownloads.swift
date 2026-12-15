@@ -5,6 +5,7 @@ import Foundation
 @MainActor final class VoiceDownloads: NSObject, ObservableObject, @preconcurrency URLSessionDownloadDelegate {
     static let shared = VoiceDownloads()
     static let identifier = "com.eimg.mboard.voices-v1"
+    static let installed = Notification.Name("MBoard.voiceInstalled")
     enum State: Equatable {
         case downloading(Int64), paused(Int64), checking, failed
     }
@@ -22,6 +23,13 @@ import Foundation
 
     override private init() {
         super.init()
+        // No download delegate can be installing yet. Clean up even if iOS
+        // already purged the cached ZIP after an interrupted verification.
+        if let root = VoicePack.root {
+            for pack in VoicePack.catalog {
+                try? FileManager.default.removeItem(at: pack.stagingFolder(in: root))
+            }
+        }
         Task {
             let pending = await session.allTasks
             for case let task as URLSessionDownloadTask in pending {
@@ -32,9 +40,12 @@ import Foundation
             }
             for pack in VoicePack.catalog where states[pack.id] == nil {
                 let file = archive(pack.id)
-                if FileManager.default.fileExists(atPath: file.path) { verify(pack, file) }
+                guard FileManager.default.fileExists(atPath: file.path) else { continue }
+                if pack.id.folder != nil { try? FileManager.default.removeItem(at: file) }
+                else { verify(pack, file) }
             }
             restoring = false
+            finishIfReady()
         }
     }
 
@@ -75,7 +86,7 @@ import Foundation
         finishIfReady()
     }
     private func finishIfReady() {
-        guard delivered, !states.values.contains(.checking), let completion = finishedEvents else { return }
+        guard delivered, !restoring, !states.values.contains(.checking), let completion = finishedEvents else { return }
         finishedEvents = nil
         delivered = false
         completion()
@@ -110,6 +121,11 @@ import Foundation
     }
     private func verify(_ pack: VoicePack, _ file: URL) {
         states[pack.id] = .checking
+        // A lost or incomplete pack must not become selected just because
+        // the user downloaded a replacement.
+        if KeyboardPreferences.readingVoiceID == pack.id.rawValue && pack.id.folder == nil {
+            ReadingVoice.htetMyat.select()
+        }
         Task {
             let valid = await Task.detached(priority: .utility) {
                 defer { try? FileManager.default.removeItem(at: file) }
@@ -118,6 +134,7 @@ import Foundation
                 catch { return false }
             }.value
             states[pack.id] = valid ? nil : .failed
+            if valid { NotificationCenter.default.post(name: Self.installed, object: nil) }
             finishIfReady()
         }
     }

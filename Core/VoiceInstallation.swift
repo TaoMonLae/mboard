@@ -4,6 +4,12 @@ import Foundation
 
 @available(macOS 12, *)
 extension VoicePack {
+    // The app serializes installs per voice. Reuse the same private staging
+    // path so a termination during extraction cannot strand a model on disk.
+    func stagingFolder(in root: URL) -> URL {
+        root.appendingPathComponent("." + id.rawValue + ".installing", isDirectory: true)
+    }
+
     /// Called off the main thread. Authenticate before decompression and publish
     /// all five files together. No scripts or paths from the archive are used.
     func install(archive: URL, in root: URL) throws {
@@ -20,7 +26,8 @@ extension VoicePack {
         guard digest.finalize().map({ String(format: "%02x", $0) }).joined() == sha256 else { throw invalid }
 
         let fm = FileManager.default
-        var staging = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        var staging = stagingFolder(in: root)
+        if fm.fileExists(atPath: staging.path) { try fm.removeItem(at: staging) }
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
         var flags = URLResourceValues()

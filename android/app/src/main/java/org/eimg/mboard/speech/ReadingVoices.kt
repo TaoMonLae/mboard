@@ -44,11 +44,15 @@ internal class ReadingVoices(context: Context) {
     fun select(voice: ReadingVoice) {
         if (voice in installed()) prefs.edit().putString(KEY, voice.id).apply()
     }
+    fun resetMissingSelection(voice: ReadingVoice) {
+        if (!voice.included && prefs.getString(KEY, null) == voice.id && !pack(voice).ready()) {
+            select(ReadingVoice.HTET_MYAT)
+        }
+    }
     fun remove(voice: ReadingVoice) {
         val pack = pack(voice)
-        val reset = selected == voice
         check(pack.folder.deleteRecursively())
-        if (reset) select(ReadingVoice.HTET_MYAT)
+        resetMissingSelection(voice)
         BurmeseVoice.releaseWarmVoice()
     }
 
@@ -61,10 +65,24 @@ internal class ReadingVoices(context: Context) {
 }
 
 internal class VoicePack(val zip: ModelPack.Part, val sizes: Map<String, Long>, val folder: File, val partial: File) {
-    fun ready() = sizes.all { (name, size) -> File(folder, name).length() == size }
+    private val staging = File(folder.parentFile, folder.name + ".tmp")
+    fun ready() = sizes.all { (name, size) -> File(folder, name).let { it.isFile && it.length() == size } }
+
+    // After process death only the ZIP can be resumed. An interrupted
+    // extraction has to start over from verified bytes.
+    fun recover() {
+        staging.deleteRecursively()
+        if (partial.exists() && ready()) partial.delete()
+    }
+
+    fun discardDownload() = staging.deleteRecursively() && (!partial.exists() || partial.delete())
+
     fun download(work: ModelPack.Work, transfer: ModelTransfer = ModelTransfer()) {
         val root = requireNotNull(folder.parentFile)
-        check(root.isDirectory || root.mkdirs())
+        // Two different voices may start their first download concurrently.
+        check(root.mkdirs() || root.isDirectory)
+        recover()
+        if (ready()) return
         if (partial.length() > zip.bytes) check(partial.delete())
         transfer.fetch(zip, partial, work, ReadingVoices.RELEASES + "download/" + ReadingVoices.VERSION + "/")
         val hash = MessageDigest.getInstance("SHA-256")
@@ -82,8 +100,7 @@ internal class VoicePack(val zip: ModelPack.Part, val sizes: Map<String, Long>, 
             throw ModelTransfer.InvalidModel()
         }
         // Paths and expansion limits come only from the signed app catalog.
-        val staging = File(root, folder.name + ".tmp")
-        check(staging.deleteRecursively() && staging.mkdir())
+        check(staging.mkdir())
         try {
             ZipFile(partial).use { source ->
                 for ((name, size) in sizes) {

@@ -22,6 +22,7 @@ struct VoiceNotesView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingInformation = false
     @State private var showingAbout = false
+    @State private var managingVoices = false
     @State private var confirmingClear = false
     @State private var clearFailed = false
     @State private var calendarStart: HistoryDatePicker.Start?
@@ -73,7 +74,7 @@ struct VoiceNotesView: View {
             .pickerStyle(.segmented).disabled(session.phase != .ready)
             .padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: 640)
             if readingText {
-                TextReader(draft: $readerDraft, voice: speech.voice)
+                TextReader(draft: $readerDraft, voice: speech.voice, managingVoices: $managingVoices)
             } else {
                 recorder(days: days, savedDates: savedDates)
                     .recorderScrollEdge()
@@ -93,25 +94,11 @@ struct VoiceNotesView: View {
             speech.close()
         }
         .toolbar {
+            if readingText {
+                readerPasteItem
+            }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if readingText {
-                    PasteButton(payloadType: String.self) { values in
-                        guard readingText else { return }
-                        speech.close()
-                        guard values.count == 1, let value = values.first,
-                              !value.utf8.contains(0), !value.allSatisfy(\.isWhitespace) else {
-                            readerDraft.notice = "No readable text to paste."
-                            return
-                        }
-                        guard !TranslationDraft.oversized(value) else {
-                            readerDraft.notice = ReadAloud.limitMessage
-                            return
-                        }
-                        readerDraft = ReaderDraft(text: value)
-                    }
-                    .buttonBorderShape(.capsule).labelStyle(.titleAndIcon)
-                    .accessibilityIdentifier("readerPaste")
-                } else if hasCalendar {
+                if !readingText && hasCalendar {
                     Button {
                         speech.close()
                         guard let newest = savedDates.max() else { return }
@@ -123,7 +110,7 @@ struct VoiceNotesView: View {
                     .accessibilityIdentifier("historyCalendar")
                     .disabled(session.phase != .ready)
                 }
-                if !readingText { settingsMenu }
+                settingsMenu
             }
         }
         .alert("History could not be cleared. Try again.", isPresented: $clearFailed) {
@@ -144,21 +131,64 @@ struct VoiceNotesView: View {
         }
         .sheet(isPresented: $showingInformation) { AppInformation() }
         .sheet(isPresented: $showingAbout) { AboutMSpeech() }
+        .sheet(isPresented: $managingVoices) {
+            NavigationStack {
+                ReadingVoicesView()
+                    .toolbar {
+                        SheetCloseItem(identifier: "closeReaderVoices") { managingVoices = false }
+                    }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var readerPasteItem: some ToolbarContent {
+        let item = ToolbarItem(placement: .navigationBarTrailing) {
+            PasteButton(payloadType: String.self) { values in
+                guard readingText else { return }
+                speech.close()
+                guard values.count == 1, let value = values.first,
+                      !value.utf8.contains(0), !value.allSatisfy(\.isWhitespace) else {
+                    readerDraft.notice = "No readable text to paste."
+                    return
+                }
+                guard !TranslationDraft.oversized(value) else {
+                    readerDraft.notice = ReadAloud.limitMessage
+                    return
+                }
+                readerDraft = ReaderDraft(text: value)
+            }
+            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon)
+            .accessibilityIdentifier("readerPaste")
+        }
+        if #available(iOS 26.0, *) {
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
     }
 
     private var settingsMenu: some View {
         Menu {
+            Button {
+                speech.close()
+                managingVoices = true
+            } label: {
+                Label("Manage Voices", systemImage: "speaker.wave.2")
+            }.accessibilityIdentifier("manageReadingVoices")
             Button { speech.close(); showingAbout = true } label: {
                 Label("About MSpeech", systemImage: "waveform")
             }.accessibilityIdentifier("aboutMSpeech")
             Button { speech.close(); showingInformation = true } label: {
                 Label(AppInformation.title, systemImage: "info.circle")
             }.accessibilityIdentifier("appInformation")
-            Button(role: .destructive) { confirmingClear = true } label: {
-                Label("Clear History…", systemImage: "trash")
+            if !readingText {
+                Button(role: .destructive) { confirmingClear = true } label: {
+                    Label("Clear History…", systemImage: "trash")
+                }
+                .disabled(session.entries.isEmpty)
+                .accessibilityIdentifier("clearHistory")
             }
-            .disabled(session.entries.isEmpty)
-            .accessibilityIdentifier("clearHistory")
         } label: {
             Label("MSpeech Lite Settings", systemImage: "ellipsis")
         }

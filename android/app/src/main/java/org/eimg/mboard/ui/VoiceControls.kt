@@ -31,6 +31,23 @@ internal fun Context.copyPrivate(text: String): Boolean {
     return success
 }
 
+internal fun Context.noteCopyButton(label: String, value: String) =
+    iconButton(R.drawable.ic_copy, label) {}.apply {
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        val restore = Runnable {
+            setImageResource(R.drawable.ic_copy)
+            contentDescription = label
+        }
+        setOnClickListener {
+            removeCallbacks(restore)
+            if (copyPrivate(value)) {
+                setImageResource(R.drawable.ic_check)
+                contentDescription = "Copied"
+                postDelayed(restore, COPY_CONFIRMATION_MS)
+            } else restore.run()
+        }
+    }
+
 internal fun Context.privateLabel(value: String, size: Float) = object : TextView(this) {
     override fun onTextContextMenuItem(id: Int): Boolean {
         if (id != android.R.id.copy) return super.onTextContextMenuItem(id)
@@ -46,7 +63,7 @@ internal fun Context.privateLabel(value: String, size: Float) = object : TextVie
     setLineSpacing(dp(3).toFloat(), 1f)
 }
 
-internal fun Context.privateInput(limit: Int): EditText = object : EditText(this) {
+internal fun Context.privateInput(limit: Int, allowPaste: ((String) -> Boolean)? = null): EditText = object : EditText(this) {
     override fun onTextContextMenuItem(id: Int): Boolean {
         val start = minOf(selectionStart, selectionEnd)
         val end = maxOf(selectionStart, selectionEnd)
@@ -62,7 +79,9 @@ internal fun Context.privateInput(limit: Int): EditText = object : EditText(this
                 val plain = context.explicitPaste(limit)
                 if (plain == null || text.length - (end - start) + plain.length > limit) {
                     Toast.makeText(context, "စာသားတစ်ခုတည်းကို အတိုချုံ့၍ ကူးပြီး ပြန်စမ်းပါ။", Toast.LENGTH_SHORT).show()
-                } else text.replace(start, end, plain)
+                } else if (allowPaste == null || allowPaste(text.toString().replaceRange(start, end, plain))) {
+                    text.replace(start, end, plain)
+                }
                 return true
             }
         }
@@ -70,8 +89,8 @@ internal fun Context.privateInput(limit: Int): EditText = object : EditText(this
     }
 }
 
-internal fun Context.reviewField(prompt: String, limit: Int) =
-    privateInput(limit).apply {
+internal fun Context.reviewField(prompt: String, limit: Int, allowPaste: ((String) -> Boolean)? = null) =
+    privateInput(limit, allowPaste).apply {
     hint = prompt
     contentDescription = prompt
     setTextColor(colors.ink)

@@ -58,7 +58,7 @@ struct ReadingVoicesView: View {
         guard voice != .htetMyat, let folder = voice.folder else { return }
         do {
             try FileManager.default.removeItem(at: folder)
-            if selected == voice { ReadingVoice.htetMyat.select() }
+            if KeyboardPreferences.readingVoiceID == voice.rawValue { ReadingVoice.htetMyat.select() }
             selected = .selected
             error = nil
             removing = nil

@@ -133,11 +133,11 @@ struct ReaderDraft {
 struct TextReader: View {
     @Binding var draft: ReaderDraft
     @ObservedObject var voice: ReadAloud
+    @Binding var managingVoices: Bool
     @EnvironmentObject private var speech: NoteSpeech
     @FocusState private var editing: Bool
     @State private var selected = ReadingVoice.selected
     @State private var installed = ReadingVoice.installed
-    @State private var managingVoices = false
 
     private func refreshVoices() {
         installed = ReadingVoice.installed
@@ -169,18 +169,21 @@ struct TextReader: View {
             }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
         }
         .accessibilityLabel("Voice, " + selected.name)
+        .accessibilityValue(installed.count == 1 ? "1 installed voice" : "\(installed.count) installed voices")
         .accessibilityIdentifier("readerVoice")
         .onAppear(perform: refreshVoices)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             refreshVoices()
         }
-        .sheet(isPresented: $managingVoices, onDismiss: refreshVoices) {
-            NavigationStack {
-                ReadingVoicesView()
-                    .toolbar {
-                        SheetCloseItem(identifier: "closeReaderVoices") { managingVoices = false }
-                    }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: VoiceDownloads.installed)) { _ in
+            refreshVoices()
+        }
+        .onChange(of: editing) { focused in
+            if !focused { refreshVoices() }
+        }
+        .onChange(of: managingVoices) { showing in
+            if showing { editing = false }
+            else { refreshVoices() }
         }
     }
 

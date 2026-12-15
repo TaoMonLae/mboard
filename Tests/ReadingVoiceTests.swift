@@ -18,6 +18,13 @@ final class ReadingVoiceTests: XCTestCase {
                       files: [.init(name: "voice.json", offset: 1, compressed: 4, size: size)])
         }
         let valid = pack(2)
+        let interrupted = valid.stagingFolder(in: root)
+        try FileManager.default.createDirectory(at: interrupted, withIntermediateDirectories: true)
+        try data.write(to: interrupted.appendingPathComponent("incomplete.bin"))
+        try valid.install(archive: archive, in: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: interrupted.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: valid.folder(in: root).path), ["voice.json"])
+        try FileManager.default.removeItem(at: valid.folder(in: root))
         XCTAssertThrowsError(try pack(3).install(archive: archive, in: root))
         XCTAssertFalse(valid.ready(in: root))
         try valid.install(archive: archive, in: root)

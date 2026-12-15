@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
+import androidx.core.view.doOnLayout
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.Notebook
@@ -33,7 +34,7 @@ internal fun Context.explicitPaste(privateLimit: Int? = null, copyTime: Long? = 
 internal fun Translation.explanation() = when {
     uncertain -> "စာအချို့ကို ဘာသာမပြန်ဘဲ မူရင်းအတိုင်း ထားနိုင်ပါသည်။ စစ်ဆေးပြီးမှ အသုံးပြုပါ။"
     retried -> "ပုဒ်ဖြတ်ပုံပြောင်း၍ ထပ်မံဘာသာပြန်ထားပါသည်။ အဓိပ္ပာယ်ကို စစ်ဆေးပါ။"
-    else -> "ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ စစ်ဆေးပြီးမှ အသုံးပြုပါ။"
+    else -> "ဘာသာပြန်ချက် မှားနိုင်သဖြင့် ပြန်စစ်ပါ။"
 }
 
 class Translate : MBoardActivity() {
@@ -85,8 +86,9 @@ internal class NoteReview(
     private var active = false
     private val inline get() = inlineSource != null
     private lateinit var field: TextView
-    private lateinit var switch: Button
+    private var switch: Button? = null
     private lateinit var language: Button
+    private val resultActions = if (inline) host.row() else null
     private var card: ModelCard? = null
     private val modelListener: (ModelStatus) -> Unit = { state ->
         card?.show(state)
@@ -106,15 +108,31 @@ internal class NoteReview(
     init {
         with(container) {
             language = host.settingRow("Choose language", kind = RowKind.CHOICE) {
-                host.chooseLanguage(direction, sourceNote?.translations.orEmpty().keys) {
+                host.chooseLanguage(direction, sourceNote?.translations.orEmpty().keys,
+                    switchDirection = if (inline) ::switchDirection else null,
+                    translateAgain = if (inline && last != null) ::translate else null) {
                     selectRoute(it, runIfMissing = true)
                 }
             }.apply { isEnabled = false }
-            item(language)
-            switch = host.action("Switch direction") {
-                selectRoute(Direction(!direction.incoming), runIfMissing = false)
-            }.apply { isEnabled = false }
-            item(switch)
+            if (resultActions != null) {
+                item(View(host).apply { setBackgroundColor(host.colors.line) }, 12, height = host.dp(1))
+                item(host.row().apply {
+                    weighted(language.apply {
+                        setPaddingRelative(0, host.dp(4), 0, host.dp(4))
+                        minimumHeight = host.dp(48)
+                        compoundDrawablePadding = 0
+                        setTextColor(host.colors.accent)
+                        textSize = 15f
+                    })
+                    addView(resultActions)
+                }, 4)
+            } else {
+                item(language)
+                switch = host.action("Switch direction", tap = ::switchDirection).also {
+                    it.isEnabled = false
+                    item(it)
+                }
+            }
             field = host.privateLabel("", 18f).apply {
                 background = host.tile(host.colors.card)
                 setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12))
@@ -127,7 +145,7 @@ internal class NoteReview(
             }.apply { isEnabled = false }
             item(submit, 12)
             output = host.column()
-            item(output)
+            item(output, if (inline) 0 else 8)
         }
     }
 
@@ -160,7 +178,7 @@ internal class NoteReview(
         if (!inline) field.text = note.body
         select(route)
         language.isEnabled = true
-        switch.isEnabled = true
+        switch?.isEnabled = true
         submit.isEnabled = true
     }
 
@@ -174,6 +192,10 @@ internal class NoteReview(
         Offline.forget(modelListener)
         if (sourceNote == null) generation++
         if (request != null) resetOutput()
+    }
+
+    private fun switchDirection() {
+        selectRoute(Direction(!direction.incoming), runIfMissing = false)
     }
 
     private fun selectRoute(route: Direction, runIfMissing: Boolean) {
@@ -226,6 +248,7 @@ internal class NoteReview(
         card = null
         waitingForPack = false
         submit.visibility = View.VISIBLE
+        resultActions?.removeAllViews()
         generation++
         request?.cancel()
         request = null
@@ -284,29 +307,45 @@ internal class NoteReview(
         with(output) {
             removeAllViews()
             val heading = if (saved) "Saved translation" else "Review translation"
-            if (direction.incoming || direction.language == "en") {
+            val speaker = if (direction.incoming || direction.language == "en") {
+                playback.speaker(audio, review.text, "Read translation aloud") { active && last === review }
+            } else null
+            if (resultActions != null) {
+                submit.visibility = View.GONE
+                resultActions.removeAllViews()
+                if (speaker != null) resultActions.addView(speaker, host.dp(48), host.dp(48))
+                resultActions.addView(host.noteCopyButton(host.getString(R.string.copy_translation), review.text),
+                    host.dp(48), host.dp(48))
+            } else if (speaker != null) {
                 item(host.row().apply {
                     weighted(host.label(heading, 20f, host.colors.ink, true).apply {
                         if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
                     })
-                    addView(playback.speaker(audio, review.text, "Read translation aloud") { active && last === review },
-                        host.dp(48), host.dp(48))
+                    addView(speaker, host.dp(48), host.dp(48))
                 })
             } else title(heading)
-            item(host.privateLabel(review.text, 19f).apply {
+            item(host.privateLabel(review.text, if (inline) 18f else 19f).apply {
                 isSaveEnabled = false
-                background = host.tile(host.colors.card)
-                setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12))
+                if (inline) {
+                    setLineSpacing(host.dp(7).toFloat(), 1f)
+                    setPaddingRelative(0, host.dp(4), host.dp(10), host.dp(4))
+                } else {
+                    background = host.tile(host.colors.card)
+                    setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12))
+                }
                 setTextIsSelectable(true)
-            })
+            }, if (inline) 0 else 8)
             item(audio, 0)
+            if (inline && saved) item(host.label(heading, 13f, host.colors.muted), 4)
             if (direction.extra) item(ImageView(context).apply {
                 setImageDrawable(context.translationBadge())
                 contentDescription = "Translated by Google"
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, 6, host.dp(122), host.dp(16))
-            note(review.explanation())
-            item(host.action(host.getString(R.string.copy_translation)) {}.apply {
+            item(host.label(review.explanation(), 12f, host.colors.muted).apply {
+                setPaddingRelative(0, 0, host.dp(10), 0)
+            }, 4)
+            if (!inline) item(host.action(host.getString(R.string.copy_translation)) {}.apply {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 val restore = Runnable { setText(R.string.copy_translation) }
                 setOnClickListener {
@@ -325,8 +364,13 @@ internal class NoteReview(
                 item(button)
             }
         }
-        if (!saved) output.post {
-            output.requestRectangleOnScreen(android.graphics.Rect(0, 0, output.width, minOf(output.height, host.dp(240))))
+        if (!saved || inline) output.doOnLayout {
+            output.post {
+                if (active && generation == version && last === review) {
+                    val area = android.graphics.Rect(0, 0, output.width, minOf(output.height, host.dp(240)))
+                    output.requestRectangleOnScreen(area)
+                }
+            }
         }
     }
 

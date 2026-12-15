@@ -33,13 +33,16 @@ private object Transfers {
     private val running = mutableStateMapOf<ReadingVoice, ModelPack.Work>()
     private val progress = mutableStateMapOf<ReadingVoice, Long>()
     private val errors = mutableStateMapOf<ReadingVoice, String>()
-    private val discarded = mutableSetOf<ReadingVoice>()
+    enum class Stopping { PAUSE, CANCEL }
+    private val stopping = mutableStateMapOf<ReadingVoice, Stopping>()
+    fun stopping(voice: ReadingVoice) = stopping[voice]
     fun active(voice: ReadingVoice) = running.containsKey(voice)
     fun bytes(voice: ReadingVoice, pack: VoicePack) = progress[voice] ?: pack.partial.length()
     fun error(voice: ReadingVoice) = errors[voice]
 
-    fun start(voice: ReadingVoice, pack: VoicePack) {
+    fun start(voice: ReadingVoice, pack: VoicePack, library: ReadingVoices) {
         if (active(voice) || pack.ready()) return
+        library.resetMissingSelection(voice)
         errors.remove(voice)
         lateinit var work: ModelPack.Work
         work = ModelPack.Work(pack.zip.bytes) { _, bytes ->
@@ -52,7 +55,7 @@ private object Transfers {
             } catch (_: Exception) {
                 if (!work.cancelled) errors[voice] = "Download failed. Check your connection and free space."
             } finally {
-                if (discarded.remove(voice)) clear(voice, pack)
+                if (stopping.remove(voice) == Stopping.CANCEL) clear(voice, pack)
                 progress.remove(voice)
                 running.remove(voice)
             }
@@ -60,7 +63,7 @@ private object Transfers {
     }
 
     private fun clear(voice: ReadingVoice, pack: VoicePack) {
-        if (pack.partial.exists() && !pack.partial.delete()) errors[voice] = "Couldn’t remove download."
+        if (!pack.discardDownload()) errors[voice] = "Couldn’t remove download."
         else errors.remove(voice)
     }
 
@@ -70,7 +73,8 @@ private object Transfers {
             if (cancel) clear(voice, pack)
             return
         }
-        if (cancel) discarded.add(voice)
+        if (stopping[voice] == Stopping.CANCEL) return
+        stopping[voice] = if (cancel) Stopping.CANCEL else Stopping.PAUSE
         work.cancelled = true
     }
 }
@@ -84,6 +88,9 @@ class ReadingVoicesActivity : MBoardActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        for (voice in ReadingVoice.entries) {
+            if (!voice.included && !Transfers.active(voice)) library.pack(voice).recover()
+        }
         page(TITLE) {
             item(material {
                 Column {
@@ -175,7 +182,7 @@ class ReadingVoicesActivity : MBoardActivity() {
                 if (current == voice) Icon(painterResource(R.drawable.ic_check), "Selected", tint = colors.primary)
                 if (!voice.included) Options(voice)
             } else if (!busy && (saved == 0L || failure != null)) {
-                FilledTonalButton({ Transfers.start(voice, requireNotNull(pack)) },
+                FilledTonalButton({ Transfers.start(voice, requireNotNull(pack), library) },
                     contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Text(if (failure == null) "Download" else "Retry")
                 }
@@ -204,10 +211,14 @@ class ReadingVoicesActivity : MBoardActivity() {
                 LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                 Text(if (busy && fraction == 1f) "Checking voice…" else
                     "${mb(saved)} of ${mb(pack.zip.bytes)} · ${(100 * fraction).toInt()}%", style = MaterialTheme.typography.bodySmall)
-                Row {
-                    if (busy) TextButton({ Transfers.stop(voice, pack, false) }) { Text("Pause") }
-                    else if (failure == null) TextButton({ Transfers.start(voice, pack) }) { Text("Resume") }
-                    TextButton({ Transfers.stop(voice, pack, true); revision++ }) { Text("Cancel Download", color = colors.error) }
+                when (Transfers.stopping(voice)) {
+                    Transfers.Stopping.PAUSE -> Text("Pausing…")
+                    Transfers.Stopping.CANCEL -> Text("Cancelling…")
+                    null -> Row {
+                        if (busy) TextButton({ Transfers.stop(voice, pack, false) }) { Text("Pause") }
+                        else if (failure == null) TextButton({ Transfers.start(voice, pack, library) }) { Text("Resume") }
+                        TextButton({ Transfers.stop(voice, pack, true); revision++ }) { Text("Cancel Download", color = colors.error) }
+                    }
                 }
             }
         }

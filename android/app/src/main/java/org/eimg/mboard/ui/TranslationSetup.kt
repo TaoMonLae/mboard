@@ -88,15 +88,29 @@ internal fun packPrompt(direction: Direction) =
     "Download the ${direction.name} language pack from Google (about 30 MB)? Wi-Fi is recommended. " +
     "Translation uses English as an intermediate language and runs on this device."
 
-internal fun Context.chooseLanguage(direction: Direction, saved: Set<String>, selected: (Direction) -> Unit) {
+internal fun Context.chooseLanguage(direction: Direction, saved: Set<String>,
+    switchDirection: (() -> Unit)? = null, translateAgain: (() -> Unit)? = null,
+    selected: (Direction) -> Unit) {
     val codes = Languages.choices
     val labels = codes.map { code ->
         val title = Languages.title(code)
         if (direction.copy(language = code).savedCode in saved) "$title · Saved" else title
     }
-    AlertDialog.Builder(this).setTitle(if (direction.incoming) "Translate from" else "Translate to")
+    val title = if (direction.incoming) "Translate from" else "Translate to"
+    val dialog = AlertDialog.Builder(this).setTitle(title)
         .setSingleChoiceItems(labels.toTypedArray(), codes.indexOf(direction.language)) { dialog, index ->
             dialog.dismiss()
             selected(direction.copy(language = codes[index]))
-        }.setNegativeButton("Cancel", null).show()
+        }.apply {
+            if (translateAgain != null) setPositiveButton("Translate again") { _, _ -> translateAgain() }
+        }.setNegativeButton("Cancel", null).create()
+    if (switchDirection != null) dialog.setCustomTitle(row().apply {
+        setPaddingRelative(dp(24), dp(12), dp(12), 0)
+        weighted(label(title, 20f, colors.ink, true))
+        addView(iconButton(R.drawable.ic_swap_direction, "Switch direction") {
+            dialog.dismiss()
+            switchDirection()
+        }, dp(48), dp(48))
+    })
+    dialog.show()
 }

@@ -69,4 +69,22 @@ class VoicePackTest {
         assertFalse(pack.ready())
         assertFalse(pack.partial.exists())
     }
+
+    @Test fun interruptedExtractionRetainsOnlyResumableBytesAndNeverDeletesAnInstallation() {
+        val staging = File(temp.root, "voice.tmp")
+        staging.mkdirs()
+        File(staging, "encoder.bin").writeText("partial")
+        pack.partial.writeBytes(sample.copyOf(12))
+        pack.recover()
+        assertFalse(staging.exists())
+        assertEquals(12L, pack.partial.length())
+        assertTrue(pack.discardDownload())
+        assertFalse(pack.partial.exists())
+        pack.partial.writeBytes(sample)
+        pack.download(ModelPack.Work(zip.bytes))
+        pack.partial.writeBytes(sample)
+        pack.recover()
+        assertFalse(pack.partial.exists())
+        assertTrue(pack.ready())
+    }
 }

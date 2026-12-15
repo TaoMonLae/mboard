@@ -222,6 +222,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
     private func voiceContent(for cell: UITableViewCell) -> UIListContentConfiguration {
         var content = cell.defaultContentConfiguration()
         content.text = ReadingVoicesView.title
+        content.textToSecondaryTextVerticalPadding = 8
+        content.directionalLayoutMargins.top = 14
+        content.directionalLayoutMargins.bottom = 14
         content.textProperties.color = view.tintColor
         content.image = UIImage(systemName: "speaker.wave.2")
         content.imageProperties.reservedLayoutSize = CGSize(width: 42, height: 28)

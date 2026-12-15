@@ -1,7 +1,6 @@
 package org.eimg.mboard.ui
 
 import android.app.AlertDialog
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -145,7 +144,18 @@ internal class NotePlayback(private val host: MBoardActivity) {
 internal class TextReader(private val host: VoiceNotes, private val playback: NotePlayback, draft: Draft) {
     data class Draft(val text: String = "", val undo: String? = null)
     private var undo = draft.undo
-    private val field = host.reviewField("ဖတ်ပြစေလိုသော စာကို ရိုက်ထည့်ပါ သို့မဟုတ် ကူးထည့်ပါ။", Passage.MAX_BYTES).apply {
+    private fun allowPaste(candidate: String): Boolean {
+        playback.stop()
+        return try {
+            Passage.validate(candidate)
+            true
+        } catch (e: Passage.Problem) {
+            show(if (e.oversized) BurmeseVoice.LIMIT_MESSAGE else "No readable text to paste", false, false)
+            false
+        }
+    }
+    private val field = host.reviewField("ဖတ်ပြစေလိုသော စာကို ရိုက်ထည့်ပါ သို့မဟုတ် ကူးထည့်ပါ။",
+        Passage.MAX_BYTES, ::allowPaste).apply {
         // Reject oversized playback as a whole. Never silently shorten typed input.
         filters = emptyArray()
         imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -178,11 +188,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
                 refreshVoice()
                 dialog.dismiss()
             }
-            .setNeutralButton("Manage Voices") { _, _ ->
-                playback.stop()
-                hideKeyboard()
-                host.startActivity(Intent(host, ReadingVoicesActivity::class.java))
-            }
+            .setNeutralButton("Manage Voices") { _, _ -> host.manageVoices() }
             .setNegativeButton("Cancel", null)
             .show()
     }

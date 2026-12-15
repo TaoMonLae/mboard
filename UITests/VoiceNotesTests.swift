@@ -167,6 +167,54 @@ final class VoiceNotesTests: XCTestCase {
         return app
     }
 
+    func testMSpeechMenuManagesVoicesInBothModes() throws {
+        let source = "မင်္ဂလာပါ။"
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
+        func openAndCloseVoices() {
+            app.buttons["voiceNotesSettings"].tap()
+            app.buttons["manageReadingVoices"].tap()
+            XCTAssertTrue(app.buttons["select-htet-myat"].waitForExistence(timeout: 5))
+            app.buttons["closeReaderVoices"].tap()
+        }
+        openAndCloseVoices()
+        app.buttons["စာကို ကူးယူရန်"].tap()
+        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.buttons["readerPaste"].tap()
+        openAndCloseVoices()
+        XCTAssertEqual(app.textViews["readerText"].value as? String, source)
+    }
+
+    func testReaderPicksUpBackgroundVoiceDownload() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_DOWNLOAD"] == "1")
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
+        app.segmentedControls.buttons["Read Aloud"].tap()
+        let picker = app.buttons["readerVoice"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let before = try XCTUnwrap(picker.value as? String)
+        let selection = picker.label
+        func manage() {
+            app.buttons["voiceNotesSettings"].tap()
+            app.buttons["manageReadingVoices"].tap()
+        }
+        manage()
+        let download = app.buttons["download-thazin"]
+        try XCTSkipUnless(download.waitForExistence(timeout: 5), "Use a simulator without Thazin installed.")
+        download.tap()
+        app.buttons["closeReaderVoices"].tap()
+        let refreshed = expectation(for: NSPredicate(format: "value != %@", before), evaluatedWith: picker)
+        wait(for: [refreshed], timeout: 180)
+        XCTAssertEqual(picker.label, selection)
+        picker.tap()
+        XCTAssertTrue(app.buttons["Thazin"].waitForExistence(timeout: 5))
+        app.buttons["Manage Voices"].tap()
+        app.buttons["Options for Thazin"].tap()
+        app.buttons["Remove Voice"].tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        app.buttons["closeReaderVoices"].tap()
+        XCTAssertEqual(picker.value as? String, before)
+    }
+
     func testReaderVoiceManagementKeepsText() throws {
         let source = "မင်္ဂလာပါ။"
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
