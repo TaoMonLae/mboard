@@ -2,7 +2,7 @@ import XCTest
 @testable import MBoardCore
 
 final class EmojiCatalogTests: XCTestCase {
-    private func catalog(version: Double = 17) throws -> EmojiCatalog {
+    private func catalog(version: Double = 18) throws -> EmojiCatalog {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let tsv = try String(contentsOf: root.appendingPathComponent("Keyboard/Resources/Emoji.tsv"), encoding: .utf8)
         return EmojiCatalog(tsv: tsv, maximumVersion: version)
@@ -19,6 +19,10 @@ final class EmojiCatalogTests: XCTestCase {
         XCTAssertTrue(matches("lol").contains("😂"))
         XCTAssertFalse(matches("lol").contains("🍭"))
         XCTAssertTrue(matches("ကြောင်").contains("🐱"))
+        XCTAssertEqual(matches("မင်္ဂလာပါ").first, "👋")
+        XCTAssertTrue(matches("ဟားဟား").contains("😂"))
+        XCTAssertTrue(matches("ချစ်တယ်").contains("❤️"))
+        XCTAssertTrue(matches("ခဲဖျက်").contains("🪌"))
         XCTAssertTrue(matches("ကျေးဇူး").contains("🙏"))
         XCTAssertEqual(matches("🩷"), ["🩷"])
         XCTAssertEqual(matches("  "), [])
@@ -36,6 +40,34 @@ final class EmojiCatalogTests: XCTestCase {
             let common = EmojiCatalog.everydayGlyphs.filter(Set(category.items.map(\.glyph)).contains)
             XCTAssertEqual(category.items.prefix(common.count).map(\.glyph), common)
         }
+    }
+
+    func testAllTonedSequencesHaveBrowsableParents() throws {
+        let catalog = try catalog()
+        XCTAssertEqual(catalog.items.count, 3963)
+        let bases = catalog.categories.flatMap(\.items)
+        XCTAssertEqual(bases.count, 1923)
+        let variants = bases.flatMap { catalog.variants(for: $0) }
+        XCTAssertEqual(Set(variants.filter(\.hasSkinTone).map(\.glyph)),
+                       Set(catalog.items.filter(\.hasSkinTone).map(\.glyph)))
+        for glyph in ["👯", "👯‍♂️", "👯‍♀️", "🤼", "🤼‍♂️", "🤼‍♀️"] {
+            let item = try XCTUnwrap(bases.first { $0.glyph == glyph })
+            XCTAssertEqual(catalog.variants(for: item).count, 26)
+        }
+        XCTAssertEqual(try self.catalog(version: 17).items.count, 3944)
+    }
+
+    func testDeviceFilterRemovesUnsupportedEmojiFromEverySurface() throws {
+        let rows = """
+        People\t🫺\trightwards thumb sign\tthumb\t18.0
+        People\t🫺🏾\trightwards thumb sign: medium-dark skin tone\tthumb\t18.0
+        Objects\t🪌\teraser\tခဲဖျက်\t18.0
+        """
+        let catalog = EmojiCatalog(tsv: rows, maximumVersion: 18) { $0.glyph == "🫺" }
+        XCTAssertEqual(catalog.categories.flatMap(\.items).map(\.glyph), ["🫺"])
+        XCTAssertTrue(catalog.matches("ခဲဖျက်").isEmpty)
+        XCTAssertTrue(catalog.recent(glyphs: ["🪌"]).isEmpty)
+        XCTAssertTrue(catalog.variants(for: try XCTUnwrap(catalog.items.first)).isEmpty)
     }
 
     func testVersionFilteringAppliesToSearchRecentsAndToneVariants() throws {

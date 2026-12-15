@@ -62,6 +62,46 @@ class EmojiPanelTest {
         assertEquals(1, deletes)
     }
 
+    @Test fun categoryJumpsAndAllSearchMatchesStayInThePicker() {
+        val panel = open()
+        val clock = shadowOf(Looper.getMainLooper())
+        fun layout() {
+            clock.idleFor(50, TimeUnit.MILLISECONDS)
+        }
+        fun grid() = panel.descendants().filterIsInstance<android.widget.GridView>().single()
+        val flags = panel.awaitButton("Flags")
+        layout()
+        assertTrue(grid().count > 1000)
+        assertTrue(flags.right <= panel.width && flags.width > 0)
+        flags.performClick()
+        layout()
+        assertTrue("Flags jump at ${grid().firstVisiblePosition}", flags.isSelected)
+        val position = grid().firstVisiblePosition
+        assertTrue(position > 1000)
+        panel.awaitButton("Search emoji").performClick()
+        for (c in "flag") panel.awaitButton(c.toString()).performClick()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        while (panel.descendants().none { it.contentDescription?.startsWith("Show all ") == true }) {
+            check(System.nanoTime() < deadline) { "Full results button unavailable" }
+            Thread.sleep(10)
+            clock.idle()
+        }
+        panel.descendants().single { it.contentDescription?.startsWith("Show all ") == true }.performClick()
+        layout()
+        assertTrue(grid().count > 64)
+        grid().setSelection(80)
+        layout()
+        assertTrue(grid().firstVisiblePosition >= 64)
+        panel.awaitButton("Back").performClick()
+        panel.awaitButton("Clear emoji search, flag")
+        panel.awaitButton("Back to emoji").performClick()
+        layout()
+        assertEquals(position, grid().firstVisiblePosition)
+        assertTrue(panel.awaitButton("Flags").isSelected)
+        assertTrue(inserted.isEmpty())
+        panel.dispose()
+    }
+
     @Test fun alternateFeedbackAndAccessibleQueryAreIsolated() {
         prefs.englishEnabled = false
         val panel = open()

@@ -1,6 +1,6 @@
 package org.eimg.mboard.engine
 
-/** Unicode Emoji 17 and English/Myanmar CLDR 48. No vendor images. */
+/** Unicode Emoji 18 and English/Myanmar CLDR 48. No vendor images. */
 internal class Emoji(val category: String, val glyph: String, val name: String, keywords: String) {
     private val codepoints = glyph.codePoints().toArray()
     val toned = codepoints.any { it in 0x1f3fb..0x1f3ff }
@@ -14,6 +14,12 @@ internal class Emoji(val category: String, val glyph: String, val name: String, 
         "👨‍🤝‍👨" -> "👬"
         "🧑‍❤‍💋‍🧑" -> "💏"
         "🧑‍❤‍🧑" -> "💑"
+        "🧑‍🐰‍🧑" -> "👯"
+        "👨‍🐰‍👨" -> "👯‍♂"
+        "👩‍🐰‍👩" -> "👯‍♀"
+        "🧑‍🫯‍🧑" -> "🤼"
+        "👨‍🫯‍👨" -> "🤼‍♂"
+        "👩‍🫯‍👩" -> "🤼‍♀"
         else -> bare
     }
     private val terms = if (toned) emptyList() else (keywords + " | " + name).lowercase().split(" | ")
@@ -38,6 +44,12 @@ internal class Emoji(val category: String, val glyph: String, val name: String, 
         private val exactOnly = setOf("ok", "lol", "rofl", "lmao")
     }
 }
+
+// Some fonts have a standalone symbol but don't recognize its emoji presentation
+// selector. Keep the full Unicode sequence for insertion. Never split a joined emoji.
+internal fun supportsEmoji(glyph: String, hasGlyph: (String) -> Boolean) =
+    hasGlyph(glyph) || (glyph.endsWith('\uFE0F') && glyph.codePointCount(0, glyph.length) == 2 &&
+        hasGlyph(glyph.dropLast(1)))
 
 internal class EmojiCatalog(rows: Sequence<String>, common: List<String>, supported: (String) -> Boolean) {
     private val entries = rows.mapNotNull {

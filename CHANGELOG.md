@@ -2,10 +2,15 @@
 
 ## Unreleased · Android
 
+- Browse emoji in one scrolling grid, jump to any of nine categories and open all search matches.
+- Find emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 on supported devices.
+
 - Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses.
 - Fix double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
 
 ## Unreleased · iOS 0.4.3 (29)
+
+- Search emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 where supported.
 
 - Use the microphone in search boxes, browser address bars and email fields.
 - Read in Burmese now ignores a delayed Paste result if the clipboard has changed. Tap Paste again to read the new text.

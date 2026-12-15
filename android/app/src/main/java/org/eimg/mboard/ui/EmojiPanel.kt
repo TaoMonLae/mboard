@@ -22,7 +22,7 @@ private object EmojiData {
         val paint = Paint().apply { textSize = 32f }
         val common = context.assets.open("language/Everyday.txt").bufferedReader().use { it.readLines() }
         return context.assets.open("language/Emoji.tsv").bufferedReader().useLines { rows ->
-            EmojiCatalog(rows, common) { paint.hasGlyph(it) }.also { cached = it }
+            EmojiCatalog(rows, common) { supportsEmoji(it, paint::hasGlyph) }.also { cached = it }
         }
     }
 }
@@ -42,7 +42,9 @@ internal class EmojiPanel(
     private val searchHeight = with(resources.configuration) {
         if (Dimensions.tablet(screenWidthDp, screenHeightDp)) baseHeight + resultsHeight else baseHeight
     }
-    private var category = ""
+    private var browsePosition = 0
+    private var matchPosition = 0
+    private var allMatches: List<Emoji> = emptyList()
     private var shift = Shift.OFF
     private var layer = Layer.LETTERS
     private var variants: List<Emoji> = emptyList()
@@ -67,10 +69,7 @@ internal class EmojiPanel(
                 if (generation == version) {
                     catalog = data
                     if (data == null || data.categories.isEmpty()) loading("No supported emoji found")
-                    else {
-                        category = data.categories.keys.first()
-                        browse()
-                    }
+                    else browse()
                 }
             }
         }
@@ -107,7 +106,10 @@ internal class EmojiPanel(
     private fun back() {
         if (variants.isNotEmpty()) {
             variants = emptyList()
-            if (searching) search() else browse()
+            if (searching && allMatches.isEmpty()) search() else browse()
+        } else if (allMatches.isNotEmpty()) {
+            allMatches = emptyList()
+            search()
         } else if (searching) {
             searching = false
             query.clear()
@@ -143,62 +145,116 @@ internal class EmojiPanel(
         keys = null
         strip = null
         removeAllViews()
-        val heading = if (variantsOpen) "Choose a variant" else "Emoji"
+        val browsing = !variantsOpen && allMatches.isEmpty()
+        val heading = when {
+            variantsOpen -> "Choose a variant"
+            browsing -> data.categories.keys.first()
+            else -> "Results for " + query.text
+        }
+        val title = context.label(heading, 16f, context.colors.ink, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         item(context.row().apply {
             addView(context.iconButton(R.drawable.ic_back, "Back") { back() }, context.dp(48), -1)
-            weighted(context.label(heading, 17f, context.colors.ink, true))
-            if (!variantsOpen) addView(context.iconButton(R.drawable.ic_search, "Search emoji") {
+            weighted(title)
+            if (browsing) addView(context.iconButton(R.drawable.ic_search, "Search emoji") {
                 searching = true
                 search()
             }, context.dp(48), -1)
-            if (!variantsOpen) {
+            if (browsing) {
                 val erase = KeyCap(context, Key("⌫", command = Command.DELETE, name = "Delete"),
                     this@EmojiPanel, prefs, false, context.colors, 18, KeyPopup(context), BurmeseMetrics(context, 18))
                 deleteKey = erase
                 addView(erase, context.dp(48), -1)
             }
         }, 0, height = context.dp(44))
-        val items = if (variantsOpen) variants else data.categories[category].orEmpty()
-        if (!variantsOpen && prefs.flag("rememberEmoji", true)) {
+        if (browsing && prefs.flag("rememberEmoji", true)) {
             recentRow = context.row().also { item(it, 0, height = context.dp(44)) }
             updateRecents()
         }
+        val columns = (resources.displayMetrics.widthPixels / context.dp(46)).coerceIn(6, 12)
+        val starts = mutableMapOf<String, Int>()
+        // Keep category jumps on row boundaries without inflating offscreen buttons.
+        val items = when {
+            variantsOpen -> variants
+            !browsing -> allMatches
+            else -> buildList<Emoji?> {
+                for ((name, group) in data.categories) {
+                    while (size % columns != 0) add(null)
+                    starts[name] = size
+                    addAll(group)
+                }
+            }
+        }
         val grid = GridView(context).apply {
-            numColumns = (resources.displayMetrics.widthPixels / context.dp(46)).coerceIn(6, 12)
+            numColumns = columns
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             adapter = object : BaseAdapter() {
                 override fun getCount() = items.size
                 override fun getItem(position: Int) = items[position]
                 override fun getItemId(position: Int) = position.toLong()
+                override fun areAllItemsEnabled() = false
+                override fun isEnabled(position: Int) = items[position] != null
                 override fun getView(i: Int, recycled: View?, parent: ViewGroup): View =
                     (recycled as? TextView ?: context.label("", 25f)).apply {
-                        text = items[i].glyph
-                        contentDescription = items[i].name
+                        val emoji = items[i]
+                        text = emoji?.glyph
+                        contentDescription = emoji?.name
+                        importantForAccessibility = if (emoji == null) View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                            else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         gravity = Gravity.CENTER
                         layoutParams = AbsListView.LayoutParams(-1, context.dp(48))
                     }
             }
-            setOnItemClickListener { _, _, pos, _ -> insert(items[pos]) }
-            if (!variantsOpen) setOnItemLongClickListener { _, _, pos, _ -> variantsOf(items[pos]) }
+            setOnItemClickListener { _, _, pos, _ -> items[pos]?.let { insert(it) } }
+            if (!variantsOpen) setOnItemLongClickListener { _, _, pos, _ ->
+                items[pos]?.let(::variantsOf) == true
+            }
         }
         addView(grid, LayoutParams(-1, 0, 1f))
         if (!variantsOpen) {
-            val tabs = context.row()
-            val bar = HorizontalScrollView(context).apply { addView(tabs) }
-            data.categories.forEach { (name, list) ->
-                val active = category == name
-                val tab = context.label(list.first().glyph, 19f).apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = name
-                    isSelected = active
-                    background = context.ripple(if (active) context.colors.soft else 0)
-                    setOnClickListener { category = name; browse() }
+            val tabs = if (browsing) categoryTabs(data, starts, grid) else emptyMap()
+            var active = ""
+            // GridView uses setSelection to restore the first row in touch mode.
+            grid.setSelection(if (browsing) browsePosition else matchPosition)
+            grid.setOnScrollListener(object : AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(view: AbsListView, state: Int) = Unit
+                override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) {
+                    if (visible == 0 || view.parent !== this@EmojiPanel) return
+                    if (!browsing) {
+                        matchPosition = first
+                        return
+                    }
+                    browsePosition = first
+                    val name = items[first]?.category ?: return
+                    if (active == name) return
+                    active = name
+                    title.text = name
+                    for ((label, tab) in tabs) {
+                        tab.isSelected = label == name
+                        tab.background = context.ripple(if (tab.isSelected) context.colors.soft else 0)
+                    }
                 }
-                tabs.addView(tab, context.dp(46), -1)
-                if (active) bar.post { bar.scrollTo(tab.left - bar.width / 2, 0) }
-            }
-            item(bar, 0, height = context.dp(44))
+            })
         }
+    }
+
+    private fun categoryTabs(data: EmojiCatalog, starts: Map<String, Int>, grid: GridView): Map<String, View> {
+        val tabs = context.row()
+        val icons = listOf("😀", "👋", "🐻", "🍔", "🚗", "⚽", "💡", "✅", "🏁")
+        val buttons = data.categories.entries.mapIndexed { index, (name, group) ->
+            val icon = group.firstOrNull { it.glyph == icons.getOrNull(index) } ?: group.first()
+            val tab = context.label(icon.glyph, 19f).apply {
+                gravity = Gravity.CENTER
+                contentDescription = name
+                setOnClickListener { grid.setSelection(starts.getValue(name)) }
+            }
+            tabs.weighted(tab, height = -1)
+            name to tab
+        }.toMap()
+        item(tabs, 0, height = context.dp(44))
+        return buttons
     }
 
     private fun updateRecents() {
@@ -225,9 +281,7 @@ internal class EmojiPanel(
         recentRow = null
         resize(searchHeight)
         removeAllViews()
-        val results = context.row()
-        strip = results
-        item(HorizontalScrollView(context).apply { addView(results) }, 0, height = resultsHeight)
+        strip = context.row().also { item(it, 0, height = resultsHeight) }
         keys = Keys(context, prefs, this).also { addView(it, LayoutParams(-1, 0, 1f)) }
         update()
     }
@@ -249,12 +303,31 @@ internal class EmojiPanel(
         EmojiData.queue.execute {
             if (generation != token) return@execute
             val matches = if (current.isBlank()) data.categories.values.first().take(24)
-                else data.search(current).take(64)
+                else data.search(current)
             main.post {
                 if (generation == token) {
-                    if (matches.isEmpty()) row.addView(context.label("   No matches", 15f))
-                    for (emoji in matches) row.addView(cell(emoji), context.dp(48), -1)
-                    (row.parent as? HorizontalScrollView)?.scrollTo(0, 0)
+                    if (matches.isEmpty()) {
+                        row.addView(context.label("   No matches", 15f))
+                        return@post
+                    }
+                    val preview = context.row()
+                    for (emoji in matches.take(24)) preview.addView(cell(emoji), context.dp(48), -1)
+                    row.weighted(HorizontalScrollView(context).apply { addView(preview) }, height = -1)
+                    if (matches.size > 24) {
+                        row.addView(context.label("All (${matches.size})", 14f, context.colors.accent, true).apply {
+                            contentDescription = "Show all ${matches.size} results"
+                            gravity = Gravity.CENTER
+                            background = context.ripple(context.colors.soft)
+                            setPadding(context.dp(10), 0, context.dp(10), 0)
+                            setOnClickListener {
+                                if (generation == token && !disposed) {
+                                    allMatches = matches
+                                    matchPosition = 0
+                                    browse()
+                                }
+                            }
+                        }, LayoutParams(-2, -1))
+                    }
                 }
             }
         }

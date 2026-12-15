@@ -1,4 +1,5 @@
 import Accessibility
+import CoreText
 import UIKit
 
 private final class EmojiGrid: UICollectionView {
@@ -120,14 +121,28 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     private static let catalogTask = Task.detached(priority: .userInitiated) {
         // Keep unsupported sequences out of browsing, search, recents and variants.
         let maximumVersion: Double
-        if #available(iOS 26.4, *) { maximumVersion = 17 }
+        if #available(iOS 26.4, *) { maximumVersion = 18 }
         else if #available(iOS 18.4, *) { maximumVersion = 16 }
         else if #available(iOS 17.4, *) { maximumVersion = 15.1 }
         else if #available(iOS 16.4, *) { maximumVersion = 15 }
         else { maximumVersion = 14 }
         let tsv = Bundle.main.url(forResource: "Emoji", withExtension: "tsv")
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-        return EmojiCatalog(tsv: tsv, maximumVersion: maximumVersion)
+        // Probe the new sequences instead of guessing which OS update ships them.
+        let font = CTFontCreateWithName("AppleColorEmoji" as CFString, 24, nil)
+        return EmojiCatalog(tsv: tsv, maximumVersion: maximumVersion) { item in
+            guard item.version > 17 else { return true }
+            let text = NSAttributedString(string: item.glyph, attributes: [.font: font])
+            let line = CTLineCreateWithAttributedString(text)
+            guard CTLineGetGlyphCount(line) == 1,
+                  let run = (CTLineGetGlyphRuns(line) as? [CTRun])?.first,
+                  let actual = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return false }
+            // LastResort can draw an unsupported character as one nonzero box glyph.
+            guard CTFontGetSymbolicTraits(actual as! CTFont).contains(.traitColorGlyphs) else { return false }
+            var glyph = CGGlyph()
+            CTRunGetGlyphs(run, CFRange(location: 0, length: 1), &glyph)
+            return glyph != 0
+        }
     }
 
     var onInsert: ((String) -> Void)?

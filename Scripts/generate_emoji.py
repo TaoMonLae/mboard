@@ -13,7 +13,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 SOURCES = {
-    "emoji-test.txt": ("https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt", "1d8a944f88d7952f7ef7c5167fef3c67995bcae24543949710231b03a201acda"),
+    "emoji-test.txt": ("https://www.unicode.org/Public/18.0.0/emoji/emoji-test.txt", "8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a"),
     "en.xml": ("https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotations/en.xml", "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235"),
     "my.xml": ("https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotations/my.xml", "334f438de3464c151d57fa26aeb25adba7939cd845f40def40478485debc7b3d"),
     "derived-en.xml": ("https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotationsDerived/en.xml", "d76bd041c8c9e7b00b716aff8b7d9dbf509877010e191d5efd068be2553e066e"),
@@ -23,10 +23,25 @@ SOURCES = {
 # Informal queries supplement CLDR's names and keywords. These are MBoard's own
 # aliases, not copied from another keyboard's search index.
 ALIASES = {
-    "😊": ["happy"], "😀": ["happy"], "😄": ["happy"],
-    "😂": ["lol", "lmao"], "🤣": ["lol", "lmao", "rofl"],
-    "🙏": ["thank you", "thankyou"], "👍": ["yes", "okay"],
-    "👌": ["okay"], "❤️": ["love"], "🥰": ["love"],
+    "😊": ["happy", "ပျော်တယ်", "ပြုံး"], "😀": ["happy", "ပျော်"], "😄": ["happy", "ဟားဟား"],
+    "😂": ["lol", "lmao", "haha", "ဟားဟား", "ရယ်ရတယ်", "ရီရတယ်"],
+    "🤣": ["lol", "lmao", "rofl", "ဟားဟား", "ခွက်ထိုးခွက်လန်", "ရယ်ရတယ်"],
+    "👋": ["hello", "hi", "bye", "မင်္ဂလာပါ", "ဟယ်လို", "တာ့တာ", "ဘိုင့်ဘိုင်"],
+    "🙏": ["thank you", "thankyou", "ကျေးဇူးပါ", "ကျေးဇူးတင်ပါတယ်", "ကန်တော့", "တောင်းပန်ပါတယ်"],
+    "👍": ["yes", "okay", "အိုကေ", "ကောင်းတယ်", "မိုက်တယ်", "လိုက်ခ်"],
+    "👌": ["okay", "အိုကေ", "ရတယ်"], "❤️": ["love", "ချစ်", "ချစ်တယ်", "အချစ်", "အသည်း"],
+    "🥰": ["love", "ချစ်တယ်", "ချစ်စရာ"], "😘": ["အာဘွား", "နမ်း"],
+    "🫂": ["ဖက်ထား", "ဖက်ချင်တယ်"], "💔": ["အသည်းကွဲ", "ရင်ကွဲ"],
+    "😭": ["ငိုတယ်", "ဝမ်းနည်းတယ်"], "😢": ["ဝမ်းနည်းတယ်", "စိတ်မကောင်းဘူး"],
+    "😡": ["စိတ်ဆိုး", "ဒေါသထွက်"], "😴": ["အိပ်ချင်တယ်", "good night", "အိပ်မက်လှလှမက်ပါစေ"],
+    "🎂": ["happy birthday", "မွေးနေ့", "မွေးနေ့မှာပျော်ရွှင်ပါစေ"], "🎉": ["ဂုဏ်ယူပါတယ်", "ပျော်ပွဲ"],
+    "🇲🇲": ["မြန်မာ", "မြန်မာနိုင်ငံ", "မြန်မာအလံ", "burma"],
+    # CLDR 48 predates Emoji 18. Supply English and Burmese terms for its new bases.
+    "🫫": ["crack", "မျက်နှာကွဲ"], "🫹": ["thumb", "ဘယ်ဘက်", "လက်မ"],
+    "🫺": ["thumb", "ညာဘက်", "လက်မ"], "🫌": ["butterfly", "လိပ်ပြာ"],
+    "🫝": ["cucumber", "သခွားသီးချဉ်"], "🛙": ["beacon", "မီးပြတိုက်"],
+    "🪋": ["shooting star", "ဥက္ကာပျံ"], "🪌": ["rubber", "ခဲဖျက်"],
+    "🪍": ["net", "ပိုက်ကွန်"],
 }
 
 
@@ -67,9 +82,10 @@ def main():
         glyph = "".join(chr(int(cp, 16)) for cp in codepoints.split())
         terms = annotations.get(glyph.replace("\ufe0f", ""), []) + ALIASES.get(glyph, [])
         rows.append("\t".join([group, glyph, name, " | ".join(dict.fromkeys(terms)), version]))
-    output = Path(__file__).resolve().parents[1] / "Keyboard/Resources/Emoji.tsv"
-    output.write_text("\n".join(rows) + "\n")
-    print(f"Wrote {len(rows)} Emoji 17.0 entries with CLDR 48 English/Burmese annotations.")
+    root = Path(__file__).resolve().parents[1]
+    for target in ("Keyboard/Resources/Emoji.tsv", "android/app/src/main/assets/language/Emoji.tsv"):
+        (root / target).write_text("\n".join(rows) + "\n", encoding="utf-8")
+    print(f"Wrote {len(rows)} Emoji 18.0 entries for both keyboards with CLDR 48 English/Burmese annotations.")
 
 
 if __name__ == "__main__":
