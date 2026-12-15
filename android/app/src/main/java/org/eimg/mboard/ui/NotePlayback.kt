@@ -1,9 +1,11 @@
 package org.eimg.mboard.ui
 
 import android.app.AlertDialog
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -13,6 +15,32 @@ import org.eimg.mboard.R
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.translation.Passage
+
+/** The label announces state changes. The native spinner only runs during preparation. */
+internal class SpeechStatus(context: Context) : LinearLayout(context) {
+    private val spinner = context.speechProgress()
+    private val label = context.label("", 14f, context.colors.muted).apply {
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = context.dp(40)
+        addView(spinner, LayoutParams(context.dp(20), context.dp(20)).apply { marginEnd = context.dp(8) })
+        addView(label)
+    }
+
+    fun show(status: String) {
+        val preparing = status == BurmeseVoice.PREPARING
+        visibility = if (status.isEmpty()) GONE else VISIBLE
+        spinner.visibility = if (preparing) VISIBLE else GONE
+        label.text = status
+        label.setTextColor(if (preparing) context.colors.accent else context.colors.muted)
+        background = if (preparing) context.tile(context.colors.soft, 22) else null
+        val inset = if (preparing) context.dp(12) else 0
+        setPadding(inset, context.dp(6), inset, context.dp(6))
+    }
+}
 
 /** Only the visible source owns a player. No speech engine per history row. */
 internal class NotePlayback(private val host: MBoardActivity) {
@@ -113,9 +141,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
             engine?.toggle()
             return
         }
-        val notice = host.label("", 14f, host.colors.muted).apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
+        val notice = SpeechStatus(host)
         val toggle = host.iconButton(R.drawable.ic_speech_pause, "Pause") { engine?.toggle() }
         val controls = host.row().apply {
             weighted(speeds())
@@ -128,10 +154,10 @@ internal class NotePlayback(private val host: MBoardActivity) {
             } else {
                 if (notice.parent == null) {
                     slot.removeAllViews()
-                    slot.item(notice, 0)
+                    slot.item(notice, 4, width = -2)
                     slot.item(controls, 0)
                 }
-                notice.text = status
+                notice.show(status)
                 controls.visibility = if (active) View.VISIBLE else View.GONE
                 toggle.contentDescription = if (paused) "Resume" else "Pause"
                 toggle.setImageResource(if (paused) R.drawable.ic_speech_play else R.drawable.ic_speech_pause)
@@ -159,7 +185,9 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         // Reject oversized playback as a whole. Never silently shorten typed input.
         filters = emptyArray()
         imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-        minLines = 5
+        // The weighted editor grows to fill larger screens. Leave room for
+        // the progress label and playback controls on compact phones.
+        minLines = 3
         maxLines = 12
         setLineSpacing(host.dp(7).toFloat(), 1f)
         setText(draft.text)
@@ -194,9 +222,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
     }
 
     private val count = host.label("", 14f, host.colors.muted)
-    private val notice = host.label("", 14f, host.colors.muted).apply {
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
+    private val notice = SpeechStatus(host)
     private val clear = host.action("Clear") {
         val old = field.text.toString()
         val restore = undo
@@ -225,7 +251,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         }, 0)
         (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1f
         (field.layoutParams as LinearLayout.LayoutParams).weight = 1f
-        item(notice)
+        item(notice, width = -2)
         item(context.row().apply {
             weighted(voice)
             addView(playback.speeds(), context.dp(164), -2)
@@ -251,8 +277,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
     }
 
     private fun show(status: String, active: Boolean, paused: Boolean) {
-        notice.text = status
-        notice.visibility = if (status.isEmpty()) View.GONE else View.VISIBLE
+        notice.show(status)
         stop.visibility = if (active) View.VISIBLE else View.GONE
         play.text = if (!active) "Read Aloud" else if (paused) "Resume" else "Pause"
         play.contentDescription = if (active) play.text else "Read text aloud"

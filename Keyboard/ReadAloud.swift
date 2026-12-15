@@ -262,6 +262,7 @@ private struct SpeechReserve {
 
     static let limitMessage = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
     static let preparing = "ခဏစောင့်ပါ..."
+    var isPreparing: Bool { active && !paused && status == Self.preparing }
     private static let memoryMessage = "Low keyboard memory. Try again."
     private var available: Int? {
         #if targetEnvironment(simulator)
@@ -443,6 +444,20 @@ private struct SpeechReserve {
     }
 }
 
+/// Keep progress separate from the text so VoiceOver reads the message once.
+struct SpeechPreparationLabel: View {
+    var color: Color = .accentColor
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(color).accessibilityHidden(true)
+            Text(ReadAloud.preparing).fontWeight(.semibold)
+        }
+        .foregroundStyle(color)
+        .padding(.vertical, 6)
+    }
+}
+
 #if !MSPEECH_LITE
 struct SpeechPanel: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactSize: CGFloat = 14
@@ -451,6 +466,14 @@ struct SpeechPanel: View {
     let fullAccess: Bool
     let current: () -> Bool
     let prepare: () async -> Void
+
+    @ViewBuilder private func heading(_ idle: String) -> some View {
+        if voice.isPreparing {
+            SpeechPreparationLabel()
+        } else {
+            Text(voice.active ? voice.status : idle)
+        }
+    }
 
     var body: some View {
         let count = TranslationDraft.writtenCount(text) ?? 0
@@ -469,14 +492,14 @@ struct SpeechPanel: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(voice.active ? voice.status : voice.selected.name)
+                            heading(voice.selected.name)
                             Image(systemName: "chevron.down").font(.caption)
                         }.font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     }.accessibilityLabel("Voice, " + voice.selected.name)
                         .accessibilityValue(voice.status)
                         .accessibilityIdentifier("speechVoice")
                 } else {
-                    Text(voice.active ? voice.status : "Read Aloud")
+                    heading("Read Aloud")
                         .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Text(verbatim: String(count.formatted()) + " / 2,000")

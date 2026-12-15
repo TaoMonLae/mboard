@@ -1868,6 +1868,7 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(menu.label.contains("Shoon"))
         let play = app.buttons["speechPlay"]
         play.tap()
+        captureComposition(app, "Voice preparing")
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Reading aloud'"), object: menu)
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 45), .completed)
         XCTAssertTrue(play.waitForExistence(timeout: 20))
@@ -2043,17 +2044,26 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(saved.exists)
         XCTAssertEqual(space, app.buttons["Space"].frame)
         XCTAssertFalse(app.buttons["expandToolbar"].exists)
-        for id in ["toolbarReadAloud", "toolbarTranslate", "speechMic"] {
+        for id in ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"] {
             let action = app.buttons[id]
             XCTAssertTrue(action.isHittable)
             XCTAssertEqual(action.frame.width, 44, accuracy: 1)
         }
+        let hide = app.buttons["hideKeyboard"]
+        XCTAssertLessThanOrEqual(paste.frame.maxX, hide.frame.minX)
+        XCTAssertLessThanOrEqual(hide.frame.maxX, app.buttons["toolbarReadAloud"].frame.minX)
         captureComposition(app, "iPhone-QuickPaste")
+        hide.tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, "")
+        field.tap()
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()
         let undo = app.buttons["speechPreview"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(undo.label, "Undo paste")
         XCTAssertEqual(field.value as? String, sample)
+        XCTAssertFalse(hide.exists)
         XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
         captureComposition(app, "iPhone-Pasted")
         undo.tap()
@@ -5785,7 +5795,7 @@ final class TypingTests: XCTestCase {
         let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
         XCTAssertTrue(candidate.waitForExistence(timeout: 4))
         XCTAssertFalse(translate.exists)
-        let available = items[3].frame.minX - items[0].frame.maxX - 6
+        let available = app.buttons["expandToolbar"].frame.minX - items[0].frame.maxX - 6
         XCTAssertEqual(candidate.frame.width * 3, available, accuracy: 2)
         app.buttons["Delete"].firstMatch.tap()
         if !suggestions { setMenuChoice("Word Suggestions", enabled: false, in: app) }

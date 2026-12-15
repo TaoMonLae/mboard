@@ -125,7 +125,6 @@ final class KeyboardViewController: UIInputViewController {
     private let rows = UIStackView()
     private let bottom = UIStackView()
     private var bottomHeight: NSLayoutConstraint?
-    private let idleActions = UIStackView()
     private let savedTextButton = UIButton(type: .system)
     private static var copyWindow = QuickPasteWindow()
     private var quickPaste: QuickPasteTarget?
@@ -141,7 +140,7 @@ final class KeyboardViewController: UIInputViewController {
     private var readAloud: ReadAloud?
     private let hideButton = UIButton(type: .system)
     private let suggestionSlot = UIView()
-    private lazy var idleMenuWidth = menuButton.widthAnchor.constraint(equalTo: suggestionSlot.widthAnchor, multiplier: 0.5)
+    private lazy var idleMenuWidth = menuButton.widthAnchor.constraint(equalTo: suggestionSlot.widthAnchor)
     private lazy var compactMenuWidth = menuButton.widthAnchor.constraint(equalToConstant: 36)
     private let speechButton = UIButton(type: .system)
     private let speechPreview = SuggestionButton(type: .system)
@@ -499,12 +498,9 @@ final class KeyboardViewController: UIInputViewController {
         hideButton.accessibilityIdentifier = "hideKeyboard"
         hideButton.accessibilityLabel = "Hide Keyboard"
         hideButton.addAction(UIAction { [weak self] _ in self?.hideKeyboard() }, for: .touchUpInside)
-        idleActions.distribution = .fillEqually
-        idleActions.addArrangedSubview(savedTextButton)
-        idleActions.addArrangedSubview(hideButton)
-        idleActions.frame = suggestionSlot.bounds
-        idleActions.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        suggestionSlot.addSubview(idleActions)
+        savedTextButton.frame = suggestionSlot.bounds
+        savedTextButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        suggestionSlot.addSubview(savedTextButton)
         speechPreview.translatesAutoresizingMaskIntoConstraints = false
         suggestionSlot.addSubview(speechPreview)
         speechPreview.isHidden = true
@@ -533,6 +529,7 @@ final class KeyboardViewController: UIInputViewController {
         speechPreview.accessibilityIdentifier = "speechPreview"
         speechButton.addAction(UIAction { [weak self] _ in self?.tapDictation() }, for: .touchUpInside)
         toolbar.addArrangedSubview(suggestionSlot)
+        toolbar.addArrangedSubview(hideButton)
         aloudButton.setImage(UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)), for: .normal)
         aloudButton.accessibilityLabel = "Read Aloud"
         aloudButton.accessibilityIdentifier = "toolbarReadAloud"
@@ -570,7 +567,7 @@ final class KeyboardViewController: UIInputViewController {
         translateButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(readCopiedText(_:))))
         toolbar.addArrangedSubview(translateButton)
         toolbar.addArrangedSubview(expandToolbarButton)
-        for button in [aloudButton, translateButton, expandToolbarButton] {
+        for button in [hideButton, aloudButton, translateButton, expandToolbarButton] {
             let width = button.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
             width.priority = UILayoutPriority(999) // Let hidden stack items collapse.
             width.isActive = true
@@ -682,13 +679,16 @@ final class KeyboardViewController: UIInputViewController {
         guard wordSuggestions || autoTextReplacement else { return }
         requestSupplementaryLexicon { [weak self] lexicon in
             Task { @MainActor [weak self] in
-                guard let self, self.lexiconRequest == request, self.wordSuggestions || self.autoTextReplacement else { return }
+                // Don't keep a dismissed controller alive while indexing. Its
+                // document proxy can disconnect before the task resumes.
+                guard self?.lexiconRequest == request else { return }
                 let entries = lexicon.entries.map {
                     TextReplacements.Entry(input: $0.userInput, replacement: $0.documentText)
                 }
                 let replacements = await Task.detached(priority: .utility) { TextReplacements(entries) }.value
-                guard self.lexiconRequest == request, self.wordSuggestions || self.autoTextReplacement else { return }
+                guard let self, self.lexiconRequest == request, self.wordSuggestions || self.autoTextReplacement else { return }
                 self.textReplacements = replacements
+                guard self.hostIsActive, self.viewIfLoaded?.window != nil, self.extensionContext != nil else { return }
                 // Do not replace a target while a finger is tracking it. The
                 // refreshed lexicon will be used on the next input/context change.
                 guard !self.candidates.arrangedSubviews.flatMap(\.subviews).contains(where: {
@@ -1674,7 +1674,8 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.overrideUserInterfaceStyle = toolbarTheme.toolbarStyle
         let ink = toolbarTheme.toolbarInk
         speechButton.tintColor = toolbarTheme.microphoneTint
-        idleActions.tintColor = ink
+        savedTextButton.tintColor = ink
+        hideButton.tintColor = ink
         aloudButton.tintColor = ink
         expandToolbarButton.tintColor = ink
         translateButton.tintColor = ink
@@ -2565,26 +2566,27 @@ final class KeyboardViewController: UIInputViewController {
         let empty = !showingPaste && free
         // Keep the current widths while a replacement set of suggestions is loading.
         if empty && lookup != nil { return }
-        // Quick Paste has one short label. Give its neighboring actions more
-        // room, including when switching directly between two compact layouts.
+        // Paste replaces Saved Text, leaving Hide Keyboard beside it. Omit
+        // inter-button gaps so the Paste icon and label fit at 320 points.
         compactMenuWidth.constant = showingPaste ? 44 : 36
+        let showsHideButton = empty || showingPaste
+        toolbar.spacing = showsHideButton ? 0 : 3
+        if !showsHideButton && hideButton.isTracking { hideButton.cancelTracking(with: nil) }
+        hideButton.isHidden = !showsHideButton
         let suggesting = !candidates.isHidden
         expandToolbarButton.isHidden = !suggesting
         aloudButton.isHidden = suggesting
         translateButton.isHidden = suggesting || !showsTranslation
-        guard idleActions.isHidden == empty else { return }
-        for button in [savedTextButton, hideButton] where button.isTracking {
-            button.cancelTracking(with: nil)
-        }
-        idleActions.isHidden = !empty
+        guard savedTextButton.isHidden == empty else { return }
+        if savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
+        savedTextButton.isHidden = !empty
         (empty ? compactMenuWidth : idleMenuWidth).isActive = false
         (empty ? idleMenuWidth : compactMenuWidth).isActive = true
-        toolbar.spacing = empty ? 0 : 3
         toolbar.directionalLayoutMargins = empty ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
         if empty && !UIAccessibility.isReduceMotionEnabled {
-            idleActions.alpha = 0
+            savedTextButton.alpha = 0
             UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                self.idleActions.alpha = 1
+                self.savedTextButton.alpha = 1
             }
         }
     }

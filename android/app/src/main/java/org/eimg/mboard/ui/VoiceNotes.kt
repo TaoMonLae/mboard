@@ -65,22 +65,12 @@ class VoiceNotes : MBoardActivity() {
     private fun collapse() {
         inlineReview?.stop()
         inlineReview = null
-        if (expanded != null) reserveRecorderSpace(false)
         expanded?.removeAllViews()
         expanded = null
         restoreIcon?.invoke()
         restoreIcon = null
     }
 
-    // Keep the same scroll range, but put the gap outside the viewport during review.
-    private fun reserveRecorderSpace(reserve: Boolean) {
-        if (!tab) return
-        val scroll = page.parent as ScrollView
-        val layout = scroll.layoutParams as FrameLayout.LayoutParams
-        layout.bottomMargin = if (reserve) bottomSpace.layoutParams.height else 0
-        scroll.layoutParams = layout
-        bottomSpace.visibility = if (reserve) View.GONE else View.VISIBLE
-    }
     private var pending by mutableStateOf<Save?>(null)
     private val saving get() = pending != null
     // The worker owns only the data. All observer changes and delivery happen on main.
@@ -650,7 +640,6 @@ class VoiceNotes : MBoardActivity() {
                 collapse()
                 if (closing) return@setOnClickListener
                 expanded = details
-                reserveRecorderSpace(true)
                 button.contentDescription = "Hide translation"
                 button.isSelected = true
                 button.background = ripple(colors.soft, 24)
@@ -660,7 +649,7 @@ class VoiceNotes : MBoardActivity() {
                     button.background = ripple(0, 24)
                 }
                 inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
-                    inlineSource = record.body, playback = playback) {
+                    inlineSource = record.body, playback = playback, bottomClearance = bottomSpace.layoutParams.height) {
                     translated = true
                     if (expanded !== details) button.contentDescription = caption()
                 }.also { it.start() }

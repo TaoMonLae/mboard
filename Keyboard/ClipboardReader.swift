@@ -296,7 +296,9 @@ private struct CopiedPassage: View {
             .padding(.horizontal, 10)
             .id(attempt)
             if let text = spokenText, TranslationTypography.containsMyanmar(text) {
-                if !voice.active && !voice.status.isEmpty {
+                if voice.isPreparing {
+                    SpeechPreparationLabel().font(.subheadline)
+                } else if !voice.active && !voice.status.isEmpty {
                     Text(voice.status).font(.footnote)
                 }
                 SpeechControls(text: text, voice: voice, current: current, prepare: releaseMemory)

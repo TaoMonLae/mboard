@@ -230,6 +230,110 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertFalse(app.buttons["readerStop"].exists)
     }
 
+    func testReaderDismissesKeyboardWithoutDone() throws {
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
+        app.segmentedControls.buttons["Read Aloud"].tap()
+        let editor = app.textViews["readerText"]
+        // MBoard exposes its own toolbar instead of an XCUIElementTypeKeyboard.
+        let keyboard = app.descendants(matching: .any).matching(NSPredicate(
+            format: "elementType == %d OR identifier == 'hideKeyboard'", XCUIElement.ElementType.keyboard.rawValue
+        )).firstMatch
+        editor.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Done"].exists)
+        app.staticTexts["readerCount"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
+        editor.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        editor.swipeDown()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
+    }
+
+    func testEditSelectedTranscriptAndReload() throws {
+        let source = "မင်္ဂလာပါ။"
+        let original = "နေကောင်းလား။"
+        func key(_ text: String) -> String {
+            "en/" + Data(SHA256.hash(data: Data(text.utf8))).base64EncodedString()
+        }
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": original,
+                              "alternatives": [["model": ["repositoryID": "example/old"], "text": source]],
+                              "translations": [key(source): "Hello.", key(original): "How are you?"]])
+        let toggle = app.buttons["toggleTranslation"]
+        toggle.tap()
+        let translation = app.staticTexts["translationResult"]
+        XCTAssertEqual(translation.label, "Hello.")
+        let menu = app.buttons["transcriptActions"]
+        menu.tap()
+        app.buttons["Edit"].tap()
+        let editor = app.textViews["editTranscript"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, source)
+        let save = app.buttons["Save"]
+        XCTAssertFalse(save.isEnabled)
+        editor.typeText("1")
+        let edited = try XCTUnwrap(editor.value as? String)
+        XCTAssertTrue(edited.contains("1"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Editing a saved transcript"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Cancel"].tap()
+        app.buttons["Keep Editing"].tap()
+        XCTAssertEqual(editor.value as? String, edited)
+        save.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(translation.exists)
+        app.terminate()
+        app.launchEnvironment["MSPEECH_UI_TEST_TRANSCRIPTS"] = "reload"
+        app.launch()
+        let transcript = app.staticTexts["transcript"]
+        XCTAssertEqual(transcript.label, edited)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["downloadTranslationModel"].waitForExistence(timeout: 4))
+        menu.tap()
+        app.buttons["Freococo"].tap()
+        XCTAssertEqual(transcript.label, original)
+        XCTAssertEqual(translation.label, "How are you?")
+    }
+
+    func testEditOriginalPreservesSharedTranslation() throws {
+        let source = "မင်္ဂလာပါ။"
+        let digest = Data(SHA256.hash(data: Data(source.utf8))).base64EncodedString()
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source,
+                               "alternatives": [["model": ["repositoryID": "example/old"], "text": source]],
+                               "selectedModel": NSNull(), "translations": ["en/\(digest)": "Hello."]])
+        let menu = app.buttons["transcriptActions"]
+        menu.tap()
+        app.buttons["Edit"].tap()
+        let editor = app.textViews["editTranscript"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.typeText("2")
+        let edited = try XCTUnwrap(editor.value as? String)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        let transcript = app.staticTexts["transcript"]
+        XCTAssertEqual(transcript.label, edited)
+        menu.tap()
+        app.buttons["old"].tap()
+        XCTAssertEqual(transcript.label, source)
+        app.buttons["toggleTranslation"].tap()
+        XCTAssertEqual(app.staticTexts["translationResult"].label, "Hello.")
+    }
+
+    func testDiscardTranscriptEdit() throws {
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "1"])
+        app.buttons["transcriptActions"].tap()
+        app.buttons["Edit"].tap()
+        let editor = app.textViews["editTranscript"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.typeText(XCUIKeyboardKey.delete.rawValue + " ")
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        app.buttons["Cancel"].tap()
+        app.buttons["Discard"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["transcript"].label, "1")
+    }
+
     func testReaderPastePauseUndoAndModeSwitch() throws {
         let source = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
@@ -249,6 +353,11 @@ final class VoiceNotesTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         play.tap()
+        XCTAssertTrue(app.buttons["readerStop"].waitForExistence(timeout: 5))
+        let preparing = XCTAttachment(screenshot: app.screenshot())
+        preparing.name = "Reader preparing"
+        preparing.lifetime = .keepAlways
+        add(preparing)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Pause'")).firstMatch.waitForExistence(timeout: 40))
         play.tap()
         XCTAssertEqual(play.label, "Resume")
@@ -273,6 +382,10 @@ final class VoiceNotesTests: XCTestCase {
                                "translations": ["en/\(digest)": "Hello. I won't go to work today."]])
         app.buttons["readNote"].tap()
         XCTAssertTrue(app.buttons["pauseNote"].waitForExistence(timeout: 5))
+        let preparing = XCTAttachment(screenshot: app.screenshot())
+        preparing.name = "Note preparing"
+        preparing.lifetime = .keepAlways
+        add(preparing)
         app.buttons["pauseNote"].tap()
         XCTAssertEqual(app.staticTexts["noteSpeechStatus"].label, "Paused")
         app.buttons["toggleTranslation"].tap()

@@ -2,14 +2,27 @@ package org.eimg.mboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.drawable.RotateDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
 import android.widget.PopupMenu
+import android.widget.ProgressBar
+import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoice
 import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.R
+
+internal fun Context.speechProgress() = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
+    // ProgressBar drives the rotation. Keep a full-size arc visible from the first frame.
+    indeterminateDrawable = RotateDrawable().apply {
+        drawable = context.getDrawable(R.drawable.ic_speech_progress)
+    }
+    indeterminateTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    visibility = View.GONE
+}
 
 /** A reading surface with fixed transport controls. Only the passage scrolls. */
 @SuppressLint("ViewConstructor")
@@ -25,13 +38,19 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     private val play = context.iconButton(R.drawable.ic_speech_play, "Play", palette.onAccent) {}
     private val stop = context.iconButton(R.drawable.ic_speech_stop, "Stop") {}
     private val paste = context.iconButton(R.drawable.ic_clipboard, "Paste") {}
+    private val progress = context.speechProgress()
 
     init {
         heading.apply {
             maxLines = 1
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(0, context.dp(6), 0, context.dp(6))
             setAutoSizeTextTypeUniformWithConfiguration(12, 17, 1, TypedValue.COMPLEX_UNIT_SP)
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        header.addView(progress, 0, LayoutParams(context.dp(20), context.dp(20)).apply {
+            marginEnd = context.dp(8)
+        })
         count.setPadding(context.dp(8), 0, context.dp(4), 0)
         header.addView(count, header.indexOfChild(closeButton))
         header.addView(paste, header.indexOfChild(closeButton), LayoutParams(context.dp(48), -1))
@@ -129,6 +148,9 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     }
 
     fun playback(status: String, active: Boolean, paused: Boolean) {
+        val preparing = active && !paused && status == BurmeseVoice.PREPARING
+        progress.visibility = if (preparing) VISIBLE else GONE
+        heading.setTextColor(if (preparing) palette.accent else palette.ink)
         val menu = voices.installed().size > 1
         val title = if (active) status else if (menu) voices.selected.title else "Read Aloud"
         heading.text = if (menu) context.getString(R.string.speech_voice_menu, title) else title

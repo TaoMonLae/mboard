@@ -98,8 +98,15 @@ private struct NotePlaybackControls: View {
     @ObservedObject var voice: ReadAloud
 
     var body: some View {
-        if !voice.status.isEmpty {
+        if voice.isPreparing {
+            SpeechPreparationLabel()
+                .font(.subheadline)
+                .padding(.horizontal, 12)
+                .background(Color.accentColor.opacity(0.10), in: Capsule())
+                .accessibilityIdentifier("noteSpeechStatus")
+        } else if !voice.status.isEmpty {
             Text(voice.status).font(.footnote).foregroundStyle(.secondary)
+                .frame(minHeight: 40)
                 .accessibilityIdentifier("noteSpeechStatus")
         }
         if voice.active {
@@ -197,12 +204,11 @@ struct TextReader: View {
             content(count: count, warning: warning)
             ScrollView { content(count: count, warning: warning) }
         }
+        .scrollDismissesKeyboard(.immediately)
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: 640, maxHeight: .infinity)
-        .toolbar {
-            ToolbarItem(placement: .keyboard) {
-                Button("Done") { editing = false }
-            }
+        .background {
+            Color.clear.contentShape(Rectangle()).onTapGesture { editing = false }
         }
     }
 
@@ -245,6 +251,7 @@ struct TextReader: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("readerClear")
                 }.font(.subheadline)
+                .contentShape(Rectangle()).onTapGesture { editing = false }
             }
             .padding(.horizontal, 16).padding(.top, 10)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
@@ -265,8 +272,8 @@ struct TextReader: View {
                     draft.notice = ""
                     speech.play(draft.text, from: .reader)
                 } label: {
-                    if voice.active && !voice.paused && voice.status == ReadAloud.preparing {
-                        HStack { ProgressView().tint(.white); Text(voice.status) }.frame(maxWidth: .infinity)
+                    if voice.isPreparing {
+                        SpeechPreparationLabel(color: .white).frame(maxWidth: .infinity)
                     } else {
                         Label(voice.active ? (voice.paused ? "Resume" : "Pause") : "Read Aloud",
                               systemImage: voice.active && !voice.paused ? "pause.fill" : "play.fill")
@@ -274,7 +281,7 @@ struct TextReader: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .accessibilityHint(voice.status == ReadAloud.preparing ? "Pause" : "")
+                .accessibilityHint(voice.isPreparing ? "Pause" : "")
                 .disabled(count == nil || draft.text.allSatisfy(\.isWhitespace) || draft.text.utf8.contains(0))
                 .accessibilityIdentifier("readerPlay")
                 if voice.active {

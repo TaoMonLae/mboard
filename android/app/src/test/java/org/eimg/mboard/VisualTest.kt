@@ -54,8 +54,13 @@ class VisualTest {
             capture("ReadAloud", panel, ctx.dp(360), ctx.dp(248))
             panel.playback("ခဏစောင့်ပါ...", true, false)
             capture("ReadAloudCompact", panel, ctx.dp(320), ctx.dp(192))
+            val spinner = panel.header.descendants().filterIsInstance<android.widget.ProgressBar>().single()
+            assertEquals(View.VISIBLE, spinner.visibility)
+            assertTrue(panel.heading.paddingTop >= ctx.dp(6) && panel.heading.paddingBottom >= ctx.dp(6))
             assertTrue(panel.buttons.width >= panel.buttons.getChildAt(0).width + ctx.dp(104))
             assertTrue(panel.scroll.height > 0)
+            panel.playback("Paused", true, true)
+            assertEquals(View.GONE, spinner.visibility)
         }
     }
 
@@ -256,6 +261,21 @@ class VisualTest {
             assertTrue(field.height > it.get().dp(180))
             capture("LiteReaderNarrow", main, 640, 1280)
             assertTrue(field.height > it.get().dp(100))
+            val notice = main.descendants().filterIsInstance<SpeechStatus>().single()
+            play.performClick()
+            capture("LiteReaderPreparing", main, 640, 1280)
+            val spinner = notice.descendants().filterIsInstance<android.widget.ProgressBar>().single()
+            assertTrue(spinner.isShown && spinner.isIndeterminate)
+            assertTrue(notice.height >= it.get().dp(40))
+            val frame = android.graphics.Rect()
+            assertTrue(play.getLocalVisibleRect(frame))
+            assertEquals(play.height, frame.height())
+            play.performClick()
+            assertFalse(spinner.isShown)
+            play.performClick()
+            assertTrue(spinner.isShown)
+            main.descendants().single { v -> v.contentDescription == "Stop" }.performClick()
+            assertFalse(notice.isShown)
         }
     }
 
@@ -264,6 +284,7 @@ class VisualTest {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         org.eimg.mboard.speech.Notebook(app).use { notes ->
+            notes.save(null, "မနက်ဖြန် ပြန်တွေ့ကြမယ်။")
             val id = notes.save(null, "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။")
             assertTrue(notes.attach(notes.find(id)!!, "en", "Hello. We have a meeting today."))
         }
@@ -285,12 +306,17 @@ class VisualTest {
             val mic = action("Record Burmese")
             val rings = mic.parent.parent as View
             capture("NoteTranslation", main, 640, 1280)
-            assertTrue(scroll.bottom <= rings.top)
-            scroll.scrollTo(0, scroll.getChildAt(0).height)
-            capture("NoteTranslationNarrow", main, 640, 1280)
+            assertTrue(scroll.bottom > rings.top)
+            assertNull(rings.background)
             val caption = main.descendants().filterIsInstance<TextView>()
                 .single { it.text.toString() == Translation("", false, false).explanation() }
             assertEquals(1, caption.lineCount)
+            val bounds = android.graphics.Rect()
+            caption.getDrawingRect(bounds)
+            scroll.offsetDescendantRectToMyCoords(caption, bounds)
+            scroll.scrollTo(0, bounds.bottom - rings.top + screen.get().dp(24))
+            capture("NoteTranslationNarrow", main, 640, 1280)
+            assertTrue(bounds.bottom - scroll.scrollY <= rings.top)
             for (button in actions) {
                 assertTrue(button.isShown)
                 assertTrue(button.width >= screen.get().dp(48) && button.height >= screen.get().dp(48))

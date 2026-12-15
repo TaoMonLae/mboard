@@ -80,6 +80,7 @@ internal class NoteReview(
     private val saved: Draft? = null,
     private val inlineSource: String? = null,
     private val playback: NotePlayback = NotePlayback(host),
+    private val bottomClearance: Int = 0,
     private val onSaved: () -> Unit = {}
 ) {
     private val audio = host.column()
@@ -219,7 +220,12 @@ internal class NoteReview(
         submit.visibility = View.GONE
         card = ModelCard(host).also { output.item(it.view) }
         Offline.observe(host, modelListener)
-        output.post { output.requestRectangleOnScreen(android.graphics.Rect(0, 0, output.width, output.height)) }
+        output.post { revealOutput(output.height) }
+    }
+
+    // Scroll the result above the floating microphone without clipping the list behind it.
+    private fun revealOutput(height: Int) {
+        output.requestRectangleOnScreen(android.graphics.Rect(0, 0, output.width, height + bottomClearance))
     }
 
     private fun installPack(route: Direction) {
@@ -367,8 +373,7 @@ internal class NoteReview(
         if (!saved || inline) output.doOnLayout {
             output.post {
                 if (active && generation == version && last === review) {
-                    val area = android.graphics.Rect(0, 0, output.width, minOf(output.height, host.dp(240)))
-                    output.requestRectangleOnScreen(area)
+                    revealOutput(minOf(output.height, host.dp(240)))
                 }
             }
         }
