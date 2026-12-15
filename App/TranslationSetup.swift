@@ -128,7 +128,7 @@ struct TranslationSetup: View {
                 ))
                 .accessibilityIdentifier("showTranslationInKeyboard")
             } footer: {
-                Text("Shows Translate on the toolbar and both Translate and Read in Burmese in the MBoard menu.")
+                Text("Shows Translate Draft and Read in Burmese on the keyboard. Read Aloud stays available when this is off.")
             }
             .alert("Couldn’t save keyboard settings", isPresented: $saveFailed) {
                 Button("OK", role: .cancel) {}
@@ -146,7 +146,7 @@ struct TranslationSetup: View {
                 if download.ready && !showsTranslation {
                     Text("Your offline model stays installed. Translation in saved notes and Back Tap shortcuts still work.")
                 } else if download.ready {
-                    Text("Tap Translate at the end of a Burmese draft with no selection. Copy a message, then tap the MBoard logo and choose Read in Burmese. You can also hold Translate. Reading copied text requires Allow Full Access. Saved MSpeech Lite notes also offer Translate beside Copy. MBoard and MSpeech share this offline model.")
+                    Text("Tap Translate Draft at the end of a Burmese draft with no selection. Copy a message, then tap the MBoard logo and choose Read in Burmese. You can also hold Translate Draft. Translating copied text requires Allow Full Access. Saved MSpeech Lite notes also offer Translate beside Copy. MBoard and MSpeech share this offline model.")
                 } else {
                     Text("If you downloaded the model in MSpeech, open the updated MSpeech app once. Otherwise, download it from Hugging Face here. Your drafts and notes stay on this device.")
                 }
@@ -196,15 +196,15 @@ struct ToolbarTranslationGuide: View {
 
     var body: some View {
         let symbol = UIImage(systemName: "translate") == nil ? "character.bubble" : "translate"
-        let icon = Text(Image(systemName: symbol)).accessibilityLabel("Translate")
+        let icon = Text(Image(systemName: symbol)).accessibilityLabel("")
         let clipboard = Text(Image(systemName: "doc.on.clipboard")).accessibilityLabel("Clipboard")
         List {
             BurmeseGuideStep(heading: "English ဘာသာပြန်စနစ်",
                              detail: Text("Translation တွင် Burmese ↔ English Model ကို Download ရယူပါ။"))
             BurmeseGuideStep(heading: "ဘာသာပြန်ခြင်း",
-                             detail: Text("အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ ပြီးလျှင် ကီးဘုတ်ပေါ်ရှိ \(icon) ကို နှိပ်ပါ။"))
+                             detail: Text("အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ စာမရွေးဘဲ ကီးဘုတ်ပေါ်ရှိ \(icon) Translate Draft ကို နှိပ်ပါ။"))
             BurmeseGuideStep(heading: "မြန်မာလို ဖတ်ရန်",
-                             detail: Text("Allow Full Access ဖွင့်ထားပါ။ ဖတ်လိုသည့်စာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ \(clipboard) Read in Burmese ကို ရွေးပါ။ \(icon) ကို ဖိထား၍လည်း ဖတ်နိုင်သည်။ မူရင်းဘာသာစကား မှားနေလျှင် အပေါ်ရှိ ဘာသာစကားအမည်ကို နှိပ်ပြီး ပြောင်းနိုင်သည်။"))
+                             detail: Text("Allow Full Access ဖွင့်ထားပါ။ ဘာသာပြန်လိုသောစာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ \(clipboard) Read in Burmese ကို ရွေးပါ။ \(icon) Translate Draft ကို ဖိထား၍လည်း ဘာသာပြန်နိုင်သည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။ မူရင်းဘာသာစကား မှားနေလျှင် အပေါ်ရှိ ဘာသာစကားအမည်ကို နှိပ်ပြီး ပြောင်းနိုင်သည်။"))
             if #available(iOS 18, *) {
                 BurmeseGuideStep(heading: "အခြားဘာသာစကား",
                                  detail: Text("ဘာသာပြန်ပြီးနောက် အခြားဘာသာစကားကို ရွေးနိုင်သည်။ Apple ၏ လမ်းညွှန်ချက်အတိုင်း လိုအပ်သည်များကို ဆက်လက်၍ Download ရယူရပါသည်။ တစ်ကြိမ် ရယူပြီးလျှင် ထပ်မံရယူရန် မလိုတော့ပါ။"))

@@ -1869,7 +1869,7 @@ final class TypingTests: XCTestCase {
         let play = app.buttons["speechPlay"]
         play.tap()
         captureComposition(app, "Voice preparing")
-        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Reading aloud'"), object: menu)
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'အသံထွက်ဖတ်နေသည်'"), object: menu)
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 45), .completed)
         XCTAssertTrue(play.waitForExistence(timeout: 20))
         menu.tap()
@@ -1891,6 +1891,7 @@ final class TypingTests: XCTestCase {
         if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
         app.buttons["toolbarReadAloud"].tap()
         XCTAssertTrue(app.buttons["speechPaste"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။"].exists)
         XCTAssertFalse(app.buttons["speechPlay"].isEnabled)
         app.buttons["cancelTranslation"].tap()
         XCTAssertTrue(app.buttons["Space"].isHittable)
@@ -1916,7 +1917,7 @@ final class TypingTests: XCTestCase {
         app.buttons["speechPaste"].tap()
         XCTAssertTrue(app.staticTexts[copied].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["speechPlay"].tap()
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
         XCTAssertTrue(app.buttons["speechPlay"].waitForExistence(timeout: 15))
         UIPasteboard.general.string = String(repeating: "မြန်", count: 2001)
         app.buttons["speechPaste"].tap()
@@ -1942,7 +1943,7 @@ final class TypingTests: XCTestCase {
         let play = app.buttons["speechPlay"]
         for _ in 0..<2 {
             play.tap()
-            XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
+            XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
             XCTAssertTrue(play.waitForExistence(timeout: 15))
         }
         app.buttons["cancelTranslation"].tap()
@@ -1968,7 +1969,7 @@ final class TypingTests: XCTestCase {
         play.tap()
         XCTAssertTrue(app.staticTexts["ခဏစောင့်ပါ..."].waitForExistence(timeout: 5))
         captureComposition(app, "Read Aloud preparing")
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
         captureComposition(app, "Read Aloud playing")
         XCTAssertTrue(play.waitForExistence(timeout: 60))
         XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
@@ -1986,11 +1987,14 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
-        menuChoice("Read Aloud", in: app).tap()
+        let read = menuChoice("Read Aloud", in: app)
+        XCTAssertTrue(read.label.contains("စာကို အသံထွက်ဖတ်ပြရန်"))
+        captureComposition(app, "Keyboard tools")
+        read.tap()
         let play = app.buttons["speechPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 8), app.debugDescription)
         play.tap()
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
         app.buttons["speechPause"].tap()
         XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 3))
         app.buttons["speechPause"].tap()
@@ -1998,7 +2002,7 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 3))
         // A stopped generation must not leak queued audio into the replay.
         play.tap()
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 15))
         XCTAssertTrue(play.waitForExistence(timeout: 60))
         XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
         app.buttons["cancelTranslation"].tap()
@@ -2547,6 +2551,15 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(cursor.label, "Cursor ရွှေ့ရန်. Space ကို ဖိထားပြီး ဘယ်ညာ ရွှေ့ပါ။")
         XCTAssertEqual(sentence.label, "Double-tap Space. Space ကို Double-tap နှိပ်လျှင် အင်္ဂလိပ်စာအတွက် Full Stop နှင့် Space ကို ရရှိပြီး မြန်မာစာအတွက် ပုဒ်မ နှင့် Space ကို ရရှိသည်။")
         captureComposition(app, "Shared Typing Tips")
+        for (id, title) in [("translation", "Translate Draft"), ("readInBurmese", "Read in Burmese"), ("readAloud", "Read Aloud")] {
+            let tip = tips.descendants(matching: .any)["typingTips." + id]
+            for _ in 0..<6 where !tip.exists || !tip.isHittable {
+                lower.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            XCTAssertTrue(tip.isHittable)
+            XCTAssertTrue(tip.label.hasPrefix(title))
+        }
+        captureComposition(app, "Translation and reading tips")
         app.navigationBars["Typing Tips"].buttons.firstMatch.tap()
         app.buttons["closeInformation"].tap()
         let practice = app.textViews["practice"]
@@ -5807,8 +5820,8 @@ final class TypingTests: XCTestCase {
 
         changeVisibility(to: true)
         XCTAssertTrue(translate.isHittable)
-        let action = menuChoice("Translate", in: app)
-        XCTAssertTrue(action.label.contains("Translate your draft"))
+        let action = menuChoice("Translate Draft", in: app)
+        XCTAssertTrue(action.label.contains("ရေးထားသောစာ → အခြားဘာသာစကား"))
         action.tap()
         XCTAssertTrue(app.buttons["readCopiedText"].waitForExistence(timeout: 4))
         app.buttons["cancelTranslation"].tap()
@@ -5836,8 +5849,12 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["English ဘာသာပြန်စနစ်"].exists)
         XCTAssertTrue(app.staticTexts["ဘာသာပြန်ခြင်း"].exists)
         XCTAssertTrue(app.staticTexts["မြန်မာလို ဖတ်ရန်"].exists)
-        if #available(iOS 18, *) { XCTAssertTrue(app.staticTexts["အခြားဘာသာစကား"].exists) }
         captureComposition(app, "Keyboard translation guide")
+        if #available(iOS 18, *) {
+            let languages = app.staticTexts["အခြားဘာသာစကား"]
+            for _ in 0..<3 where !languages.exists { app.swipeUp() }
+            XCTAssertTrue(languages.exists)
+        }
         let undo = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Undo'")).firstMatch
         for _ in 0..<6 where !undo.isHittable { app.swipeUp() }
         XCTAssertTrue(undo.isHittable)

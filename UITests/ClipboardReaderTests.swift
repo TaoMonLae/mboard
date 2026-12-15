@@ -224,7 +224,7 @@ extension TypingTests {
         app.buttons["toolbarTranslate"].tap()
         let shortcut = app.buttons["readCopiedText"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 3))
-        XCTAssertEqual(shortcut.label, "Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်")
+        XCTAssertEqual(shortcut.label, "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်")
         XCTAssertGreaterThanOrEqual(shortcut.frame.height, 44)
         XCTAssertLessThanOrEqual(shortcut.frame.width, app.frame.width - 36)
         let prompt = app.staticTexts["ဘာသာပြန်ရန် စာရေးပါ။"]
@@ -250,7 +250,7 @@ extension TypingTests {
         field.tap()
         selectKeyboard("Burmese", in: app)
         let button = app.buttons["toolbarTranslate"]
-        XCTAssertEqual(button.label, "Translate")
+        XCTAssertEqual(button.label, "Translate Draft")
         let empty = field.value as? String
         let typingBottom = app.buttons["Space"].frame.maxY
         let source = Array(repeating: "I will be there in ten minutes.\n\nPlease wait for me.", count: 3).joined(separator: "\n")
@@ -275,7 +275,7 @@ extension TypingTests {
         }
         UIPasteboard.general.items = []
         menuChoice("Read in Burmese", in: app).tap()
-        let copyFirst = app.staticTexts["မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။"]
+        let copyFirst = app.staticTexts["မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။"]
         XCTAssertTrue(copyFirst.waitForExistence(timeout: 4))
         XCTAssertGreaterThanOrEqual(copyFirst.frame.minY, app.buttons["cancelTranslation"].frame.maxY)
         XCTAssertFalse(paste.exists)
@@ -301,7 +301,7 @@ extension TypingTests {
         button.tap()
         let shortcut = app.buttons["readCopiedText"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 3))
-        XCTAssertEqual(shortcut.label, "Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်")
+        XCTAssertEqual(shortcut.label, "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်")
         XCTAssertFalse(allow.exists)
         XCTAssertFalse(paste.exists)
         let close = app.buttons["cancelTranslation"]
@@ -313,6 +313,11 @@ extension TypingTests {
         XCTAssertTrue(TranslationTypography.containsMyanmar(preview.label))
         XCTAssertTrue(preview.label.contains("\n\n"))
         XCTAssertEqual(app.staticTexts["readerOriginal"].label, source)
+        let play = app.buttons["speechPlay"]
+        XCTAssertEqual(play.label, "အသံထွက်ဖတ်ပြပါ")
+        XCTAssertTrue(play.isHittable)
+        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
+        XCTAssertLessThanOrEqual(play.frame.maxX, app.frame.maxX - 12)
         XCTAssertFalse(app.buttons["replaceTranslation"].exists)
         XCTAssertFalse(app.buttons["appendTranslation"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -330,11 +335,18 @@ extension TypingTests {
         let copy = app.buttons["copyTranslation"]
         copy.tap()
         XCTAssertEqual(copy.label, "Translation copied")
+        play.tap()
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
+        let playing = XCTAttachment(screenshot: app.screenshot())
+        playing.name = "Read in Burmese playback"
+        playing.lifetime = .keepAlways
+        add(playing)
+        app.buttons["speechStop"].tap()
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, empty)
         UIPasteboard.general.string = "ผมอยู่ที่ Gate 3 ครับ"
         let reader = menuChoice("Read in Burmese", in: app)
-        XCTAssertTrue(reader.label.contains("Translate copied text"), reader.label)
+        XCTAssertTrue(reader.label.contains("ကူးထားသောစာ → မြန်မာဘာသာ"), reader.label)
         reader.tap()
         finishPaste()
         let language = app.buttons["readerLanguage"]
@@ -347,17 +359,19 @@ extension TypingTests {
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, empty)
         app.buttons["key.က"].tap()
-        XCTAssertEqual(button.label, "Translate")
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        XCTAssertEqual(button.label, "Translate Draft")
         let draft = field.value as? String
         UIPasteboard.general.string = "မင်္ဂလာပါ"
         button.press(forDuration: 0.7)
         finishPaste()
         XCTAssertTrue(preview.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(preview.label, "မင်္ဂလာပါ")
+        XCTAssertEqual(play.label, "အသံထွက်ဖတ်ပြပါ")
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, draft)
         app.buttons["Delete"].firstMatch.tap()
-        XCTAssertEqual(button.label, "Translate")
+        XCTAssertEqual(button.label, "Translate Draft")
     }
 }
 #endif

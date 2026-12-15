@@ -37,6 +37,9 @@ class Models : MBoardActivity() {
                 item(settingSwitch("Show translation in keyboard", prefs.showTranslation) {
                     prefs.showTranslation = it
                 }, 0)
+            }
+            note("Shows Translate Draft and Read in Burmese on the keyboard. Read Aloud stays available when this is off.")
+            group {
                 item(settingSwitch("Automatically save note translations", prefs.autoSaveTranslations) {
                     prefs.autoSaveTranslations = it
                 }, 0)

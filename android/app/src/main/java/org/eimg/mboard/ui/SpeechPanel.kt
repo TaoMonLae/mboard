@@ -135,7 +135,7 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         count.text = String.format(java.util.Locale.US, "%,d / 2,000", units)
         val compact = units > 48 || text.count { it == '\n' } >= 2
         val empty = text.isBlank()
-        passage.text = if (empty) "Paste text to listen" else text
+        passage.text = if (empty) "အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။" else text
         passage.setTextColor(if (empty) palette.muted else palette.ink)
         passage.textSize = if (empty || compact) 14f else 17f
         passage.setLineSpacing(context.dp(if (compact) 2 else 4).toFloat(), 1f)

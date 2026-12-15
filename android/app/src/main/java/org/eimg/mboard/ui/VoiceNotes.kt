@@ -165,8 +165,8 @@ class VoiceNotes : MBoardActivity() {
         if (tab) {
             modes = row().apply {
                 background = tile(colors.soft, 26)
-                weighted(action("Voice Notes") { switchReader(false) })
-                weighted(action("Read Aloud") { switchReader(true) })
+                weighted(action("အသံမှတ်စုများ") { switchReader(false) })
+                weighted(action("အသံထွက်ဖတ်ရန်") { switchReader(true) })
             }
             item(modes, 14)
         }

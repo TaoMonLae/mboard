@@ -155,7 +155,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
                 if (notice.parent == null) {
                     slot.removeAllViews()
                     slot.item(notice, 4, width = -2)
-                    slot.item(controls, 0)
+                    slot.item(controls, 10)
                 }
                 notice.show(status)
                 controls.visibility = if (active) View.VISIBLE else View.GONE
@@ -251,7 +251,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         }, 0)
         (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1f
         (field.layoutParams as LinearLayout.LayoutParams).weight = 1f
-        item(notice, width = -2)
+        item(notice, 12, width = -2)
         item(context.row().apply {
             weighted(voice)
             addView(playback.speeds(), context.dp(164), -2)

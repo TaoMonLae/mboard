@@ -106,6 +106,7 @@ private struct NotePlaybackControls: View {
                 .accessibilityIdentifier("noteSpeechStatus")
         } else if !voice.status.isEmpty {
             Text(voice.status).font(.footnote).foregroundStyle(.secondary)
+                .padding(.vertical, 6)
                 .frame(minHeight: 40)
                 .accessibilityIdentifier("noteSpeechStatus")
         }
@@ -255,7 +256,10 @@ struct TextReader: View {
             }
             .padding(.horizontal, 16).padding(.top, 10)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-            if !warning.isEmpty || (!voice.active && !voice.status.isEmpty) {
+            if voice.status == ReadAloud.reading {
+                Text(voice.status).font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
+            } else if !warning.isEmpty || (!voice.active && !voice.status.isEmpty) {
                 Text(warning.isEmpty ? voice.status : warning)
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("readerNotice")

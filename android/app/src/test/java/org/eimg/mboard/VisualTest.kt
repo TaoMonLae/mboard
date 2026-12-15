@@ -59,6 +59,10 @@ class VisualTest {
             assertTrue(panel.heading.paddingTop >= ctx.dp(6) && panel.heading.paddingBottom >= ctx.dp(6))
             assertTrue(panel.buttons.width >= panel.buttons.getChildAt(0).width + ctx.dp(104))
             assertTrue(panel.scroll.height > 0)
+            panel.playback("အသံထွက်ဖတ်နေသည်", true, false)
+            capture("ReadAloudPlaying", panel, ctx.dp(320), ctx.dp(192))
+            assertEquals(0, panel.heading.layout.getEllipsisCount(0))
+            assertEquals(panel.heading.text.length, panel.heading.layout.getLineEnd(0))
             panel.playback("Paused", true, true)
             assertEquals(View.GONE, spinner.visibility)
         }
@@ -190,12 +194,18 @@ class VisualTest {
                 assertTrue(button.height >= ctx.dp(44))
             }
             draft.dispose()
-            val reader = TranslationReview(panel, english, {}, translator = translator)
+            var spoken: String? = null
+            val reader = TranslationReview(panel, english, {}, translator = translator, speak = { spoken = it })
             reader.begin()
             snapshot("Reading")
             send(Status.Result(Translation(burmese, false, false), Direction(true)))
             snapshot("BurmeseReader")
-            assertEquals(0, panel.buttons.childCount)
+            val play = panel.buttons.descendants().filterIsInstance<TextView>().single()
+            assertEquals("အသံထွက်ဖတ်ပြပါ", play.text.toString())
+            assertEquals(1, play.lineCount)
+            assertNull(spoken)
+            play.performClick()
+            assertEquals(burmese, spoken)
             assertTrue(panel.body.descendants().filterIsInstance<TextView>().any { it.text == english })
             reader.dispose()
             val thai = TranslationReview(panel, "ขอบคุณ", {}, translator = translator)
@@ -252,7 +262,7 @@ class VisualTest {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
             val main = it.get().findViewById<View>(android.R.id.content)
-            main.descendants().filterIsInstance<TextView>().single { it.text == "Read Aloud" }.performClick()
+            main.descendants().filterIsInstance<TextView>().single { it.text == "အသံထွက်ဖတ်ရန်" }.performClick()
             val field = main.descendants().filterIsInstance<android.widget.EditText>().single()
             field.setText("မင်္ဂလာပါ။ Hello world. Please read this message aloud.")
             capture("LiteReader", main, 720, 1560)
@@ -321,6 +331,13 @@ class VisualTest {
                 assertTrue(button.isShown)
                 assertTrue(button.width >= screen.get().dp(48) && button.height >= screen.get().dp(48))
             }
+            action("Read note aloud").performClick()
+            capture("NotePreparing", main, 640, 1280)
+            val badge = main.descendants().filterIsInstance<SpeechStatus>().single { it.isShown }
+            val slot = badge.parent as android.widget.LinearLayout
+            val controls = slot.getChildAt(slot.indexOfChild(badge) + 1)
+            assertTrue(controls.top - badge.bottom >= screen.get().dp(8))
+            action("Stop").performClick()
             main.descendants().single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
             val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
             capture("NoteLanguages", dialog.window!!.decorView, 600, 1000)
@@ -554,6 +571,12 @@ class VisualTest {
         assertTrue(keys.descendants().filterIsInstance<KeyCap>().all { it.width > 0 && it.height > 0 })
         keys.descendants().first { it.contentDescription == "Keyboard tools" }.performClick()
         capture("Tools", keys, 720, keys.boardHeight)
+        capture("ToolsNarrow", keys, 640, keys.boardHeight)
+        for (subtitle in listOf("ရေးထားသောစာ → အခြားဘာသာစကား", "ကူးထားသောစာ → မြန်မာဘာသာ", "စာကို အသံထွက်ဖတ်ပြရန်")) {
+            val label = keys.descendants().filterIsInstance<TextView>().single { it.text == subtitle }
+            assertEquals(0, label.layout.getEllipsisCount(0))
+            assertTrue(label.layout.height <= label.height)
+        }
         keys.descendants().first { it.contentDescription == "Text editing" && it.isClickable }.performClick()
         capture("EditingPad", keys, 720, keys.boardHeight)
         keys.descendants().single { it.contentDescription == "Close panel" }.performClick()
@@ -567,7 +590,7 @@ class VisualTest {
         service.onStartInput(pad, false)
         service.onStartInputView(pad, false)
         capture("Digits", keys, 720, keys.boardHeight)
-        assertFalse(keys.descendants().any { it.contentDescription == "Translate draft" })
+        assertFalse(keys.descendants().any { it.contentDescription == "Translate Draft" })
         val secret = EditorInfo().apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_GO

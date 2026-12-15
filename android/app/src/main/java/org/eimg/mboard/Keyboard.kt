@@ -402,11 +402,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active) return
         with(panel("MBoard")) {
             if (translationEnabled) {
-                option(R.drawable.ic_translate, "Translate", "Translate your draft", ::translateDraft)
-                option(R.drawable.ic_clipboard, "Read in Burmese", "Translate copied text", ::readInBurmese)
+                option(R.drawable.ic_translate, getString(R.string.translate_title), "ရေးထားသောစာ → အခြားဘာသာစကား", ::translateDraft)
+                option(R.drawable.ic_clipboard, "Read in Burmese", "ကူးထားသောစာ → မြန်မာဘာသာ", ::readInBurmese)
             }
             if (rules.assist && listening == null) {
-                option(R.drawable.ic_read_aloud, "Read Aloud", "အသံထွက်ဖတ်မည်") {
+                option(R.drawable.ic_read_aloud, "Read Aloud", "စာကို အသံထွက်ဖတ်ပြရန်") {
                     speechPanel()
                 }
             }
@@ -575,7 +575,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         BurmeseVoice.releaseWarmVoice()
         val text = explicitPaste()
         if (text.isNullOrBlank()) {
-            panel.notice("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။")
+            panel.notice("မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။")
             return
         }
         translation = TranslationReview(panel, text, { openScreen(Models::class.java) },
@@ -584,7 +584,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun translateDraft() {
         if (!active || !translationEnabled || listening != null) return
-        val panel = showPanel(TranslationPanel(this, "Translate", ::dismiss))
+        val panel = showPanel(TranslationPanel(this, getString(R.string.translate_title), ::dismiss))
         BurmeseVoice.releaseWarmVoice()
         val at = editor.reviewDraft()
         if (at == null || !at.collapsed) {
@@ -595,7 +595,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             panel.body.apply {
                 item(label("ဘာသာပြန်ရန် စာရေးပါ။", 18f).apply { gravity = android.view.Gravity.CENTER }, 8)
                 item(label("(သို့မဟုတ်)", 14f, colors.muted).apply { gravity = android.view.Gravity.CENTER })
-                item(action("Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်") {
+                item(action("ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်") {
                     if (tray === panel) {
                         panel.tapFeedback()
                         readInBurmese()
@@ -828,7 +828,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             if (rules.assist && voice == null) tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) {
                 speechPanel()
             }
-            if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
+            if (translationEnabled) tools += Tool("", getString(R.string.translate_title), width, icon = R.drawable.ic_translate,
                 enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
         }
         if (voice != null) {

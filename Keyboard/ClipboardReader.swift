@@ -52,7 +52,7 @@ private struct ReaderPrompt<Content: View>: View {
 
 struct EmptyTranslationPrompt: View {
     let read: () -> Void
-    private let readTitle = "Copy ကူးထားသည့်စာကို မြန်မာလို ဖတ်မည်"
+    private let readTitle = "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်"
 
     var body: some View {
         ReaderPrompt {
@@ -89,7 +89,7 @@ struct EmptyTranslationPrompt: View {
     @Published private(set) var phase = Phase.loading
     private var deferred: Delivery?
     var pending: Bool { phase == .loading }
-    private static let empty = "မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။"
+    private static let empty = "မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။"
     private static let pasteTypes: [String] = {
         if #available(iOS 18.2, *) { return String.importedContentTypes().map(\.identifier) }
         return [UTType.plainText.identifier]
@@ -182,7 +182,7 @@ struct ClipboardReader: View {
             ReaderPrompt { TranslationMessage(text: message) }
         case .needsPaste(let changeCount):
             ReaderPrompt {
-                TranslationMessage(text: "Copy ကူးထားသည့်စာကို ဖတ်ရန် Paste ကို နှိပ်ပါ။")
+                TranslationMessage(text: "ကူးထားသောစာကို ဘာသာပြန်ရန် Paste ကို နှိပ်ပါ။")
                     .padding(.bottom, 16)
                 if #available(iOS 26, *) {
                     // iOS draws the secure Paste button with its own fill.
@@ -298,10 +298,12 @@ private struct CopiedPassage: View {
             if let text = spokenText, TranslationTypography.containsMyanmar(text) {
                 if voice.isPreparing {
                     SpeechPreparationLabel().font(.subheadline)
-                } else if !voice.active && !voice.status.isEmpty {
-                    Text(voice.status).font(.footnote)
+                } else if !voice.status.isEmpty {
+                    Text(voice.status).font(.footnote).padding(.vertical, 6)
                 }
-                SpeechControls(text: text, voice: voice, current: current, prepare: releaseMemory)
+                SpeechControls(text: text, playTitle: "အသံထွက်ဖတ်ပြပါ", voice: voice,
+                               current: current, prepare: releaseMemory)
+                    .padding(.top, 4)
                     .padding(.bottom, 8)
             }
         }

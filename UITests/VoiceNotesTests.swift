@@ -178,7 +178,7 @@ final class VoiceNotesTests: XCTestCase {
         }
         openAndCloseVoices()
         app.buttons["စာကို ကူးယူရန်"].tap()
-        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
         app.buttons["readerPaste"].tap()
         openAndCloseVoices()
         XCTAssertEqual(app.textViews["readerText"].value as? String, source)
@@ -187,7 +187,7 @@ final class VoiceNotesTests: XCTestCase {
     func testReaderPicksUpBackgroundVoiceDownload() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_DOWNLOAD"] == "1")
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
-        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
         let picker = app.buttons["readerVoice"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
         let before = try XCTUnwrap(picker.value as? String)
@@ -219,7 +219,7 @@ final class VoiceNotesTests: XCTestCase {
         let source = "မင်္ဂလာပါ။"
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
         app.buttons["စာကို ကူးယူရန်"].tap()
-        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
         app.buttons["readerPaste"].tap()
         app.buttons["readerVoice"].tap()
         app.buttons["Manage Voices"].tap()
@@ -232,7 +232,7 @@ final class VoiceNotesTests: XCTestCase {
 
     func testReaderDismissesKeyboardWithoutDone() throws {
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
-        app.segmentedControls.buttons["Read Aloud"].tap()
+        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
         let editor = app.textViews["readerText"]
         // MBoard exposes its own toolbar instead of an XCUIElementTypeKeyboard.
         let keyboard = app.descendants(matching: .any).matching(NSPredicate(
@@ -338,7 +338,8 @@ final class VoiceNotesTests: XCTestCase {
         let source = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
         app.buttons["စာကို ကူးယူရန်"].tap()
-        let reader = app.segmentedControls.buttons["Read Aloud"]
+        let reader = app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"]
+        XCTAssertGreaterThanOrEqual(reader.frame.height, 40)
         reader.tap()
         let play = app.buttons["readerPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 4))
@@ -359,6 +360,7 @@ final class VoiceNotesTests: XCTestCase {
         preparing.lifetime = .keepAlways
         add(preparing)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Pause'")).firstMatch.waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].exists)
         play.tap()
         XCTAssertEqual(play.label, "Resume")
         app.buttons["readerStop"].tap()
@@ -368,7 +370,7 @@ final class VoiceNotesTests: XCTestCase {
         clear.tap()
         XCTAssertEqual(field.value as? String, source)
         play.tap()
-        app.segmentedControls.buttons["Voice Notes"].tap()
+        app.segmentedControls.buttons["အသံမှတ်စုများ"].tap()
         XCTAssertEqual(app.staticTexts["transcript"].label, source)
         reader.tap()
         XCTAssertFalse(app.buttons["readerStop"].exists)
@@ -390,7 +392,7 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["noteSpeechStatus"].label, "Paused")
         app.buttons["toggleTranslation"].tap()
         app.buttons["readTranslation"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'Reading aloud'"))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'အသံထွက်ဖတ်နေသည်'"))
             .firstMatch.waitForExistence(timeout: 40))
         app.buttons["toggleTranslation"].tap()
         XCTAssertTrue(app.buttons["stopNote"].waitForNonExistence(timeout: 3))

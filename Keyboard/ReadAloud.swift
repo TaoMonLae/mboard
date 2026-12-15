@@ -262,6 +262,7 @@ private struct SpeechReserve {
 
     static let limitMessage = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
     static let preparing = "ခဏစောင့်ပါ..."
+    static let reading = "အသံထွက်ဖတ်နေသည်"
     var isPreparing: Bool { active && !paused && status == Self.preparing }
     private static let memoryMessage = "Low keyboard memory. Try again."
     private var available: Int? {
@@ -362,7 +363,7 @@ private struct SpeechReserve {
                         guard try await makeRoom(for: conversion) else { return }
                     }
                     try output?.enqueue(reserve.take(finished: window == nil), paused: paused)
-                    if !paused { status = "Reading aloud" }
+                    if !paused { status = Self.reading }
                     if window == nil { break }
                 }
                 while (output?.queued ?? 0) > 0 {
@@ -411,7 +412,7 @@ private struct SpeechReserve {
         guard active else { return }
         paused.toggle()
         output?.setPaused(paused)
-        status = paused ? "Paused" : ((output?.queued ?? 0) == 0 ? Self.preparing : "Reading aloud")
+        status = paused ? "Paused" : ((output?.queued ?? 0) == 0 ? Self.preparing : Self.reading)
     }
 
     func close(_ message: String = "") {
@@ -472,6 +473,7 @@ struct SpeechPanel: View {
             SpeechPreparationLabel()
         } else {
             Text(voice.active ? voice.status : idle)
+                .padding(.vertical, voice.active ? 6 : 0)
         }
     }
 
@@ -531,12 +533,13 @@ struct SpeechPanel: View {
                                          .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             .overlay {
                 if text.isEmpty && voice.status.isEmpty {
-                    Text("Paste text to listen").font(.subheadline).foregroundStyle(.secondary)
+                    Text("အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).lineSpacing(6).padding(.vertical, 6)
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             SpeechControls(text: text, voice: voice, current: current, prepare: prepare)
-                .padding(.horizontal, 16)
         }
         .onAppear { voice.prewarm(prepare: prepare) }
         .padding(.top, TranslationButton.headerTopInset).padding(.bottom, 10)
@@ -575,6 +578,7 @@ struct SpeechPanel: View {
 
 struct SpeechControls: View {
     let text: String
+    var playTitle = "Read Aloud"
     @ObservedObject var voice: ReadAloud
     let current: () -> Bool
     let prepare: () async -> Void
@@ -598,20 +602,27 @@ struct SpeechControls: View {
                 }.buttonStyle(.bordered).accessibilityIdentifier("speechStop")
             } else {
                 Button { voice.start(text, current: current, prepare: prepare) } label: {
-                    controlLabel("Read Aloud", icon: "play.fill")
+                    controlLabel(playTitle, icon: "play.fill")
                 }.buttonStyle(.borderedProminent).accessibilityIdentifier("speechPlay")
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .buttonBorderShape(.capsule).controlSize(.large).font(.subheadline)
+        .padding(.horizontal, 16)
         .onDisappear { voice.close() }
     }
 
     private func controlLabel(_ title: String, icon: String) -> some View {
-        ViewThatFits(in: .horizontal) {
+        let myanmar = TranslationTypography.containsMyanmar(title)
+        return ViewThatFits(in: .horizontal) {
             Label(title, systemImage: icon).fixedSize()
-            Label(title, systemImage: icon).labelStyle(.iconOnly)
+            if myanmar {
+                Text(title).lineLimit(1).minimumScaleFactor(0.75)
+            } else {
+                Label(title, systemImage: icon).labelStyle(.iconOnly)
+            }
         }
+        .padding(.vertical, myanmar ? 4 : 0)
     }
 }
 #endif

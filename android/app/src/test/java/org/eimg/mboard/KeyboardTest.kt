@@ -221,7 +221,7 @@ class KeyboardTest {
             assertEquals(BoardStyle.palettes[id], (view as Keys).palette)
             assertEquals(BoardStyle.palettes[id], service.panelPalette)
             fun tint(name: String) = (view.descendants().single { it.contentDescription == name } as ImageView).colorFilter
-            assertEquals(tint("Translate draft"), tint("Set up dictation"))
+            assertEquals(tint("Translate Draft"), tint("Set up dictation"))
         }
         tap("Keyboard tools", "Keyboard themes", "System")
         assertEquals(0, prefs.theme)
@@ -347,7 +347,7 @@ class KeyboardTest {
         assertTrue(prefs.autoReplace)
         tap("Keyboard tools")
         assertTrue(view.descendants().none { it is android.widget.Switch ||
-            it.contentDescription in listOf("Set up dictation", "Burmese dictation", "Translate draft") })
+            it.contentDescription in listOf("Set up dictation", "Burmese dictation", "Translate Draft") })
     }
 
     @Test fun burmeseOnlyKeepsThePickerAndDoesNotRestrictEmail() {
@@ -445,7 +445,7 @@ class KeyboardTest {
                     override fun performEditorAction(actionCode: Int): Boolean = error("Unexpected submission")
                 }
             }
-            assertFalse(view.descendants().any { it.contentDescription == "Translate draft" })
+            assertFalse(view.descendants().any { it.contentDescription == "Translate Draft" })
             tap("Burmese dictation")
             callbacks.last()(VoiceUpdate.Result("ရန်ကုန်"))
             assertEquals("ရန်ကုန်", field.text.toString())
@@ -491,7 +491,7 @@ class KeyboardTest {
         assertEquals(0, reads)
         assertTrue(callbacks.isEmpty())
         assertFalse(view.descendants().any { it.contentDescription == "Saved Text" })
-        assertFalse(view.descendants().any { it.contentDescription == "Translate draft" })
+        assertFalse(view.descendants().any { it.contentDescription == "Translate Draft" })
         tap("Burmese dictation", "Finish dictation")
         callbacks.single()(VoiceUpdate.Result("ရန်ကုန်"))
         assertTrue(reads > 0)
@@ -531,7 +531,7 @@ class KeyboardTest {
         tap("Burmese dictation")
         assertFalse(board.showingPanel)
         val tools = view.descendants().single { it.contentDescription == "Keyboard tools" }
-        val translate = view.descendants().single { it.contentDescription == "Translate draft" }
+        val translate = view.descendants().single { it.contentDescription == "Translate Draft" }
         assertFalse(translate.isEnabled)
         assertSame(tools.parent, translate.parent)
         callbacks.last()(VoiceUpdate.Draft("မင်္ဂလာ"))
@@ -734,7 +734,7 @@ class KeyboardTest {
 
     @Test fun missingBaseModelOffersSetupWithoutSharingTheDraft() {
         val field = start(text = "ကျေးဇူးတင်ပါတယ်။")
-        tap("Translate draft")
+        tap("Translate Draft")
         val deadline = System.nanoTime() + 5_000_000_000L
         fun setup() = view.descendants().filterIsInstance<android.widget.Button>()
             .firstOrNull { it.text.toString() == "Set up in MBoard" }
@@ -753,7 +753,7 @@ class KeyboardTest {
     @Test fun closingTranslationRestoresTypingWithoutLosingTheDraft() {
         prefs.myanmar = false
         val field = start(text = "hello")
-        tap("Translate draft")
+        tap("Translate Draft")
         assertTrue((view as Keys).showingPanel)
         tap("Close panel", "a")
         assertEquals("helloa", field.text.toString())
@@ -999,10 +999,10 @@ class KeyboardTest {
         prefs.showTranslation = false
         val field = start(text = "sample")
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
-        assertFalse(has("Translate draft"))
+        assertFalse(has("Translate Draft"))
         assertTrue(has("Set up dictation"))
         tap("Keyboard tools")
-        assertFalse(has("Translate"))
+        assertFalse(has("Translate Draft"))
         assertFalse(has("Read in Burmese"))
         assertTrue(has("Text editing"))
         tap("Close panel")
@@ -1010,7 +1010,7 @@ class KeyboardTest {
         service.onFinishInputView(true)
         prefs.showTranslation = true
         start()
-        assertTrue(has("Translate draft"))
+        assertTrue(has("Translate Draft"))
     }
 
     private fun copyText(text: String, age: Long = 1000, sensitive: Boolean = false) {
@@ -1095,11 +1095,11 @@ class KeyboardTest {
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         assertTrue(has("Show toolbar"))
         assertTrue(has("Set up dictation"))
-        assertFalse(has("Translate draft"))
+        assertFalse(has("Translate Draft"))
         assertFalse(has("Read Aloud"))
         tap("Show toolbar")
         assertEquals("Hel", field.text.toString())
-        assertTrue(has("Saved Text") && has("Read Aloud") && has("Translate draft"))
+        assertTrue(has("Saved Text") && has("Read Aloud") && has("Translate Draft"))
         assertFalse(has("Show toolbar") || has("Hello"))
         tap("l")
         awaitSuggestion("Hello")
@@ -1149,6 +1149,7 @@ class KeyboardTest {
             .setPrimaryClip(android.content.ClipData.newPlainText("", "မင်္ဂလာပါ။"))
         tap("Read Aloud")
         fun labels() = view.descendants().filterIsInstance<TextView>()
+        assertTrue(labels().any { it.text.toString() == "အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။" })
         assertFalse(labels().any { it.text.toString() == "မင်္ဂလာပါ။" })
         assertTrue(view.descendants().any { it.contentDescription == "Play" && !it.isEnabled })
         tap("Paste")
@@ -1178,11 +1179,13 @@ class KeyboardTest {
         val field = start()
         fun labels() = view.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }.toList()
         tap("Keyboard tools")
-        assertTrue(labels().containsAll(listOf("Translate", "Translate your draft", "Read in Burmese", "Translate copied text")))
-        tap("Translate")
+        assertTrue(labels().containsAll(listOf("Translate Draft", "ရေးထားသောစာ → အခြားဘာသာစကား", "Read in Burmese", "ကူးထားသောစာ → မြန်မာဘာသာ")))
+        assertTrue("စာကို အသံထွက်ဖတ်ပြရန်" in labels())
+        tap("Translate Draft")
+        assertTrue("ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်" in labels())
         assertTrue("ဘာသာပြန်ရန် စာရေးပါ။" in labels())
         tap("Read in Burmese")
-        assertTrue("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။" in labels())
+        assertTrue("မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။" in labels())
         tap("Close panel")
         val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "sample"))
@@ -1191,7 +1194,7 @@ class KeyboardTest {
         tap("Keyboard tools", "Read in Burmese")
         assertTrue("sample" in labels())
         tap("Close panel")
-        val translate = view.descendants().single { it.contentDescription == "Translate draft" }
+        val translate = view.descendants().single { it.contentDescription == "Translate Draft" }
         assertTrue(translate.performLongClick())
         assertTrue("sample" in labels())
         tap("Close panel")

@@ -553,8 +553,8 @@ final class KeyboardViewController: UIInputViewController {
         translateButton.setPreferredSymbolConfiguration(.init(pointSize: 18), forImageIn: .normal)
         translateButton.accessibilityIdentifier = "toolbarTranslate"
         translateButton.setImage(UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"), for: .normal)
-        translateButton.accessibilityLabel = "Translate"
-        translateButton.accessibilityHint = "Translates your draft. Hold to read copied text in Burmese."
+        translateButton.accessibilityLabel = "Translate Draft"
+        translateButton.accessibilityHint = "Hold to translate copied text into Burmese."
         translateButton.accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: "Read in Burmese") { [weak self] _ in
                 self?.beginDirectTranslation(readClipboard: true)
@@ -923,22 +923,24 @@ final class KeyboardViewController: UIInputViewController {
         }
         var items: [UIMenuElement] = []
         if showsTranslation {
-            let translate = UIAction(title: "Translate", image: translateButton.image(for: .normal)) { [weak self] _ in
+            let translate = UIAction(title: "Translate Draft", image: translateButton.image(for: .normal)) { [weak self] _ in
                 self?.beginDirectTranslation(readClipboard: false)
             }
-            translate.subtitle = "Translate your draft"
+            translate.subtitle = "ရေးထားသောစာ → အခြားဘာသာစကား"
             let read = UIAction(title: "Read in Burmese", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
                 self?.beginDirectTranslation(readClipboard: true)
             }
-            read.subtitle = "Translate copied text"
+            read.subtitle = "ကူးထားသောစာ → မြန်မာဘာသာ"
             items = [translate, read]
         }
         if textDocumentProxy.permitsPersonalSuggestions {
-            items.append(UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
+            let aloud = UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
                 self?.openReadAloud()
-            })
+            }
+            aloud.subtitle = "စာကို အသံထွက်ဖတ်ပြရန်"
+            items.append(aloud)
         }
-        menuButton.accessibilityHint = items.isEmpty ? "Keyboard settings." : "Translation and keyboard settings."
+        menuButton.accessibilityHint = "Keyboard tools and settings."
         let savedText = UIAction(title: "Saved Text", image: savedTextButton.image(for: .normal)) { [weak self] _ in
             self?.openSavedText()
         }
@@ -2895,7 +2897,7 @@ private extension KeyboardViewController {
         let request = TranslationBridge.Request(id: UUID(), invoked: Date(), includesWholeField: true, supportsLongDrafts: true)
         let context = editHost.context
         if readClipboard && !hasFullAccess {
-            showTranslationNotice("စာဖတ်ရန် Allow Full Access ဖွင့်ပါ")
+            showTranslationNotice("ကူးထားသောစာကို ဘာသာပြန်ရန် Allow Full Access ဖွင့်ပါ")
         } else if !readClipboard && fieldIsEmpty {
             startReview(request, at: context)
             let prompt = EmptyTranslationPrompt { [weak self] in

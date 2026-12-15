@@ -43,7 +43,7 @@ internal class TranslationReview(
         dispose()
         val token = generation
         panel.reset()
-        panel.heading.text = if (clipboard) "Read in Burmese" else "Translate"
+        panel.heading.text = if (clipboard) "Read in Burmese" else ctx.getString(org.eimg.mboard.R.string.translate_title)
         if (direction != null) languageHeader(token)
         panel.pending("ဘာသာပြန်နေသည်…", original)
         job = translator.request(ctx, source, direction) { result ->
@@ -160,7 +160,7 @@ internal class TranslationReview(
             token == generation && ctx.copyPrivate(result.text)
         }
         if (clipboard && speak != null && result.text.any { it in 'က'..'ဪ' }) {
-            panel.button("Read Aloud", true) { if (token == generation) speak.invoke(result.text) }
+            panel.button("အသံထွက်ဖတ်ပြပါ", true) { if (token == generation) speak.invoke(result.text) }
         }
         val edit = apply ?: return
         fun use(before: Int, value: String) {

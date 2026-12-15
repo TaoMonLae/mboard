@@ -11,6 +11,32 @@ private extension View {
     }
 }
 
+/// The default segmented picker is too short for stacked Myanmar marks.
+private struct MSpeechModePicker: UIViewRepresentable {
+    @Binding var reading: Bool
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: ["အသံမှတ်စုများ", "အသံထွက်ဖတ်ရန်"])
+        control.addAction(UIAction { [weak control] _ in
+            reading = control?.selectedSegmentIndex == 1
+        }, for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        control.selectedSegmentIndex = reading ? 1 : 0
+        control.isEnabled = context.environment.isEnabled
+        let font = UIFont.systemFont(ofSize: min(titleSize, 18), weight: .medium)
+        control.setTitleTextAttributes([.font: font], for: .normal)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: max(44, ceil(min(titleSize, 18) * 1.7) + 16))
+    }
+}
+
 struct VoiceNotesView: View {
     @ObservedObject var session: RecordingSession
     @StateObject private var speech = NoteSpeech()
@@ -68,12 +94,9 @@ struct VoiceNotesView: View {
         }
         let hasCalendar = savedDates.count >= HistoryDatePicker.minimumSavedDays
         return VStack(spacing: 0) {
-            Picker("MSpeech mode", selection: $readingText) {
-                Text("Voice Notes").tag(false)
-                Text("Read Aloud").tag(true)
-            }
-            .pickerStyle(.segmented).disabled(session.phase != .ready)
-            .padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: 640)
+            MSpeechModePicker(reading: $readingText)
+                .disabled(session.phase != .ready)
+                .padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: 640)
             if readingText {
                 TextReader(draft: $readerDraft, voice: speech.voice, managingVoices: $managingVoices)
             } else {

@@ -260,7 +260,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
                 if (job.written == 0L) {
                     // Prime the hardware buffer before starting its playback clock.
                     track.play()
-                    report("Reading aloud", true)
+                    report(READING, true)
                 }
                 job.written += n
                 job.offset += n
@@ -285,7 +285,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         paused = !paused
         main.removeCallbacksAndMessages(job)
         if (paused) player?.pause() else player?.play()
-        report(if (paused) "Paused" else if (player == null) PREPARING else "Reading aloud", true)
+        report(if (paused) "Paused" else if (player == null) PREPARING else READING, true)
         if (!paused) pump(job)
     }
 
@@ -339,6 +339,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
 
     companion object {
         const val LIMIT_MESSAGE = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
+        private const val READING = "အသံထွက်ဖတ်နေသည်"
         const val PREPARING = "ခဏစောင့်ပါ..."
         private const val PAGE = "file:///android_asset/nara/android.html"
         private val pool = lazy { Executors.newSingleThreadScheduledExecutor() }

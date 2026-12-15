@@ -103,7 +103,7 @@ class Smoke : Instrumentation() {
         check(root.findAccessibilityNodeInfosByText(mic).any { it.isEnabled == allowDictation }) {
             "Expected microphone state: $mic"
         }
-        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft", "Saved Text", "Quick Paste"))
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate Draft", "Saved Text", "Quick Paste"))
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
@@ -314,7 +314,7 @@ class Smoke : Instrumentation() {
                     shown
                 }
             }
-            click("Read Aloud")
+            click("အသံထွက်ဖတ်ရန်")
             val sample = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
             runOnMainSync {
                 activity.getSystemService(ClipboardManager::class.java)
@@ -323,7 +323,7 @@ class Smoke : Instrumentation() {
             click("Paste")
             waitFor(sample)
             click("Read text aloud")
-            waitFor("Reading aloud")
+            waitFor("အသံထွက်ဖတ်နေသည်")
             click("Pause")
             waitFor("Resume")
             click("1.2×")
@@ -331,8 +331,8 @@ class Smoke : Instrumentation() {
             click("Stop")
             click("Clear")
             click("Undo")
-            click("Voice Notes")
-            click("Read Aloud")
+            click("အသံမှတ်စုများ")
+            click("အသံထွက်ဖတ်ရန်")
             waitFor(sample)
             runOnMainSync { check(visible("Stop") == null) }
         } finally {
@@ -424,11 +424,11 @@ class Smoke : Instrumentation() {
                         var immediate = false
                         runOnMainSync {
                             voice.play(sample)
-                            immediate = result.contains("Reading aloud")
+                            immediate = result.contains("အသံထွက်ဖတ်နေသည်")
                         }
                         if (sample == "Hello world." && replay) check(immediate) { "Replay waited for generation" }
                         replay = true
-                        for (expected in listOf("ခဏစောင့်ပါ...", "Reading aloud", "")) {
+                        for (expected in listOf("ခဏစောင့်ပါ...", "အသံထွက်ဖတ်နေသည်", "")) {
                             val actual = result.poll(90, java.util.concurrent.TimeUnit.SECONDS)
                             check(actual == expected) { "Playback expected '$expected', got '$actual'" }
                         }
@@ -440,7 +440,7 @@ class Smoke : Instrumentation() {
                         voice.preview("Hello world.")
                         voice.play("Hello world.")
                     }
-                    for (expected in listOf("ခဏစောင့်ပါ...", "Reading aloud", "")) {
+                    for (expected in listOf("ခဏစောင့်ပါ...", "အသံထွက်ဖတ်နေသည်", "")) {
                         check(result.poll(90, java.util.concurrent.TimeUnit.SECONDS) == expected)
                     }
                 } finally { runOnMainSync { voice.cancel() } }
@@ -491,13 +491,13 @@ class Smoke : Instrumentation() {
                 }
                 if (suite == "review") {
                     tap("Keyboard tools")
-                    tap("Translate")
+                    tap("Translate Draft")
                     tap("Add below")
                     expect("Thank you.\n\nကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
                     expect("Thank you.")
                     tap("Keyboard tools")
-                    tap("Translate")
+                    tap("Translate Draft")
                     tap("Replace")
                     expect("ကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
@@ -563,7 +563,7 @@ class Smoke : Instrumentation() {
                 }
                 if (suite == "assist") {
                     tap("Keyboard tools")
-                    tap("Translate")
+                    tap("Translate Draft")
                     awaitResult("Reader shortcut in empty draft") {
                         uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                             ?.root?.findAccessibilityNodeInfosByText("Read in Burmese")?.any { it.isClickable } == true

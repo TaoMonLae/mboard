@@ -35,10 +35,18 @@ final class TypingTipsController: UIViewController, UITableViewDataSource {
             examples: [],
             identifier: "typingTips.dictation",
             inlineMicrophoneLabel: "မိုက်ခရိုဖုန်းခလုတ်"),
-        Tip(title: "ကီးဘုတ်မှ ဘာသာပြန်ရန်",
-            detail: "MBoard → Translation တွင် English မော်ဒယ်ကို ပြင်ဆင်ပါ။ စာမရွေးဘဲ မြန်မာစာထဲတွင် တစ်ချက်တို့ပြီး မိုက်ခရိုဖုန်းဘေးမှ Translate ကို နှိပ်ပါ။ ဘာသာပြန်ချက်ကို စစ်ဆေးပြီး “အစားထိုးပါ” သို့မဟုတ် “အောက်မှာထည့်ပါ” ကို နှိပ်ပါ။",
+        Tip(title: "Translate Draft",
+            detail: "MBoard → Translation တွင် English မော်ဒယ်ကို ပြင်ဆင်ပါ။ စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပြီး မိုက်ခရိုဖုန်းဘေးမှ Translate Draft ကို နှိပ်ပါ။ ဘာသာပြန်ချက်ကို စစ်ဆေးပြီး “အစားထိုးပါ” သို့မဟုတ် “အောက်မှာထည့်ပါ” ကို နှိပ်ပါ။",
             examples: [],
-            identifier: "typingTips.translation")
+            identifier: "typingTips.translation"),
+        Tip(title: "Read in Burmese",
+            detail: "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန် MBoard လိုဂိုကို နှိပ်ပြီး Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ရပါသည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။",
+            examples: [],
+            identifier: "typingTips.readInBurmese"),
+        Tip(title: "Read Aloud",
+            detail: "ရေးထားသောစာကို နားထောင်ရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို နားထောင်လိုပါက ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး Read Aloud ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။",
+            examples: [],
+            identifier: "typingTips.readAloud")
     ]
 
     override func viewDidLoad() {
