@@ -27,24 +27,28 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
     private var newPassage: TextView? = null
 
     init {
-        header.removeView(closeButton)
-        header.addView(closeButton, 0)
-        header.addView(copy, context.dp(48), -1)
+        // TextView centers its bottom drawable. Wrap the language label so
+        // the translation credit stays under it even on a tablet.
+        val slot = context.row()
+        header.removeView(heading)
+        header.addView(slot, 0, LayoutParams(0, -1, 1f))
+        slot.addView(heading, -2, -1)
+        header.addView(copy, header.indexOfChild(closeButton), LayoutParams(context.dp(48), -1))
         copy.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         copy.visibility = INVISIBLE
         heading.apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             includeFontPadding = false
             compoundDrawablePadding = context.dp(1)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, TypedValue.COMPLEX_UNIT_SP)
-            layoutParams.height = -1
+            minimumWidth = context.dp(48)
         }
         scroll.isFillViewport = true
         body.gravity = Gravity.CENTER
         body.setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(8))
-        setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(8))
+        setPadding(context.dp(12), 0, context.dp(12), context.dp(8))
     }
 
     override fun tapFeedback() {

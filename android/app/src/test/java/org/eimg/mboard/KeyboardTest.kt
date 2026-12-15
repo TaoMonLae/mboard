@@ -135,7 +135,10 @@ class KeyboardTest {
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "hello"))
         tap("Keyboard tools", "Saved Text")
         fun press(text: String) = view.descendants().filterIsInstance<TextView>().single { it.text == text }.performClick()
+        val guidance = "စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် Manage ကို နှိပ်ပြီး စီမံပါ။"
+        assertTrue(view.descendants().any { it is TextView && it.text == guidance })
         press("Paste to save")
+        assertFalse(view.descendants().any { it is TextView && it.text == guidance })
         assertEquals(emptyList<Snippet>(), SavedText(activity).load())
         press("Save")
         assertEquals("hello", SavedText(activity).load()!!.single().text)

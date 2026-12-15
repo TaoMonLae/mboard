@@ -281,6 +281,13 @@ final class TranslationResultScroll: UIScrollView {
 
     static let originalInset: CGFloat = 10
     private var isReader = false
+    private var isCenteredMessage = false
+
+    convenience init(centeredMessage: String) {
+        self.init(frame: .zero)
+        isCenteredMessage = true
+        result = centeredMessage
+    }
 
     convenience init(frame: CGRect, readerOriginal original: String?) {
         self.init(frame: frame)
@@ -342,7 +349,8 @@ final class TranslationResultScroll: UIScrollView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let category = traitCollection.preferredContentSizeCategory
-        let horizontalPadding: CGFloat = 8
+        // Keep instructions in a centered column even on wide keyboards.
+        let horizontalPadding: CGFloat = isCenteredMessage ? max(16, (bounds.width - 340) / 2) : 8
         guard bounds.width > 2 * horizontalPadding, bounds.height > 0,
               measuredSize != bounds.size || measuredCategory != category else { return }
         // Growing the viewport doesn't change line wrapping. Reuse the smaller
@@ -397,7 +405,8 @@ final class TranslationResultScroll: UIScrollView {
                 return measure(style, alignment: isStatus ? .center : .natural, in: label)
             }
             let height = measure(style, alignment: .center, in: label)
-            if spinner == nil, label.text?.contains(where: { $0.isNewline }) == true || height > ceil(label.font.lineHeight * 2.5) {
+            if !isCenteredMessage, spinner == nil,
+               label.text?.contains(where: { $0.isNewline }) == true || height > ceil(label.font.lineHeight * 2.5) {
                 return measure(style, alignment: .natural, in: label)
             }
             return height

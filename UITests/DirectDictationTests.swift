@@ -215,6 +215,35 @@ final class DirectTranslationTests: XCTestCase {
         XCTAssertEqual(results, ["sample"])
     }
 
+    @MainActor func testSavedTextEmptyMessageCentersWrappedBurmese() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let panel = SavedTextPanel(store: SavedTextStore(root: root), writable: true, current: { true },
+                                   insert: { _ in }, close: {})
+        let label = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextEmpty" } as? UILabel)
+        let scroll = try XCTUnwrap(label.superview as? UIScrollView)
+        for (width, height) in [(320, 285), (390, 345), (820, 345), (375, 176)] {
+            panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            panel.layoutIfNeeded()
+            let text = try XCTUnwrap(label.attributedText)
+            let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+            let message = text.string.components(separatedBy: .whitespacesAndNewlines).joined(separator: " ")
+            XCTAssertEqual(message, "စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် MBoard App → Settings → Saved Text တွင် စီမံပါ။")
+            XCTAssertEqual(style.alignment, .center)
+            XCTAssertGreaterThanOrEqual(style.minimumLineHeight, label.font.pointSize * 1.7)
+            XCTAssertGreaterThanOrEqual(style.lineSpacing, label.font.pointSize * 0.25)
+            let frame = label.convert(label.bounds, to: panel)
+            XCTAssertEqual(frame.midX, panel.bounds.midX, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(frame.minX, 34)
+            XCTAssertLessThanOrEqual(frame.width, 340)
+            XCTAssertEqual(label.frame.midY, scroll.contentSize.height / 2, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(label.bounds.height, label.sizeThatFits(
+                CGSize(width: frame.width, height: .greatestFiniteMagnitude)).height)
+            XCTAssertGreaterThanOrEqual(scroll.contentSize.height, label.frame.maxY + 9)
+            captureSavedText(panel, name: "Empty Saved Text \(width)")
+        }
+    }
+
     @MainActor func testSavedTextPasteRequiresReviewAndExplicitSave() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
