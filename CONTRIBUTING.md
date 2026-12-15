@@ -16,6 +16,8 @@ The UIKit tab controller hosts the SwiftUI recorder in MSpeech Lite. The app and
 
 For saved-note translation, use the shared English model and `TEST_RUNNER_MBOARD_DICTATION_TEST_GROUP` described below. Run `VoiceNotesTests/testTranslateFromExpandedNote`, `testSavedNoteTranslationAndModelRemoval`, `testUnsavedTranslationCanBeCopiedAndRetriedInReader` and `testTranslationOnlyOverflowAndCachedLanguagesInReader`. The Debug simulator fixtures use temporary history, simulate a missing model and inject one failed write without removing the shared model. Run `testCancelledNotePackWaitsForRetry` to simulate cancellation and verify that hiding and showing the translation leaves Retry available. On a device, choose a missing language in a saved note. Dismiss the Apple prompt without downloading. Check that it stays closed until you tap Retry, then verify installation and translation.
 
+On a simulator with MBoard enabled, run `TypingTests/testQuickPasteToolbarAndUndo` to exercise the idle toolbar, Cut, Paste and Undo. Use a disposable clipboard with synthetic text. Check cross-app paste separately with permission allowed and denied. Verify that typing dismisses Paste and that Saved Text returns without moving the keys.
+
 The Swift package contains the composition, layout, completion, dictation bridge and direct-result state logic and can be tested independently from the repository root. WebKit capture and embedded recognition require the Xcode simulator suite below.
 
 ```sh

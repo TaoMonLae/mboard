@@ -141,11 +141,15 @@ class Help : MBoardActivity() {
                 "We use your address and message to handle support requests. GitHub issues are public.")
         step("Typing",
             "Typing and dictation work offline. MBoard has no ads and does not log keystrokes. " +
-                "It reads nearby text to compose words and suggest completions. It skips these reads in fields the app marks as passwords or private.")
+                "It reads nearby text to compose words and suggest completions. It skips composition and suggestion reads in password and private fields. If you start dictation in a private text field, MBoard checks context for insertion and Undo.")
         step("Data on your device",
             "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
                 "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +
                 "You can remove the resized copy of your keyboard photo in Themes. MBoard excludes its data from Android backups.")
+        step("Quick Paste",
+            "While the keyboard is open in an eligible field, Quick Paste checks the copy time, text type and sensitivity flag. " +
+                "Tap Paste to insert copied text. MBoard temporarily keeps edit context for Undo and has no clipboard history. " +
+                "Turn off Quick Paste in the logo menu or Keyboard Preferences.")
         step("Saved Text",
             "MBoard saves only the items you choose to keep on this device. Paste to save lets you review copied text first. " +
                 "MBoard checks nearby text and temporarily remembers replaced text for Undo while the panel is open. " +
@@ -160,7 +164,7 @@ class Help : MBoardActivity() {
                 "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
                 "Your text and translation results stay on this device.")
         step("Translation and sharing",
-            "Translation runs on this device. MBoard reads the clipboard only when you choose Paste or open Read in Burmese. " +
+            "Translation runs on this device. MBoard reads clipboard content only when you choose Paste or open Read in Burmese. " +
                 "Copy puts text on the system clipboard. Share sends it to the app you choose. The app you type into receives inserted text.")
         step("Keeping and deleting data",
             "MBoard uses private Android app storage. Turning off learning keeps existing words. Deleting a note removes its translations. Removing a model keeps saved text. " +

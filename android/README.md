@@ -9,6 +9,7 @@ The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local not
 ## Keyboard tools
 
 - Tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
+- **Quick Paste** offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
 - Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu to insert a reusable reply, address or link. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
 
 ## First five minutes
@@ -78,7 +79,7 @@ bash ci/smoke.sh editing
 bash ci/upgrade.sh /absolute/path/to/previous-debug-build
 ```
 
-Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, checks that Space clears the Android 15+ navigation controls, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password, private fields and microphone setup in private text, search and address fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit, emoji search stays isolated from the host and the grid Delete key removes the inserted emoji. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script needs a previous export with `MBoard-debug.apk` and `MBoard-smoke.apk` signed with the same key. It checks the installed versions through an upgrade, a debug-only rollback and another upgrade. CI remains inactive in `ci/android-ime.yml.template`.
+Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers Quick Paste and Undo, real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second launches the editor after the instrumented IME restarts, checks that Space clears the Android 15+ navigation controls, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password, private fields and microphone setup in private text, search and address fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit, emoji search stays isolated from the host and the grid Delete key removes the inserted emoji. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script needs a previous export with `MBoard-debug.apk` and `MBoard-smoke.apk` signed with the same key. It checks the installed versions through an upgrade, a debug-only rollback and another upgrade. CI remains inactive in `ci/android-ime.yml.template`.
 
 ## Verify speech
 

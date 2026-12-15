@@ -302,8 +302,9 @@ class KeyboardTest {
         assertFalse(view.descendants().any { it.contentDescription == "Select keyboard" })
         tap("Keyboard tools")
         val toggles = view.descendants().filterIsInstance<android.widget.Switch>().toList()
-        assertEquals(listOf("English keyboard", "Word suggestions", "Auto text replacement"), toggles.map { it.text })
+        assertEquals(listOf("English keyboard", "Quick Paste", "Word suggestions", "Auto text replacement"), toggles.map { it.text })
         toggles.drop(1).forEach { it.performClick() }
+        assertFalse(prefs.quickPaste)
         assertFalse(prefs.suggest)
         assertTrue(prefs.autoReplace)
         tap("Text editing")
@@ -979,6 +980,80 @@ class KeyboardTest {
         prefs.showTranslation = true
         start()
         assertTrue(has("Translate draft"))
+    }
+
+    private fun copyText(text: String, age: Long = 1000, sensitive: Boolean = false) {
+        val clip = android.content.ClipData.newPlainText("test", text)
+        if (sensitive) clip.description.extras = android.os.PersistableBundle().apply {
+            putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(clip)
+        // Robolectric stamps clips with uptime. Android uses wall time.
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Void>(clip.description, "setTimestamp",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!,
+                System.currentTimeMillis() - age))
+    }
+
+    @Test fun quickPasteIsExplicitVerbatimAndUndoableEvenWithoutSuggestions() {
+        prefs.set("suggest", false)
+        copyText("မင်္ဂလာပါ\nHello")
+        val field = start(text = "ab")
+        assertEquals("ab", field.text.toString())
+        assertFalse(view.descendants().any { it.contentDescription == "Saved Text" || it is TextView && it.text.contains("Hello") })
+        field.setSelection(1, 2)
+        tap("Quick Paste")
+        assertEquals("aမင်္ဂလာပါ\nHello", field.text.toString())
+        tap("Undo paste")
+        assertEquals("ab", field.text.toString())
+        assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
+        val url = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        assertFalse(view.descendants().any { it.contentDescription == "Quick Paste" })
+        assertEquals("", url.text.toString())
+    }
+
+    @Test fun quickPasteRejectsStaleSensitivePrivateAndDisabledOffers() {
+        fun offered() = view.descendants().any { it.contentDescription == "Quick Paste" }
+        copyText("expired", 61000)
+        start()
+        assertFalse(offered())
+        copyText("secret", sensitive = true)
+        start()
+        assertFalse(offered())
+        copyText("hello")
+        start(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        assertFalse(offered())
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertFalse(offered())
+        prefs.set("quickPaste", false)
+        start()
+        assertFalse(offered())
+        prefs.set("quickPaste", true)
+        val field = start()
+        val old = view.descendants().single { it.contentDescription == "Quick Paste" }
+        copyText("new", 100)
+        old.performClick()
+        assertEquals("", field.text.toString())
+        val next = start()
+        tap("က", "Delete")
+        assertFalse(offered())
+        assertEquals("", next.text.toString())
+        start()
+        assertFalse(offered())
+    }
+
+    @Test fun quickPasteExpiresAndSupportsUrlUndo() {
+        copyText("recent", 55000)
+        start()
+        assertTrue(view.descendants().any { it.contentDescription == "Quick Paste" })
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(6, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
+        copyText("a.com")
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        tap("Quick Paste")
+        assertEquals("a.com", field.text.toString())
+        tap("Undo paste")
+        assertEquals("", field.text.toString())
     }
 
     @Test fun translationMenuAndToolbarOpenTheSameReaderOnlyOnRequest() {

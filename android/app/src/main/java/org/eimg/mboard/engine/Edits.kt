@@ -33,34 +33,35 @@ internal interface EditPort {
 }
 
 /** A single confirmed transaction. Never delete first or retry after a write. */
-internal class VerifiedEdits(private val port: EditPort, private val read: (Int) -> Window? = port::read) {
+internal class VerifiedEdits(private val port: EditPort) {
     enum class Result { STALE, UNCONFIRMED, VERIFIED }
 
     private class Restore(
         val expected: Window, val inserted: Int, val original: String,
-        val cursor: Int, val backspace: Boolean, val dictation: Boolean
+        val cursor: Int, val backspace: Boolean, val dictation: Boolean, val explicitText: Boolean = false
     )
 
     private var restore: Restore? = null
     val canUndo get() = restore != null
     val dictationUndo get() = restore?.dictation == true
+    val explicitTextUndo get() = restore?.explicitText == true
     val onDelete get() = restore?.backspace == true
     val undoPosition get() = restore?.expected?.position
 
     fun forget() { restore = null }
 
-    /** An explicit card tap still commits once in editors that hide their text.
+    /** An explicit text insertion still commits once in editors that hide their text.
      * Only offer Undo when the entire insertion and its boundaries are visible. */
-    fun insertSavedText(value: String, current: () -> Boolean): Boolean {
+    fun insertExplicitText(value: String, current: () -> Boolean): Boolean {
         forget()
-        val before = read(48)
-        if (!current() || !port.write(value)) return false
+        val before = port.readForExplicitEdit(48)
+        if (!wellFormed(value) || !current() || !port.write(value)) return false
         if (before == null) return true
         val expected = before.afterInsertion(value)
-        if (expected.matches(read(value.length + 48)) &&
+        if (expected.matches(port.readForExplicitEdit(value.length + 48)) && current() &&
             !splitsCluster(before.left, value + before.right) && !splitsCluster(expected.left, before.right)) {
             restore = Restore(expected, value.length, before.selected, before.position + before.selected.length,
-                backspace = false, dictation = false)
+                backspace = false, dictation = false, explicitText = true)
         }
         return true
     }
@@ -68,7 +69,7 @@ internal class VerifiedEdits(private val port: EditPort, private val read: (Int)
     fun apply(
         expected: Window, before: Int, value: String, after: Int = 0,
         backspace: Boolean = false, remember: Boolean = true, dictation: Boolean = false,
-        recheck: (() -> Window?)? = null
+        explicitText: Boolean = false, recheck: (() -> Window?)? = null
     ): Result {
         forget()
         if (!expected.collapsed || before !in 0..expected.left.length ||
@@ -85,7 +86,7 @@ internal class VerifiedEdits(private val port: EditPort, private val read: (Int)
             return Result.STALE
 
         val radius = maxOf(128, expected.left.length, expected.right.length, value.length + 64)
-        fun readWindow() = if (dictation) port.readForExplicitEdit(radius) else read(radius)
+        fun readWindow() = if (dictation || explicitText) port.readForExplicitEdit(radius) else port.read(radius)
         val anchor = prefix.takeLast(48)
         val tail = suffix.take(48)
         val selected = Window(expected.epoch, start, anchor, tail, original)
@@ -115,7 +116,8 @@ internal class VerifiedEdits(private val port: EditPort, private val read: (Int)
 
     fun undo(): Result {
         val edit = restore ?: return Result.STALE
-        val result = apply(edit.expected, edit.inserted, edit.original, remember = false, dictation = edit.dictation)
+        val result = apply(edit.expected, edit.inserted, edit.original, remember = false,
+            dictation = edit.dictation, explicitText = edit.explicitText)
         if (result == Result.VERIFIED &&
             edit.cursor != edit.expected.position - edit.inserted + edit.original.length) {
             port.select(edit.cursor, edit.cursor)

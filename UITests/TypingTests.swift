@@ -1780,6 +1780,84 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
     }
 
+    func testQuickPasteToolbarAndUndo() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        try enableDictationAccess(in: app)
+        let clipboard = UIPasteboard.general
+        defer { clipboard.items = [] }
+        clipboard.items = []
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let saved = app.buttons["toolbarSavedText"]
+        app.buttons["key.က"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), app.debugDescription)
+        let space = app.buttons["Space"].frame
+        captureComposition(app, "iPhone-Idle")
+        // Use the real edit menu so this test also works on simulator runtimes
+        // that cannot display a cross-app paste authorization sheet.
+        app.buttons["key.မ"].tap()
+        app.buttons["key.မ"].tap()
+        let sample = "မမ"
+        XCTAssertEqual(field.value as? String, sample)
+        field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 18, dy: 24)).doubleTap()
+        let cut = app.menuItems["Cut"].firstMatch
+        XCTAssertTrue(cut.waitForExistence(timeout: 3), app.debugDescription)
+        cut.tap()
+        XCTAssertEqual(field.value as? String, "")
+        menuChoice("Hide Keyboard", in: app).tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
+        field.tap()
+        let paste = app.buttons["quickPaste"].firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 6), app.debugDescription)
+        XCTAssertTrue(paste.isHittable)
+        XCTAssertFalse(saved.exists)
+        XCTAssertEqual(space, app.buttons["Space"].frame)
+        captureComposition(app, "iPhone-QuickPaste")
+        paste.tap()
+        let undo = app.buttons["speechPreview"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(undo.label, "Undo paste")
+        XCTAssertEqual(field.value as? String, sample)
+        captureComposition(app, "iPhone-Pasted")
+        undo.tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 4))
+        XCTAssertFalse(paste.exists)
+        XCTAssertEqual(field.value as? String, "")
+        captureComposition(app, "iPhone-Undo")
+
+        // A different app owns this clip. Some simulator runtimes deny it
+        // before showing the permission sheet. Neither path may insert twice.
+        menuChoice("Hide Keyboard", in: app).tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
+        let external = "မင်္ဂလာပါ 👋"
+        clipboard.setItems([["public.utf8-plain-text": external]], options: [.localOnly: true])
+        field.tap()
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"].firstMatch
+        if !undo.waitForExistence(timeout: 1), allow.waitForExistence(timeout: 2) { allow.tap() }
+        XCTAssertTrue(undo.waitForExistence(timeout: 4))
+        if undo.label == "Paste unavailable" {
+            XCTAssertEqual(field.value as? String, "")
+            captureComposition(app, "iPhone-PasteUnavailable")
+            XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        } else {
+            XCTAssertEqual(undo.label, "Undo paste")
+            XCTAssertEqual(field.value as? String, external)
+            captureComposition(app, "iPhone-ExternalPaste")
+            undo.tap()
+            XCTAssertEqual(field.value as? String, "")
+        }
+        #else
+        throw XCTSkip("Use synthetic clipboard data on the simulator.")
+        #endif
+    }
+
     func testIdleToolbarReturnsAfterSuggestionsAndDismissesWithText() {
         continueAfterFailure = false
         let app = XCUIApplication()

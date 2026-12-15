@@ -84,7 +84,7 @@ internal class SavedTextTray(context: Context, private val edits: VerifiedEdits,
     init { header.addView(undo, 0, LinearLayout.LayoutParams(context.dp(96), context.dp(40))) }
 
     fun insert(text: String): Boolean {
-        val sent = current() && edits.insertSavedText(text, current)
+        val sent = current() && edits.insertExplicitText(text, current)
         refreshTitle()
         return sent
     }

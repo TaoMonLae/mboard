@@ -3,6 +3,8 @@ package org.eimg.mboard
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -101,7 +103,7 @@ class Smoke : Instrumentation() {
         check(root.findAccessibilityNodeInfosByText(mic).any { it.isEnabled == allowDictation }) {
             "Expected microphone state: $mic"
         }
-        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft", "Saved Text"))
+        for (name in listOf("Emoji", "Undo edit", "Burmese dictation", "Translate draft", "Saved Text", "Quick Paste"))
             check(root.findAccessibilityNodeInfosByText(name).isEmpty()) { "Private field action $name" }
     }
 
@@ -134,8 +136,15 @@ class Smoke : Instrumentation() {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "am start -S -W -n org.eimg.mboard.probe/.Editors"
         )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
+        // The selected IME can write a synthetic clip on the disposable emulator.
+        val clipboard = targetContext.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("Test", "မင်္ဂလာပါ 👋"))
         field("prose", "က")
         checkBottomRow()
+        tap("Quick Paste")
+        checkText("prose", "မင်္ဂလာပါ 👋")
+        tap("Undo paste")
+        awaitResult("Paste cleared") { editor("prose")?.isShowingHintText == true }
         val store = SavedText(targetContext)
         val sample = listOf(Snippet("ကခ", "Test reply"))
         check(store.save(emptyList(), sample))

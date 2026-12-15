@@ -178,6 +178,43 @@ final class DirectTranslationTests: XCTestCase {
         [view] + view.subviews.flatMap { descendants($0) }
     }
 
+    func testQuickPasteWindowExpiresAndDismissalSurvivesReopening() {
+        var offer = QuickPasteWindow()
+        let now = Date()
+        offer.observe(2, now: now)
+        XCTAssertEqual(offer.remaining(at: now), 60)
+        offer.observe(2, now: now.addingTimeInterval(50))
+        XCTAssertEqual(offer.remaining(at: now.addingTimeInterval(60)), 0)
+        offer.observe(3, now: now)
+        offer.dismiss()
+        offer.observe(3, now: now)
+        XCTAssertEqual(offer.remaining(at: now), 0)
+        offer.observe(4, now: now)
+        XCTAssertEqual(offer.remaining(at: now), 60)
+    }
+
+    @MainActor func testQuickPasteDiscardsRetiredProvidersAndDoesNotRepeat() async throws {
+        var results = [String]()
+        let text = NSItemProvider(object: "sample" as NSString)
+        func target() -> QuickPasteTarget {
+            QuickPasteTarget(count: 5, document: UUID()) {
+                { results.append($0 ?? "invalid") }
+            }
+        }
+        let stale = target()
+        stale.requestPaste([text])
+        stale.retire()
+        let current = target()
+        current.suspended = true
+        current.requestPaste([text])
+        current.requestPaste([text])
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(results.isEmpty)
+        current.suspended = false
+        for _ in 0..<100 where results.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(results, ["sample"])
+    }
+
     @MainActor func testSavedTextPasteRequiresReviewAndExplicitSave() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

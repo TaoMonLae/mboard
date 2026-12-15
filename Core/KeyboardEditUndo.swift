@@ -21,6 +21,7 @@ struct KeyboardEditUndo {
         let caret: HostContext
         let originalSelection: String?
         let shortcutSession: UUID?
+        var pasted = false
     }
     private var insertion: Insertion?
 
@@ -72,10 +73,17 @@ struct KeyboardEditUndo {
                               shortcutSession: shortcutSession)
     }
 
-    var isTranslation: Bool { insertion?.originalSelection?.isEmpty == false }
+    mutating func recordPaste(_ text: String, from before: HostContext, to after: HostContext, wasEmpty: Bool) {
+        recordSavedText(text, from: before, to: after, wasEmpty: wasEmpty)
+        insertion?.pasted = true
+    }
+
+    var isPaste: Bool { insertion?.pasted == true }
+    var isTranslation: Bool { !isPaste && insertion?.originalSelection?.isEmpty == false }
 
     var accessibilityLabel: String {
-        insertion?.originalSelection?.isEmpty == false ? "Undo translation" : "Undo dictation"
+        if isPaste { return "Undo paste" }
+        return isTranslation ? "Undo translation" : "Undo dictation"
     }
 
     /// Continuous dictation reopens the microphone before there is another draft.

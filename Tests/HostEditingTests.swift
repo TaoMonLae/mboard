@@ -530,6 +530,23 @@ final class HostEditingTests: XCTestCase {
         XCTAssertEqual(host.text, "abcd")
     }
 
+    @MainActor func testQuickPasteUndoIsBoundToItsFieldAndRestoresSelection() throws {
+        let host = EditingHost("Hi ", right: "!")
+        host.selected = "old"
+        let original = host.text
+        let before = host.context
+        let text = "မင်္ဂလာပါ 👋"
+        var undo = KeyboardEditUndo()
+        host.insert(text)
+        undo.recordPaste(text, from: before, to: host.context, wasEmpty: false)
+        let id = try XCTUnwrap(undo.available(at: host.context, eligible: true))
+        XCTAssertEqual(undo.accessibilityLabel, "Undo paste")
+        XCTAssertFalse(undo.isTranslation)
+        XCTAssertTrue(undo.undo(id, in: host, eligible: true))
+        XCTAssertEqual(host.text, original)
+        XCTAssertFalse(undo.undo(id, in: host, eligible: true))
+    }
+
     @MainActor func testSavedTextUndoRestoresSelectionAndExpiresOnCaretChange() throws {
         let host = EditingHost("Hi ", right: "!")
         host.selected = "မြန်မာစာ 👋🏽"

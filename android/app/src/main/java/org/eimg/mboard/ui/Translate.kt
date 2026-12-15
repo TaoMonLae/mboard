@@ -12,8 +12,9 @@ import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.translation.*
 
 /** Only call in response to a dedicated Paste action. Never resolve URIs or rich content. */
-internal fun Context.explicitPaste(privateLimit: Int? = null): String? = runCatching {
+internal fun Context.explicitPaste(privateLimit: Int? = null, copyTime: Long? = null): String? = runCatching {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return@runCatching null
+    if (copyTime != null && QuickPaste.recentText(clip.description) != copyTime) return@runCatching null
     if (clip.itemCount != 1) return@runCatching null
     val item = clip.getItemAt(0)
     if (item.uri != null || item.intent != null) return@runCatching null

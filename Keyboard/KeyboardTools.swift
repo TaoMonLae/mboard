@@ -1,5 +1,84 @@
 import UIKit
 
+/// The system supplies a change count, not the date of the copy. Remember only
+/// the version and its first observation during this keyboard process.
+struct QuickPasteWindow {
+    private(set) var count: Int?
+    private var deadline = Date.distantPast
+
+    mutating func observe(_ version: Int, now: Date = Date()) {
+        guard version != count else { return }
+        count = version
+        deadline = now.addingTimeInterval(60)
+    }
+
+    mutating func dismiss() { deadline = .distantPast }
+
+    func remaining(at now: Date = Date()) -> TimeInterval {
+        let duration = deadline.timeIntervalSince(now)
+        return (0...60).contains(duration) ? duration : 0
+    }
+}
+
+/// Each copy has a distinct button. Retiring it invalidates
+/// outstanding item providers, including when the new clip also contains text.
+final class QuickPasteTarget: UIButton {
+    let count: Int
+    let document: UUID
+    private let begin: () -> ((String?) -> Void)?
+    private(set) var loading = false
+    private var deferred: (() -> Void)?
+    var suspended = false {
+        didSet {
+            guard !suspended, let deliver = deferred else { return }
+            deferred = nil
+            deliver()
+        }
+    }
+
+    init(count: Int, document: UUID, begin: @escaping () -> ((String?) -> Void)?) {
+        self.count = count
+        self.document = document
+        self.begin = begin
+        super.init(frame: .zero)
+        var style = UIButton.Configuration.plain()
+        style.title = "Paste"
+        style.image = UIImage(systemName: "doc.on.clipboard")
+        style.imagePadding = 6
+        style.preferredSymbolConfigurationForImage = .init(pointSize: 15)
+        style.baseForegroundColor = .label
+        style.contentInsets = .zero
+        configuration = style
+        accessibilityIdentifier = "quickPaste"
+        addAction(UIAction { [weak self] _ in
+            self?.requestPaste(UIPasteboard.general.itemProviders)
+        }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func requestPaste(_ providers: @autoclosure () -> [NSItemProvider]) {
+        guard !loading, let complete = begin() else { return }
+        loading = true
+        let itemProviders = providers()
+        guard itemProviders.count == 1, let item = itemProviders.first else { complete(nil); return }
+        item.loadObject(ofClass: NSString.self) { [weak self] object, _ in
+            let text = object as? String
+            DispatchQueue.main.async {
+                guard let self, self.loading else { return }
+                if self.suspended { self.deferred = { complete(text) } }
+                else { complete(text) }
+            }
+        }
+    }
+
+    func retire() {
+        loading = false
+        deferred = nil
+        removeFromSuperview()
+    }
+}
+
 /// Keep the keyboard backdrop visible, including the space around the system globe.
 class KeyboardToolPanel: UIView {
     let heading = UILabel()

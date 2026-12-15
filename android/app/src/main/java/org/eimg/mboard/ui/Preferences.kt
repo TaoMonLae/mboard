@@ -82,6 +82,7 @@ class Preferences : MBoardActivity() {
                 choose("hold", "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)", prefs.holdIndex, "တို", "ပုံမှန်", "ရှည်")
             }
             preferenceGroup("စာရိုက်အကူအညီ") {
+                toggle("quickPaste", "Quick Paste အကြံပြုရန်", true)
                 toggle("suggest", "စာလုံးအကြံပြုရန်", true)
                 toggle("autoReplace", "အတိုကောက် အစားထိုးရန် (Space)")
                 item(settingRow("ကိုယ်ပိုင်အဘိဓာန်", kind = RowKind.PAGE) {

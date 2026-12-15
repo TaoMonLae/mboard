@@ -48,6 +48,10 @@ With Allow Full Access, choosing **Read in Burmese**, holding **Translate** or t
 
 MBoard detects the language and translates on the device. The copied text, intermediate English and result stay in memory for the reader session. MBoard does not add the text to history or use it for keyboard learning. Tapping Copy in a translation preview places the complete translation on the system clipboard.
 
+## Quick Paste
+
+With Allow Full Access, the keyboard can check whether the clipboard contains text and whether it has changed while you use an eligible text field. Quick Paste shows a temporary Paste button without displaying the copied text. Only tapping it requests the content for insertion. iOS may ask permission. MBoard keeps edit context in memory for Undo and keeps no clipboard history. You can turn off Quick Paste in the MBoard logo menu.
+
 ## Saved Text
 
 Saved Text keeps the entries you choose to save in a protected file on this device, shared by MBoard and its keyboard and excluded from backups. The keyboard can display and insert these entries with Full Access off. It uses nearby text to verify an insertion and temporarily remembers replaced text so you can undo it while the panel is open. With Full Access you can also choose Paste, review the text and save it from the keyboard. MBoard does not monitor your clipboard. Only save text you are comfortable displaying on the keyboard. Delete entries in Keyboard Preferences → Saved Text. Deleting an entry leaves copies already inserted in other apps.

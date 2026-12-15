@@ -41,6 +41,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     internal var createRecording: (android.content.Context, (VoiceUpdate) -> Unit) -> Recording =
         { context, report -> Listening(context, Phrase.KEYBOARD_SECONDS, report) }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val quickPaste = QuickPaste(this, main, ::toolbar)
     private class PendingPhrase(val text: String) {
         companion object { const val LIFETIME = 120_000L }
         val expires = SystemClock.elapsedRealtime() + LIFETIME
@@ -107,6 +108,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        quickPaste.watch(false)
         clearHidden()
         active = false
         clearInteractions()
@@ -159,6 +161,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
             }
         }
+        quickPaste.watch(rules.canInsertText && prefs.quickPaste)
         writing = if (rules.assist) Writing(this, prefs, editor, edits, session, ::toolbar) else null
         autoShift()
         render(true)
@@ -206,6 +209,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun closeField(hiding: Boolean = false) {
+        quickPaste.watch(false)
         if (!hiding) clearHidden()
         val phrase = pendingPhrase
         val owner = currentInputConnection
@@ -399,6 +403,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                     getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
                 }
             }
+            if (rules.canInsertText) toggle("Quick Paste", prefs.quickPaste) {
+                prefs.set("quickPaste", it)
+                quickPaste.watch(it)
+            }
             if (rules.assist) {
                 toggle("Word suggestions", prefs.suggest) {
                     prefs.set("suggest", it)
@@ -416,7 +424,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val epoch = editor.epoch
         lateinit var panel: SavedTextTray
         fun current() = active && tray === panel && editor.epoch == epoch && rules.canInsertText
-        panel = showPanel(SavedTextTray(this, VerifiedEdits(editor, editor::readForExplicitEdit),
+        panel = showPanel(SavedTextTray(this, VerifiedEdits(editor),
             { current() && editor.usable }, ::dismiss))
         savedTextPanel(panel, ::current) { id ->
             closePanel()
@@ -649,12 +657,38 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
+    private fun pasteCopiedText(timestamp: Long, epoch: Long) {
+        fun current() = active && editor.epoch == epoch && editor.usable && rules.canInsertText &&
+            prefs.quickPaste && tray == null && emoji == null && resizing == null &&
+            listening == null && pendingPhrase == null && voiceNotice == null
+        if (!current() || edits.canUndo || !writing?.candidates().isNullOrEmpty()) return
+        val text = quickPaste.take(timestamp)
+        if (!current()) return
+        if (text == null) {
+            android.widget.Toast.makeText(this, "Copy one plain text item up to 4096 characters.",
+                android.widget.Toast.LENGTH_SHORT).show()
+            toolbar()
+            return
+        }
+        session.finish()
+        if (!current()) return
+        clearInteractions()
+        feedback(false)
+        val inserted = edits.insertExplicitText(text, ::current)
+        if (!current()) return
+        if (!inserted) surface?.announceForAccessibility("Couldn’t confirm paste. Check your text.")
+        autoShift()
+        render()
+    }
+
     private fun toolbar() {
         val offers = writing?.candidates().orEmpty()
         val voice = listening
         val pending = pendingPhrase
         val notice = voiceNotice
-        val compact = voice != null || pending != null || notice != null || offers.isNotEmpty() || edits.canUndo
+        val busy = voice != null || pending != null || notice != null || offers.isNotEmpty() || edits.canUndo
+        val paste = quickPaste.offer?.takeIf { !busy && active && rules.canInsertText && prefs.quickPaste }
+        val compact = busy || paste != null
         val width = if (compact) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (voice != null) {
@@ -664,17 +698,25 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 hold = Tool.Hold("Review dictation") { reviewPhrase(pending) }) { insertPhrase(pending) }
         } else if (notice != null) {
             tools += Tool("", content = notice)
+        } else if (paste != null) {
+            val epoch = editor.epoch
+            tools += Tool("Paste", "Quick Paste", copyTime = paste) { pasteCopiedText(paste, epoch) }
         } else if (compact) {
             val dictation = edits.dictationUndo
             if (edits.canUndo) {
-                tools += Tool("Undo", if (dictation) "Undo dictation" else "Undo edit", undo = true) {
+                val label = when {
+                    dictation -> "Undo dictation"
+                    edits.explicitTextUndo -> "Undo paste"
+                    else -> "Undo edit"
+                }
+                tools += Tool("Undo", label, undo = true) {
                     if (dictation) feedback(false)
                     undo()
                 }
             }
             // Keep the strongest match in the center and the literal spelling last.
             val order = when {
-                dictation -> emptyList()
+                dictation || edits.explicitTextUndo -> emptyList()
                 edits.canUndo -> offers.take(2)
                 offers.size == 3 -> listOf(offers[1], offers[0], offers[2])
                 else -> offers
@@ -682,6 +724,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             for (option in order) {
                 tools += Tool(option.title.take(32), option.title, calculation = option.kind == Offer.CALC) {
                     if (active && writing?.accept(option, my) == true) {
+                        quickPaste.dismiss()
                         lowerIAt = null
                         spaces.clear()
                         previousTap = null
@@ -710,6 +753,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun accept(key: Key, alternate: String?) {
         if (!active || emoji != null || tray != null || resizing != null) return
+        when (key.command) {
+            Command.TYPE, Command.SPACE, Command.ENTER, Command.DELETE -> quickPaste.dismiss()
+            else -> Unit
+        }
         // Even if typing returns to exactly the same context, require an explicit Insert.
         if (listening != null) anchored = null
         voiceNotice = null

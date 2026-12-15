@@ -57,6 +57,7 @@ internal class Prefs(context: Context) {
     var autoSaveTranslations: Boolean
         get() = flag("autoSaveTranslations")
         set(value) = set("autoSaveTranslations", value)
+    val quickPaste get() = flag("quickPaste", true)
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")
     val learn get() = suggest && flag("learn")

@@ -127,6 +127,11 @@ final class KeyboardViewController: UIInputViewController {
     private var bottomHeight: NSLayoutConstraint?
     private let idleActions = UIStackView()
     private let savedTextButton = UIButton(type: .system)
+    private static var copyWindow = QuickPasteWindow()
+    private var quickPasteEnabled = UserDefaults.standard.object(forKey: "quickPaste") as? Bool ?? true
+    private var quickPaste: QuickPasteTarget?
+    private var pasteExpiry: Timer?
+    private var pasteCount: Int?
     private var savedTextUndo = KeyboardEditUndo()
     private let translateButton = UIButton(type: .system)
     private lazy var translateWidth = translateButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
@@ -412,6 +417,9 @@ final class KeyboardViewController: UIInputViewController {
             center.addObserver(self, selector: #selector(hostBecameInactive), name: name, object: nil)
         }
         center.addObserver(self, selector: #selector(hostBecameActive), name: .NSExtensionHostDidBecomeActive, object: nil)
+        for name in [UIPasteboard.changedNotification, UIPasteboard.removedNotification] {
+            center.addObserver(self, selector: #selector(clipboardChanged(_:)), name: name, object: nil)
+        }
         board.translatesAutoresizingMaskIntoConstraints = false
         board.clipsToBounds = true
         view.addSubview(board)
@@ -754,6 +762,11 @@ final class KeyboardViewController: UIInputViewController {
         guard isCurrentHost(notification) else { return }
         hostIsActive = false
         clearSavedTextUndo()
+        if notification.name == .NSExtensionHostDidEnterBackground || quickPaste?.loading != true {
+            clearQuickPaste()
+        } else {
+            quickPaste?.suspended = true
+        }
         if notification.name == .NSExtensionHostDidEnterBackground { closeTool() }
         // The paste permission sheet temporarily deactivates the host.
         if notification.name == .NSExtensionHostDidEnterBackground || !awaitingPastePermission {
@@ -770,6 +783,8 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostBecameActive(_ notification: Notification) {
         guard isCurrentHost(notification) else { return }
         hostIsActive = true
+        refreshQuickPaste()
+        quickPaste?.suspended = false
         if let clipboardRead, clipboardRead.pending {
             if clipboardRead.current() { clipboardRead.resume() }
             else { clearTranslation() }
@@ -797,10 +812,12 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidAppear(animated)
         observeDictation()
         observeTranslation()
+        refreshQuickPaste()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        clearQuickPaste()
         closeTool()
         if let translationObserver { notify_cancel(translationObserver) }
         translationObserver = nil
@@ -841,6 +858,13 @@ final class KeyboardViewController: UIInputViewController {
         let english = UIAction(title: "English Keyboard", state: languageChoice == .burmeseOnly ? .off : .on) { [weak self] _ in
             guard let self else { return }
             chooseLanguage(languageChoice == .burmeseOnly ? .burmese : .burmeseOnly)
+        }
+        let paste = UIAction(title: "Quick Paste", state: quickPasteEnabled ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            quickPasteEnabled.toggle()
+            UserDefaults.standard.set(quickPasteEnabled, forKey: "quickPaste")
+            refreshQuickPaste()
+            configureSettingsMenu()
         }
         let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
             guard let self else { return }
@@ -894,7 +918,7 @@ final class KeyboardViewController: UIInputViewController {
         let resize = UIAction(title: "Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down")) { [weak self] _ in
             self?.resizeKeyboard()
         }
-        menuButton.menu = UIMenu(children: items + [resize, themes, english, suggestions, replacements, learned, hide])
+        menuButton.menu = UIMenu(children: items + [resize, themes, english, paste, suggestions, replacements, learned, hide])
     }
 
     private func attachPanel(_ panel: UIView) {
@@ -1917,6 +1941,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insert(_ value: String) {
+        dismissQuickPaste()
         if deferDuringCaretAdjustment({ [weak self] in self?.insert(value) }) { return }
         cancelAutomaticUndo()
         let keyLanguage = language
@@ -2206,6 +2231,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func didType() {
+        dismissQuickPaste()
         let raw = HostContext(textDocumentProxy)
         trackSpeechContext(raw)
         let context = editor.contextForSuggestions(raw)
@@ -2221,6 +2247,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func backspace() {
+        dismissQuickPaste()
         if deferDuringCaretAdjustment({ [weak self] in self?.backspace() }) { return }
         endEmojiSearchIfHostChanged()
         doubleSpace = DoubleSpaceShortcut()
@@ -2380,8 +2407,122 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func clearQuickPaste() {
+        pasteExpiry?.invalidate()
+        pasteExpiry = nil
+        pasteCount = nil
+        quickPaste?.retire()
+        quickPaste = nil
+    }
+
+    private func dismissQuickPaste() {
+        guard pasteCount != nil else { return }
+        Self.copyWindow.dismiss()
+        clearQuickPaste()
+    }
+
+    @objc private func clipboardChanged(_ notification: Notification) {
+        if hostIsActive && quickPasteEnabled { refreshQuickPaste() }
+    }
+
+    private func refreshQuickPaste() {
+        defer { updateToolbarLayout() }
+        guard quickPasteEnabled, hostIsActive, permitsDictation else {
+            clearQuickPaste()
+            return
+        }
+        let clipboard = UIPasteboard.general
+        let count = clipboard.changeCount
+        Self.copyWindow.observe(count)
+        let remaining = Self.copyWindow.remaining()
+        guard remaining > 0, clipboard.hasStrings else {
+            clearQuickPaste()
+            return
+        }
+        guard pasteCount != count else { return }
+        clearQuickPaste()
+        pasteCount = count
+        pasteExpiry = Timer.scheduledTimer(withTimeInterval: remaining, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.dismissQuickPaste()
+                self?.updateToolbarLayout()
+            }
+        }
+    }
+
+    private func updateQuickPaste(available: Bool) -> Bool {
+        if !hostIsActive && quickPaste?.suspended == true { return true }
+        guard available, let count = pasteCount, let document = availableToolDocument,
+              Self.copyWindow.remaining() > 0, speechFieldAllowed, speechAccess else {
+            quickPaste?.retire()
+            quickPaste = nil
+            return false
+        }
+        if quickPaste?.document == document && quickPaste?.count == count { return true }
+        quickPaste?.retire()
+        let button = QuickPasteTarget(count: count, document: document) { [weak self] in
+            self?.beginQuickPaste(count: count, document: document)
+        }
+        button.frame = suggestionSlot.bounds
+        button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        suggestionSlot.addSubview(button)
+        quickPaste = button
+        return true
+    }
+
+    private func beginQuickPaste(count: Int, document: UUID) -> ((String?) -> Void)? {
+        guard let button = quickPaste, button.count == count, button.document == document,
+              availableToolDocument == document, permitsDictation, pasteCount == count,
+              Self.copyWindow.remaining() > 0, UIPasteboard.general.changeCount == count else {
+            refreshQuickPaste()
+            return nil
+        }
+        let anchor = editHost.context
+        return { [weak self, weak button] text in
+            guard let self, let button, quickPaste === button else { return }
+            guard availableToolDocument == document, permitsDictation, pasteCount == count,
+                  Self.copyWindow.remaining() > 0, UIPasteboard.general.changeCount == count,
+                  editHost.context == anchor else {
+                clearQuickPaste()
+                refreshQuickPaste()
+                return
+            }
+            dismissQuickPaste()
+            guard let text, SavedText(text: text).valid else {
+                let notice = text == nil ? "Paste unavailable" : "Paste up to 4096 characters"
+                showDictationNotice(notice)
+                UIAccessibility.post(notification: .announcement, argument: notice)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                    guard let self, dictationNotice == notice else { return }
+                    dictationNotice = nil
+                    refreshDictation()
+                }
+                return
+            }
+            finishComposition()
+            finishTypingHistory()
+            clearRecentTap()
+            cancelAutomaticUndo()
+            caseChoice = nil
+            deferredSpace = DeferredEnglishSpace()
+            doubleSpace = DoubleSpaceShortcut()
+            let before = editHost.context
+            guard availableToolDocument == document, before == anchor else {
+                updateToolbarLayout()
+                return
+            }
+            let wasEmpty = !editHost.hasText
+            textDocumentProxy.insertText(text)
+            editUndo.recordPaste(text, from: before, to: editHost.context, wasEmpty: wasEmpty)
+            playKeyFeedback()
+            didType()
+            refreshDictation()
+        }
+    }
+
     private func updateToolbarLayout() {
-        let empty = candidates.isHidden && speechPreview.isHidden && pendingSpeechStart == nil
+        let free = candidates.isHidden && speechPreview.isHidden && pendingSpeechStart == nil
+        let empty = !updateQuickPaste(available: free && (lookup == nil || quickPaste != nil)) && free
         // Keep the current widths while a replacement set of suggestions is loading.
         if empty && lookup != nil { return }
         guard idleActions.isHidden == empty else { return }
@@ -3026,6 +3167,7 @@ private extension KeyboardViewController {
         guard observingSpeech else { return }
         if fieldDocument != context.document || speechFieldAllowed != textDocumentProxy.permitsDictationInput {
             closeTool()
+            refreshQuickPaste()
             configureSettingsMenu()
             speechRequest = nil
             speechAnchor = nil
@@ -3432,6 +3574,7 @@ private extension KeyboardViewController {
     }
 
     var canUndoEdit: Bool {
+        if editUndo.isPaste { return canInsertDictation }
         if editUndo.isTranslation {
             return translationEligible && translationCaretTask == nil && textDocumentProxy.selectedText?.isEmpty != false
         }

@@ -20,6 +20,7 @@ import org.eimg.mboard.engine.Layout
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
     val undo: Boolean = false, val icon: Int = 0, val content: View? = null,
     val enabled: Boolean = true, val hold: Hold? = null, val calculation: Boolean = false,
+    val copyTime: Long? = null,
     val tap: () -> Unit = {}) {
     class Hold(val name: String, val action: () -> Unit)
 }
@@ -179,7 +180,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             val a = this.tools[i]
             val b = tools[i]
             a.caption == b.caption && a.name == b.name && a.icon == b.icon &&
-                a.weight == b.weight && a.undo == b.undo && a.content === b.content &&
+                a.weight == b.weight && a.undo == b.undo && a.copyTime == b.copyTime && a.content === b.content &&
                 a.enabled == b.enabled && a.hold?.name == b.hold?.name && a.calculation == b.calculation
         }
         this.tools = tools
@@ -237,6 +238,29 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 if (!tool.enabled) button.alpha = .38f
                 if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
                 else bar.weighted(button, tool.weight, height = -1)
+                continue
+            }
+            if (tool.copyTime != null) {
+                val paste = context.row().apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = tool.name
+                    background = context.ripple(0, 20)
+                    isSoundEffectsEnabled = false
+                    isFocusable = true
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_clipboard)
+                        setColorFilter(palette.ink)
+                    }, context.dp(18), context.dp(18))
+                    addView(android.widget.TextView(context).apply {
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                        text = tool.caption
+                        setTextColor(palette.ink)
+                        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+                        setPadding(context.dp(6), 0, 0, 0)
+                    })
+                    setOnClickListener { invoke() }
+                }
+                bar.weighted(paste, tool.weight, height = -1)
                 continue
             }
             val button = Button(context).apply {
