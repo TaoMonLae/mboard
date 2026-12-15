@@ -994,25 +994,6 @@ class KeyboardTest {
         assertEquals("Hi", field.text.toString())
     }
 
-    @Test fun hidingTranslationRemovesBothEntryPointsWithoutDisablingDictation() {
-        assertTrue(prefs.showTranslation)
-        prefs.showTranslation = false
-        val field = start(text = "sample")
-        fun has(name: String) = view.descendants().any { it.contentDescription == name }
-        assertFalse(has("Translate Draft"))
-        assertTrue(has("Set up dictation"))
-        tap("Keyboard tools")
-        assertFalse(has("Translate Draft"))
-        assertFalse(has("Read in Burmese"))
-        assertTrue(has("Text editing"))
-        tap("Close panel")
-        assertEquals("sample", field.text.toString())
-        service.onFinishInputView(true)
-        prefs.showTranslation = true
-        start()
-        assertTrue(has("Translate Draft"))
-    }
-
     private fun copyText(text: String, age: Long = 1000, sensitive: Boolean = false) {
         val clip = android.content.ClipData.newPlainText("test", text)
         if (sensitive) clip.description.extras = android.os.PersistableBundle().apply {
@@ -1176,6 +1157,7 @@ class KeyboardTest {
     }
 
     @Test fun translationMenuAndToolbarOpenTheSameReaderOnlyOnRequest() {
+        prefs.set("showTranslation", false) // A previous version could hide these actions.
         val field = start()
         fun labels() = view.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }.toList()
         tap("Keyboard tools")

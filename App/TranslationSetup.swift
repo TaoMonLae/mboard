@@ -114,25 +114,10 @@ struct EnglishModelDownload: View {
 struct TranslationSetup: View {
     @ObservedObject private var download = TranslationDownload.shared
     @Environment(\.scenePhase) private var scene
-    @State private var showsTranslation = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).showsTranslation
-    @State private var saveFailed = false
     @State private var confirmRemoval = false
-    @State private var showGuide = false
-    @ScaledMetric(relativeTo: .body) private var guideLabelSpacing: CGFloat = 5
 
     var body: some View {
         List {
-            Section {
-                Toggle("Show Translation in Keyboard", isOn: Binding(
-                    get: { showsTranslation }, set: saveVisibility
-                ))
-                .accessibilityIdentifier("showTranslationInKeyboard")
-            } footer: {
-                Text("Shows Translate Draft and Read in Burmese on the keyboard. Read Aloud stays available when this is off.")
-            }
-            .alert("Couldn’t save keyboard settings", isPresented: $saveFailed) {
-                Button("OK", role: .cancel) {}
-            }
             Section {
                 Label("Burmese ↔ English", systemImage: "character.bubble")
                 if download.ready && download.progress == nil {
@@ -143,78 +128,53 @@ struct TranslationSetup: View {
                 }
                 if let error = download.error { Text(error).foregroundStyle(.red) }
             } footer: {
-                if download.ready && !showsTranslation {
-                    Text("Your offline model stays installed. Translation in saved notes and Back Tap shortcuts still work.")
-                } else if download.ready {
-                    Text("Tap Translate Draft at the end of a Burmese draft with no selection. Copy a message, then tap the MBoard logo and choose Read in Burmese. You can also hold Translate Draft. Translating copied text requires Allow Full Access. Saved MSpeech Lite notes also offer Translate beside Copy. MBoard and MSpeech share this offline model.")
+                if download.ready {
+                    Text("MBoard and MSpeech share this offline model. Use Translate Draft for your writing or Read in Burmese for copied text. Only copied text requires Allow Full Access.")
                 } else {
                     Text("If you downloaded the model in MSpeech, open the updated MSpeech app once. Otherwise, download it from Hugging Face here. Your drafts and notes stay on this device.")
                 }
             }
             Section {
-                Button { showGuide = true } label: {
-                    Label(ToolbarTranslationGuide.title, systemImage: "questionmark.circle")
-                        .lineSpacing(guideLabelSpacing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.vertical, guideLabelSpacing)
+                GuideButton(title: ToolbarTranslationGuide.title, identifier: "TranslationGuide") {
+                    ToolbarTranslationGuide()
                 }
-                .accessibilityIdentifier("openTranslationGuide")
             }
             if #available(iOS 18, *) { AppleLanguageSetup() }
         }
         .navigationTitle("Translation")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { download.refresh() }
-        .sheet(isPresented: $showGuide) {
-            NavigationStack {
-                ToolbarTranslationGuide()
-                    .toolbar { SheetCloseItem(identifier: "closeTranslationGuide") { showGuide = false } }
-            }
-        }
         .onChange(of: scene) { if $0 == .active { download.refresh() } }
         .alert("Remove the shared model?", isPresented: $confirmRemoval) {
             Button("Remove", role: .destructive) { download.remove() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Both MBoard and MSpeech will need to download it again. Saved notes are unaffected.") }
     }
-
-    private func saveVisibility(_ visible: Bool) {
-        let file = KeyboardPreferences.sharedFile
-        var preferences = KeyboardPreferences.load(from: file)
-        preferences.showTranslationInKeyboard = visible
-        do {
-            try preferences.save(to: file)
-            showsTranslation = visible
-        } catch {
-            saveFailed = true
-        }
-    }
 }
 
 struct ToolbarTranslationGuide: View {
-    static let title = "ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"
+    static let title = "ဘာသာပြန်နည်း"
 
     var body: some View {
         let symbol = UIImage(systemName: "translate") == nil ? "character.bubble" : "translate"
         let icon = Text(Image(systemName: symbol)).accessibilityLabel("")
-        let clipboard = Text(Image(systemName: "doc.on.clipboard")).accessibilityLabel("Clipboard")
         List {
-            BurmeseGuideStep(heading: "English ဘာသာပြန်စနစ်",
-                             detail: Text("Translation တွင် Burmese ↔ English Model ကို Download ရယူပါ။"))
-            BurmeseGuideStep(heading: "ဘာသာပြန်ခြင်း",
-                             detail: Text("အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ စာမရွေးဘဲ ကီးဘုတ်ပေါ်ရှိ \(icon) Translate Draft ကို နှိပ်ပါ။"))
-            BurmeseGuideStep(heading: "မြန်မာလို ဖတ်ရန်",
-                             detail: Text("Allow Full Access ဖွင့်ထားပါ။ ဘာသာပြန်လိုသောစာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ \(clipboard) Read in Burmese ကို ရွေးပါ။ \(icon) Translate Draft ကို ဖိထား၍လည်း ဘာသာပြန်နိုင်သည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။ မူရင်းဘာသာစကား မှားနေလျှင် အပေါ်ရှိ ဘာသာစကားအမည်ကို နှိပ်ပြီး ပြောင်းနိုင်သည်။"))
+            BurmeseGuideStep(heading: "ပထမဆုံး အသုံးပြုရန်",
+                             detail: Text("MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။"))
+            BurmeseGuideStep(heading: "ရေးထားသောစာကို ဘာသာပြန်ရန်",
+                             detail: Text("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ ကီးဘုတ်ပေါ်ရှိ \(icon) Translate Draft ကို နှိပ်ပါ။ စာရိုက်ကွက်ထဲရှိ စာအားလုံးကို ဘာသာပြန်ပေးပါမည်။"))
+            BurmeseGuideStep(heading: "မူရင်းစာ မပျောက်စေရန်",
+                             detail: Text("ဘာသာပြန်ချက်ကို စစ်ဆေးပါ။ မူရင်းစာပါ ထားလိုလျှင် “အောက်မှာထည့်ပါ” ကို နှိပ်ပါ။ “အစားထိုးပါ” ကို နှိပ်ပြီးလျှင် Undo ပေါ်လာမှသာ မူရင်းစာကို ပြန်ယူနိုင်ပါသည်။"))
+            BurmeseGuideStep(heading: "ကူးထားသောစာကို မြန်မာလို ဖတ်ရန်",
+                             detail: Text("MBoard အတွက် Allow Full Access ကို ဖွင့်ပါ။ စာကို Copy လုပ်ပြီး ကီးဘုတ်ပေါ်ရှိ MBoard လိုဂိုမှ Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ရပါသည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။"))
             if #available(iOS 18, *) {
-                BurmeseGuideStep(heading: "အခြားဘာသာစကား",
-                                 detail: Text("ဘာသာပြန်ပြီးနောက် အခြားဘာသာစကားကို ရွေးနိုင်သည်။ Apple ၏ လမ်းညွှန်ချက်အတိုင်း လိုအပ်သည်များကို ဆက်လက်၍ Download ရယူရပါသည်။ တစ်ကြိမ် ရယူပြီးလျှင် ထပ်မံရယူရန် မလိုတော့ပါ။"))
+                BurmeseGuideStep(heading: "ဘာသာစကား ပြောင်းရန်",
+                                 detail: Text("ဘာသာပြန်ချက်အပေါ်ရှိ ဘာသာစကားအမည်ကို နှိပ်ပြီး ရွေးပါ။ လိုအပ်လျှင် Apple ၏ လမ်းညွှန်ချက်အတိုင်း ဘာသာစကားဖိုင်ကို ရယူပါ။"))
             }
-            BurmeseGuideStep(heading: "ကန့်သတ်ချက်",
-                             detail: Text("စာလုံးရေ ၂၀၀၀ အထိသာ အများဆုံး လက်ခံသည်။"))
-            BurmeseGuideStep(heading: "သတိပြုရန်",
-                             detail: Text("ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ ဖတ်ရှုစစ်ဆေးပြီးမှသာ အသုံးပြုသင့်ပါသည်။"))
-            BurmeseGuideStep(heading: "စာဆုံးရှုံးမှု",
-                             detail: Text("စာတိုတစ်ကြောင်းချင်းကို ဘာသာပြန်ပြီး အစားထိုးလိုက်သည့်အခါ Undo ပေါ်လာလျှင် မူလစာသားကို ပြန်ယူနိုင်သည်။ စာရှည်လျှင် Undo လုပ်၍ မရနိုင်ပါ။ အစားထိုးလိုက်လျှင် မိမိ၏ မူလစာသား ဆုံးရှုံးနိုင်သည်ကို သတိပြုပါ။"))
+            BurmeseGuideStep(heading: "MSpeech Lite မှတ်စုများ",
+                             detail: Text("မှတ်စုဘေးရှိ Translate ကို နှိပ်ပါ။ ဘာသာပြန်ချက်ကို မှတ်စုနှင့်အတူ အလိုအလျောက် သိမ်းပေးပါသည်။ ပြန်ဖျောက်ရန် Translate ကို ထပ်နှိပ်ပါ။"))
+            BurmeseGuideStep(heading: "ကီးဘုတ်တွင် စာရှည်လျှင်",
+                             detail: Text("စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ကျော်လျှင် စာကို အပိုင်းခွဲပြီး ဘာသာပြန်ပါ။"))
         }
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)

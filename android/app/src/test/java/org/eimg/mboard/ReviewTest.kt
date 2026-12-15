@@ -215,10 +215,7 @@ class ReviewTest {
         Robolectric.buildActivity(Models::class.java, intent).setup().use {
             val views = it.get().window.decorView.descendants()
             assertTrue(views.none { v -> v is EditText })
-            val toggle = views.filterIsInstance<Switch>().single { v -> v.text == "Show translation in keyboard" }
-            assertTrue(toggle.isChecked)
-            toggle.performClick()
-            assertFalse(Prefs(it.get()).showTranslation)
+            assertTrue(views.none { v -> v is Switch })
             val buttons = views.filterIsInstance<Button>()
             val deadline = System.nanoTime() + 5_000_000_000L
             while (buttons.none { v -> v.text == "Download Model (424 MB)" }) {

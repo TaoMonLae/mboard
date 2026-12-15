@@ -34,6 +34,11 @@ struct ReadingVoicesView: View {
                 Text(message).foregroundStyle(.secondary)
             }
             Section {
+                GuideButton(title: ReadAloudGuide.title, identifier: "ReadAloudGuide") {
+                    ReadAloudGuide().onAppear { sample.stop() }
+                }
+            }
+            Section {
                 Link("Voice downloads · GitHub ↗", destination: Self.release)
                 NavigationLink("Credits and Licenses") { CreditsView() }
             } footer: {
@@ -186,5 +191,28 @@ struct ReadingVoicesView: View {
     }
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in if self.player === player { stop() } }
+    }
+}
+
+struct ReadAloudGuide: View {
+    static let title = "စာကို နားထောင်နည်း"
+
+    var body: some View {
+        List {
+            BurmeseGuideStep(heading: "ရေးထားသောစာကို နားထောင်ရန်",
+                             detail: Text("ကီးဘုတ်ပေါ်ရှိ စပီကာပုံကို နှိပ်ပါ။ MBoard လိုဂိုမှ Read Aloud ကိုလည်း ရွေးနိုင်ပါသည်။ ဖတ်မည့်စာကို စစ်ဆေးပြီး Read Aloud ကို နှိပ်ပါ။"))
+            BurmeseGuideStep(heading: "ကူးထားသောစာကို နားထောင်ရန်",
+                             detail: Text("စာကို Copy လုပ်ပြီး Read Aloud ကို ဖွင့်ပါ။ ကလစ်ဘုတ်ပုံကို နှိပ်ပြီး Paste လုပ်ပါ။ ကီးဘုတ်မှ Paste လုပ်ရန် Allow Full Access လိုပါသည်။ ဖတ်မည့်စာသာ ပြောင်းသွားပြီး ရေးထားသောစာ မပြောင်းပါ။"))
+            BurmeseGuideStep(heading: "ဖတ်နှုန်း ပြောင်းရန်",
+                             detail: Text("ဖြည်းဖြည်းဖတ်ရန် 0.8×၊ ပုံမှန်ဖတ်ရန် 1×၊ မြန်မြန်ဖတ်ရန် 1.2× ကို ရွေးပါ။ ခဏရပ်ရန် Pause၊ ဆက်ဖတ်ရန် Resume၊ အပြီးရပ်ရန် ■ ကို နှိပ်ပါ။"))
+            BurmeseGuideStep(heading: "အသံ ရွေးရန်",
+                             detail: Text("MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။"))
+            BurmeseGuideStep(heading: "MSpeech Lite တွင် နားထောင်ရန်",
+                             detail: Text("“အသံထွက်ဖတ်ရန်” ကို ရွေးပါ။ စာရိုက်ပါ သို့မဟုတ် ကူးထည့်ပါ။ ပြီးလျှင် Read Aloud ကို နှိပ်ပါ။ သိမ်းထားသော မှတ်စုကို နားထောင်ရန် မှတ်စုဘေးရှိ စပီကာပုံကို နှိပ်ပါ။"))
+            BurmeseGuideStep(heading: "အင်တာနက်မလိုဘဲ ဖတ်ရန်",
+                             detail: Text("မြန်မာစာ၊ အင်္ဂလိပ်စာနှင့် နှစ်ဘာသာရောထားသောစာကို မူရင်းအတိုင်း ဖတ်ပေးပါသည်။ ဘာသာပြန်မော်ဒယ် မလိုပါ။ ကီးဘုတ်တွင် စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ကျော်လျှင် အပိုင်းခွဲပြီး ကူးထည့်ပါ။"))
+        }
+        .navigationTitle(Self.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

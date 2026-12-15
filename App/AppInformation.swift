@@ -65,7 +65,6 @@ struct AppInformation: View {
     private let email = "eimg@fairwayweb.com"
     private let issues = URL(string: "https://github.com/eimg/mboard/issues")!
     @State private var copiedEmail = false
-    @ScaledMetric(relativeTo: .body) private var instructionLineSpacing: CGFloat = 10
 
     var body: some View {
         NavigationStack {
@@ -83,12 +82,15 @@ struct AppInformation: View {
                 .listRowBackground(Color.clear)
                 Section {
                     NavigationLink {
+                        ReadAloudGuide()
+                    } label: {
+                        GuideLabel(title: ReadAloudGuide.title, icon: "speaker.wave.2")
+                    }
+                    .accessibilityIdentifier("readAloudGuide")
+                    NavigationLink {
                         ToolbarTranslationGuide()
                     } label: {
-                        Label(ToolbarTranslationGuide.title, systemImage: "character.bubble")
-                            .lineSpacing(instructionLineSpacing / 2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.vertical, instructionLineSpacing / 2)
+                        GuideLabel(title: ToolbarTranslationGuide.title, icon: "character.bubble")
                     }
                     .accessibilityIdentifier("toolbarTranslationGuide")
                     if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone {
@@ -175,10 +177,7 @@ struct AppInformation: View {
         NavigationLink {
             BackTapGuide(action: action)
         } label: {
-            Label(title, systemImage: systemImage)
-                .lineSpacing(instructionLineSpacing / 2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, instructionLineSpacing / 2)
+            GuideLabel(title: title, icon: systemImage)
         }
     }
 
@@ -262,6 +261,39 @@ private struct BackTapGuide: View {
     private var shortcutPath: Text {
         let plus = Text("+").font(.title2.bold()).foregroundColor(.blue)
         return Text("Shortcuts App → \(plus) → MSpeech → \(action.rawValue) ကို ရွေး၍ သိမ်းပါ။")
+    }
+}
+
+struct GuideLabel: View {
+    let title: String
+    let icon: String
+    @ScaledMetric(relativeTo: .body) private var spacing: CGFloat = 5
+
+    var body: some View {
+        Label(title, systemImage: icon)
+            .lineSpacing(spacing)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, spacing)
+    }
+}
+
+struct GuideButton<Guide: View>: View {
+    let title: String
+    let identifier: String
+    @ViewBuilder let guide: () -> Guide
+    @State private var presented = false
+
+    var body: some View {
+        Button { presented = true } label: {
+            GuideLabel(title: title, icon: "questionmark.circle")
+        }
+        .accessibilityIdentifier("open" + identifier)
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                guide()
+                    .toolbar { SheetCloseItem(identifier: "close" + identifier) { presented = false } }
+            }
+        }
     }
 }
 

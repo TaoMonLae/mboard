@@ -45,6 +45,22 @@ class VisualTest {
         bitmap.recycle()
     }
 
+    @Test fun burmeseGuidesWrapWithoutClipping() {
+        for ((name, guide) in listOf("TranslationGuide" to Help.TRANSLATION, "ReadAloudGuide" to Help.READ_ALOUD)) {
+            val intent = android.content.Intent().putExtra(Help.GUIDE, guide)
+            Robolectric.buildActivity(Help::class.java, intent).setup().use { screen ->
+                val main = screen.get().findViewById<View>(android.R.id.content)
+                capture(name, main, 640, 1280)
+                val labels = main.descendants().filterIsInstance<TextView>().filter { it.text.isNotEmpty() }
+                for (label in labels) {
+                    val layout = label.layout ?: continue
+                    assertEquals(label.text.toString(), 0, layout.getEllipsisCount(layout.lineCount - 1))
+                    if (label.lineCount > 1) assertTrue(label.lineSpacingExtra >= label.textSize * 0.4f)
+                }
+            }
+        }
+    }
+
     @Test fun speechReaderKeepsThePassageSeparateFromControls() {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()

@@ -69,7 +69,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
-    private val translationEnabled get() = rules.assist && prefs.showTranslation
     private val languageSwitch get() = !rules.prose || prefs.englishEnabled
     private var my = true
     private var shift = Shift.OFF
@@ -401,7 +400,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun tools() {
         if (!active) return
         with(panel("MBoard")) {
-            if (translationEnabled) {
+            if (rules.assist) {
                 option(R.drawable.ic_translate, getString(R.string.translate_title), "ရေးထားသောစာ → အခြားဘာသာစကား", ::translateDraft)
                 option(R.drawable.ic_clipboard, "Read in Burmese", "ကူးထားသောစာ → မြန်မာဘာသာ", ::readInBurmese)
             }
@@ -570,7 +569,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun readInBurmese() {
-        if (!active || !translationEnabled || listening != null) return
+        if (!active || !rules.assist || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Read in Burmese", ::dismiss))
         BurmeseVoice.releaseWarmVoice()
         val text = explicitPaste()
@@ -583,7 +582,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun translateDraft() {
-        if (!active || !translationEnabled || listening != null) return
+        if (!active || !rules.assist || listening != null) return
         val panel = showPanel(TranslationPanel(this, getString(R.string.translate_title), ::dismiss))
         BurmeseVoice.releaseWarmVoice()
         val at = editor.reviewDraft()
@@ -704,7 +703,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun applyReviewed(at: Window, before: Int, text: String, automatic: Boolean = false,
         dictation: Boolean = false) {
-        val allowed = if (dictation) voiceAllowed() else active && translationEnabled
+        val allowed = if (dictation) voiceAllowed() else active && rules.assist
         if (!allowed || anchored !== at) return
         // Consume once before calling the host. Never retry uncertain edits.
         main.removeCallbacks(expirePhrase)
@@ -828,7 +827,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             if (rules.assist && voice == null) tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) {
                 speechPanel()
             }
-            if (translationEnabled) tools += Tool("", getString(R.string.translate_title), width, icon = R.drawable.ic_translate,
+            if (rules.assist) tools += Tool("", getString(R.string.translate_title), width, icon = R.drawable.ic_translate,
                 enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
         }
         if (voice != null) {

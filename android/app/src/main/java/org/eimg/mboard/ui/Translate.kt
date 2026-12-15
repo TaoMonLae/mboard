@@ -296,7 +296,7 @@ internal class NoteReview(
                 is Status.Result -> {
                     Languages.remember(host, direction, note = true)
                     show(status.review)
-                    if (Prefs(host).autoSaveTranslations && direction.savedCode !in note.translations &&
+                    if (direction.savedCode !in note.translations &&
                         status.review.text != input && !status.review.uncertain) {
                         save(status.review, automatic = true)
                     }

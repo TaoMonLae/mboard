@@ -16,12 +16,19 @@ import java.util.concurrent.Executors
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.ReadingVoices
 
+internal fun LinearLayout.guideRow(name: String, icon: Int = 0) {
+    item(context.settingRow(name, icon = icon, kind = RowKind.PAGE) {
+        context.startActivity(Intent(context, Help::class.java).putExtra(Help.GUIDE, name))
+    }.apply { setLineSpacing(textSize * 0.35f, 1f) }, 0)
+}
+
 class Help : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         when (intent.getStringExtra(GUIDE)) {
             TYPING -> page(TYPING) { typingTips() }
-            TRANSLATION -> page(TRANSLATION) { translationTips() }
+            READ_ALOUD -> page(READ_ALOUD, titleAppearance = android.R.style.TextAppearance_Material_Title) { readAloudTips() }
+            TRANSLATION -> page(TRANSLATION, titleAppearance = android.R.style.TextAppearance_Material_Title) { translationTips() }
             PRIVACY -> page(PRIVACY) { privacy() }
             CREDITS -> page(CREDITS) { credits() }
             else -> page("Help & Info") { contents() }
@@ -36,6 +43,7 @@ class Help : MBoardActivity() {
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         item(label("Version $version", 14f, colors.muted).apply { gravity = Gravity.CENTER }, 2)
         group {
+            guideRow(READ_ALOUD, R.drawable.ic_read_aloud)
             guideRow(TRANSLATION, R.drawable.ic_translate)
             guideRow(TYPING, R.drawable.ic_keyboard)
         }
@@ -68,18 +76,16 @@ class Help : MBoardActivity() {
         }
     }
 
-    private fun LinearLayout.guideRow(name: String, icon: Int = 0) {
-        item(settingRow(name, icon = icon, kind = RowKind.PAGE) {
-            startActivity(Intent(context, Help::class.java).putExtra(GUIDE, name))
-        }, 0)
-    }
-
     private fun LinearLayout.step(heading: String, detail: String, vararg examples: String) {
         item(column().apply {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = tile(colors.card, 16)
-            item(label(heading, 17f, colors.ink, true), 0)
-            item(label(detail, 16f).apply { setLineSpacing(dp(7).toFloat(), 1f) })
+            item(label(heading, 17f, colors.ink, true).apply {
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                setLineSpacing(textSize * 0.4f, 1f)
+            }, 0)
+            item(label(detail, 16f).apply { setLineSpacing(textSize * 0.5f, 1f) }, 10)
             for (example in examples) item(label(example, 16f, colors.accent))
         }, 12)
     }
@@ -105,7 +111,10 @@ class Help : MBoardActivity() {
             "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန် MBoard လိုဂိုကို နှိပ်ပြီး Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ရပါသည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။")
         step("Read Aloud",
             "ရေးထားသောစာကို နားထောင်ရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို နားထောင်လိုပါက ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး ▶ ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။")
-        guideRow(TRANSLATION, R.drawable.ic_translate)
+        group {
+            guideRow(READ_ALOUD, R.drawable.ic_read_aloud)
+            guideRow(TRANSLATION, R.drawable.ic_translate)
+        }
         step("ဘာသာစကားပြောင်းရန်",
             "ကမ္ဘာလုံးပုံကို နှိပ်ပါ။ ဒါမှမဟုတ် Space ပေါ်တွင် ဘယ်ညာ အမြန်ဆွဲပါ။ အခြားကီးဘုတ် ရွေးရန် ကမ္ဘာလုံးပုံကို ဖိထားပါ။ အင်္ဂလိပ်စာလုံးကြီး ဆက်တိုက်ရိုက်ရန် Shift ကို နှစ်ချက်နှိပ်ပါ။")
         step("မြန်မာကီးဘုတ်သာ သုံးရန်",
@@ -122,22 +131,35 @@ class Help : MBoardActivity() {
     }
 
     private fun LinearLayout.translationTips() {
-        step("ကီးဘုတ်တွင် ပြရန်",
-            "Translate Draft နှင့် Read in Burmese ကို ပြရန် သို့မဟုတ် ဖျောက်ရန် MBoard → Translation → Show translation in keyboard ကို သုံးပါ။")
-        step("English ဘာသာပြန်စနစ်",
-            "MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ခဏရပ်ရန် Pause ကို နှိပ်ပါ။ ဆက်လက်ရယူရန် Resume Download ကို နှိပ်ပါ။ ရယူပြီးပါက အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။")
-        step("အခြားဘာသာစကားများ",
-            "ဘာသာပြန်ချက်အပေါ်ရှိ ဘာသာစကားကို နှိပ်၍ ရွေးပါ။ လိုအပ်ပါက Download ကို နှိပ်ပါ။ Google ML Kit က အင်္ဂလိပ်မှတစ်ဆင့် ဖုန်းပေါ်တွင် ဘာသာပြန်ပေးပါသည်။")
-        step("ဘာသာပြန်ခြင်း",
-            "အသံဖြင့်ဖြစ်စေ၊ ကီးဘုတ်ဖြင့်ဖြစ်စေ စာရေးပါ။ စာမရွေးဘဲ စာအဆုံးတွင် မိုက်ခရိုဖုန်းဘေးမှ Translate Draft ကို နှိပ်ပါ။ MSpeech တွင် သိမ်းထားသော စာကိုလည်း Translate နှိပ်ပြီး ဘာသာပြန်နိုင်ပါသည်။")
-        step("MSpeech ဘာသာပြန်ချက် သိမ်းရန်",
-            "Save translation with note ကို နှိပ်ပါ။ အလိုအလျောက် သိမ်းလိုပါက MBoard → Translation → Automatically save note translations ကို ဖွင့်ပါ။ မသေချာသော ဘာသာပြန်ချက်များကို ကိုယ်တိုင် စစ်ဆေးပြီး သိမ်းပါ။")
-        step("မြန်မာလို ဖတ်ရန်",
-            "ဘာသာပြန်လိုသောစာကို Copy လုပ်ပြီး MBoard လိုဂိုကို နှိပ်ပါ။ Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ဘာသာပြန်နိုင်သည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။ မူရင်းဘာသာစကား မှားနေလျှင် အပေါ်ရှိ ဘာသာစကားကို နှိပ်ပြီး ပြင်ပါ။")
-        step("ကန့်သတ်ချက်", "တစ်ကြိမ်လျှင် စာလုံးရေ ၂၀၀၀ နှင့် ဖိုင်အရွယ်အစား 32 KiB အထိသာ လက်ခံပါသည်။")
-        step("သတိပြုရန်", "ဘာသာပြန်ရာတွင် လွဲချော်မှုများ ရှိနိုင်ပါသည်။ ဖတ်ရှုစစ်ဆေးပြီးမှသာ အသုံးပြုသင့်ပါသည်။")
-        step("စာဆုံးရှုံးမှု",
-            "အောက်မှာထည့်ပါ (Add below) ကို နှိပ်လျှင် မူရင်းစာအောက်တွင် တစ်ကြောင်းခြား၍ ထည့်ပေးပါမည်။ အစားထိုးပါ (Replace) ဖြင့် အစားထိုးပြီးနောက် Undo ပေါ်လာလျှင် မူလစာကို ပြန်ယူနိုင်ပါသည်။ Undo မရနိုင်သည့်အခါ မူရင်းစာ ဆုံးရှုံးနိုင်ပါသည်။")
+        step("ပထမဆုံး အသုံးပြုရန်",
+            "MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။")
+        step("ရေးထားသောစာကို ဘာသာပြန်ရန်",
+            "စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ ကီးဘုတ်ပေါ်ရှိ Translate Draft ကို နှိပ်ပါ။ စာရိုက်ကွက်ထဲရှိ စာအားလုံးကို ဘာသာပြန်ပေးပါမည်။")
+        step("မူရင်းစာ မပျောက်စေရန်",
+            "ဘာသာပြန်ချက်ကို စစ်ဆေးပါ။ မူရင်းစာပါ ထားလိုလျှင် “အောက်မှာထည့်ပါ” (Add below) ကို နှိပ်ပါ။ “အစားထိုးပါ” (Replace) ကို နှိပ်ပြီးလျှင် Undo ပေါ်လာမှသာ မူရင်းစာကို ပြန်ယူနိုင်ပါသည်။")
+        step("ကူးထားသောစာကို မြန်မာလို ဖတ်ရန်",
+            "စာကို Copy လုပ်ပြီး ကီးဘုတ်ပေါ်ရှိ MBoard လိုဂိုမှ Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ရပါသည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။")
+        step("ဘာသာစကား ပြောင်းရန်",
+            "ဘာသာပြန်ချက်အပေါ်ရှိ ဘာသာစကားအမည်ကို နှိပ်ပြီး ရွေးပါ။ လိုအပ်လျှင် Download ကို နှိပ်ပြီး Google မှ ဘာသာစကားဖိုင်ကို ရယူပါ။")
+        step("MSpeech Lite မှတ်စုများ",
+            "မှတ်စုဘေးရှိ Translate ကို နှိပ်ပါ။ ဘာသာပြန်ချက်အသစ်ကို အလိုအလျောက် သိမ်းပေးပါသည်။ Save translation with note ပေါ်လာလျှင် ဘာသာပြန်ချက်ကို စစ်ဆေးပြီး သိမ်းလိုမှသာ နှိပ်ပါ။")
+        step("ကီးဘုတ်တွင် စာရှည်လျှင်",
+            "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ကျော်လျှင် စာကို အပိုင်းခွဲပြီး ဘာသာပြန်ပါ။")
+    }
+
+    private fun LinearLayout.readAloudTips() {
+        step("ရေးထားသောစာကို နားထောင်ရန်",
+            "ကီးဘုတ်ပေါ်ရှိ စပီကာပုံကို နှိပ်ပါ။ MBoard လိုဂိုမှ Read Aloud ကိုလည်း ရွေးနိုင်ပါသည်။ ဖတ်မည့်စာကို စစ်ဆေးပြီး ▶ ကို နှိပ်ပါ။")
+        step("ကူးထားသောစာကို နားထောင်ရန်",
+            "စာကို Copy လုပ်ပြီး Read Aloud ကို ဖွင့်ပါ။ ကလစ်ဘုတ်ပုံကို နှိပ်ပြီး Paste လုပ်ပါ။ ဖတ်မည့်စာသာ ပြောင်းသွားပြီး ရေးထားသောစာ မပြောင်းပါ။")
+        step("ဖတ်နှုန်း ပြောင်းရန်",
+            "ဖြည်းဖြည်းဖတ်ရန် 0.8×၊ ပုံမှန်ဖတ်ရန် 1×၊ မြန်မြန်ဖတ်ရန် 1.2× ကို ရွေးပါ။ ခဏရပ်ရန် Ⅱ၊ ဆက်ဖတ်ရန် ▶၊ အပြီးရပ်ရန် ■ ကို နှိပ်ပါ။")
+        step("အသံ ရွေးရန်",
+            "MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။")
+        step("MSpeech Lite တွင် နားထောင်ရန်",
+            "“အသံထွက်ဖတ်ရန်” ကို ရွေးပါ။ စာရိုက်ပါ သို့မဟုတ် ကူးထည့်ပါ။ ပြီးလျှင် Read Aloud ကို နှိပ်ပါ။ သိမ်းထားသော မှတ်စုကို နားထောင်ရန် မှတ်စုဘေးရှိ စပီကာပုံကို နှိပ်ပါ။")
+        step("အင်တာနက်မလိုဘဲ ဖတ်ရန်",
+            "မြန်မာစာ၊ အင်္ဂလိပ်စာနှင့် နှစ်ဘာသာရောထားသောစာကို မူရင်းအတိုင်း ဖတ်ပေးပါသည်။ ဘာသာပြန်မော်ဒယ် မလိုပါ။ ကီးဘုတ်တွင် စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ကျော်လျှင် အပိုင်းခွဲပြီး ကူးထည့်ပါ။")
     }
 
     private fun LinearLayout.privacy() {
@@ -171,6 +193,7 @@ class Help : MBoardActivity() {
                 "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
                 "Your text and translation results stay on this device.")
         step("Translation and sharing",
+            "MSpeech Lite automatically saves new translations with the note. Uncertain results, unchanged text and replacements require manual saving. " +
             "Translation and Burmese speech run on this device. MBoard reads clipboard text when you choose Paste or Read in Burmese. Read Aloud keeps no audio or text history. " +
                 "Copy puts text on the system clipboard. Share sends it to the app you choose. The app you type into receives inserted text.")
         step("Keeping and deleting data",
@@ -226,7 +249,8 @@ class Help : MBoardActivity() {
 
     companion object {
         internal const val GUIDE = "guide"
-        internal const val TRANSLATION = "ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"
+        internal const val TRANSLATION = "ဘာသာပြန်နည်း"
+        internal const val READ_ALOUD = "စာကို နားထောင်နည်း"
         private const val TYPING = "Typing Tips"
         private const val PRIVACY = "Privacy Policy"
         internal const val CREDITS = "Credits and Licenses"

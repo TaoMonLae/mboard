@@ -58,12 +58,6 @@ internal class Prefs(context: Context) {
         get() = flag("voice", true)
         set(value) = set("voice", value)
     val sound get() = flag("sound")
-    var showTranslation: Boolean
-        get() = flag("showTranslation", true)
-        set(value) = set("showTranslation", value)
-    var autoSaveTranslations: Boolean
-        get() = flag("autoSaveTranslations")
-        set(value) = set("autoSaveTranslations", value)
     val quickPaste get() = flag("quickPaste", true)
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")

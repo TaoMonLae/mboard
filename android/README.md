@@ -27,7 +27,9 @@ In **Keyboard tools**, turn off **English keyboard** for a wider Burmese spaceba
 
 Scroll through emoji or tap one of the nine category icons. Hold an emoji for available skin tones. Search in English or Burmese, for example `flag`, `မင်္ဂလာပါ` or `ဟားဟား`. When the results exceed the preview, tap **All** for the full grid. Emoji availability depends on the phone’s fonts.
 
-In **Translation**, turn off **Show translation in keyboard** to hide both keyboard translation actions. Read Aloud stays available. MSpeech and the keyboard remember their outgoing languages separately. Tap **Translate** on a saved note to review the result inline. Tap again to collapse it. The full reader also offers translation. **Save translation with note** keeps a separate result for each language. To save new results automatically, enable **Automatically save note translations** in Translation. Uncertain results and replacements still need manual saving. Choose a language marked **Saved** to read it offline after removing a model. Editing the source clears all its saved translations.
+Open **Help & Info** or **Typing Tips** for the Burmese guides **စာကို နားထောင်နည်း** and **ဘာသာပြန်နည်း**. You can also open them below the voice list and the English ↔ မြန်မာ model.
+
+MSpeech and the keyboard remember their outgoing languages separately. Tap **Translate** on a saved note to review the result inline. Tap again to collapse it. The full reader also offers translation. MSpeech automatically saves new translations with the note, one per language and direction. If the result is uncertain, matches the original or would replace a saved translation, review it and tap **Save translation with note** to keep it. Choose a language marked **Saved** to read it offline after removing a model. Editing the source clears all its saved translations.
 
 If the editor limits draft access, MBoard offers **Add below** only when it can verify all the text. Otherwise use **Read in Burmese** on text you copy yourself.
 

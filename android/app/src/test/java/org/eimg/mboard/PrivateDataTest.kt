@@ -347,7 +347,7 @@ class PrivateDataTest {
         }
     }
 
-    @Test fun inlineResultsRequireAnOptInToSaveAndIgnoreCancelledWork() {
+    @Test fun inlineReviewAutoSavesOnlyNewConfidentTranslations() {
         val id = Notebook(app).use { it.save(null, "မင်္ဂလာပါ") }
         val replies = mutableListOf<(Status) -> Unit>()
         Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
@@ -363,17 +363,17 @@ class PrivateDataTest {
                 tap("Translate")
                 await("Translation started") { replies.size > count }
             }
-            fun deliver(uncertain: Boolean = false) =
-                replies.last()(Status.Result(Translation("Hello", uncertain, false)))
+            fun deliver(text: String = "Hello", uncertain: Boolean = false) =
+                replies.last()(Status.Result(Translation(text, uncertain, false)))
             fun result() = Notebook(app).use { it.find(id)?.translation }
             val labels = root.descendants().filterIsInstance<TextView>()
             await("Note") { root.descendants().any { it.contentDescription == "Translate" } }
+            Prefs(app).set("autoSaveTranslations", false) // Simulate upgrading with automatic saving off.
             open()
-            deliver()
+            deliver("မင်္ဂလာပါ")
             assertTrue(labels.any { it.text == "Save translation with note" })
             assertNull(result())
             tap("Hide translation")
-            Prefs(app).autoSaveTranslations = true
             open()
             tap("Hide translation")
             deliver()
@@ -391,12 +391,20 @@ class PrivateDataTest {
             tap("View saved translation")
             await("Reopened") { labels.any { it.text.toString() == "Hello" } }
             assertEquals(4, replies.size)
+
+            labels.single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Translating again") { replies.size == 5 }
+            deliver("Hi")
+            assertEquals("Hello", result())
+            labels.single { it.text == "Save translation with note" }.performClick()
+            await("Replaced") { labels.any { it.text == "Saved translation" } }
+            assertEquals("Hi", result())
         }
     }
 
     @Test fun failedAutoSaveKeepsTheResultForRetryWithoutRunningTheModelAgain() {
         val id = Notebook(app).use { it.save(null, "မင်္ဂလာပါ") }
-        Prefs(app).autoSaveTranslations = true
         val replies = mutableListOf<(Status) -> Unit>()
         Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
             val activity = controller.get()
@@ -544,7 +552,7 @@ class PrivateDataTest {
         }
     }
 
-    @Test fun typingTipsLinkToTheSameTranslationGuideAsHelp() {
+    @Test fun typingTipsAndSetupOpenTheSameGuidesAsHelp() {
         fun follow(page: Intent, title: String): Intent =
             Robolectric.buildActivity(Help::class.java, page).setup().use { controller ->
                 controller.get().window.decorView.descendants().filterIsInstance<TextView>().single {
@@ -555,13 +563,25 @@ class PrivateDataTest {
 
         val home = Intent(app, Help::class.java)
         val tips = follow(home, "Typing Tips")
-        val guide = follow(tips, Help.TRANSLATION)
-        assertEquals(Help.TRANSLATION, guide.getStringExtra(Help.GUIDE))
-        assertEquals(guide.getStringExtra(Help.GUIDE), follow(home, Help.TRANSLATION).getStringExtra(Help.GUIDE))
-        Robolectric.buildActivity(Help::class.java, guide).setup().use { controller ->
-            assertTrue(controller.get().window.decorView.descendants().filterIsInstance<TextView>().any {
-                it.text.contains("Add below") && it.text.contains("Undo")
-            })
+        for (title in listOf(Help.TRANSLATION, Help.READ_ALOUD)) {
+            val guide = follow(tips, title)
+            assertEquals(title, guide.getStringExtra(Help.GUIDE))
+            assertEquals(title, follow(home, title).getStringExtra(Help.GUIDE))
+            Robolectric.buildActivity(Help::class.java, guide).setup().use { controller ->
+                val labels = controller.get().window.decorView.descendants().filterIsInstance<TextView>()
+                val text = labels.joinToString { it.text }
+                val expected = if (title == Help.TRANSLATION)
+                    listOf("Add below", "Undo", "Read in Burmese", "Save translation with note")
+                else listOf("Read Aloud", "Paste", "0.8×", "Htet Myat", "MSpeech Lite")
+                for (term in expected) assertTrue(term, text.contains(term))
+                assertFalse(text.contains("Allow Full Access"))
+            }
+        }
+        Robolectric.buildActivity(org.eimg.mboard.ui.ReadingVoicesActivity::class.java).setup().use { controller ->
+            controller.get().window.decorView.descendants().filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == Help.READ_ALOUD
+            }.performClick()
+            assertEquals(Help.READ_ALOUD, shadowOf(controller.get()).nextStartedActivity.getStringExtra(Help.GUIDE))
         }
     }
 

@@ -55,8 +55,7 @@ final class ThemePreviewView: UIView {
         let aloud = UIImageView(image: UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)))
         let translate = UIImageView(image: UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"))
         toolbar.distribution = .fillEqually
-        let showsTranslation = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).showsTranslation
-        for icon in [mark, savedText, hide, aloud, translate, microphone] where icon !== translate || showsTranslation {
+        for icon in [mark, savedText, hide, aloud, translate, microphone] {
             let slot = UIView()
             toolbar.addArrangedSubview(slot)
             slot.addSubview(icon)

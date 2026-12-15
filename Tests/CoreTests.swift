@@ -435,9 +435,6 @@ final class CoreTests: XCTestCase {
         // An existing app file contains only the original two choices.
         try Data(#"{"capitalization":"firstEnglishWord","keyAlternatives":false}"#.utf8).write(to: file)
         var preferences = KeyboardPreferences.load(from: file)
-        XCTAssertTrue(KeyboardPreferences().showsTranslation)
-        XCTAssertTrue(preferences.showsTranslation)
-        preferences.showTranslationInKeyboard = false
         var choices = preferences.activeChoices(legacy: legacy)
         XCTAssertEqual(choices.capitalization, .firstEnglishWord)
         XCTAssertEqual(choices.keycapFontSize, .default)
@@ -459,7 +456,6 @@ final class CoreTests: XCTestCase {
         preferences.keycapFontSize = .smaller
         preferences.numberRow = false
         try preferences.save(to: file)
-        XCTAssertFalse(KeyboardPreferences.load(from: file).showsTranslation)
         choices = KeyboardPreferences.load(from: file).activeChoices(legacy: legacy)
         XCTAssertFalse(choices.numberRow)
         XCTAssertEqual(choices.keyboardHeight, .taller)

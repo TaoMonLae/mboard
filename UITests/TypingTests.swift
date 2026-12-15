@@ -1805,6 +1805,56 @@ final class TypingTests: XCTestCase {
         captureComposition(app, "Offline voice samples")
     }
 
+    func testBurmeseGuidesAtLargeTextSize() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        app.openKeyboardInformation()
+        for (id, title, heading) in [
+            ("readAloudGuide", "စာကို နားထောင်နည်း", "ရေးထားသောစာကို နားထောင်ရန်"),
+            ("toolbarTranslationGuide", "ဘာသာပြန်နည်း", "ပထမဆုံး အသုံးပြုရန်")
+        ] {
+            let link = app.buttons[id]
+            for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+            link.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts[heading].isHittable)
+            captureComposition(app, id + " large text")
+            let limit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
+            for _ in 0..<16 where !limit.isHittable { app.swipeUp() }
+            XCTAssertTrue(limit.isHittable)
+            bar.buttons.firstMatch.tap()
+        }
+    }
+
+    func testReadAloudGuideFromVoices() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let card = app.cells["openReadingVoices"]
+        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
+        card.tap()
+        let guide = app.buttons["openReadAloudGuide"]
+        for _ in 0..<4 where !guide.isHittable { app.swipeUp() }
+        captureComposition(app, "Read Aloud guide placement")
+        guide.tap()
+        XCTAssertTrue(app.navigationBars["စာကို နားထောင်နည်း"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ရေးထားသောစာကို နားထောင်ရန်"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Allow Full Access'")).firstMatch.exists)
+        captureComposition(app, "Read Aloud guide")
+        let end = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
+        for _ in 0..<6 where !end.isHittable { app.swipeUp() }
+        XCTAssertTrue(end.isHittable)
+        XCTAssertTrue(app.staticTexts["MSpeech Lite တွင် နားထောင်ရန်"].exists)
+        captureComposition(app, "Read Aloud voice and note guidance")
+        app.buttons["closeReadAloudGuide"].tap()
+        XCTAssertTrue(guide.waitForExistence(timeout: 4))
+    }
+
     func testReadingVoiceDownload() throws {
         guard ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_DOWNLOAD"] == "1" else {
             throw XCTSkip("Requires a disposable simulator with network access")
@@ -5756,7 +5806,7 @@ final class TypingTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
-    func testKeyboardTranslationVisibility() throws {
+    func testKeyboardTranslationAfterUpgrade() throws {
         guard let group = ProcessInfo.processInfo.environment["MBOARD_PREFERENCES_TEST_GROUP"] else {
             throw XCTSkip("Requires the simulator preferences App Group path.")
         }
@@ -5767,58 +5817,15 @@ final class TypingTests: XCTestCase {
             if let saved { try saved.write(to: file, options: .atomic) }
             else { try? FileManager.default.removeItem(at: file) }
         }
-        var preferences = KeyboardPreferences.load(from: file)
-        preferences.showTranslationInKeyboard = nil
-        try preferences.save(to: file)
+        // Simulate an upgrade from a version that allowed hiding translation.
+        try Data(#"{"showTranslationInKeyboard":false}"#.utf8).write(to: file, options: .atomic)
 
         let app = XCUIApplication()
         app.launchArguments += ["-lastMBoardTab", "keyboard"]
         app.launch()
-        func changeVisibility(to visible: Bool) {
-            let setup = app.cells["openTranslation"]
-            for _ in 0..<5 where !setup.isHittable { app.tables.firstMatch.swipeUp() }
-            setup.tap()
-            let toggle = app.switches["showTranslationInKeyboard"].firstMatch
-            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-            XCTAssertEqual(toggle.value as? String, visible ? "0" : "1")
-            // SwiftUI also exposes the full row as a switch. Tap its trailing control.
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-            XCTAssertEqual(KeyboardPreferences.load(from: file).showsTranslation, visible)
-            XCTAssertEqual(toggle.value as? String, visible ? "1" : "0")
-            XCTAssertTrue(app.buttons["downloadTranslationModel"].exists || app.buttons["Remove Model"].exists)
-            captureComposition(app, visible ? "Translation on" : "Translation off")
-            app.navigationBars["Translation"].buttons.firstMatch.tap()
-            let field = app.textViews["practice"]
-            for _ in 0..<5 where !field.isHittable { app.tables.firstMatch.swipeDown() }
-            field.tap()
-            selectKeyboard("Burmese", in: app)
-        }
-        changeVisibility(to: false)
+        app.textViews["practice"].tap()
+        selectKeyboard("Burmese", in: app)
         let translate = app.buttons["toolbarTranslate"]
-        XCTAssertFalse(translate.exists)
-        let items = ["MBoard Menu", "toolbarSavedText", "hideKeyboard", "toolbarReadAloud", "speechMic"].map { app.buttons[$0] }
-        for (first, next) in zip(items, items.dropFirst()) {
-            XCTAssertEqual(first.frame.width, next.frame.width, accuracy: 1)
-            XCTAssertEqual(first.frame.maxX, next.frame.minX, accuracy: 1)
-        }
-        captureComposition(app, "Five toolbar buttons")
-        selectKeyboard("English", in: app)
-        let suggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch.tap()
-        let candidate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
-        XCTAssertTrue(candidate.waitForExistence(timeout: 4))
-        XCTAssertFalse(translate.exists)
-        let available = app.buttons["expandToolbar"].frame.minX - items[0].frame.maxX - 6
-        XCTAssertEqual(candidate.frame.width * 3, available, accuracy: 2)
-        app.buttons["Delete"].firstMatch.tap()
-        if !suggestions { setMenuChoice("Word Suggestions", enabled: false, in: app) }
-        items[0].tap()
-        XCTAssertTrue(visibleMenuItem("Word Suggestions", in: app).isHittable)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Translate' OR label BEGINSWITH 'Read in Burmese'")).firstMatch.exists)
-        visibleMenuItem("Hide Keyboard", in: app).tap()
-        XCTAssertTrue(items[0].waitForNonExistence(timeout: 4))
-
-        changeVisibility(to: true)
         XCTAssertTrue(translate.isHittable)
         let action = menuChoice("Translate Draft", in: app)
         XCTAssertTrue(action.label.contains("ရေးထားသောစာ → အခြားဘာသာစကား"))
@@ -5837,6 +5844,7 @@ final class TypingTests: XCTestCase {
         for _ in 0..<5 where !setup.isHittable { app.tables.firstMatch.swipeUp() }
         setup.tap()
         XCTAssertTrue(app.staticTexts["Burmese ↔ English"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["showTranslationInKeyboard"].exists)
         XCTAssertTrue(app.buttons["downloadTranslationModel"].exists || app.buttons["Remove Model"].exists)
         if #available(iOS 18, *) {
             XCTAssertTrue(app.activityIndicators["loadingTranslationLanguages"].waitForNonExistence(timeout: 12))
@@ -5845,23 +5853,26 @@ final class TypingTests: XCTestCase {
         let guide = app.buttons["openTranslationGuide"]
         for _ in 0..<4 where !guide.isHittable { app.swipeUp() }
         guide.tap()
-        XCTAssertTrue(app.navigationBars["ကီးဘုတ်တွင် ဘာသာပြန်ခြင်း"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["English ဘာသာပြန်စနစ်"].exists)
-        XCTAssertTrue(app.staticTexts["ဘာသာပြန်ခြင်း"].exists)
-        XCTAssertTrue(app.staticTexts["မြန်မာလို ဖတ်ရန်"].exists)
+        XCTAssertTrue(app.navigationBars["ဘာသာပြန်နည်း"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["ပထမဆုံး အသုံးပြုရန်"].exists)
+        XCTAssertTrue(app.staticTexts["ရေးထားသောစာကို ဘာသာပြန်ရန်"].exists)
         captureComposition(app, "Keyboard translation guide")
-        if #available(iOS 18, *) {
-            let languages = app.staticTexts["အခြားဘာသာစကား"]
-            for _ in 0..<3 where !languages.exists { app.swipeUp() }
-            XCTAssertTrue(languages.exists)
-        }
         let undo = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Undo'")).firstMatch
-        for _ in 0..<6 where !undo.isHittable { app.swipeUp() }
-        XCTAssertTrue(undo.isHittable)
-        XCTAssertTrue(app.staticTexts["စာဆုံးရှုံးမှု"].exists)
-        XCTAssertTrue(app.staticTexts["သတိပြုရန်"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch.exists)
-        captureComposition(app, "Keyboard translation cautions")
+        for _ in 0..<3 where !undo.isHittable { app.swipeUp() }
+        XCTAssertTrue(undo.label.contains("အောက်မှာထည့်ပါ"))
+        let reader = app.staticTexts["ကူးထားသောစာကို မြန်မာလို ဖတ်ရန်"]
+        for _ in 0..<3 where !reader.isHittable { app.swipeUp() }
+        XCTAssertTrue(reader.isHittable)
+        if #available(iOS 18, *) {
+            let languages = app.staticTexts["ဘာသာစကား ပြောင်းရန်"]
+            for _ in 0..<3 where !languages.isHittable { app.swipeUp() }
+            XCTAssertTrue(languages.isHittable)
+        }
+        let limit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
+        for _ in 0..<4 where !limit.isHittable { app.swipeUp() }
+        XCTAssertTrue(limit.isHittable)
+        XCTAssertTrue(app.staticTexts["MSpeech Lite မှတ်စုများ"].exists)
+        captureComposition(app, "Translation languages and notes")
         app.buttons["closeTranslationGuide"].tap()
         XCTAssertTrue(app.navigationBars["Translation"].waitForExistence(timeout: 4))
     }

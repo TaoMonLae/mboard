@@ -134,7 +134,6 @@ final class KeyboardViewController: UIInputViewController {
     private let aloudButton = UIButton(type: .system)
     private let expandToolbarButton = UIButton(type: .system)
     private var expandedToolbar = false
-    private var showsTranslation = true
     private let translateButton = UIButton(type: .system)
     private var clipboardRead: ClipboardRead?
     private var readAloud: ReadAloud?
@@ -592,7 +591,6 @@ final class KeyboardViewController: UIInputViewController {
             speechButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
         ])
         let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
-        setTranslationVisibility(preferences.showsTranslation)
         let choices = preferences.activeChoices(legacy: KeyboardPreferences.legacyChoices(defaults: .standard))
         capitalizationStyle = choices.capitalization
         showKeyAlternatives = choices.keyAlternatives
@@ -615,7 +613,6 @@ final class KeyboardViewController: UIInputViewController {
         let file = KeyboardPreferences.sharedFile
         let savedTheme = KeyboardTheme.current
         let preferences = KeyboardPreferences.load(from: file)
-        setTranslationVisibility(preferences.showsTranslation)
         let savedToolbar = preferences.themeBehindToolbar ?? false
         if theme != savedTheme || themeBehindToolbar != savedToolbar {
             theme = savedTheme
@@ -874,11 +871,6 @@ final class KeyboardViewController: UIInputViewController {
         updateToolbarLayout()
     }
 
-    private func setTranslationVisibility(_ visible: Bool) {
-        showsTranslation = visible
-        translateButton.isHidden = !visible || !expandToolbarButton.isHidden
-    }
-
     private func configureSettingsMenu() {
         let english = UIAction(title: "English Keyboard", state: languageChoice == .burmeseOnly ? .off : .on) { [weak self] _ in
             guard let self else { return }
@@ -921,18 +913,15 @@ final class KeyboardViewController: UIInputViewController {
         let hide = UIAction(title: "Hide Keyboard", image: UIImage(systemName: "keyboard.chevron.compact.down")) { [weak self] _ in
             self?.hideKeyboard()
         }
-        var items: [UIMenuElement] = []
-        if showsTranslation {
-            let translate = UIAction(title: "Translate Draft", image: translateButton.image(for: .normal)) { [weak self] _ in
-                self?.beginDirectTranslation(readClipboard: false)
-            }
-            translate.subtitle = "ရေးထားသောစာ → အခြားဘာသာစကား"
-            let read = UIAction(title: "Read in Burmese", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
-                self?.beginDirectTranslation(readClipboard: true)
-            }
-            read.subtitle = "ကူးထားသောစာ → မြန်မာဘာသာ"
-            items = [translate, read]
+        let translate = UIAction(title: "Translate Draft", image: translateButton.image(for: .normal)) { [weak self] _ in
+            self?.beginDirectTranslation(readClipboard: false)
         }
+        translate.subtitle = "ရေးထားသောစာ → အခြားဘာသာစကား"
+        let read = UIAction(title: "Read in Burmese", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
+            self?.beginDirectTranslation(readClipboard: true)
+        }
+        read.subtitle = "ကူးထားသောစာ → မြန်မာဘာသာ"
+        var items: [UIMenuElement] = [translate, read]
         if textDocumentProxy.permitsPersonalSuggestions {
             let aloud = UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
                 self?.openReadAloud()
@@ -2578,7 +2567,7 @@ final class KeyboardViewController: UIInputViewController {
         let suggesting = !candidates.isHidden
         expandToolbarButton.isHidden = !suggesting
         aloudButton.isHidden = suggesting
-        translateButton.isHidden = suggesting || !showsTranslation
+        translateButton.isHidden = suggesting
         guard savedTextButton.isHidden == empty else { return }
         if savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
         savedTextButton.isHidden = !empty
@@ -2891,7 +2880,7 @@ private extension KeyboardViewController {
     }
 
     func beginDirectTranslation(readClipboard: Bool) {
-        guard showsTranslation, translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
+        guard translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
         playKeyFeedback()
         clearTranslation()
         let request = TranslationBridge.Request(id: UUID(), invoked: Date(), includesWholeField: true, supportsLongDrafts: true)
@@ -3311,10 +3300,6 @@ private extension KeyboardViewController {
 
     func reloadKeyboardAccessPreferences() {
         let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
-        if showsTranslation != preferences.showsTranslation {
-            setTranslationVisibility(preferences.showsTranslation)
-            configureSettingsMenu()
-        }
         directVoiceEnabled = preferences.onDemandDictation == true
         speechAccess = hasFullAccess
         if directVoiceEnabled && speechAccess {

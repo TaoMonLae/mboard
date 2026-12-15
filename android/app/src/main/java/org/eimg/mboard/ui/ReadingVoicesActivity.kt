@@ -110,6 +110,7 @@ class ReadingVoicesActivity : MBoardActivity() {
                         Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, lineHeight = 24.sp)
                 }
             }, 0)
+            group { guideRow(Help.READ_ALOUD, R.drawable.ic_help) }
             group {
                 item(settingRow("Voice downloads · GitHub ↗") {
                     link(ReadingVoices.RELEASES + "tag/" + ReadingVoices.VERSION)

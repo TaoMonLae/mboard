@@ -1,7 +1,6 @@
 package org.eimg.mboard.ui
 
 import android.app.AlertDialog
-import android.content.Intent
 import android.os.Bundle
 import android.widget.LinearLayout
 import org.eimg.mboard.R
@@ -32,27 +31,11 @@ class Models : MBoardActivity() {
             })
             card = ModelCard(this@Models)
             item(card.view, 14)
-            val prefs = Prefs(this@Models)
-            group {
-                item(settingSwitch("Show translation in keyboard", prefs.showTranslation) {
-                    prefs.showTranslation = it
-                }, 0)
-            }
-            note("Shows Translate Draft and Read in Burmese on the keyboard. Read Aloud stays available when this is off.")
-            group {
-                item(settingSwitch("Automatically save note translations", prefs.autoSaveTranslations) {
-                    prefs.autoSaveTranslations = it
-                }, 0)
-            }
+            group { guideRow(Help.TRANSLATION, R.drawable.ic_help) }
             packs = column()
             item(packs, 0)
             options = column()
             item(options, 0)
-            group {
-                item(settingRow(Help.TRANSLATION, icon = R.drawable.ic_help, kind = RowKind.PAGE) {
-                    startActivity(Intent(context, Help::class.java).putExtra(Help.GUIDE, Help.TRANSLATION))
-                }, 0)
-            }
         }
     }
 

@@ -43,6 +43,15 @@ final class VoiceNotesTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Help & Info"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.staticTexts["appVersion"].exists)
             XCTAssertTrue(app.buttons["toolbarTranslationGuide"].exists)
+            let readingGuide = app.buttons["readAloudGuide"]
+            XCTAssertLessThan(readingGuide.frame.midY, app.buttons["toolbarTranslationGuide"].frame.midY)
+            if title == "MBoard" {
+                readingGuide.tap()
+                let guideBar = app.navigationBars["စာကို နားထောင်နည်း"]
+                XCTAssertTrue(guideBar.waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["ရေးထားသောစာကို နားထောင်ရန်"].exists)
+                guideBar.buttons.firstMatch.tap()
+            }
             let dictation = app.buttons["backTapGuide"]
             let translation = app.buttons["backTapTranslationGuide"]
             if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .phone {
