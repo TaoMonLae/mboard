@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import org.eimg.mboard.R
 import org.eimg.mboard.engine.VerifiedEdits
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,6 +71,7 @@ internal class SavedText(context: Context) {
 @SuppressLint("ViewConstructor")
 internal class SavedTextTray(context: Context, private val edits: VerifiedEdits, private val current: () -> Boolean,
     close: () -> Unit) : Tray(context, "Saved Text", close) {
+    var historyChanged: (() -> Unit)? = null
     private val undo = context.action("Undo") {
         if (current() && edits.canUndo) {
             edits.undo()
@@ -103,69 +105,129 @@ internal class SavedTextTray(context: Context, private val edits: VerifiedEdits,
     }
 }
 
-internal fun Context.savedTextPanel(tray: SavedTextTray, live: () -> Boolean,
+private fun Context.snippetRow(text: String, title: String = "", pinned: Boolean = false,
+    insert: () -> Unit, preview: () -> Unit) = column().apply {
+    val heading = title.trim()
+    val body = text.trim().take(160)
+    minimumHeight = dp(48)
+    gravity = android.view.Gravity.CENTER_VERTICAL
+    setPadding(dp(12), dp(7), dp(12), dp(7))
+    background = ripple(colors.card, 12)
+    fun line(value: String, lines: Int, secondary: Boolean = false) {
+        item(label(value, if (secondary) 14f else 16f, if (secondary) colors.muted else colors.ink).apply {
+            if (!secondary && heading.isNotEmpty()) typeface = android.graphics.Typeface.DEFAULT_BOLD
+            if (pinned && !secondary) {
+                val pin = getDrawable(R.drawable.ic_pin)?.mutate()?.apply { setTint(colors.accent) }
+                setCompoundDrawablesRelativeWithIntrinsicBounds(pin, null, null, null)
+                compoundDrawablePadding = dp(5)
+            }
+            maxLines = lines
+            ellipsize = TextUtils.TruncateAt.END
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, 0)
+    }
+    if (heading.isEmpty()) line(body, 2)
+    else {
+        line(heading, 1)
+        line(body, 1, secondary = true)
+    }
+    contentDescription = (if (pinned) "Pinned, " else "") +
+        if (heading.isEmpty()) body else "$heading, $body"
+    setOnClickListener { insert() }
+    setOnLongClickListener { preview(); true }
+}
+
+internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, live: () -> Boolean,
     manage: (String?) -> Unit) {
     val store = SavedText(this)
     fun error(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    fun show() {
-        tray.refreshTitle()
+    var action: View? = null
+    fun page(review: Boolean, scrollY: Int = 0) {
+        tray.historyChanged = null
+        tray.refreshTitle(review)
         tray.body.removeAllViews()
         tray.buttons.removeAllViews()
+        action?.let { tray.header.removeView(it) }
+        action = null
+        tray.scroll.scrollTo(0, scrollY)
+    }
+    fun headerAction(icon: Int, title: String, tap: () -> Unit) {
+        action = iconButton(icon, title) { if (live()) tap() }.also {
+            tray.header.addView(it, tray.header.childCount - 1, LinearLayout.LayoutParams(dp(48), -1))
+        }
+    }
+    fun show(position: Int = 0) {
+        if (!live()) return
+        page(false, position)
         val items = store.load() ?: return tray.message("Couldn’t open Saved Text.")
-        fun save(next: List<Snippet>) {
+        fun save(next: List<Snippet>, added: String? = null) {
             if (!live()) return
+            if (next.size > SavedText.LIMIT) return error("Remove an item first (128 limit).")
             if (!store.save(items, next)) return error("Couldn’t save. Reopen Saved Text and try again.")
+            tray.historyChanged = null
+            if (added != null) history.remove(added)
             show()
         }
-        fun preview(item: Snippet, adding: Boolean) {
-            tray.refreshTitle(review = true)
+        fun preview(item: Snippet, adding: Boolean, recent: RecentClips.Clip? = null) {
+            if (!live() || (recent != null && recent !in history.snapshot())) return
+            val previous = tray.scroll.scrollY
+            page(true)
             tray.message(item.text)
-            tray.scroll.scrollTo(0, 0)
-            tray.buttons.removeAllViews()
-            tray.button("Back") { show() }
+            tray.button("Back") { show(previous) }
             if (adding) {
-                tray.button("Save", true) { save(items + item) }
+                if (recent != null) {
+                    tray.historyChanged = { if (recent !in history.snapshot()) show() }
+                    tray.button("Delete") {
+                        if (live() && recent in history.snapshot()) history.remove(recent.text)
+                    }
+                }
+                tray.button("Save", true) {
+                    if (recent == null || recent in history.snapshot()) save(items + item, item.text)
+                    else show()
+                }
             } else {
+                headerAction(R.drawable.ic_trash, "Delete saved text") {
+                    page(true)
+                    tray.message("Delete saved text?")
+                    tray.button("Cancel") { show(previous) }
+                    tray.button("Delete", true) { save(items - item) }
+                }
                 tray.button("Edit") { if (live()) manage(item.id) }
                 tray.button(if (item.pinned) "Unpin" else "Pin", true) {
                     save(items.map { if (it == item) item.copy(pinned = !item.pinned) else it })
                 }
             }
         }
-        if (items.isEmpty()) {
-            tray.message("စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် Manage ကို နှိပ်ပြီး စီမံပါ။")
-        } else {
-            tray.body.item(label("Tap to insert. Hold to preview.", 13f, colors.muted), 0)
+        tray.historyChanged = { show(tray.scroll.scrollY) }
+        headerAction(R.drawable.ic_clipboard, "Paste to save") {
+            if (items.size >= SavedText.LIMIT) error("Remove an item first (128 limit).")
+            else {
+                val text = explicitPaste(4096)
+                if (text.isNullOrBlank()) error("Copy one plain text item up to 4096 characters.")
+                else preview(Snippet(text), true)
+            }
         }
-        items.chunked(2).forEach { pair ->
-            tray.body.item(row().apply {
-                pair.forEach { item ->
-                    weighted(label(item.caption, 16f).apply {
-                        maxLines = 2
-                        ellipsize = TextUtils.TruncateAt.END
-                        setPadding(dp(12), dp(6), dp(12), dp(6))
-                        gravity = android.view.Gravity.CENTER_VERTICAL
-                        background = ripple(colors.card, 12)
-                        setOnClickListener {
-                            if (live() && (store.load()?.contains(item) != true || !tray.insert(item.text)))
-                                error("Couldn’t insert. Reopen Saved Text.")
-                        }
-                        setOnLongClickListener {
-                            if (live()) preview(item, false)
-                            true
-                        }
-                    }, gap = if (childCount == 0) 0 else 6, height = dp(68))
-                }
-            }, 5)
+        val recent = history.snapshot()
+        fun section(title: String) = tray.body.item(groupHeading(title, 13f, colors.muted), 6)
+        if (recent.isNotEmpty()) {
+            section("Recently copied")
+            for (clip in recent) {
+                tray.body.item(snippetRow(clip.text, insert = {
+                    if (live() && clip in history.snapshot() && !tray.insert(clip.text))
+                        error("Couldn’t confirm insertion. Check your text.")
+                }, preview = { preview(Snippet(clip.text), true, clip) }), 5)
+            }
+            if (items.isNotEmpty()) section("Saved")
+        } else if (items.isEmpty()) {
+            tray.message("ကူးထားသောစာကို သိမ်းရန် အပေါ်က ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ စာအသစ်ရေးရန် Manage ကို နှိပ်ပါ။")
+        }
+        for (item in items) {
+            tray.body.item(snippetRow(item.text, item.title, item.pinned, insert = {
+                if (live() && (store.load()?.contains(item) != true || !tray.insert(item.text)))
+                    error("Couldn’t insert. Reopen Saved Text.")
+            }, preview = { preview(item, false) }), 5)
         }
         tray.button("Manage") { if (live()) manage(null) }
-        tray.button("Paste to save", true) {
-            if (!live()) return@button
-            if (items.size >= SavedText.LIMIT) return@button error("Remove an item first (128 limit).")
-            val text = explicitPaste(4096)
-            if (text.isNullOrBlank()) error("Copy one plain text item up to 4096 characters.")
-            else preview(Snippet(text), true)
-        }
     }
     show()
 }

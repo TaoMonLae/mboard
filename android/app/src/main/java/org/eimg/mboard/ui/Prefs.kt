@@ -6,6 +6,7 @@ import android.view.HapticFeedbackConstants
 import org.eimg.mboard.engine.Caps
 
 internal class Prefs(context: Context) {
+    companion object { const val HISTORY = "clipboardHistory" }
     val data = context.applicationContext.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
     fun flag(key: String, fallback: Boolean = false) = data.getBoolean(key, fallback)
     fun choice(key: String, fallback: Int, count: Int) =
@@ -16,6 +17,9 @@ internal class Prefs(context: Context) {
     var myanmar: Boolean
         get() = flag("my", true)
         set(value) = set("my", value)
+    var floating: Boolean
+        get() = flag("floating")
+        set(value) = set("floating", value)
     val appearance get() = choice("appearance", 0, 3)
     val systemColors get() = Build.VERSION.SDK_INT >= 31 && flag("systemColors", true)
     val theme get() = choice("theme", 0, BoardStyle.names.size)
@@ -59,6 +63,7 @@ internal class Prefs(context: Context) {
         set(value) = set("voice", value)
     val sound get() = flag("sound")
     val quickPaste get() = flag("quickPaste", true)
+    val clipboardHistory get() = flag(HISTORY)
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")
     val learn get() = suggest && flag("learn")

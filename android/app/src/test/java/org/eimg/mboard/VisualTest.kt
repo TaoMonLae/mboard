@@ -539,6 +539,32 @@ class VisualTest {
         robot.destroy()
     }
 
+    @Test fun savedTextUsesFullWidthRowsAndShowsTheBodyBelowTheTitle() {
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val service = robot.get()
+        val keys = service.onCreateInputView() as Keys
+        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        val items = listOf(Snippet("Yangon, Myanmar", "Home address", pinned = true),
+            Snippet("မနက်ဖြန် တွေ့ကြမယ်နော်။ ကျေးဇူးတင်ပါတယ်။"), Snippet("https://example.com"))
+        assertTrue(SavedText(service).save(emptyList(), items))
+        keys.descendants().single { it.contentDescription == "Saved Text" }.performClick()
+        capture("SavedText", keys, 720, keys.boardHeight)
+        val panel = keys.descendants().filterIsInstance<SavedTextTray>().single()
+        val rows = panel.body.descendants().filter { it.isLongClickable }.toList()
+        assertEquals(items.size, rows.size)
+        assertTrue(rows.all { it.width == panel.body.width && it.height >= service.dp(48) })
+        assertTrue(rows.zipWithNext().all { (a, b) -> a.bottom < b.top })
+        val lines = rows.first().descendants().filterIsInstance<TextView>().toList()
+        assertEquals(listOf("Home address", "Yangon, Myanmar"), lines.map { it.text })
+        assertNotNull(lines.first().compoundDrawablesRelative[0])
+        assertTrue(lines.first().typeface.isBold)
+        assertTrue(lines.first().bottom <= lines.last().top)
+        assertEquals(2, rows[1].descendants().filterIsInstance<TextView>().single().maxLines)
+        robot.destroy()
+    }
+
     @Test fun nativeKeyboardLabelsAndGeometry() {
         val robot = Robolectric.buildService(Keyboard::class.java).create()
         val service = robot.get()

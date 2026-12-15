@@ -54,8 +54,28 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private lateinit var dimensions: Dimensions
     var palette = context.colors
         private set
-    var boardHeight = 0
+    private var normalHeight = 0
+    var floating: FloatingBoard? = null
         private set
+    private val container: FrameLayout get() = floating?.content ?: this
+    val boardHeight get() = floating?.content?.height?.takeIf { it > 0 } ?: normalHeight
+
+    // Only the top-level IME can float. Emoji search also uses Keys.
+    fun setFloating(enabled: Boolean, dock: () -> Unit) {
+        if (enabled == (floating != null)) return
+        cancelTouch()
+        container.removeView(body)
+        floating?.let { removeView(it) }
+        background = null
+        floating = if (enabled) FloatingBoard(context, prefs, dock).also { addView(it, -1, -1) } else null
+        container.addView(body)
+        style = -1
+        requestLayout()
+    }
+
+    fun keepOpaque(value: Boolean, recording: Boolean = false) {
+        floating?.keepOpaque(value || showingPanel, recording)
+    }
 
     init {
         layoutDirection = LAYOUT_DIRECTION_LTR
@@ -91,13 +111,14 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         toolbar(emptyList())
     }
 
-    val showingPanel get() = childCount > 1
+    val showingPanel get() = container.childCount > 1
 
     fun panel(view: View?, height: Int = boardHeight) {
-        if (childCount > 1 || view != null) cancelTouch()
-        if (childCount > 1) removeViewAt(1)
+        if (showingPanel || view != null) cancelTouch()
+        if (showingPanel) container.removeViewAt(1)
         body.visibility = if (view == null) VISIBLE else GONE
-        if (view != null) addView(view, -1, height)
+        if (view != null) container.addView(view, -1, if (floating == null) height else -1)
+        keepOpaque(false)
     }
 
     fun limit(setting: Adjustment): Int {
@@ -113,7 +134,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             else IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         if (controls != null) {
             cancelTouch()
-            addView(object : FrameLayout(context) {
+            floating?.keepOpaque(true)
+            container.addView(object : FrameLayout(context) {
                 init {
                     isClickable = true
                     addView(controls, -1, -2)
@@ -164,7 +186,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         // Reserve the same total space across languages and punctuation pages.
         // Distribute rounding pixels instead of clipping the last row of emoji search.
         val targetRows = if (layout.numeric) lines.size else if (layout.numberRow) 6 else 5
-        val size = Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, draft ?: prefs.heightPercent)
+        val size = if (floating != null) Dimensions(40, 40, 21)
+            else Dimensions.forWindow(cfg.screenWidthDp, cfg.screenHeightDp, targetRows, draft ?: prefs.heightPercent)
         dimensions = size
         val fixed = context.dp(size.toolbar) + context.dp(4)
         val content = if (heightLimit > 0) (heightLimit - fixed).coerceAtLeast(lines.size)
@@ -174,11 +197,12 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         if (force || style != id) {
             style = id
             palette = BoardStyle.palette(style, context)
-            setBackgroundColor(palette.base)
+            container.setBackgroundColor(palette.base)
+            floating?.palette(palette)
             updateNavigationContrast()
             if (tools.isNotEmpty()) toolbar(tools)
             if (style == BoardStyle.PHOTO) Photos.load(context) {
-                if (it != null && style == BoardStyle.PHOTO) background = PhotoBackground(it, prefs.focus)
+                if (it != null && style == BoardStyle.PHOTO) container.background = PhotoBackground(it, prefs.focus)
             }
         }
         bar.layoutParams = LinearLayout.LayoutParams(-1, context.dp(size.toolbar))
@@ -189,16 +213,16 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         for ((index, line) in lines.withIndex()) {
             val strip = context.row()
             val height = content * (index + 1) / lines.size - content * index / lines.size
-            rows.addView(strip, -1, height)
+            if (floating == null) rows.addView(strip, -1, height)
+            else rows.addView(strip, LinearLayout.LayoutParams(-1, 0, 1f))
             for (key in line) {
                 val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics, size.keyScale, size.font)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }
         }
-        boardHeight = fixed + content
-        // A full-size drawing layer must never claim the IME window's entire height.
-        body.layoutParams = LayoutParams(-1, boardHeight, Gravity.CENTER_HORIZONTAL)
+        normalHeight = fixed + content
+        body.layoutParams = LayoutParams(-1, if (floating == null) normalHeight else -1, Gravity.CENTER_HORIZONTAL)
     }
 
     fun toolbar(tools: List<Tool>) {

@@ -21,7 +21,7 @@ internal class EditingPad(
 
     init {
         with(context) {
-            val wide = resources.configuration.screenWidthDp >= 540 && height < dp(248)
+            val wide = !Prefs(context).floating && resources.configuration.screenWidthDp >= 540 && height < dp(248)
             val rows = if (editingAllowed && !wide) 4 else 3
             val keyHeight = ((height - dp(58 + (rows - 1) * 4)) / rows).coerceIn(dp(38), dp(64))
             val nav = if (wide && editingAllowed) column() else tray.body

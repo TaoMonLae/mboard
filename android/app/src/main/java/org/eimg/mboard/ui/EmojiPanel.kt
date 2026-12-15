@@ -40,7 +40,7 @@ internal class EmojiPanel(
     private val query = EmojiQuery()
     private val resultsHeight = context.dp(Dimensions.SEARCH_RESULTS)
     private val searchHeight = with(resources.configuration) {
-        if (Dimensions.tablet(screenWidthDp, screenHeightDp)) baseHeight + resultsHeight else baseHeight
+        if (!prefs.floating && Dimensions.tablet(screenWidthDp, screenHeightDp)) baseHeight + resultsHeight else baseHeight
     }
     private var browsePosition = 0
     private var matchPosition = 0

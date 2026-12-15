@@ -1,9 +1,14 @@
 package org.eimg.mboard
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Insets
+import android.graphics.Rect
+import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -22,6 +27,7 @@ import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
 import org.eimg.mboard.ui.SavedText
 import org.eimg.mboard.ui.Snippet
+import org.eimg.mboard.ui.dp
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.robolectric.Shadows.shadowOf
@@ -30,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 internal fun View.descendants(): Sequence<View> = sequence {
     yield(this@descendants)
@@ -86,7 +93,7 @@ class KeyboardTest {
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, text = "ab")
         field.setSelection(1)
         tap("Saved Text")
-        val card = view.descendants().filterIsInstance<TextView>().single { it.text == "Reply" }
+        val card = view.descendants().single { it.contentDescription?.startsWith("Reply, ") == true }
         card.performClick()
         card.performClick()
         assertEquals("a" + item.text.repeat(2) + "b", field.text.toString())
@@ -117,7 +124,7 @@ class KeyboardTest {
         assertTrue(SavedText(activity).save(emptyList(), listOf(Snippet("example.org", "Link"))))
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, text = "https://")
         tap("Saved Text")
-        val card = view.descendants().filterIsInstance<TextView>().single { it.text == "Link" }
+        val card = view.descendants().single { it.contentDescription?.startsWith("Link, ") == true }
         card.performClick()
         assertEquals("https://example.org", field.text.toString())
         tap("Undo saved text")
@@ -135,9 +142,9 @@ class KeyboardTest {
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "hello"))
         tap("Keyboard tools", "Saved Text")
         fun press(text: String) = view.descendants().filterIsInstance<TextView>().single { it.text == text }.performClick()
-        val guidance = "စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် Manage ကို နှိပ်ပြီး စီမံပါ။"
+        val guidance = "ကူးထားသောစာကို သိမ်းရန် အပေါ်က ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ စာအသစ်ရေးရန် Manage ကို နှိပ်ပါ။"
         assertTrue(view.descendants().any { it is TextView && it.text == guidance })
-        press("Paste to save")
+        tap("Paste to save")
         assertFalse(view.descendants().any { it is TextView && it.text == guidance })
         assertEquals(emptyList<Snippet>(), SavedText(activity).load())
         press("Save")
@@ -197,6 +204,109 @@ class KeyboardTest {
         assertEquals(100, prefs.heightPercent)
         assertTrue(board.boardHeight > original)
         assertEquals("", field.text.toString())
+    }
+
+    private fun layoutKeyboard(w: Int = 360, h: Int = 760) {
+        view.requestLayout()
+        val width = View.MeasureSpec.makeMeasureSpec(service.dp(w), View.MeasureSpec.EXACTLY)
+        // An intermediate measure without system bars must not interrupt a drag.
+        for (height in listOf(h + 24, h)) {
+            view.measure(width, View.MeasureSpec.makeMeasureSpec(service.dp(height), View.MeasureSpec.AT_MOST))
+        }
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+    }
+
+    private fun touchKeyboard(action: Int, x: Int, y: Int) {
+        val event = MotionEvent.obtain(0L, 1L, action, x.toFloat(), y.toFloat(), 0)
+        try {
+            assertTrue(view.dispatchTouchEvent(event))
+        } finally {
+            event.recycle()
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun floatingDragResizeRotationAndDockPreserveTheTwoSizes() {
+        prefs.heightPercent = 120
+        val field = start()
+        val board = view as Keys
+        val original = board.boardHeight
+        fun frame() = Rect().also { board.floating!!.card.getHitRect(it) }
+        fun drag(x: Int, y: Int, dx: Int, dy: Int, cancel: Boolean = false) {
+            touchKeyboard(MotionEvent.ACTION_DOWN, x, y)
+            touchKeyboard(MotionEvent.ACTION_MOVE, x + dx, y + dy)
+            layoutKeyboard()
+            assertEquals(.85f, board.floating!!.card.alpha)
+            touchKeyboard(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, x + dx, y + dy)
+            layoutKeyboard()
+        }
+        tap("Keyboard tools", "Floating keyboard")
+        layoutKeyboard()
+        assertTrue(prefs.floating)
+        val first = frame()
+        val grips = board.floating!!.systemGestureExclusionRects
+        assertEquals(4, grips.size)
+        assertTrue(grips.any { it.contains(first.left, first.top) })
+        assertFalse(grips.any { it.contains(first.left, first.centerY()) })
+        val handle = first.bottom - service.dp(19)
+        drag(first.centerX(), handle, 0, -service.dp(150), cancel = true)
+        assertEquals(first, frame())
+        assertTrue(board.floating!!.systemGestureExclusionRects.isEmpty())
+        drag(first.centerX(), handle, 0, -service.dp(150))
+        val moved = frame()
+        assertEquals(first.top - service.dp(150), moved.top)
+        tap("Keyboard tools", "Resize keyboard")
+        layoutKeyboard()
+        drag(moved.left + service.dp(8), moved.top + service.dp(8), service.dp(24), service.dp(16))
+        val resized = frame()
+        assertEquals(moved.width() - service.dp(24), resized.width())
+        assertEquals(moved.height() - service.dp(16), resized.height())
+        val insets = InputMethodService.Insets()
+        board.floating!!.computeInsets(insets)
+        assertEquals(InputMethodService.Insets.TOUCHABLE_INSETS_REGION, insets.touchableInsets)
+        assertEquals(resized, insets.touchableRegion.bounds)
+        assertEquals(view.height, insets.contentTopInsets)
+        assertEquals(view.height, insets.visibleTopInsets)
+        layoutKeyboard(720, 240)
+        assertTrue(Rect(0, 0, board.width, board.height).contains(frame()))
+        layoutKeyboard()
+        assertEquals(resized, frame())
+        tap("Dock keyboard")
+        assertFalse(prefs.floating)
+        assertEquals(original, board.boardHeight)
+        tap("Keyboard tools", "Floating keyboard")
+        layoutKeyboard()
+        assertEquals(resized, frame())
+        drag(resized.centerX(), resized.bottom - service.dp(19), 0, view.height - resized.bottom + service.dp(18))
+        assertNull(board.floating)
+        assertEquals(120, prefs.heightPercent)
+        assertEquals(original, board.boardHeight)
+        assertEquals("", field.text.toString())
+    }
+
+    @Test fun floatingFirstTouchAfterFadeTypesAndSavedTextStaysOpaque() {
+        prefs.floating = true
+        val field = start()
+        layoutKeyboard()
+        val host = (view as Keys).floating!!
+        val key = view.descendants().first { it.contentDescription == "က" }
+        val rect = Rect()
+        key.getDrawingRect(rect)
+        host.offsetDescendantRectToMyCoords(key, rect)
+        host.card.alpha = .45f
+        touchKeyboard(MotionEvent.ACTION_DOWN, rect.centerX(), rect.centerY())
+        assertEquals(1f, host.card.alpha)
+        touchKeyboard(MotionEvent.ACTION_UP, rect.centerX(), rect.centerY())
+        assertEquals("က", field.text.toString())
+        tap("Keyboard tools", "Saved Text")
+        layoutKeyboard()
+        val x = host.card.left + host.card.width / 2
+        val y = host.card.bottom - service.dp(19)
+        touchKeyboard(MotionEvent.ACTION_DOWN, x, y)
+        touchKeyboard(MotionEvent.ACTION_MOVE, x, y - service.dp(60))
+        assertEquals(1f, host.card.alpha)
+        touchKeyboard(MotionEvent.ACTION_UP, x, y - service.dp(60))
+        assertEquals("က", field.text.toString())
     }
 
     private fun checkUndoLabel(name: String) {
@@ -430,6 +540,23 @@ class KeyboardTest {
             }
         }
         return callbacks
+    }
+
+    @Test fun floatingDockWaitsForDictationToFinish() {
+        prefs.floating = true
+        val callbacks = voice()
+        val field = start()
+        layoutKeyboard()
+        val dock = view.descendants().single { it.contentDescription == "Dock keyboard" }
+        tap("Burmese dictation")
+        assertFalse(dock.isEnabled)
+        dock.performClick()
+        assertTrue(prefs.floating)
+        callbacks.single()(VoiceUpdate.Result("ရန်ကုန်"))
+        assertTrue(dock.isEnabled)
+        tap("Dock keyboard")
+        assertFalse(prefs.floating)
+        assertEquals("ရန်ကုန်", field.text.toString())
     }
 
     @Test fun dictationInSearchAndAddressFieldsDoesNotEnableTranslationOrSubmit() {
@@ -1005,6 +1132,116 @@ class KeyboardTest {
         org.robolectric.util.ReflectionHelpers.callInstanceMethod<Void>(clip.description, "setTimestamp",
             org.robolectric.util.ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!,
                 System.currentTimeMillis() - age))
+    }
+
+    // Robolectric stamps with uptime. Repair the timestamp before the IME's live listeners run.
+    private fun historyClipboard(): ClipboardManager {
+        val clipboard = activity.getSystemService(ClipboardManager::class.java)
+        clipboard.addPrimaryClipChangedListener {
+            val description = clipboard.primaryClipDescription ?: return@addPrimaryClipChangedListener
+            Thread.sleep(2) // Give successive copies distinct wall-clock milliseconds.
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Void>(description, "setTimestamp",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!,
+                    System.currentTimeMillis()))
+        }
+        return clipboard
+    }
+
+    private fun historyRows() = view.descendants().filter { it.isLongClickable && it.isClickable &&
+        it is android.widget.LinearLayout }.map { it.contentDescription.toString() }.toList()
+
+    private fun pressPanel(text: String) {
+        assertTrue(view.descendants().filterIsInstance<android.widget.Button>().single { it.text == text }.performClick())
+    }
+
+    @Test fun recentCopiesOptInBoundedNewestFirstAndClearedOnDisable() {
+        val clipboard = historyClipboard()
+        prefs.set("quickPaste", false)
+        start()
+        tap("Saved Text")
+        fun copy(value: String) = clipboard.setPrimaryClip(ClipData.newPlainText("test", value))
+        copy("before")
+        assertFalse(prefs.clipboardHistory)
+        prefs.set(Prefs.HISTORY, true)
+        assertTrue(historyRows().isEmpty())
+        for (i in 0..10) copy("sample $i")
+        copy("sample 5")
+        val expected = listOf(5) + (10 downTo 1).filter { it != 5 }
+        assertEquals(expected.map { "sample $it" }, historyRows())
+        val stale = view.descendants().single { it.contentDescription == "sample 5" }
+        stale.performLongClick()
+        prefs.set(Prefs.HISTORY, false)
+        assertTrue(historyRows().isEmpty())
+        assertFalse(view.descendants().any { it is TextView && it.text == "sample 5" })
+        prefs.set(Prefs.HISTORY, true)
+        assertTrue(historyRows().isEmpty())
+        assertEquals("sample 5", clipboard.primaryClip!!.getItemAt(0).text)
+    }
+
+    @Test fun recentCopiesRejectPrivateSensitiveAndNonPlainItems() {
+        val clipboard = historyClipboard()
+        prefs.set(Prefs.HISTORY, true)
+        prefs.set("quickPaste", false)
+        start(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        copyText("private")
+        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        copyText("password")
+        start()
+        tap("Saved Text")
+        copyText("secret", sensitive = true)
+        copyText(" ")
+        copyText("a\u0000b")
+        copyText("a".repeat(4097))
+        clipboard.setPrimaryClip(ClipData.newHtmlText("rich", "text", "<b>text</b>"))
+        clipboard.setPrimaryClip(ClipData.newPlainText("two", "a").apply { addItem(ClipData.Item("b")) })
+        clipboard.setPrimaryClip(ClipData.newRawUri("uri", android.net.Uri.parse("content://test/clip")))
+        assertTrue(historyRows().isEmpty())
+        copyText("safe")
+        assertEquals(listOf("safe"), historyRows())
+        val stale = view.descendants().single { it.contentDescription == "safe" }
+        val other = start()
+        stale.performClick()
+        assertEquals("", other.text.toString())
+        tap("Saved Text")
+        assertEquals(listOf("safe"), historyRows())
+    }
+
+    @Test fun recentCopiesInsertUndoExpireAndMoveToPermanentStorageOnlyOnSave() {
+        historyClipboard()
+        prefs.set(Prefs.HISTORY, true)
+        val field = start(text = "abc")
+        field.setSelection(1, 2)
+        copyText("  ကခ  ")
+        assertTrue(view.descendants().any { it.contentDescription == "Quick Paste" })
+        tap("Saved Text", "ကခ")
+        assertEquals("a  ကခ  c", field.text.toString())
+        tap("Undo saved text")
+        assertEquals("abc", field.text.toString())
+        fun hold(key: String) = view.descendants().single { it.contentDescription == key }.performLongClick()
+        hold("ကခ")
+        assertTrue(SavedText(activity).load()!!.isEmpty())
+        pressPanel("Save")
+        assertEquals("  ကခ  ", SavedText(activity).load()!!.single().text)
+        assertEquals(listOf("ကခ"), historyRows())
+        copyText("remove")
+        hold("remove")
+        pressPanel("Delete")
+        assertEquals(listOf("ကခ"), historyRows())
+        copyText("expires")
+        val expired = view.descendants().single { it.contentDescription == "expires" }
+        expired.performLongClick()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(1, java.util.concurrent.TimeUnit.HOURS)
+        expired.performClick()
+        assertEquals("abc", field.text.toString())
+        assertEquals(listOf("ကခ"), historyRows())
+        assertFalse(view.descendants().any { it is TextView && it.text == "Recently copied" })
+        hold("ကခ")
+        pressPanel("Pin")
+        hold("Pinned, ကခ")
+        tap("Delete saved text")
+        assertTrue(SavedText(activity).load()!!.single().pinned)
+        pressPanel("Delete")
+        assertTrue(SavedText(activity).load()!!.isEmpty())
     }
 
     @Test fun quickPasteIsExplicitVerbatimAndUndoableEvenWithoutSuggestions() {

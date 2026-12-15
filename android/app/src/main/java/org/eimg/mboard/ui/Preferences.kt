@@ -83,6 +83,12 @@ class Preferences : MBoardActivity() {
             }
             preferenceGroup("စာရိုက်အကူအညီ") {
                 toggle("quickPaste", "Quick Paste အကြံပြုရန်", true)
+                item(settingSwitch("Clipboard history", prefs.clipboardHistory) {
+                    prefs.set(Prefs.HISTORY, it)
+                }.apply {
+                    text = settingText("Clipboard history", "ကီးဘုတ်ပိတ်ထားလည်း ကူးထားသောစာ ၁၀ ခုအထိ " +
+                        "တစ်နာရီကြာ မှတ်ထားမည်။ လျှို့ဝှက်စာများ ပါနိုင်သည်။ ပိတ်လျှင် မှတ်တမ်းပျက်မည်။")
+                }, 0)
                 toggle("suggest", "စာလုံးအကြံပြုရန်", true)
                 toggle("autoReplace", "အတိုကောက် အစားထိုးရန် (Space)")
                 item(settingRow("ကိုယ်ပိုင်အဘိဓာန်", kind = RowKind.PAGE) {

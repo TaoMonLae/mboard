@@ -44,6 +44,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         { context, report -> Listening(context, Phrase.KEYBOARD_SECONDS, report) }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val quickPaste = QuickPaste(this, main, ::toolbar)
+    private val recentClips by lazy {
+        RecentClips(this, main, prefs) { (tray as? SavedTextTray)?.historyChanged?.invoke() }
+    }
     private class PendingPhrase(val text: String) {
         companion object { const val LIFETIME = 120_000L }
         val expires = SystemClock.elapsedRealtime() + LIFETIME
@@ -86,11 +89,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     internal var panelPalette: Palette = light
         private set
 
+    override fun onCreate() {
+        super.onCreate()
+        recentClips.start()
+    }
+
     override fun onEvaluateFullscreenMode() = false
     override fun onCreateInputView(): View = Keys(this, prefs, this).also {
         closePanel()
         surface?.retire()
         surface = it
+        it.setFloating(prefs.floating) { if (surface === it) setFloating(false) }
         // Android 15 draws the IME behind system navigation. Inset the outer board
         // once for all panels. The IME caption bar can be taller than the gesture bar.
         if (android.os.Build.VERSION.SDK_INT >= 35) {
@@ -109,6 +118,21 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         render(true)
     }
 
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        surface?.floating?.takeIf { it.isShown }?.computeInsets(outInsets)
+    }
+
+    private fun setFloating(enabled: Boolean) {
+        val board = surface ?: return
+        if (!active || listening != null) return
+        if (board.showingPanel) closePanel()
+        prefs.floating = enabled
+        board.setFloating(enabled) { if (surface === board) setFloating(false) }
+        render(true)
+        board.floating?.handles(true)
+    }
+
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
         quickPaste.watch(false)
@@ -120,6 +144,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.toolbar(emptyList())
         session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
+        recentClips.restrict(!rules.canInsertText)
         editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
         if (restarting || !editor.usable) editor.finish()
         selectionStart = info.initialSelStart
@@ -149,6 +174,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onStartInputView(info, restarting)
         clearInteractions()
         active = true
+        surface?.floating?.wake()
         editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
         writing?.clear()
         val saved = hiddenPhrase
@@ -231,6 +257,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         writing = null
         session.finish()
         editor.disconnect()
+        surface?.floating?.cancel()
         surface?.toolbar(emptyList())
     }
 
@@ -241,6 +268,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onFinishInput() {
         closeField()
+        recentClips.restrict(false)
         super.onFinishInput()
     }
 
@@ -265,6 +293,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onDestroy() {
         closeField()
+        recentClips.stop()
         surface = null
         super.onDestroy()
     }
@@ -410,7 +439,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
             }
             if (rules.canInsertText) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
-            option(R.drawable.ic_keyboard, "Resize keyboard", "Keyboard height") { resize(Adjustment.HEIGHT) }
+            val floating = surface?.floating
+            option(R.drawable.ic_keyboard, "Resize keyboard", if (floating == null) "Keyboard height" else "Drag a corner") {
+                if (floating == null) resize(Adjustment.HEIGHT) else {
+                    dismiss()
+                    floating.handles(true)
+                }
+            }
+            option(R.drawable.ic_floating, if (floating == null) "Floating keyboard" else "Dock keyboard") {
+                setFloating(floating == null)
+            }
             val labels = Adjustment.labels(my)
             option(R.drawable.ic_label_size, "Key label size", labels.caption + " · " +
                 getString(R.string.size_percent, minOf(labels.read(prefs), surface?.limit(labels) ?: 150))) { resize(labels) }
@@ -454,7 +492,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         fun current() = active && tray === panel && editor.epoch == epoch && rules.canInsertText
         panel = showPanel(SavedTextTray(this, VerifiedEdits(editor),
             { current() && editor.usable }, ::dismiss))
-        savedTextPanel(panel, ::current) { id ->
+        savedTextPanel(panel, recentClips, ::current) { id ->
             closePanel()
             startActivity(Intent(this, SavedTextActivity::class.java).putExtra("edit", id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -780,6 +818,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             tools += Tool("", content = notice)
         } else if (paste != null) {
             val epoch = editor.epoch
+            // Keep older copies one tap away while the latest one is offered.
+            if (prefs.clipboardHistory && (surface?.floating?.content?.width
+                    ?: dp(resources.configuration.screenWidthDp)) >= dp(304))
+                tools += Tool("", "Saved Text", weight = 0f, icon = R.drawable.ic_saved_text) { savedText() }
             tools += Tool("Paste", "Quick Paste", copyTime = paste) { pasteCopiedText(paste, epoch) }
         } else if (compact) {
             val dictation = edits.dictationUndo
@@ -840,6 +882,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             tools += Tool("", name, width, icon = R.drawable.ic_toolbar_mic, enabled = rules.canDictate) { dictate() }
         }
+        surface?.keepOpaque(voice != null || pending != null || notice != null, recording = voice != null)
         surface?.toolbar(tools)
     }
 

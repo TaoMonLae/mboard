@@ -68,10 +68,11 @@ internal class QuickPaste(private val context: Context, private val main: Handle
     companion object {
         const val LIFETIME = 60_000L
 
-        fun recentText(description: ClipDescription?, now: Long = System.currentTimeMillis()): Long? {
+        fun recentText(description: ClipDescription?, now: Long = System.currentTimeMillis(),
+            lifetime: Long = LIFETIME): Long? {
             if (description == null || !description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
                 description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
-            return description.timestamp.takeIf { it > 0 && now - it in 0 until LIFETIME }
+            return description.timestamp.takeIf { it > 0 && now - it in 0 until lifetime }
         }
     }
 }

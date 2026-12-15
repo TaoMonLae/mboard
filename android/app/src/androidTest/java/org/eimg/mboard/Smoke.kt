@@ -15,6 +15,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
+import org.eimg.mboard.ui.Keys
+import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.SavedText
 import org.eimg.mboard.ui.Snippet
 
@@ -131,6 +133,41 @@ class Smoke : Instrumentation() {
         }
     }
 
+    private fun checkFloatingKeyboard() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        tap("Keyboard tools")
+        tap("Floating keyboard")
+        checkBottomRow()
+        val position = IntArray(2)
+        awaitResult("Floating keyboard did not fade") {
+            var faded = false
+            runOnMainSync {
+                val keys = ArrayList<View>()
+                WindowInspector.getGlobalWindowViews().forEach {
+                    it.findViewsWithText(keys, "က", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                }
+                val key = keys.firstOrNull { it.isShown && it.contentDescription == "က" }
+                    ?: return@runOnMainSync
+                val board = generateSequence(key.parent) { it.parent }.filterIsInstance<Keys>().first()
+                val card = board.floating?.card ?: return@runOnMainSync
+                faded = card.alpha <= .46f
+                key.getLocationOnScreen(position)
+                position[0] += key.width / 2
+                position[1] += key.height / 2
+            }
+            faded
+        }
+        // Exercise the system touch region and the first press after fading.
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
+            "input tap ${position[0]} ${position[1]}"
+        )).use { it.readBytes() }
+        checkText("prose", "က")
+        tap("Dock keyboard")
+        check(!Prefs(targetContext).floating)
+        tap("Delete")
+        awaitResult("Floating test cleared") { editor("prose")?.isShowingHintText == true }
+    }
+
     private fun externalEditors() {
         // Instrumentation restarts the IME process. Bind the editor only after it is up.
         android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
@@ -150,9 +187,9 @@ class Smoke : Instrumentation() {
         check(store.save(emptyList(), sample))
         try {
             tap("Saved Text")
-            tap("Test reply")
+            tap("Test reply, ကခ")
             checkText("prose", "ကခ")
-            tap("Test reply")
+            tap("Test reply, ကခ")
             checkText("prose", "ကခကခ")
             tap("Undo saved text")
             checkText("prose", "ကခ")
@@ -164,6 +201,32 @@ class Smoke : Instrumentation() {
         } finally {
             check(store.save(sample, emptyList()))
         }
+        val prefs = Prefs(targetContext)
+        runOnMainSync { prefs.set(Prefs.HISTORY, true) }
+        try {
+            check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            awaitResult("Hide keyboard before copying") {
+                uiAutomation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("Test", "Recent ကခ"))
+            field("prose", "Quick Paste")
+            tap("Saved Text")
+            tap("Recent ကခ")
+            checkText("prose", "Recent ကခ")
+            tap("Undo saved text")
+            awaitResult("Undo recent") { editor("prose")?.isShowingHintText == true }
+            tap("Recent ကခ", longPress = true)
+            tap("Save")
+            awaitResult("Saved recent") { store.load()?.singleOrNull()?.text == "Recent ကခ" }
+            tap("Recent ကခ", longPress = true)
+            tap("Delete saved text")
+            tap("Delete")
+            awaitResult("Deleted saved text") { store.load()?.isEmpty() == true }
+            tap("Close panel")
+        } finally {
+            runOnMainSync { prefs.set(Prefs.HISTORY, false) }
+        }
+        checkFloatingKeyboard()
         tap("ေ")
         tap("က")
         checkText("prose", "ကေ")
