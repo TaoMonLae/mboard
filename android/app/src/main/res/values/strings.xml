@@ -22,6 +22,7 @@
     <string name="translation_copied">Translation copied</string>
     <string name="copied_check">✓ Copied</string>
     <string name="translate_title">Translate Draft</string>
+    <string name="show_english">Show English</string>
     <string name="saving_translation">Saving…</string>
     <string name="retry_save_translation">Retry Save</string>
     <string name="translate">Translate offline</string>

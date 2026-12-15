@@ -7,6 +7,21 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
 class PassageTest {
+    @Test fun failedLanguagePassLeavesTheCompleteEnglishPreviewAvailable() {
+        val pass = EnglishPass()
+        val source = "မင်္ဂလာပါ"
+        val english = Translation("Hello", uncertain = true, retried = false)
+        assertThrows(java.util.concurrent.TimeoutException::class.java) {
+            Direction(false, "ja").translate(source, { input, incoming ->
+                pass.decode(input, incoming) { english }
+            }, { _, _, _ -> throw java.util.concurrent.TimeoutException() })
+        }
+        val preview = Direction(false).translate(source, { input, incoming ->
+            pass.decode(input, incoming) { error("Unexpected second English pass") }
+        }, { _, _, _ -> error("English preview must stay local") })
+        assertEquals(english, preview)
+    }
+
     @Test fun changingTargetsReusesOnlyTheSameOutgoingSourceWithinOneReview() {
         var calls = 0
         val pass = EnglishPass()

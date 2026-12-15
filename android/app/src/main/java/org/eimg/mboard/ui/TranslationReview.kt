@@ -26,6 +26,7 @@ internal class TranslationReview(
     private val original = source.takeIf { clipboard }
     private var generation = 0
     private var job: TranslationJob? = null
+    private var previewOnly = false
     private val ctx get() = panel.context
     private var direction: Direction? = when {
         clipboard -> null
@@ -37,6 +38,13 @@ internal class TranslationReview(
         generation++
         job?.cancel()
         job = null
+    }
+
+    // Retry and Back can restart an unfinished preview without selecting a new target.
+    private fun select(route: Direction, preview: Boolean = false) {
+        direction = route
+        previewOnly = preview
+        begin()
     }
 
     fun begin() {
@@ -62,20 +70,21 @@ internal class TranslationReview(
                             direction = missing
                             languageHeader(token)
                             panel.notice(packPrompt(missing), original)
-                            panel.button("Choose language") { if (token == generation) choose() }
+                            packAlternative(token, missing)
                             panel.button("Download", true) {
                                 if (token == generation) install(missing)
                             }
                         }
                         else -> {
                             languageHeader(token)
+                            result.failedPack?.let { packAlternative(token, it) }
                             panel.button("Try again", true) { if (token == generation) begin() }
                         }
                     }
                 }
                 is Status.Result -> {
                     result.direction?.let { direction = it }
-                    if (!clipboard) direction?.let { Languages.remember(ctx, it) }
+                    if (!previewOnly && !clipboard) direction?.let { Languages.remember(ctx, it) }
                     show(result.review, token)
                 }
             }
@@ -122,17 +131,21 @@ internal class TranslationReview(
                 if (token != generation) return@settingRow
                 panel.tapFeedback()
                 if (code == current.language && direction != null) back()
-                else {
-                    direction = current.copy(language = code)
-                    begin()
-                }
+                else select(current.copy(language = code))
             }, 0)
         }
         panel.button("Back") { back() }
         if (!clipboard) panel.button("Switch direction") {
-            if (token == generation) {
-                direction = Direction(!current.incoming)
-                begin()
+            if (token == generation) select(Direction(!current.incoming))
+        }
+    }
+
+    private fun packAlternative(token: Int, route: Direction) {
+        if (clipboard || route.incoming) {
+            panel.button("Choose language") { if (token == generation) choose() }
+        } else {
+            panel.button(ctx.getString(org.eimg.mboard.R.string.show_english)) {
+                if (token == generation) select(Direction(false), preview = true)
             }
         }
     }
@@ -147,7 +160,7 @@ internal class TranslationReview(
             if (token != generation) return@change
             if (ok) begin() else {
                 panel.notice("Could not install ${missing.name}. Check the connection and available storage.", original)
-                panel.button("Choose language") { if (token == generation) choose() }
+                packAlternative(token, missing)
                 panel.button("Try again", true) { if (token == generation) install(missing) }
             }
         }

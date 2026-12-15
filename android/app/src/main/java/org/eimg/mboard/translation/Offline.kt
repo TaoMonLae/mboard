@@ -23,7 +23,8 @@ internal class EnglishPass {
 internal sealed interface Status {
     data class Reading(val message: String) : Status
     data class Result(val review: Translation, val direction: Direction? = null) : Status
-    data class Failure(val message: String, val setup: Boolean = false, val missing: Direction? = null) : Status
+    data class Failure(val message: String, val setup: Boolean = false, val missing: Direction? = null,
+                       val failedPack: Direction? = null) : Status
 }
 
 internal class TranslationJob {
@@ -71,6 +72,7 @@ internal object Offline {
         notify(Status.Reading("Preparing translation…"))
         worker.execute {
             if (job.stopped.get()) return@execute
+            var packStage: Direction? = null
             try {
                 Passage.validate(source)
                 val direction = selection ?: Languages.detect(app, source)
@@ -110,12 +112,17 @@ internal object Offline {
                     notify(Status.Failure("Not enough memory. Close other apps and try again."))
                     return@execute
                 }
-                if (direction.extra && !Languages.installed(app, direction.language)) {
-                    notify(Status.Failure("Download the ${direction.name} pack to translate offline.",
-                        missing = direction))
-                    return@execute
+                // Only failures in pack lookup or the ML Kit pass can fall back to local English.
+                if (direction.extra) {
+                    packStage = direction
+                    if (!Languages.installed(app, direction.language)) {
+                        notify(Status.Failure("Download the ${direction.name} pack to translate offline.",
+                            missing = direction))
+                        return@execute
+                    }
                 }
                 val result = direction.translate(source, { input, my ->
+                    packStage = null
                     if (job.stopped.get()) throw CancellationException()
                     english.decode(input, my) {
                         val decoded = Decoder(files.folder, job.stopped).use { decoder ->
@@ -128,20 +135,23 @@ internal object Offline {
                     }
                 }, { text, from, to ->
                     if (job.stopped.get()) throw CancellationException()
+                    packStage = direction
                     Languages.translate(app, text, from, to) { n, total ->
                         if (job.stopped.get()) throw CancellationException()
                         notify(Status.Reading("Translating with ${direction.name}  ·  $n / $total"))
                     }
                 })
                 notify(Status.Result(result, direction))
-            } catch (invalid: Passage.Problem) {
-                notify(Status.Failure(invalid.explanation))
-            } catch (_: CancellationException) {
-                // The view has discarded the request.
-            } catch (_: LinkageError) {
-                notify(Status.Failure("Translation is unavailable for this Android runtime."))
-            } catch (_: Throwable) {
-                notify(Status.Failure("Could not translate. Try a shorter passage or verify the model."))
+            } catch (error: Throwable) {
+                if (job.stopped.get()) return@execute
+                val failedPack = packStage
+                val message = when {
+                    error is Passage.Problem -> error.explanation
+                    failedPack != null -> "Could not translate with ${failedPack.name}. Try again or choose another language."
+                    error is LinkageError -> "Translation is unavailable for this Android runtime."
+                    else -> "Could not translate. Try a shorter passage or verify the model."
+                }
+                notify(Status.Failure(message, failedPack = failedPack))
             }
         }
         return job

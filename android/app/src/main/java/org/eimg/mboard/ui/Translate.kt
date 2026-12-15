@@ -231,6 +231,7 @@ internal class NoteReview(
     private fun installPack(route: Direction) {
         val token = generation
         message(packPrompt(route))
+        offerEnglish(route)
         output.item(host.action("Download ${route.name}", true) {
             if (token != generation) return@action
             waitingForPack = true
@@ -241,9 +242,21 @@ internal class NoteReview(
                 waitingForPack = false
                 if (success) translate() else {
                     message("Could not download ${route.name}. Check your connection and storage.")
+                    offerEnglish(route)
                     output.item(host.action("Try again", true) { if (token == generation) installPack(route) })
                 }
             }
+        })
+    }
+
+    private fun offerEnglish(route: Direction) {
+        if (route.incoming || !route.extra) return
+        val token = generation
+        output.item(host.action(host.getString(R.string.show_english)) {
+            if (!active || token != generation || waitingForPack) return@action
+            val english = Direction(false)
+            selectRoute(english, runIfMissing = false)
+            if (last == null) requestTranslation(previewOnly = true)
         })
     }
 
@@ -271,7 +284,9 @@ internal class NoteReview(
         })
     }
 
-    private fun translate() {
+    private fun translate() = requestTranslation(previewOnly = false)
+
+    private fun requestTranslation(previewOnly: Boolean) {
         resetOutput()
         val note = sourceNote ?: return
         val input = note.body
@@ -291,11 +306,13 @@ internal class NoteReview(
                 is Status.Failure -> {
                     message(status.message)
                     if (status.setup) setupModel()
-                    status.missing?.let(::installPack)
+                    if (status.missing != null) installPack(status.missing)
+                    else status.failedPack?.let(::offerEnglish)
                 }
                 is Status.Result -> {
-                    Languages.remember(host, direction, note = true)
                     show(status.review)
+                    if (previewOnly) return@receive
+                    Languages.remember(host, direction, note = true)
                     if (direction.savedCode !in note.translations &&
                         status.review.text != input && !status.review.uncertain) {
                         save(status.review, automatic = true)

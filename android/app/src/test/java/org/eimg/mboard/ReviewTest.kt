@@ -8,6 +8,7 @@ import android.widget.*
 import org.eimg.mboard.editor.AndroidEditor
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.*
+import org.eimg.mboard.speech.Note
 import org.eimg.mboard.translation.*
 import org.eimg.mboard.ui.*
 import org.junit.Assert.*
@@ -34,6 +35,7 @@ class ReviewTest {
     private val edits by lazy { VerifiedEdits(editor) }
     private val panel by lazy { TranslationPanel(activity, "Translate", {}) }
     private val answered = mutableListOf<(Status) -> Unit>()
+    private val routes = mutableListOf<Direction?>()
     private val calls = mutableListOf<VerifiedEdits.Result>()
     private val translated = "ကျေးဇူးတင်ပါတယ်။"
 
@@ -41,7 +43,8 @@ class ReviewTest {
         val at = if (clipboard) null else editor.draft()!!
         return TranslationReview(panel, at?.left ?: "Test", {},
             at?.let { snapshot -> { before, value -> calls += edits.apply(snapshot, before, value) } },
-            Translator { _, _, _, report ->
+            Translator { _, _, route, report ->
+                routes += route
                 answered += report
                 TranslationJob()
             }, canReplace).also { it.begin() }
@@ -261,6 +264,96 @@ class ReviewTest {
         Languages.remember(activity, Direction(false, "ja"), note = true)
         assertEquals(Direction(false, "ja"), Languages.preferred(activity, note = true))
         assertEquals(outbound, Languages.preferred(activity))
+    }
+
+    @Test fun showEnglishPreservesTheDraftAndPreferredTargetAcrossLateReplies() {
+        val japanese = Direction(false, "ja")
+        Languages.remember(activity, japanese)
+        field.setText(translated)
+        field.setSelection(field.length())
+        val review = begin()
+        assertEquals(japanese, routes.single())
+        answered.last()(Status.Failure("Japanese unavailable", failedPack = japanese))
+        val retry = button("Try again")
+        button("Show English").performClick()
+        assertEquals(Direction(false), routes.last())
+        answered.last()(Status.Result(Translation("Thank you.", false, false), Direction(false)))
+        retry.performClick()
+        answered.first()(Status.Result(Translation("遅い", false, false), japanese))
+        assertEquals(2, routes.size)
+        assertEquals(japanese, Languages.preferred(activity))
+        assertEquals("Translate to English", panel.heading.contentDescription)
+        panel.descendants().single { it.contentDescription == "Copy translation" }.performClick()
+        assertEquals("Thank you.", activity.explicitPaste())
+        assertEquals(translated, field.text.toString())
+        assertEquals(translated.length, field.selectionStart)
+        assertTrue(calls.isEmpty())
+        button("Replace").performClick()
+        assertEquals("Thank you.", field.text.toString())
+        assertEquals(VERIFIED, edits.undo())
+        assertEquals(translated, field.text.toString())
+        review.dispose()
+    }
+
+    @Test fun missingOutgoingPackOffersLocalEnglishButReaderAndBaseFailuresDoNot() {
+        val thai = Direction(false, "th")
+        Languages.remember(activity, thai)
+        field.setText(translated)
+        field.setSelection(field.length())
+        val review = begin()
+        answered.last()(Status.Failure("Missing", missing = thai))
+        assertEquals(2, panel.buttons.childCount)
+        val download = button("Download")
+        button("Show English").performClick()
+        download.performClick()
+        assertEquals(Direction(false), routes.last())
+        panel.heading.performClick()
+        button("Back").performClick()
+        assertEquals(Direction(false), routes.last())
+        answered.last()(Status.Failure("Low memory"))
+        assertEquals(1, panel.buttons.childCount)
+        button("Try again").performClick()
+        answered.last()(Status.Result(Translation("Thanks", false, false), Direction(false)))
+        assertEquals(thai, Languages.preferred(activity))
+        review.dispose()
+        begin(clipboard = true)
+        answered.last()(Status.Failure("Failed", failedPack = Direction(true, "th")))
+        assertTrue(panel.descendants().filterIsInstance<Button>().none { it.text == "Show English" })
+        assertTrue(panel.body.descendants().filterIsInstance<TextView>().any { it.text == "Test" })
+    }
+
+    @Test fun noteEnglishFallbackIsPreviewOnlyAndPrefersExistingSavedEnglish() {
+        Robolectric.buildActivity(Practice::class.java).setup().use { controller ->
+            val host = controller.get()
+            val japanese = Direction(false, "ja")
+            Languages.remember(host, japanese, note = true)
+            for (saved in listOf(emptyMap(), mapOf("en" to "Already saved"))) {
+                val container = host.column()
+                val note = Note(1, 0, translated, null, saved)
+                val review = NoteReview(host, note.id, container, Translator { _, _, route, report ->
+                    routes += route
+                    answered += report
+                    TranslationJob()
+                }, saved = NoteReview.Draft(note, japanese, null, false, false))
+                review.start()
+                fun tap(text: String) = container.descendants().filterIsInstance<Button>()
+                    .single { it.text == text }.performClick()
+                tap("Translate with Google")
+                answered.last()(Status.Failure("Missing", missing = japanese))
+                val count = routes.size
+                tap("Show English")
+                if (saved.isEmpty()) {
+                    assertEquals(Direction(false), routes.last())
+                    answered.last()(Status.Result(Translation("Thank you.", false, false), Direction(false)))
+                } else assertEquals(count, routes.size)
+                val preview = review.snapshot()!!
+                assertEquals(saved["en"] ?: "Thank you.", preview.review?.text)
+                assertEquals(saved.isNotEmpty(), preview.saved)
+                assertEquals(japanese, Languages.preferred(host, note = true))
+                assertEquals(note, preview.note)
+                review.stop()
+            }
+        }
     }
 
     @Test fun missingPacksRequireConfirmationAndReopeningCannotApplyStaleResults() {

@@ -15,6 +15,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
+import org.eimg.mboard.translation.Direction
+import org.eimg.mboard.translation.Languages
 import org.eimg.mboard.ui.Keys
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.SavedText
@@ -565,6 +567,32 @@ class Smoke : Instrumentation() {
                     expect("ကျေးဇူးတင်ပါတယ်။")
                     tap("Undo edit")
                     expect("Thank you.")
+
+                    // Fresh profile with only the English model. Never initiate a pack download.
+                    val japanese = Direction(false, "ja")
+                    val source = "ကျေးဇူးတင်ပါတယ်။"
+                    runOnMainSync {
+                        Languages.remember(activity, japanese)
+                        activity.field.setText(source)
+                        activity.field.setSelection(source.length)
+                    }
+                    tap("Keyboard tools")
+                    tap("Translate Draft")
+                    tap("Show English")
+                    awaitResult("English preview") {
+                        uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                            ?.root?.findAccessibilityNodeInfosByText("Add below")?.isNotEmpty() == true
+                    }
+                    expect(source)
+                    tap("Add below")
+                    awaitResult("English preview was not appended") {
+                        var text = ""
+                        runOnMainSync { text = activity.field.text.toString() }
+                        text.startsWith(source + "\n\n") && text.contains("thank", ignoreCase = true)
+                    }
+                    tap("Undo edit")
+                    expect(source)
+                    check(Languages.preferred(activity) == japanese) { "Fallback changed the preferred language" }
                     return@runCatching
                 }
                 if (suite == "editing") {
