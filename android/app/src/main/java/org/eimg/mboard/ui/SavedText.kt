@@ -132,8 +132,11 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, live: () -> Boolean,
                 }
             }
         }
-        if (items.isEmpty()) tray.message("Save text you reuse here. Paste to review it first, or tap Manage to type a new item.")
-        if (items.isNotEmpty()) tray.body.item(label("Tap to insert. Hold to preview.", 13f, colors.muted), 0)
+        if (items.isEmpty()) {
+            tray.message("စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် Manage ကို နှိပ်ပြီး စီမံပါ။")
+        } else {
+            tray.body.item(label("Tap to insert. Hold to preview.", 13f, colors.muted), 0)
+        }
         items.chunked(2).forEach { pair ->
             tray.body.item(row().apply {
                 pair.forEach { item ->

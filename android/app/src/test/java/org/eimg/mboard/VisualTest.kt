@@ -108,7 +108,19 @@ class VisualTest {
                 send = report
                 TranslationJob()
             }
-            fun snapshot(name: String) = capture(name, panel, 640, 528)
+            val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
+            val close = panel.descendants().single { it.contentDescription == "Close panel" }
+            fun snapshot(name: String) {
+                capture(name, panel, 640, 528)
+                val title = android.graphics.Rect()
+                panel.heading.getDrawingRect(title)
+                panel.header.offsetDescendantRectToMyCoords(panel.heading, title)
+                assertEquals(0, title.left)
+                assertEquals(panel.header.width, close.right)
+                assertEquals(ctx.dp(48), close.width)
+                assertTrue(title.right <= copy.left && copy.right <= close.left)
+                assertEquals(0, panel.heading.layout.getEllipsisCount(0))
+            }
             val english = "Thank you for your help today."
             val burmese = "ဒီနေ့ ကူညီပေးတဲ့အတွက် ကျေးဇူးတင်ပါတယ်။"
             val draft = TranslationReview(panel, burmese, {}, { _, _ -> }, translator)
@@ -131,9 +143,6 @@ class VisualTest {
             snapshot("BurmeseReader")
             assertEquals(0, panel.buttons.childCount)
             assertTrue(panel.body.descendants().filterIsInstance<TextView>().any { it.text == english })
-            val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
-            val close = panel.descendants().single { it.contentDescription == "Close panel" }
-            assertTrue(close.right <= panel.heading.left && panel.heading.right <= copy.left)
             reader.dispose()
             val thai = TranslationReview(panel, "ขอบคุณ", {}, translator = translator)
             thai.begin()
@@ -376,6 +385,9 @@ class VisualTest {
             View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST))
         assertEquals(keys.boardHeight, keys.measuredHeight)
         capture("Myanmar", keys, 720, keys.boardHeight)
+        keys.descendants().single { it.contentDescription == "Saved Text" }.performClick()
+        capture("EmptySavedText", keys, 720, keys.boardHeight)
+        keys.descendants().single { it.contentDescription == "Close panel" }.performClick()
         val keyViews = keys.descendants().filterIsInstance<KeyCap>().toList()
         assertTrue(keyViews.size >= 44)
         assertTrue(keyViews.all { it.typeface == android.graphics.Typeface.DEFAULT && !it.paint.isFakeBoldText })

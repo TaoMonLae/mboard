@@ -269,8 +269,14 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
             return message("Couldn’t open Saved Text.")
         }
         if items.isEmpty {
-            let empty = TranslationResultScroll()
-            empty.result = "သိမ်းထားသောစာများ\nAdd text in MBoard → Keyboard Preferences → Saved Text."
+            let empty = TranslationResultScroll(
+                centeredMessage: """
+                စာတိုများကို မှတ်သားထားရန်အတွက်
+                Paste လုပ်ပါ၊ သို့မဟုတ်
+                MBoard App → Settings → Saved\u{00A0}Text တွင်\u{00A0}စီမံပါ။
+                """
+            )
+            empty.label.accessibilityIdentifier = "savedTextEmpty"
             content.addArrangedSubview(empty)
         } else {
             // Returning from Preview keeps the same cells and scroll position.
