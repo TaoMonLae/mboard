@@ -746,7 +746,7 @@ final class TypingTests: XCTestCase {
 
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // UIKit includes the subtitle in the accessibility label of a menu action.
-        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate'", title)).firstMatch
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate' AND identifier != 'toolbarReadAloud'", title)).firstMatch
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
@@ -1780,6 +1780,22 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
     }
 
+    func testReadAloudEmptyField() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        XCTAssertTrue(app.buttons["speechPaste"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["speechPlay"].isEnabled)
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertTrue(app.buttons["Space"].isHittable)
+    }
+
     @MainActor func testReadAloudCopiedTextKeepsDraft() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1793,23 +1809,77 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         UIPasteboard.general.string = copied
         defer { UIPasteboard.general.items = [] }
-        menuChoice("Read Aloud", in: app).tap()
-        visibleMenuItem("Copied Text", in: app).tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"].firstMatch
-        if allow.waitForExistence(timeout: 2) { allow.tap() }
-        else if app.buttons["pasteForReader"].exists { app.buttons["pasteForReader"].tap() }
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        XCTAssertTrue(app.staticTexts[draft].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts[copied].exists)
+        app.buttons["speechPaste"].tap()
         XCTAssertTrue(app.staticTexts[copied].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["speechPlay"].tap()
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
         XCTAssertTrue(app.buttons["speechPlay"].waitForExistence(timeout: 15))
+        UIPasteboard.general.string = String(repeating: "မြန်", count: 2001)
+        app.buttons["speechPaste"].tap()
+        XCTAssertTrue(app.staticTexts["speechNotice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[copied].exists)
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, draft)
+    }
+
+    func testEnglishReadAloudReplay() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        // Keep playback observable for longer than one XCTest polling cycle.
+        let text = "Hello world. Please read this message aloud."
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        let play = app.buttons["speechPlay"]
+        for _ in 0..<2 {
+            play.tap()
+            XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
+            XCTAssertTrue(play.waitForExistence(timeout: 15))
+        }
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
+    }
+
+    func testReadAloudParagraphPlayback() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let text = "မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။\nလမ်းထောင့်က လက်ဖက်ရည်ဆိုင်မှာ ခဏဝင်ထိုင်ရင်း သူငယ်ချင်းဟောင်းတစ်ယောက်နဲ့ ပြန်ဆုံခဲ့တယ်။\nအရင်က အကြောင်းတွေ ပြန်ပြောရင်း အချိန်ကုန်လို့ ကုန်မှန်းတောင် မသိလိုက်ဘူး။"
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        let play = app.buttons["speechPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["speechCount"].label, "76 / 2,000")
+        captureComposition(app, "Read Aloud passage")
+        play.tap()
+        XCTAssertTrue(app.staticTexts["ခဏစောင့်ပါ..."].waitForExistence(timeout: 5))
+        captureComposition(app, "Read Aloud preparing")
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 40))
+        captureComposition(app, "Read Aloud playing")
+        XCTAssertTrue(play.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
     }
 
     func testReadAloudKeepsDraft() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        let text = "မင်္ဂလာပါရှင်။ နေကောင်းလား။ ဒီနေ့ ရာသီဥတု အရမ်းကောင်းတယ်။"
+        let text = "မင်္ဂလာပါရှင်။ ဒီနေ့ meeting ရှိတယ်။\nHello world."
         app.launchArguments = ["-lastMBoardTab", "keyboard"]
         app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
         app.launch()
@@ -1817,16 +1887,20 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         menuChoice("Read Aloud", in: app).tap()
-        visibleMenuItem("Current Draft", in: app).tap()
         let play = app.buttons["speechPlay"]
-        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        XCTAssertTrue(play.waitForExistence(timeout: 8), app.debugDescription)
         play.tap()
-        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 35), app.debugDescription)
         app.buttons["speechPause"].tap()
         XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 3))
         app.buttons["speechPause"].tap()
         app.buttons["speechStop"].tap()
         XCTAssertTrue(play.waitForExistence(timeout: 3))
+        // A stopped generation must not leak queued audio into the replay.
+        play.tap()
+        XCTAssertTrue(app.staticTexts["Reading aloud"].waitForExistence(timeout: 15))
+        XCTAssertTrue(play.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, text)
         XCTAssertTrue(app.buttons["Space"].isHittable)
@@ -1869,12 +1943,19 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(paste.isHittable)
         XCTAssertFalse(saved.exists)
         XCTAssertEqual(space, app.buttons["Space"].frame)
+        XCTAssertFalse(app.buttons["expandToolbar"].exists)
+        for id in ["toolbarReadAloud", "toolbarTranslate", "speechMic"] {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.isHittable)
+            XCTAssertEqual(action.frame.width, 44, accuracy: 1)
+        }
         captureComposition(app, "iPhone-QuickPaste")
         paste.tap()
         let undo = app.buttons["speechPreview"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(undo.label, "Undo paste")
         XCTAssertEqual(field.value as? String, sample)
+        XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
         captureComposition(app, "iPhone-Pasted")
         undo.tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
@@ -1927,6 +2008,18 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(hide.exists)
         XCTAssertFalse(app.buttons["toolbarSavedText"].exists)
         XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
+        XCTAssertFalse(app.buttons["toolbarReadAloud"].exists)
+        XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
+        let expand = app.buttons["expandToolbar"]
+        XCTAssertLessThan(expand.frame.midX, app.buttons["speechMic"].frame.midX)
+        captureComposition(app, "Suggestion tools")
+        expand.tap()
+        XCTAssertTrue(app.buttons["toolbarReadAloud"].waitForExistence(timeout: 3))
+        XCTAssertTrue(hide.isHittable)
+        XCTAssertEqual((field.value as? String)?.lowercased(), "h", "Toolbar must not edit the draft")
+        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.tap()
+        XCTAssertTrue(expand.waitForExistence(timeout: 4))
+        app.buttons["Delete"].firstMatch.tap()
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(hide.waitForExistence(timeout: 3))
         setMenuChoice("Word Suggestions", enabled: false, in: app)
@@ -2156,8 +2249,10 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(hide.isHittable)
         let translate = app.buttons["toolbarTranslate"]
         XCTAssertTrue(translate.isHittable)
-        XCTAssertEqual(hide.frame.midX, field.frame.midX, accuracy: 1)
-        for (left, right) in [(menu, savedText), (savedText, hide), (hide, translate), (translate, mic)] {
+        let aloud = app.buttons["toolbarReadAloud"]
+        XCTAssertTrue(aloud.isHittable)
+        XCTAssertEqual(hide.frame.maxX, field.frame.midX, accuracy: 1)
+        for (left, right) in [(menu, savedText), (savedText, hide), (hide, aloud), (aloud, translate), (translate, mic)] {
             XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1)
             XCTAssertEqual(left.frame.maxX, right.frame.minX, accuracy: 1)
         }
@@ -5579,12 +5674,12 @@ final class TypingTests: XCTestCase {
         changeVisibility(to: false)
         let translate = app.buttons["toolbarTranslate"]
         XCTAssertFalse(translate.exists)
-        let items = ["MBoard Menu", "toolbarSavedText", "hideKeyboard", "speechMic"].map { app.buttons[$0] }
+        let items = ["MBoard Menu", "toolbarSavedText", "hideKeyboard", "toolbarReadAloud", "speechMic"].map { app.buttons[$0] }
         for (first, next) in zip(items, items.dropFirst()) {
             XCTAssertEqual(first.frame.width, next.frame.width, accuracy: 1)
             XCTAssertEqual(first.frame.maxX, next.frame.minX, accuracy: 1)
         }
-        captureComposition(app, "Four toolbar buttons")
+        captureComposition(app, "Five toolbar buttons")
         selectKeyboard("English", in: app)
         let suggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
         app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch.tap()

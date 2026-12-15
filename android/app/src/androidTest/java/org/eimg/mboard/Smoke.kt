@@ -316,13 +316,44 @@ class Smoke : Instrumentation() {
                 val result = java.util.concurrent.LinkedBlockingQueue<String>()
                 lateinit var voice: org.eimg.mboard.speech.BurmeseVoice
                 runOnMainSync {
-                    voice = org.eimg.mboard.speech.BurmeseVoice(targetContext) { message, _ -> result.add(message) }
-                    voice.play("မင်္ဂလာပါရှင်။ နေကောင်းလား။")
+                    voice = org.eimg.mboard.speech.BurmeseVoice(targetContext, fast = true) { message, _ -> result.add(message) }
+                    voice.prepare()
                 }
                 try {
-                    for (expected in listOf("Preparing voice…", "Reading aloud", "Reading aloud", "")) {
-                        val actual = result.poll(90, java.util.concurrent.TimeUnit.SECONDS)
-                        check(actual == expected) { "Playback expected '$expected', got '$actual'" }
+                    runOnMainSync { voice.play("မြန်".repeat(2001)) }
+                    check(result.poll(3, java.util.concurrent.TimeUnit.SECONDS) ==
+                        org.eimg.mboard.speech.BurmeseVoice.LIMIT_MESSAGE)
+                    // Replace an in-flight preview. Neither text may start audio before Play.
+                    runOnMainSync { voice.preview("This text should never play.") }
+                    SystemClock.sleep(300)
+                    runOnMainSync { voice.preview("Hello world.") }
+                    check(result.poll(3, java.util.concurrent.TimeUnit.SECONDS) == null)
+                    var replay = false
+                    for (sample in listOf("Hello world.", "Hello world.", "မင်္ဂလာပါရှင်။ ဒီနေ့ meeting ရှိတယ်။",
+                        "ဒီနေ့   မိုးရွာတယ်။ အပြင်မထွက်ဖြစ်ဘူး။ အိမ်မှာပဲ နေလိုက်တယ်။",
+                        "မင်္ဂလာပါ။ ဒီနေ့ နေကောင်းလား။\nမနက်ဖြန် ဘယ်အချိန် တွေ့ကြမလဲ။\nဒီနေ့ meeting ရှိတယ်။ Hello world.",
+                        "မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။\nလမ်းထောင့်က လက်ဖက်ရည်ဆိုင်မှာ ခဏဝင်ထိုင်ရင်း သူငယ်ချင်းဟောင်းတစ်ယောက်နဲ့ ပြန်ဆုံခဲ့တယ်။\nအရင်က အကြောင်းတွေ ပြန်ပြောရင်း အချိန်ကုန်လို့ ကုန်မှန်းတောင် မသိလိုက်ဘူး။")) {
+                        var immediate = false
+                        runOnMainSync {
+                            voice.play(sample)
+                            immediate = result.contains("Reading aloud")
+                        }
+                        if (sample == "Hello world." && replay) check(immediate) { "Replay waited for generation" }
+                        replay = true
+                        for (expected in listOf("ခဏစောင့်ပါ...", "Reading aloud", "")) {
+                            val actual = result.poll(90, java.util.concurrent.TimeUnit.SECONDS)
+                            check(actual == expected) { "Playback expected '$expected', got '$actual'" }
+                        }
+                    }
+                    runOnMainSync {
+                        voice.preview("Pending preview")
+                        voice.cancel()
+                        voice = org.eimg.mboard.speech.BurmeseVoice(targetContext, fast = false) { msg, _ -> result.add(msg) }
+                        voice.preview("Hello world.")
+                        voice.play("Hello world.")
+                    }
+                    for (expected in listOf("ခဏစောင့်ပါ...", "Reading aloud", "")) {
+                        check(result.poll(90, java.util.concurrent.TimeUnit.SECONDS) == expected)
                     }
                 } finally { runOnMainSync { voice.cancel() } }
                 return@runCatching
@@ -451,6 +482,13 @@ class Smoke : Instrumentation() {
                     tap("Symbols")
                     for (c in "3+4=") tap(c.toString())
                     expect("3+4=")
+                    tap("Show toolbar")
+                    tap("Read Aloud")
+                    tap("Playback speed 1.2×")
+                    tap("Close panel")
+                    expect("3+4=")
+                    tap("Delete")
+                    tap("=")
                     tap("3+4=7")
                     expect("3+4=7")
                     noSuggestionUndo()

@@ -66,7 +66,7 @@ def check_product(path):
         require(apk.testzip() is None, f"ZIP integrity for {path}")
         native = {f"lib/{abi}/lib{lib}.so": machine
                   for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
-                  for lib in ("mbtranslate", "mbvoice", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
+                  for lib in ("mbtranslate", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
         require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
                 f"Unexpected native code in {path}")
         for name, machine in native.items():
@@ -75,15 +75,23 @@ def check_product(path):
         for file in Path("app/src/main/assets").rglob("*"):
             if file.is_file():
                 name = file.relative_to("app/src/main").as_posix()
+                if name == "assets/speech/Burmese.mbt" or (name.startswith("assets/nara/pack/") and
+                        file.name != "english.js" and file.suffix in {".bin", ".onnx", ".wasm", ".mjs", ".js"}):
+                    require(name not in apk.NameToInfo, f"Unexpected duplicate voice asset {name}")
+                    continue
                 require(name in apk.NameToInfo and apk.read(name) == file.read_bytes(), f"Changed or missing asset {name}")
-        voice = apk.getinfo("assets/speech/Burmese.mbt")
-        require(voice.compress_type == zipfile.ZIP_STORED and voice.file_size == 81095380,
-                "Read Aloud requires the mapped Freococo pack")
+        for model, size in (("encoder", 11512317), ("decoder", 56026926)):
+            voice = apk.getinfo(f"assets/nara-native/{model}.nara")
+            require(voice.compress_type == zipfile.ZIP_STORED and voice.file_size == size,
+                    f"Read Aloud requires the mapped Htet Myat Mixed {model}")
         require(apk.getinfo("assets/speech/speech.ort").compress_type == zipfile.ZIP_STORED,
                 "Speech model must be directly mappable")
 
 
 def main():
+    for entry in Path("ci/read-aloud.sha256").read_text().splitlines():
+        digest, name = entry.split("  ")
+        require(sha256(Path("app/src/main/assets", name).read_bytes()).hexdigest() == digest, name)
     for resource, digest in (
         ("test/resources/GboardBurmese.tsv", "c6247e182b7dd6bd76a2ff1f5ee6722b5a643f3f79a1286c53b8571b8588da65"),
         ("main/assets/speech/speech.ort", "8f433f1129ef220ddddc8cda5f50effc97ebf6348de08df0bb806b31b142e8da"),

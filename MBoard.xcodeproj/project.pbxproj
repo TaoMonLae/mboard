@@ -7,12 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		EE8900000000000000000007 /* MyanmarTTS.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000003; };
-		EE8900000000000000000006 /* MyanmarTTS.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000003; };
-		EE8900000000000000000005 /* Burmese.mbt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000002; };
-		EE8900000000000000000004 /* Burmese.mbt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000002; };
-		EE8900000000000000000003 /* ReadAloud.mm in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000001; settings = {COMPILER_FLAGS = "-O3 -DACCELERATE_NEW_LAPACK"; }; };
-		EE8900000000000000000002 /* ReadAloud.mm in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000001; settings = {COMPILER_FLAGS = "-O3 -DACCELERATE_NEW_LAPACK"; }; };
+		EE8900000000000000000006 /* NaraMini.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000003; };
+		EE8900000000000000000004 /* nara in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000002; };
 		EE8900000000000000000001 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		EE8900000000000000000000 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		D1C700000000000000000001 /* WebAudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C700000000000000000101 /* WebAudioCapture.swift */; };
@@ -112,8 +108,10 @@
 		D1C710000000000000000002 /* DirectDictationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C710000000000000000101; };
 		D1C720000000000000000001 /* KeyboardEditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C720000000000000000101; };
 		D1C730000000000000000001 /* TranslationDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C730000000000000000101; };
+		D1C740000000000000000001 /* SpeechMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C740000000000000000101; };
 		D1C720000000000000000002 /* KeyboardEditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C720000000000000000101; };
 		D1C730000000000000000002 /* TranslationDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C730000000000000000101; };
+		D1C740000000000000000002 /* SpeechMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C740000000000000000101; };
 		D1C730000000000000000003 /* TranslationDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C730000000000000000101; };
 		D1C710000000000000000003 /* DirectDictationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C710000000000000000102; };
 		D1C7100000000000000000F3 /* ClipboardReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7100000000000000001F2; };
@@ -196,10 +194,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		EE8800000000000000000004 /* ReadAloud.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Keyboard/ReadAloud.h"; sourceTree = "<group>"; };
-		EE8800000000000000000003 /* MyanmarTTS.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "android/app/src/main/assets/licenses/MyanmarTTS.txt"; sourceTree = "<group>"; };
-		EE8800000000000000000002 /* Burmese.mbt */ = {isa = PBXFileReference; lastKnownFileType = file; path = "android/app/src/main/assets/speech/Burmese.mbt"; sourceTree = "<group>"; };
-		EE8800000000000000000001 /* ReadAloud.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "Keyboard/ReadAloud.mm"; sourceTree = "<group>"; };
+		EE8800000000000000000003 /* NaraMini.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "android/app/src/main/assets/licenses/NaraMini.txt"; sourceTree = "<group>"; };
+		EE8800000000000000000002 /* nara */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "android/app/src/main/assets/nara"; sourceTree = "<group>"; };
 		EE8800000000000000000000 /* ReadAloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/ReadAloud.swift"; sourceTree = "<group>"; };
 		D1C700000000000000000101 /* WebAudioCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebAudioCapture.swift"; sourceTree = "<group>"; };
 		D1C700000000000000000102 /* LocalDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalDictation.swift"; sourceTree = "<group>"; };
@@ -272,6 +268,7 @@
 		D1C710000000000000000101 /* DirectDictationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectDictationResult.swift; sourceTree = "<group>"; };
 		D1C720000000000000000101 /* KeyboardEditUndo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEditUndo.swift; sourceTree = "<group>"; };
 		D1C730000000000000000101 /* TranslationDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationDraft.swift; sourceTree = "<group>"; };
+		D1C740000000000000000101 /* SpeechMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechMemory.swift; sourceTree = "<group>"; };
 		D1C710000000000000000102 /* DirectDictationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectDictationTests.swift; sourceTree = "<group>"; };
 		D1C7100000000000000001F2 /* ClipboardReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardReaderTests.swift; sourceTree = "<group>"; };
 		D1C710000000000000000103 /* DirectDictationSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectDictationSession.swift; sourceTree = "<group>"; };
@@ -399,10 +396,8 @@
 				D31400000000000000000008 /* DirectTranslation.swift */,
 				D314000000000000000000AF /* KeyboardTools.swift */,
 				D314000000000000000000F8 /* ClipboardReader.swift */,
-				EE8800000000000000000004 /* ReadAloud.h */,
-				EE8800000000000000000003 /* MyanmarTTS.txt */,
-				EE8800000000000000000002 /* Burmese.mbt */,
-				EE8800000000000000000001 /* ReadAloud.mm */,
+				EE8800000000000000000003 /* NaraMini.txt */,
+				EE8800000000000000000002 /* nara */,
 				EE8800000000000000000000 /* ReadAloud.swift */,
 				B19000000000000000000006 /* MBoard.entitlements */,
 				47EF65890DDBD7DA73531268 /* VoiceNotes */,
@@ -440,6 +435,7 @@
 				D1C710000000000000000101 /* DirectDictationResult.swift */,
 				D1C720000000000000000101 /* KeyboardEditUndo.swift */,
 				D1C730000000000000000101 /* TranslationDraft.swift */,
+				D1C740000000000000000101 /* SpeechMemory.swift */,
 				4AD126C42AE14DAB89518A29 /* LearnedWords.swift */,
 				E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */,
 				B19000000000000000000000 /* KeyboardPreferences.swift */,
@@ -547,6 +543,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4EA8789611EA03B39B387D64 /* Build configuration list for PBXNativeTarget "Keyboard" */;
 			buildPhases = (
+				EE8900000000000000000008 /* Check Read Aloud assets */,
 				EE5C93C43859BE5872667284 /* Sources */,
 				2D586CD8784DD96ACF3C624C /* Frameworks */,
 				4E68FEF2E93A004292F559B3 /* Resources */,
@@ -625,8 +622,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EE8900000000000000000004 /* Burmese.mbt in Resources */,
-				EE8900000000000000000006 /* MyanmarTTS.txt in Resources */,
+				EE8900000000000000000004 /* nara in Resources */,
+				EE8900000000000000000006 /* NaraMini.txt in Resources */,
 				D1C700000000000000000005 /* freococo.ort in Resources */,
 				D1C700000000000000000006 /* vocab.json in Resources */,
 				D1C700000000000000000008 /* Model-LICENSE.txt in Resources */,
@@ -649,8 +646,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EE8900000000000000000005 /* Burmese.mbt in Resources */,
-				EE8900000000000000000007 /* MyanmarTTS.txt in Resources */,
 				D1C710000000000000000008 /* freococo.ort in Resources */,
 				D1C710000000000000000009 /* vocab.json in Resources */,
 
@@ -658,6 +653,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EE8900000000000000000008 /* Check Read Aloud assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/android/app/src/main/assets/nara",);
+			name = "Check Read Aloud assets";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nfor file in encoder.bin encoder.onnx decoder.bin decoder.onnx voice.json rules.json english.js ort.wasm.min.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do\n    if [ ! -s \"$SCRIPT_INPUT_FILE_0/pack/$file\" ]; then\n        echo \"error: Missing Read Aloud asset $file. Prepare Htet Myat as described in CONTRIBUTING.md.\"\n        exit 1\n    fi\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		E0A5791D588AC875895E3612 /* Sources */ = {
@@ -699,12 +709,12 @@
 				D31C00000000000000000008 /* DirectTranslation.swift in Sources */,
 				D31C000000000000000000AF /* KeyboardTools.swift in Sources */,
 				EE8900000000000000000001 /* ReadAloud.swift in Sources */,
-				EE8900000000000000000003 /* ReadAloud.mm in Sources */,
 				D31C000000000000000000F8 /* ClipboardReader.swift in Sources */,
 				B88844A35137077259C7338C /* TranslationBridge.swift in Sources */,
 				D1C710000000000000000002 /* DirectDictationResult.swift in Sources */,
 				D1C720000000000000000002 /* KeyboardEditUndo.swift in Sources */,
 				D1C730000000000000000002 /* TranslationDraft.swift in Sources */,
+				D1C740000000000000000002 /* SpeechMemory.swift in Sources */,
 				B16000000000000000000007 /* LearnedWords.swift in Sources */,
 
 			);
@@ -782,12 +792,12 @@
 				D31B00000000000000000008 /* DirectTranslation.swift in Sources */,
 				D31B000000000000000000AF /* KeyboardTools.swift in Sources */,
 				EE8900000000000000000000 /* ReadAloud.swift in Sources */,
-				EE8900000000000000000002 /* ReadAloud.mm in Sources */,
 				D31B000000000000000000F8 /* ClipboardReader.swift in Sources */,
 				C0F498E225F98B4C00CFA851 /* TranslationBridge.swift in Sources */,
 				D1C710000000000000000001 /* DirectDictationResult.swift in Sources */,
 				D1C720000000000000000001 /* KeyboardEditUndo.swift in Sources */,
 				D1C730000000000000000001 /* TranslationDraft.swift in Sources */,
+				D1C740000000000000000001 /* SpeechMemory.swift in Sources */,
 				EA290979DFA6445BB39DB7FE /* LearnedWords.swift in Sources */,
 				22A05C65DBFE3332C4F97F63 /* KeyboardLayout.swift in Sources */,
 				B19000000000000000000002 /* KeyboardPreferences.swift in Sources */,

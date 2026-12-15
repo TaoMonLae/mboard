@@ -296,8 +296,8 @@ private struct CreditsView: View {
                 license("Apache License 2.0", "Model-LICENSE")
             }
             Section("Read Aloud") {
-                Link("Freococo · MyanmarTTS", destination: URL(string: "https://huggingface.co/freococo/MyanmarTTS")!)
-                license("MyanmarTTS and Vocos · CC0 and MIT", "MyanmarTTS")
+                Link("Nara Mini · Htet Myat", destination: URL(string: "https://huggingface.co/YeeNyunn/nara-mini-v1")!)
+                license("Nara Mini · Apache 2.0", "NaraMini")
             }
             Section("Offline Translation") {
                 Link("Freococo · MyanmarTranslator 210M Pro", destination: URL(string: "https://huggingface.co/freococo/MyanmarTranslator-210M-Pro")!)

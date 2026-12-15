@@ -106,7 +106,7 @@ class Help : MBoardActivity() {
         step("မြန်မာကီးဘုတ်သာ သုံးရန်",
             "MBoard လိုဂိုကို နှိပ်ပြီး English keyboard ကို ပိတ်ပါ။ ပြန်ဖွင့်ရန် ထိုနေရာကိုပင် နှိပ်ပါ။ အခြားကီးဘုတ်သို့ ပြောင်းရန် Select keyboard ကို နှိပ်ပါ။")
         step("အသံထွက်ဖတ်မည်",
-            "MBoard လိုဂို → Read Aloud တွင် Current Draft သို့မဟုတ် Copied Text ကို ရွေးပါ။ Read Aloud ကို နှိပ်ပါ။")
+            "ကီးဘုတ်ပေါ်ရှိ စပီကာပုံ သို့မဟုတ် MBoard → Read Aloud ကို နှိပ်ပါ။ ရေးထားသောစာ ရှိလျှင် အလိုအလျောက် ပြပါမည်။ ကူးထားသောစာကို ဖတ်လိုလျှင် ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး ▶ ကို နှိပ်ပါ။")
         step("သိမ်းထားသောစာများ",
             "MBoard → Keyboard Preferences → Saved Text တွင် စာများကို သိမ်းထားနိုင်ပါသည်။ ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်ပြီး ထည့်လိုသောစာကို တို့ပါ။ စာအပြည့်အစုံကို ကြည့်ရန် ဖိထားပါ။")
         step("Emoji နှင့် Themes",
@@ -166,7 +166,7 @@ class Help : MBoardActivity() {
                 "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
                 "Your text and translation results stay on this device.")
         step("Translation and sharing",
-            "Translation and Burmese speech run on this device. MBoard reads clipboard text when you choose Paste, Copied Text or Read in Burmese. Read Aloud keeps no audio or text history. " +
+            "Translation and Burmese speech run on this device. MBoard reads clipboard text when you choose Paste or Read in Burmese. Read Aloud keeps no audio or text history. " +
                 "Copy puts text on the system clipboard. Share sends it to the app you choose. The app you type into receives inserted text.")
         step("Keeping and deleting data",
             "MBoard uses private Android app storage. Turning off learning keeps existing words. Deleting a note removes its translations. Removing a model keeps saved text. " +

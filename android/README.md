@@ -10,6 +10,7 @@ The source tree is at **0.5.0 (build 14)**. This guide includes features in deve
 
 - Tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
 - Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
+- Tap the speaker icon or choose **Read Aloud** from the logo menu. When suggestions appear, tap the left chevron beside the microphone to show the full toolbar. Check your draft, or tap the clipboard icon to replace the preview. The limit is 2,000 written units and 32 KiB, counting Burmese stacks together. Select a speed and tap Play to hear Htet Myat offline. On devices with enough free memory, the keyboard prepares the first sentence silently and keeps completed audio for quick replay while the preview is open. Your draft stays unchanged.
 - **Quick Paste** is on by default. It offers a Paste button for a minute after you copy plain text. It skips sensitive clips and private fields. Typing dismisses it. Turn it off from the logo menu or Keyboard Preferences.
 - Tap the bookmark on the keyboard or choose **Saved Text** in the logo menu to insert a reusable reply, address or link. When **Undo** appears in the header, tap it to reverse the latest insertion. Hold a card to preview it. **Paste to save** lets you review copied text before saving. Use **Manage** to type, edit, pin, reorder or delete items. Both tools are also available in Keyboard Preferences.
 
@@ -39,7 +40,7 @@ For development, see the [specification](ANDROID_SPEC.md) and [device checklist]
 
 ## Build
 
-For the Read Aloud branch install NDK 27.1.12297006 and CMake 3.22.1 in the Android SDK. Generate the bundled offline voice once from this directory with `uv run --python 3.12 --with torch==2.8.0 --with torchaudio==2.8.0 --with myanmartts==1.0.2 python tools/prepare_read_aloud.py`. On a disposable emulator with the app and instrumentation installed, run `adb shell am instrument -w -e suite aloud org.eimg.mboard.test/org.eimg.mboard.Smoke` to verify two Burmese phrases play through completion.
+For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
 
 Opening MSpeech history upgrades the local note database from schema 1 to 2 and preserves the existing result. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 

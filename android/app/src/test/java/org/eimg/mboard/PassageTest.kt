@@ -49,6 +49,16 @@ class PassageTest {
         assertTrue(Passage.toBurmese("Thank you"))
     }
 
+    @Test fun readerCountsWrittenUnitsBeforeRendering() {
+        assertEquals(5, Passage.validate("ကျောင်း မြန်မာ။"))
+        assertEquals(3, Passage.validate("မြန်\r\nမာ"))
+        assertEquals(2000, Passage.validate("မြန်".repeat(2000)))
+        for (text in listOf("မြန်".repeat(2001), "ကျောင်း".repeat(2000))) {
+            val error = runCatching { Passage.validate(text) }.exceptionOrNull()
+            assertTrue(error is Passage.Problem && error.oversized)
+        }
+    }
+
     @Test fun boundedSegmentationKeepsClustersAndSafeBoundaries() {
         for (unit in listOf("က္က", "င်္ဂ", "မျက်", "ကျောင်း", "👩🏽‍💻", "🇲🇲", "e\u0301")) {
             assertEquals(unit, listOf(0, unit.length), Passage.boundaries(unit))

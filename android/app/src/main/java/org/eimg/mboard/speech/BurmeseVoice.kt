@@ -1,109 +1,342 @@
 package org.eimg.mboard.speech
 
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.res.AssetManager
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import org.eimg.mboard.translation.Passage
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** One current phrase and at most one lookahead. No audio files or retained model. */
-internal class BurmeseVoice(context: Context, private val report: (String, Boolean) -> Unit) {
-    private val assets = context.applicationContext.assets
+/** One panel owns the local pronunciation page and both native inference sessions. */
+internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoom(context),
+                            private val report: (String, Boolean) -> Unit) {
+    private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private var request: AtomicBoolean? = null
+    private var frontend: WebView? = null
+    private var ready = false
+    private var pending: String? = null
+    private val pronunciationTimeout = Runnable {
+        frontend?.destroy()
+        frontend = null
+        ready = false
+        stop("Couldn’t prepare voice. Try again.")
+    }
+    private var request: SpeechQueue? = null
+    private var cachedText: String? = null
+    private var replay: List<Sentence>? = null
     private var player: AudioTrack? = null
+    private var routeReceiver: BroadcastReceiver? = null
+    private val closed = AtomicBoolean()
+    // Only the serial worker creates, accesses and releases the model.
+    private var model: Nara? = null
+
+    private fun session(): Nara {
+        model?.let { return it }
+        val warm = idle
+        idle = null
+        if (!fast) warm?.close()
+        val voice = if (fast && warm != null) warm else Nara(app.assets, fast)
+        model = voice
+        return voice
+    }
+
+    // Listen from Play, including the preparation interval. Each receiver
+    // belongs to one request so a delayed broadcast cannot stop a newer read.
+    private fun observeRoute(job: SpeechQueue) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && request === job) stop()
+            }
+        }
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
+        routeReceiver = receiver
+    }
+
+    val playing get() = request?.started == true
     var paused = false
         private set
     var speed = 1f
         set(value) {
             field = value
-            player?.playbackRate = (44100 * value).toInt()
+            player?.playbackRate = (24000 * value).toInt()
         }
 
-    private external fun render(assets: AssetManager, text: String, cursor: IntArray,
-                                cancelled: AtomicBoolean): ShortArray?
+    // The page contains only packaged scripts. No text is in a URL, no JS
+    // interface is exposed and web requests and general file access are blocked.
+    @SuppressLint("SetJavaScriptEnabled")
+    fun prepare() {
+        if (closed.get() || frontend != null) return
+        try {
+            val page = WebView(app)
+            frontend = page
+            page.settings.apply {
+                blockNetworkLoads = true
+                allowFileAccess = false
+                allowContentAccess = false
+                javaScriptEnabled = true
+            }
+            page.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    if (view !== frontend || url != PAGE) return
+                    ready = true
+                    pronounce()
+                }
 
-    fun play(text: String) {
-        if (request != null) return
-        val cancelled = AtomicBoolean()
-        request = cancelled
-        report("Preparing voice…", true)
-        prepare(text, 0, cancelled)
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    if (view === frontend) {
+                        ready = false
+                        frontend = null
+                        view.destroy()
+                        stop("Couldn’t prepare voice.")
+                    }
+                    return true
+                }
+            }
+            page.loadUrl(PAGE)
+            worker.execute {
+                if (!closed.get() && model == null) {
+                    try { session() }
+                    catch (_: Exception) { /* Retry on Play. */ }
+                    catch (_: LinkageError) { /* Report on Play. */ }
+                }
+            }
+        } catch (_: Exception) {
+            frontend?.destroy()
+            frontend = null
+            stop("Couldn’t prepare voice.")
+        }
     }
 
-    private fun prepare(text: String, offset: Int, cancelled: AtomicBoolean) {
-        worker.execute {
-            if (cancelled.get()) return@execute
-            val cursor = intArrayOf(offset)
-            val samples = try {
-                System.loadLibrary("mbvoice")
-                render(assets, text, cursor, cancelled)
-            } catch (_: LinkageError) { null }
-            if (!cancelled.get()) main.post {
-                if (!cancelled.get()) deliver(samples, text, cursor[0], cancelled)
+    // Preparing a preview must never create an AudioTrack. A new preview
+    // invalidates both the previous worker and its in-memory replay.
+    fun preview(text: String) {
+        stopPlayback()
+        cachedText = null
+        replay = null
+        prepare()
+        if (!fast || closed.get()) return
+        try { Passage.validate(text) } catch (_: Passage.Problem) { return }
+        request = SpeechQueue(text, fast)
+        pending = text
+        main.postDelayed(pronunciationTimeout, 15000)
+        pronounce()
+    }
+
+    fun play(text: String) {
+        if (closed.get() || request?.started == true) return
+        try { Passage.validate(text) } catch (e: Passage.Problem) {
+            stop(if (e.oversized) LIMIT_MESSAGE else e.explanation)
+            return
+        }
+        if (request?.text != text) stopPlayback()
+        if (cachedText != text) {
+            replay = null
+            cachedText = null
+        }
+        val job = request ?: SpeechQueue(text, fast, replay).also {
+            request = it
+            if (replay == null) {
+                pending = text
+                main.postDelayed(pronunciationTimeout, 15000)
+            }
+        }
+        try { observeRoute(job) } catch (_: RuntimeException) {
+            stop("Couldn’t start playback. Try again.")
+            return
+        }
+        report(PREPARING, true)
+        job.start()
+        if (!job.finished) {
+            prepare()
+            pronounce()
+        }
+        pump(job)
+    }
+
+    private fun pronounce() {
+        val job = request ?: return
+        val text = pending ?: return
+        if (!ready) return
+        pending = null
+        val page = frontend ?: return
+        page.evaluateJavascript("readingPhrases(" + JSONObject.quote(text) + ", phonemize)") { result ->
+            if (request !== job) return@evaluateJavascript
+            main.removeCallbacks(pronunciationTimeout)
+            if (result == "[]") return@evaluateJavascript stop("Enter Burmese or English text.")
+            worker.execute {
+                if (job.cancelled.get()) return@execute
+                try {
+                    val voice = session()
+                    val start = SystemClock.elapsedRealtime()
+                    voice.render(JSONArray(result), job.cancelled) { pcm, phraseEnd, sentenceEnd ->
+                        job.append(pcm, phraseEnd, sentenceEnd, SystemClock.elapsedRealtime() - start)
+                    }
+                    job.finish()
+                } catch (_: Exception) { failed(job) }
+                catch (_: LinkageError) { failed(job) }
             }
         }
     }
 
-    private fun deliver(samples: ShortArray?, text: String, offset: Int, cancelled: AtomicBoolean) {
-        if (cancelled.get()) return
-        val current = player
-        if (paused || current != null && current.playbackHeadPosition < current.bufferSizeInFrames) {
-            main.postAtTime({ deliver(samples, text, offset, cancelled) }, cancelled, android.os.SystemClock.uptimeMillis() + 40)
-            return
-        }
-        current?.release()
-        player = null
-        if (samples == null) return stop("Couldn’t generate speech. Try again.")
-        if (samples.isEmpty()) return stop()
+    private fun failed(job: SpeechQueue) {
+        main.post { if (request === job) stop("Couldn’t generate speech. Try again.") }
+    }
+
+    private fun startTrack(): AudioTrack {
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(24000)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(12000, AudioTrack.getMinBufferSize(24000,
+                AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT))).build()
+        player = track
+        track.playbackRate = (24000 * speed).toInt()
+        return track
+    }
+
+    // Short nonblocking writes let Stop, Pause and switching fields take effect
+    // immediately. The model worker runs ahead only until the bounded queue fills.
+    private fun pump(job: SpeechQueue) {
+        if (request !== job || paused) return
         try {
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(44100)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(samples.size * 2).build()
-            player = track
-            check(track.write(samples, 0, samples.size) == samples.size)
-            track.playbackRate = (44100 * speed).toInt()
-            track.play()
-            report("Reading aloud", true)
-            if (offset < text.length) prepare(text, offset, cancelled)
-            else deliver(shortArrayOf(), text, offset, cancelled)
-        } catch (_: RuntimeException) {
-            stop("Couldn’t play speech. Try again.")
-        }
+            // Count work on the next sentence toward the initial head start.
+            // Only completed sentences can reach the audio device.
+            if (player == null && !job.ready(speed)) {
+                main.postAtTime({ pump(job) }, job, SystemClock.uptimeMillis() + 25)
+                return
+            }
+            while (true) {
+                val sentence = job.peek() ?: break
+                val window = sentence[job.windowIndex]
+                val track = player ?: startTrack()
+                val n = track.write(window, job.offset, window.size-job.offset, AudioTrack.WRITE_NON_BLOCKING)
+                check(n >= 0)
+                if (n == 0) break
+                if (job.written == 0L) {
+                    // Prime the hardware buffer before starting its playback clock.
+                    track.play()
+                    report("Reading aloud", true)
+                }
+                job.written += n
+                job.offset += n
+                if (job.offset == window.size) {
+                    if (++job.windowIndex == sentence.size) {
+                        job.consumed()
+                        job.windowIndex = 0
+                    }
+                    job.offset = 0
+                }
+            }
+            if (job.finished && job.peek() == null && (player?.playbackHeadPosition ?: 0) >= job.written) {
+                stop()
+                return
+            }
+            main.postAtTime({ pump(job) }, job, SystemClock.uptimeMillis() + 25)
+        } catch (_: RuntimeException) { stop("Couldn’t play speech. Try again.") }
     }
 
     fun toggle() {
-        if (request == null) return
+        val job = request?.takeIf { it.started } ?: return
         paused = !paused
+        main.removeCallbacksAndMessages(job)
         if (paused) player?.pause() else player?.play()
-        report(if (paused) "Paused" else "Reading aloud", true)
+        report(if (paused) "Paused" else if (player == null) PREPARING else "Reading aloud", true)
+        if (!paused) pump(job)
     }
 
-    fun stop(message: String = "") {
-        cancel()
-        report(message, false)
-    }
-
-    fun cancel() {
+    private fun stopPlayback() {
+        main.removeCallbacks(pronunciationTimeout)
+        routeReceiver?.let { app.unregisterReceiver(it) }
+        routeReceiver = null
         request?.let {
-            it.set(true)
+            it.cancel()
             main.removeCallbacksAndMessages(it)
         }
+        pending = null
         request = null
         paused = false
+        player?.pause()
+        player?.flush()
         player?.release()
         player = null
     }
 
+    fun stop(message: String = "") {
+        val job = request
+        if (message.isEmpty() && job != null) {
+            job.recorded()?.let {
+                replay = it
+                cachedText = job.text
+            }
+        }
+        stopPlayback()
+        report(message, false)
+    }
+
+    fun cancel() {
+        if (closed.getAndSet(true)) return
+        stopPlayback()
+        frontend?.destroy()
+        frontend = null
+        replay = null
+        cachedText = null
+        worker.execute {
+            val voice = model ?: return@execute
+            model = null
+            if (!fast) voice.close() else {
+                idle?.close()
+                idle = voice
+                val token = ++generation
+                worker.schedule({ if (generation == token) releaseIdle() }, 12, TimeUnit.SECONDS)
+            }
+        }
+    }
+
     companion object {
-        private val worker = Executors.newSingleThreadExecutor()
+        const val LIMIT_MESSAGE = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
+        const val PREPARING = "ခဏစောင့်ပါ..."
+        private const val PAGE = "file:///android_asset/nara/android.html"
+        private val pool = lazy { Executors.newSingleThreadScheduledExecutor() }
+        private val worker by pool
+        // Worker-confined. Only the native sessions can outlive a panel.
+        private var idle: Nara? = null
+        private var generation = 0L
+
+        private fun releaseIdle() {
+            idle?.close()
+            idle = null
+        }
+
+        fun releaseWarmVoice() {
+            if (pool.isInitialized()) worker.execute { releaseIdle() }
+        }
+
+        private fun hasRoom(context: Context): Boolean {
+            val manager = context.getSystemService(ActivityManager::class.java) ?: return false
+            val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+            val mib = 1024L * 1024
+            return !manager.isLowRamDevice && !memory.lowMemory &&
+                memory.totalMem >= 5120 * mib && memory.availMem > memory.threshold + 512 * mib
+        }
     }
 }

@@ -21,6 +21,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare Read Aloud
+        run: |
+          python -m pip install -r ../MacPlayground/requirements-quant.txt
+          python ../MacPlayground/fetch.py --mobile
+          python ../MacPlayground/compress.py --voice htet-myat --profile mixed
+          python tools/prepare_nara.py
       - name: Prepare the authorized SDK and check both builds
         run: |
           set -euo pipefail
@@ -42,4 +51,5 @@ jobs:
           bash ci/smoke.sh
           bash ci/smoke.sh assist
           bash ci/smoke.sh editing
+          bash ci/smoke.sh aloud
           bash ci/editors.sh

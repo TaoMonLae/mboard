@@ -11,8 +11,13 @@ test -s app/build/reports/previews/Myanmar.png
 mkdir "$out"
 out=$(realpath "$out")
 mark=../Shared/Brand.xcassets/MBoardMark.imageset
+voice=()
+while read -r digest file; do
+    path="app/src/main/assets/$file"
+    voice+=("--prefix=$(dirname "$path")/" "--add-file=$path")
+done <ci/read-aloud.sha256
 git archive --format=zip --output="$out/android-source.zip" --prefix=brand/ \
-    --add-file="$mark/Light.png" --add-file="$mark/Dark.png" --prefix= HEAD -- .
+    --add-file="$mark/Light.png" --add-file="$mark/Dark.png" "${voice[@]}" --prefix= HEAD -- .
 git bundle create "$out/mboard.bundle" refs/heads/main
 git bundle verify "$out/mboard.bundle"
 cp app/build/outputs/apk/debug/app-debug.apk "$out/MBoard-debug.apk"

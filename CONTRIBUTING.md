@@ -7,18 +7,26 @@ For Android, follow the [Android build and test guide](android/README.md#build) 
 1. Install Xcode with an iOS simulator runtime, CMake, Ninja, and [uv](https://docs.astral.sh/uv/). Select the full Xcode developer directory with `xcode-select` if necessary. The preparation script uses uv to provide Python 3.12 and its conversion/build dependencies; alternatively set `ORT_PYTHON` to a Python 3.12 environment with ONNX Runtime 1.24.2, onnx 1.23.2, onnx-ir 1.2.0, numpy 2.5.5, packaging and flatbuffers installed.
 2. From the repository root, run `Scripts/prepare-dictation.sh`. The model and runtime are generated assets excluded from Git and are required even when direct dictation is turned off. The script verifies the pinned upstream downloads, quantizes the model, and builds the minimal static runtime for ARM64 devices and ARM64/x86_64 simulators. The first runtime build can take several minutes and needs network access for upstream build dependencies. To reuse the pinned source model from a local MSpeech checkout, run `Scripts/prepare-dictation.sh /path/to/mspeech`. `ORT_BUILD_DIR` selects the runtime source/build cache; `REBUILD_ORT=1` forces a rebuild.
 3. The same preparation command builds SentencePiece for devices and both ARM64 and x86_64 simulators. To rebuild just the translation tokenizer, run `Scripts/build-sentencepiece.sh`.
-4. Open `MBoard.xcodeproj`, select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
+4. [Prepare Read Aloud](#prepare-read-aloud) before the first build. Open `MBoard.xcodeproj`, select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
 5. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Register two App Groups for the app and keyboard in `Shared/MBoard.entitlements`. Set the preferences group in `Core/KeyboardPreferences.swift` and the dictation group in `Core/DictationBridge.swift`. To test with your own signed MSpeech build, configure it to use the same dictation group. Select your paired device and run the app.
 
-### Prepare the Read Aloud test build
+### Prepare Read Aloud
 
-Both keyboards use the same generated voice. From the repository root run the following once before building. The tool verifies the three Freococo inputs, precomputes the fixed speaker and time embeddings, and writes the ignored file `android/app/src/main/assets/speech/Burmese.mbt`. Pass a cache directory containing `model_fp16.pt`, `vocos.pt` and `sample_0.wav` as the final argument to reuse downloaded files.
+Both keyboards use the same Htet Myat Mixed INT4/INT8 weights. From the repository root, prepare the pinned Nara files and ONNX Runtime Web archive before the first mobile build. The last command stages generated assets in ignored directories. If Voice Lab has already prepared the Mixed pack, run just the last command.
 
 ```sh
-uv run --python 3.12 --with torch==2.8.0 --with torchaudio==2.8.0 --with myanmartts==1.0.2 python android/tools/prepare_read_aloud.py
+uv venv --python 3.12 MacPlayground/.build/quant
+uv pip install --python MacPlayground/.build/quant/bin/python -r MacPlayground/requirements-quant.txt
+MacPlayground/.build/quant/bin/python MacPlayground/fetch.py --mobile
+MacPlayground/.build/quant/bin/python MacPlayground/compress.py --voice htet-myat --profile mixed
+MacPlayground/.build/quant/bin/python android/tools/prepare_nara.py
 ```
 
-Run `TypingTests/testReadAloudKeepsDraft` and `TypingTests/testReadAloudCopiedTextKeepsDraft` in the simulator with MBoard enabled. Use a synthetic clipboard. Check the unchanged draft, speech completion, pause, resume and stop. On a requested device test, monitor available memory and peak footprint during repeated reads after dictation, translation and Saved Text. Check headphone removal, silent mode, changing hosts and starting a new dictation after Stop.
+The mobile fetch skips the other three voices. The packer verifies the ONNX Runtime Web npm archive and the CMUdict wheel. It reads only the dictionary data and attribution from the wheel. For an offline build, pass the npm archive through `--runtime PATH` and place cmudict 1.1.1 in `MacPlayground/.build/cmudict.whl`. The iOS extension uses a bundled WebKit renderer. Android maps the native single-file graphs from its APK using the existing ONNX Runtime AAR. Both use the same local pronunciation rules. With Node installed, compare the mobile pronunciation output against the pinned Python frontend using `MacPlayground/.build/quant/bin/python android/tools/check_nara.py`.
+
+Run `TypingTests/testEnglishReadAloudReplay`, `TypingTests/testReadAloudParagraphPlayback`, `TypingTests/testReadAloudKeepsDraft`, `TypingTests/testReadAloudEmptyField` and `TypingTests/testReadAloudCopiedTextKeepsDraft` in the simulator with MBoard enabled. Use a synthetic clipboard. Check the unchanged draft, speech completion, pause, resume and stop. On a requested device test, monitor available memory and peak footprint during repeated reads after dictation, translation and Saved Text. Check headphone removal, silent mode, changing hosts and starting a new dictation after Stop.
+
+For offline voice comparisons on an Apple Silicon Mac, use [MBoard Voice Lab](MacPlayground/README.md). The Freococo TTS comparison pack remains local to the lab.
 
 ## Try a change
 

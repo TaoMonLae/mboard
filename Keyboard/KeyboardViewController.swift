@@ -132,8 +132,11 @@ final class KeyboardViewController: UIInputViewController {
     private var pasteExpiry: Timer?
     private var pasteCount: Int?
     private var savedTextUndo = KeyboardEditUndo()
+    private let aloudButton = UIButton(type: .system)
+    private let expandToolbarButton = UIButton(type: .system)
+    private var expandedToolbar = false
+    private var showsTranslation = true
     private let translateButton = UIButton(type: .system)
-    private lazy var translateWidth = translateButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
     private var clipboardRead: ClipboardRead?
     private var readAloud: ReadAloud?
     private let hideButton = UIButton(type: .system)
@@ -530,6 +533,26 @@ final class KeyboardViewController: UIInputViewController {
         speechPreview.accessibilityIdentifier = "speechPreview"
         speechButton.addAction(UIAction { [weak self] _ in self?.tapDictation() }, for: .touchUpInside)
         toolbar.addArrangedSubview(suggestionSlot)
+        aloudButton.setImage(UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)), for: .normal)
+        aloudButton.accessibilityLabel = "Read Aloud"
+        aloudButton.accessibilityIdentifier = "toolbarReadAloud"
+        aloudButton.addAction(UIAction { [weak self] _ in self?.openReadAloud() }, for: .touchUpInside)
+        toolbar.addArrangedSubview(aloudButton)
+        expandToolbarButton.setImage(UIImage(systemName: "chevron.left"), for: .normal)
+        expandToolbarButton.setPreferredSymbolConfiguration(.init(pointSize: 16, weight: .semibold), forImageIn: .normal)
+        expandToolbarButton.accessibilityLabel = "Show toolbar"
+        expandToolbarButton.accessibilityIdentifier = "expandToolbar"
+        expandToolbarButton.isHidden = true
+        expandToolbarButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            playKeyFeedback()
+            // Ignore duplicate callbacks for this exact edit, including an in-flight lookup.
+            let request = suggestionRequest
+            clearSuggestions()
+            suggestionRequest = request
+            expandedToolbar = true
+            updateToolbarLayout()
+        }, for: .touchUpInside)
         translateButton.setPreferredSymbolConfiguration(.init(pointSize: 18), forImageIn: .normal)
         translateButton.accessibilityIdentifier = "toolbarTranslate"
         translateButton.setImage(UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"), for: .normal)
@@ -546,6 +569,12 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
         translateButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(readCopiedText(_:))))
         toolbar.addArrangedSubview(translateButton)
+        toolbar.addArrangedSubview(expandToolbarButton)
+        for button in [aloudButton, translateButton, expandToolbarButton] {
+            let width = button.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
+            width.priority = UILayoutPriority(999) // Let hidden stack items collapse.
+            width.isActive = true
+        }
         toolbar.addArrangedSubview(speechButton)
         // Suggestion targets also cover the gaps above and below the toolbar.
         candidates.translatesAutoresizingMaskIntoConstraints = false
@@ -563,7 +592,6 @@ final class KeyboardViewController: UIInputViewController {
             mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
             menuChevron.trailingAnchor.constraint(equalTo: menuButton.centerXAnchor, constant: 18),
             menuChevron.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
-            translateWidth,
             speechButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
         ])
         let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
@@ -796,7 +824,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        if readAloud?.active == true { readAloud?.stop("Low keyboard memory. Try again.") }
+        readAloud?.close("Low keyboard memory. Try again.")
         releaseTypingCaches()
         if localVoice.phase == .idle {
             localVoice.tearDown()
@@ -847,11 +875,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setTranslationVisibility(_ visible: Bool) {
-        guard translateButton.isHidden == visible else { return }
-        // A hidden stack item must be free to collapse to zero width.
-        if !visible { translateWidth.isActive = false }
-        translateButton.isHidden = !visible
-        if visible { translateWidth.isActive = true }
+        showsTranslation = visible
+        translateButton.isHidden = !visible || !expandToolbarButton.isHidden
     }
 
     private func configureSettingsMenu() {
@@ -897,7 +922,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.hideKeyboard()
         }
         var items: [UIMenuElement] = []
-        if !translateButton.isHidden {
+        if showsTranslation {
             let translate = UIAction(title: "Translate", image: translateButton.image(for: .normal)) { [weak self] _ in
                 self?.beginDirectTranslation(readClipboard: false)
             }
@@ -909,13 +934,9 @@ final class KeyboardViewController: UIInputViewController {
             items = [translate, read]
         }
         if textDocumentProxy.permitsPersonalSuggestions {
-            let draft = UIAction(title: "Current Draft", image: UIImage(systemName: "text.alignleft")) { [weak self] _ in
-                self?.beginDirectTranslation(readClipboard: false, speak: true)
-            }
-            let copied = UIAction(title: "Copied Text", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
-                self?.beginDirectTranslation(readClipboard: true, speak: true)
-            }
-            items.append(UIMenu(title: "Read Aloud", image: UIImage(systemName: "speaker.wave.2"), children: [draft, copied]))
+            items.append(UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
+                self?.openReadAloud()
+            })
         }
         menuButton.accessibilityHint = items.isEmpty ? "Keyboard settings." : "Translation and keyboard settings."
         let savedText = UIAction(title: "Saved Text", image: savedTextButton.image(for: .normal)) { [weak self] _ in
@@ -1654,6 +1675,8 @@ final class KeyboardViewController: UIInputViewController {
         let ink = toolbarTheme.toolbarInk
         speechButton.tintColor = toolbarTheme.microphoneTint
         idleActions.tintColor = ink
+        aloudButton.tintColor = ink
+        expandToolbarButton.tintColor = ink
         translateButton.tintColor = ink
         speechProgress.color = ink
         speechPreview.setTitleColor(displayedUndoID == nil ? ink : speechButton.tintColor, for: .normal)
@@ -2538,9 +2561,17 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateToolbarLayout() {
         let free = candidates.isHidden && speechPreview.isHidden && pendingSpeechStart == nil
-        let empty = !updateQuickPaste(available: free && (lookup == nil || quickPaste != nil)) && free
+        let showingPaste = updateQuickPaste(available: free && !expandedToolbar && (lookup == nil || quickPaste != nil))
+        let empty = !showingPaste && free
         // Keep the current widths while a replacement set of suggestions is loading.
         if empty && lookup != nil { return }
+        // Quick Paste has one short label. Give its neighboring actions more
+        // room, including when switching directly between two compact layouts.
+        compactMenuWidth.constant = showingPaste ? 44 : 36
+        let suggesting = !candidates.isHidden
+        expandToolbarButton.isHidden = !suggesting
+        aloudButton.isHidden = suggesting
+        translateButton.isHidden = suggesting || !showsTranslation
         guard idleActions.isHidden == empty else { return }
         for button in [savedTextButton, hideButton] where button.isTracking {
             button.cancelTracking(with: nil)
@@ -2559,6 +2590,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func clearSuggestions() {
+        expandedToolbar = false
         lookup?.cancel()
         lookup = nil
         suggestionRequest = nil
@@ -2824,16 +2856,44 @@ private extension KeyboardViewController {
         beginDirectTranslation(readClipboard: true)
     }
 
-    func beginDirectTranslation(readClipboard: Bool, speak: Bool = false) {
-        guard speak || !translateButton.isHidden, translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
+    private func openReadAloud() {
+        guard translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
+        playKeyFeedback()
+        clearTranslation()
+        let request = TranslationBridge.Request(id: UUID(), invoked: Date(), includesWholeField: true, supportsLongDrafts: true)
+        let context = editHost.context
+        if fieldIsEmpty || context.selection?.isEmpty == false {
+            presentSpeech("", request: request)
+        } else {
+            captureTranslation(request, via: nil, context: context, speak: true)
+        }
+    }
+
+    private func presentSpeech(_ text: String, request: TranslationBridge.Request, tooLong: Bool = false) {
+        let voice = ReadAloud(host: view)
+        if tooLong { voice.stop(ReadAloud.limitMessage) }
+        readAloud = voice
+        startReview(request, at: editHost.context, timeout: 900)
+        let fullAccess = hasFullAccess
+        let card = SpeechPanel(text: text, voice: voice, fullAccess: fullAccess, current: { [weak self] in
+            guard let self else { return false }
+            return translationRequest == request && translationEligible && translationAnchor == editHost.context
+                && (!fullAccess || hasFullAccess)
+        }, prepare: { [weak self] in
+            self?.releaseTypingCaches()
+            await self?.localVoice.releaseIfIdle()
+        })
+        presentLocalPanel(card, request: request)
+    }
+
+    func beginDirectTranslation(readClipboard: Bool) {
+        guard showsTranslation, translationEligible, translationCaretTask == nil, translationRequest == nil else { return }
         playKeyFeedback()
         clearTranslation()
         let request = TranslationBridge.Request(id: UUID(), invoked: Date(), includesWholeField: true, supportsLongDrafts: true)
         let context = editHost.context
         if readClipboard && !hasFullAccess {
             showTranslationNotice("စာဖတ်ရန် Allow Full Access ဖွင့်ပါ")
-        } else if speak && !readClipboard && fieldIsEmpty {
-            showTranslationNotice("အသံထွက်ဖတ်ရန် မြန်မာစာရေးပါ။")
         } else if !readClipboard && fieldIsEmpty {
             startReview(request, at: context)
             let prompt = EmptyTranslationPrompt { [weak self] in
@@ -2842,19 +2902,19 @@ private extension KeyboardViewController {
                 beginDirectTranslation(readClipboard: true)
             }
             presentLocalPanel(prompt, request: request)
-        } else if !speak && TranslationModel.shared?.installed != true {
+        } else if TranslationModel.shared?.installed != true {
             startReview(request, at: context)
             presentDirectTranslation("", request: request)
         } else if readClipboard {
-            startReview(request, at: context, timeout: speak ? 900 : 180, requiresAccess: true)
+            startReview(request, at: context, timeout: 180, requiresAccess: true)
             let read = ClipboardRead(current: { [weak self] in
                 guard let self else { return false }
                 return translationRequest == request && hasFullAccess && translationEligible && translationAnchor == editHost.context
             })
             clipboardRead = read
-            let voice = ReadAloud()
+            let voice = ReadAloud(host: view)
             readAloud = voice
-            let reader = ClipboardReader(read: read, voice: voice, speak: speak, requestExpansion: { [weak self] in
+            let reader = ClipboardReader(read: read, voice: voice, requestExpansion: { [weak self] in
                 self?.expandTranslation(request) ?? false
             }, installing: { [weak self] busy in
                 guard let self, translationRequest == request else { return }
@@ -2868,7 +2928,7 @@ private extension KeyboardViewController {
             presentLocalPanel(reader, request: request)
             read.start()
         } else {
-            captureTranslation(request, via: nil, context: context, speak: speak)
+            captureTranslation(request, via: nil, context: context)
         }
     }
 
@@ -2939,18 +2999,14 @@ private extension KeyboardViewController {
                         showTranslationNotice("စာရိုက်မည့်နေရာ စစ်ဆေးပါ")
                     }
                 } else if translationEligible {
-                    if speak, case .selected(let text) = reply {
-                        let voice = ReadAloud()
-                        readAloud = voice
-                        startReview(request, at: editHost.context, timeout: 900)
-                        let card = SpeechPanel(text: text, voice: voice, current: { [weak self] in
-                            guard let self else { return false }
-                            return translationRequest == request && translationEligible && translationAnchor == editHost.context
-                        }, prepare: { [weak self] in
-                            self?.releaseTypingCaches()
-                            await self?.localVoice.releaseIfIdle()
-                        })
-                        presentLocalPanel(card, request: request)
+                    if speak {
+                        if case .selected(let text) = reply {
+                            presentSpeech(text, request: request)
+                        } else if editHost.context == field.anchor {
+                            presentSpeech("", request: request, tooLong: reply == .tooLong)
+                        } else {
+                            showTranslationNotice("စာရိုက်မည့်နေရာ စစ်ဆေးပါ")
+                        }
                     } else {
                         answerTranslation(request, via: bridge, at: editHost.context, reply: reply, canReplace: fullyVisible)
                     }
@@ -3064,7 +3120,7 @@ private extension KeyboardViewController {
             host.removeFromParent()
             directTranslation = nil
         }
-        readAloud?.stop()
+        readAloud?.close()
         readAloud = nil
         clipboardRead = nil
         translationRequest = nil
@@ -3251,7 +3307,7 @@ private extension KeyboardViewController {
 
     func reloadKeyboardAccessPreferences() {
         let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
-        if translateButton.isHidden == preferences.showsTranslation {
+        if showsTranslation != preferences.showsTranslation {
             setTranslationVisibility(preferences.showsTranslation)
             configureSettingsMenu()
         }
@@ -3398,6 +3454,7 @@ private extension KeyboardViewController {
             translateButton.isEnabled = permitsLocalTextActions && hostIsActive && localVoice.phase == .idle
                 && pendingSpeechStart == nil && translationRequest == nil && reservation == nil
                 && (state == nil || state?.microphoneReleased == true)
+            aloudButton.isEnabled = translateButton.isEnabled
         }
         if reservation != pendingShortcutReservation { pendingShortcutReservation = nil }
         if let state, state.microphoneReleased != true {

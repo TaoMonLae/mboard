@@ -167,7 +167,6 @@ struct EmptyTranslationPrompt: View {
 struct ClipboardReader: View {
     @ObservedObject var read: ClipboardRead
     let voice: ReadAloud
-    let speak: Bool
     let requestExpansion: () -> Bool
     let installing: (Bool) -> Void
     let releaseMemory: () async -> Void
@@ -177,12 +176,8 @@ struct ClipboardReader: View {
         case .loading:
             ProgressView()
         case .text(let source):
-            if speak {
-                SpeechPanel(text: source, voice: voice, current: read.current, prepare: releaseMemory)
-            } else {
-                CopiedPassage(source: source, voice: voice, current: read.current, requestExpansion: requestExpansion,
-                              installing: installing, releaseMemory: releaseMemory)
-            }
+            CopiedPassage(source: source, voice: voice, current: read.current, requestExpansion: requestExpansion,
+                          installing: installing, releaseMemory: releaseMemory)
         case .message(let message):
             ReaderPrompt { TranslationMessage(text: message) }
         case .needsPaste(let changeCount):

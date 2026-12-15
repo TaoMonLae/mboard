@@ -16,7 +16,7 @@ inline bool boundary(const std::u16string &s, size_t i) {
 }
 
 inline std::vector<int16_t> next(const uint8_t *data, size_t size, const std::u16string &input,
-                                 size_t &offset, const Stop &stop, int stride = 1) {
+                                 size_t &offset, const Stop &stop, int stride = 1, float durationScale = 1.f) {
     if (!data || size != 81095380 || input.size() > 32768) throw std::runtime_error("Invalid input");
     auto vocab = reinterpret_cast<const char16_t *>(data+4);
     size_t limit = 40;
@@ -51,7 +51,7 @@ inline std::vector<int16_t> next(const uint8_t *data, size_t size, const std::u1
         while (text.back() == u' ') text.pop_back();
         if (text.back() != u'။' && !sentence) text += u'။';
         try {
-            auto pcm = render(data,size,text,stop,stride);
+            auto pcm = render(data,size,text,stop,stride,durationScale);
             offset = cut;
             return pcm;
         } catch (TooLong &) {

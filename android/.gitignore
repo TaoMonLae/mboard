@@ -10,3 +10,5 @@ key.properties
 __pycache__/
 /app/src/main/assets/speech/Burmese.mbt
 /app/.cxx/
+/app/src/main/assets/nara/pack/
+/app/src/main/assets/nara-native/

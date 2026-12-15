@@ -38,9 +38,16 @@ for record in git("ls-tree", "-rz", "HEAD:android").decode().split("\0"):
 for name in ("Light.png", "Dark.png"):
     blob = git("rev-parse", f"HEAD:Shared/Brand.xcassets/MBoardMark.imageset/{name}")
     tree["brand/" + name] = (blob.decode().strip(), False)
+voice = {}
+for line in git("show", "HEAD:android/ci/read-aloud.sha256").decode().splitlines():
+    digest, name = line.split("  ")
+    voice["app/src/main/assets/" + name] = digest
 with ZipFile(argv[2]) as delivery:
-    if sorted(tree) != sorted(f.filename for f in delivery.infolist() if not f.is_dir()):
+    if sorted(tree.keys() | voice.keys()) != sorted(f.filename for f in delivery.infolist() if not f.is_dir()):
         raise SystemExit("Archive file lists differ")
+    for name, digest in voice.items():
+        if hashlib.sha256(delivery.read(name)).hexdigest() != digest:
+            raise SystemExit(f"Read Aloud asset differs from Git manifest for {name}")
     for name, expected in tree.items():
         data = delivery.read(name)
         digest = hashlib.new(algo, f"blob {len(data)}\0".encode() + data).hexdigest()

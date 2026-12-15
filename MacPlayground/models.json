@@ -1,0 +1,236 @@
+{
+  "nara": {
+    "repo": "YeeNyunn/nara-mini-v1",
+    "revision": "3bb67349a64aa700c48964687f02c69635d4eeb9",
+    "files": {
+      "LICENSE": [
+        11358,
+        "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      ],
+      "NOTICE": [
+        604,
+        "59e47a2292de4030db76b13a67d8886b1b7d2c0f"
+      ],
+      "README.md": [
+        5006,
+        "6dd9b4dfba3b257b8e8a13e77e3b4fc2885b48e0"
+      ],
+      "SHA256SUMS": [
+        3375,
+        "e4754141609d3655d08df839995c02c2a2a2086b"
+      ],
+      "config.json": [
+        903,
+        "d6d8a838b20a38c1fd05b02e3273d73961f33c1a"
+      ],
+      "frontend/__init__.py": [
+        0,
+        "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      ],
+      "frontend/char_map.py": [
+        1500,
+        "050b8a50665ef746f2bb43bfa25bc20a985ebc5b"
+      ],
+      "frontend/english.py": [
+        696,
+        "2741f483130e1464fe233d7feb5c4e8331c0668c"
+      ],
+      "frontend/g2p_my.py": [
+        13306,
+        "09bf5151de707d802c7301c039711305785aa174"
+      ],
+      "frontend/lexicon_exceptions.tsv": [
+        2975,
+        "0a551acb0192392635fe3744ae08e641444a1ec9"
+      ],
+      "frontend/mined_rules.tsv": [
+        34401,
+        "899243e2064c2f99c25dbf1612a3705e31649909"
+      ],
+      "frontend/my_numbers.py": [
+        2584,
+        "37184527f3572076901a26d761a9707101bb2f16"
+      ],
+      "frontend/nara_frontend.py": [
+        850,
+        "fad0b57142960a94cad30603edea5e51bc3377ec"
+      ],
+      "frontend/nara_names.py": [
+        1778,
+        "7a07be9cc87e40ab891aba81060df78f4f6ab481"
+      ],
+      "inference_config.json": [
+        903,
+        "d6d8a838b20a38c1fd05b02e3273d73961f33c1a"
+      ],
+      "onnx/htet-myat/decoder.onnx": [
+        111686677,
+        "408df3eb84f516d27a2a09d416572ca58712412148c5fd2fd403df225c727f48"
+      ],
+      "onnx/htet-myat/encoder.onnx": [
+        78268090,
+        "c9ddd2726904c91a56f3dc9bb43bbf3e75a6f472a820e4e61db4e25af617b5bd"
+      ],
+      "onnx/htet-myat/voice.json": [
+        46300,
+        "65cb18cacb438a1da02f57dc2536e3d05bd965e4"
+      ],
+      "onnx/ko-banyar/decoder.onnx": [
+        111686677,
+        "021077f87009fd406c0b83645c94401f03c4f69cd767a5fb8197d3ba659d250c"
+      ],
+      "onnx/ko-banyar/encoder.onnx": [
+        78268090,
+        "272ea5129a268995d17e7c551380fa021300d275f6d1d8c4c4b267bf389f6c77"
+      ],
+      "onnx/ko-banyar/voice.json": [
+        46161,
+        "cf5646cec34a2985240db75dfa101f51c9741d1f"
+      ],
+      "onnx/shoon/decoder.onnx": [
+        111686677,
+        "317c6248bbee3091152333e0d9976c3005bbf30e131552d4fb2585e879291814"
+      ],
+      "onnx/shoon/encoder.onnx": [
+        78268090,
+        "96d01ea2e861cfc38b0423b56f56896404a786382b2af1f4a8299464df6b06ae"
+      ],
+      "onnx/shoon/voice.json": [
+        40669,
+        "624e875f0aa1e92e0a508b78cef4b32ba872ba50"
+      ],
+      "onnx/thazin/decoder.onnx": [
+        111686677,
+        "2fea887904a2e7098757e4a1a111b6c59ceae8f1ce76f78f8600cb0e66e58824"
+      ],
+      "onnx/thazin/encoder.onnx": [
+        78268090,
+        "61f4e9c34624540d8e9ab8163f741b785bc2f17f7db8a98694aa87720d1fa7cd"
+      ],
+      "onnx/thazin/voice.json": [
+        46149,
+        "076e0ed376d944ff16a4f412ee8827c3b4df84c1"
+      ],
+      "requirements.txt": [
+        95,
+        "b1315c7c0cd0b88ce1122e1f458675270fdcd754"
+      ],
+      "synthesize.py": [
+        4359,
+        "d0dc8c0aff7c5332562686d023ffa7c5cb4d0eb8"
+      ]
+    }
+  },
+  "mms": {
+    "repo": "233contentisContent/mms-tts-mya-onnx",
+    "revision": "ba723f1daac33a98cc43442c789975ea95a63453",
+    "files": {
+      "README.md": [
+        2769,
+        "d096282a3178a2b24244cf8ea05ccc221bdb18f0"
+      ],
+      "added_tokens.json": [
+        18,
+        "a8a8f5eabbaef4fed78880e7a0ad47d30bb558b9"
+      ],
+      "config.json": [
+        1672,
+        "af98db3235e6bfb8bfd45e82acfda247f51371d9"
+      ],
+      "onnx/model.onnx": [
+        114301203,
+        "93dedbee01ff90a9d8922c3979e04da1ebe405948ba463782e316803147a26dc"
+      ],
+      "special_tokens_map.json": [
+        49,
+        "300ab60cac6edf8215a0dc418adc0ed35e403234"
+      ],
+      "tokenizer.json": [
+        1751,
+        "a7b3bb49662af8b4e692e110df98a799c4941092"
+      ],
+      "tokenizer_config.json": [
+        684,
+        "a0a2a9ef6278e64fed7fb4c802d9ac1ff4d6242d"
+      ],
+      "vocab.json": [
+        730,
+        "93b5cb011720d69dbfc1b92b0f762f18fcb42695"
+      ]
+    }
+  },
+  "f5": {
+    "repo": "freococo/F5-Myanmar-TTS",
+    "revision": "f6365609e33412c833382c3481653e0b0ca0c43b",
+    "files": {
+      "README.md": [
+        4000,
+        "2267abb254676930d510db213a9072981bee8270"
+      ],
+      "config.json": [
+        309,
+        "94ac37de985c37d7fc237d3916c57ef1907796d9"
+      ],
+      "model.safetensors": [
+        674321032,
+        "143ebc7719eda241ab89f7dd9acd98fdb327f2771d0194b81aabbc3c91d24cf8"
+      ],
+      "ref_sample.wav": [
+        220808,
+        "5a406c2595a820a8ece90e3b3c9ff63563bb8fae66a98b1ff37ba7492e39280b"
+      ],
+      "vocab.txt": [
+        11579,
+        "95559730de27e09207144e321db4deefaf2cc1b2"
+      ]
+    }
+  },
+  "vocos": {
+    "repo": "charactr/vocos-mel-24khz",
+    "revision": "0feb3fdd929bcd6649e0e7c5a688cf7dd012ef21",
+    "files": {
+      "README.md": [
+        1830,
+        "226bd9452b8561a28a5633a4e1576e883984cc5f"
+      ],
+      "config.yaml": [
+        461,
+        "538262138a8b43863802f279909f26ec31c766b3"
+      ],
+      "pytorch_model.bin": [
+        54365991,
+        "97ec976ad1fd67a33ab2682d29c0ac7df85234fae875aefcc5fb215681a91b2a"
+      ]
+    }
+  },
+  "vox": {
+    "repo": "mlx-community/VoxCPM2-4bit",
+    "revision": "dc9e5c187858da5f4a13dc4c247e297339216381",
+    "files": {
+      "README.md": [
+        2206,
+        "6aecb983ee3a6446e504a5f46124baa28acb1479"
+      ],
+      "config.json": [
+        5332,
+        "21a206d1a3980ef09b49d1e880d2d116c066374c"
+      ],
+      "model.safetensors": [
+        2297215329,
+        "25bddc99a7cc6d28214f12dd676ed0afa9b0a805d6477f85c275bb113cb8acee"
+      ],
+      "special_tokens_map.json": [
+        1632,
+        "8619dda6f3eb6d60d0a1bb274820054e46f41699"
+      ],
+      "tokenizer.json": [
+        3676772,
+        "41a5c2a8dba4058dd1ad73fb898abf5e4f64f0f9"
+      ],
+      "tokenizer_config.json": [
+        4952,
+        "213f667d43be76ffdf226393fe58375f913747fc"
+      ]
+    }
+  }
+}

@@ -70,6 +70,10 @@ final class TranslationDraftTests: XCTestCase {
 
     func testLimitsAndShortcutIsolation() throws {
         let text = String(repeating: "မြန်", count: 2_000)
+        XCTAssertEqual(TranslationDraft.writtenCount("ကျောင်း မြန်မာ။"), 5)
+        XCTAssertEqual(TranslationDraft.writtenCount(text), 2_000)
+        XCTAssertNil(TranslationDraft.writtenCount(text + "က"))
+        XCTAssertNil(TranslationDraft.writtenCount(String(repeating: "ကျောင်း", count: 2_000)))
         XCTAssertEqual(text.count, 4_000)
         XCTAssertEqual(TranslationBridge.reply(for: text, longDraft: true), .selected(text))
         XCTAssertEqual(TranslationBridge.reply(for: text + "က", longDraft: true), .tooLong)

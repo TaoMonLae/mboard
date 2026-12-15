@@ -313,6 +313,12 @@ struct TranslationField {
                 }
                 return .noSelection
             }
+            // UIKit can expose the newline alone before the caret and hide
+            // it entirely on the right after stepping back. For a read-only
+            // preview, verify the break on the independent forward pass below.
+            if expected == nil, old.before == "\n", next.after == nil, !window.isEmpty {
+                continue
+            }
             guard let seen = next.after, !seen.isEmpty,
                   (prefix + right).utf8.starts(with: seen.utf8.prefix((prefix + right).utf8.count)) else {
                 // Only reverse a move into a hidden edge when the visible side

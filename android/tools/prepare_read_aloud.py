@@ -1,4 +1,4 @@
-"""Pack Freococo MyanmarTTS for the two keyboards. See CONTRIBUTING.md."""
+"""Pack the original Freococo comparison voice for the Mac Voice Lab only."""
 import hashlib
 import pathlib
 import sys

@@ -1,0 +1,132 @@
+"use strict";
+// The caller creates an isolated local page per panel. No text in URLs or storage.
+async function asset(file) {
+    const response = await fetch('pack/' + file);
+    if (!response.ok) throw Error('Missing asset');
+    return new Uint8Array(await response.arrayBuffer());
+}
+
+async function configure() {
+    const module = URL.createObjectURL(new Blob([await asset('ort-wasm-simd-threaded.mjs')], {type:'text/javascript'}));
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = {mjs:module, wasm:new URL('pack/ort-wasm-simd-threaded.wasm',location.href).href};
+}
+
+async function session(name) {
+    const bin = name + '.bin';
+    return ort.InferenceSession.create(await asset(name + '.onnx'), {
+        executionProviders:['wasm'], enableMemPattern:false, enableCpuMemArena:false,
+        externalData:[{path:bin, data:await asset(bin)}]
+    });
+}
+
+// Expand only the requested window. Each duration gives the number of frames
+// occupied by one token in the two channel-major feature matrices.
+function expand(feature, indices) {
+    const [, channels, tokens] = feature.dims;
+    const data = new Float32Array(channels * indices.length);
+    for (let c = 0; c < channels; ++c) {
+        for (let i = 0; i < indices.length; ++i) {
+            data[c * indices.length + i] = feature.data[c * tokens + indices[i]];
+        }
+    }
+    return new ort.Tensor('float32', data, [1,channels,indices.length]);
+}
+
+async function* decode(decoder, {durations, prosody, text, style}) {
+    const step = 88, context = 10, hop = 600, fade = 240;
+    const counts = Array.from(durations.data, Number);
+    const frames = counts.reduce((a,b) => a+b,0);
+    if (frames > 6000 || !counts.length || counts.some(n => n < 1)) throw Error('Invalid duration');
+    const indices = new Uint16Array(frames);
+    let offset = 0;
+    counts.forEach((n,i) => { indices.fill(i, offset, offset+n); offset += n; });
+    // Keep just the end of the previous window for the crossfade.
+    let overlap, gain;
+    for (let pos = 0; pos < frames;) {
+        const end = Math.min(frames, pos + step);
+        const left = Math.max(0, pos - context), right = Math.min(frames, end + context);
+        const selection = indices.subarray(left,right);
+        const {audio} = await decoder.run({style, prosody:expand(prosody,selection), text:expand(text,selection)});
+        if (audio.data.length !== selection.length * hop) throw Error('Invalid window');
+        const from = (pos-left)*hop - (pos ? fade : 0);
+        const to = (end-left)*hop - (end < frames ? fade : 0);
+        const pcm = audio.data.subarray(from,to);
+        if (overlap) {
+            for (let j = 0; j < overlap.length; ++j) {
+                const t = j / (overlap.length-1);
+                pcm[j] = overlap[j] * (1-t) + pcm[j] * t;
+            }
+        }
+        if (end < frames) overlap = audio.data.slice(to,to+2*fade);
+        if (!gain) {
+            let peak = 0;
+            for (const x of pcm) peak = Math.max(peak,Math.abs(x));
+            if (!Number.isFinite(peak) || peak < 0.0001) throw Error('Invalid samples');
+            gain = 28000/peak;
+        }
+        yield {pcm: encodePCM(pcm, gain), phraseEnd: end === frames};
+        pos = end;
+    }
+}
+
+function encodePCM(pcm, gain) {
+    const samples = new Int16Array(pcm.length);
+    for (let i = 0; i < pcm.length; ++i) samples[i] = Math.max(-32768,Math.min(32767,pcm[i]*gain));
+    const bytes = new Uint8Array(samples.buffer);
+    let chars = '';
+    for (let i=0; i<bytes.length; i+=8192) chars += String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(chars);
+}
+
+// Session setup contains no draft or clipboard data. One request at a time
+// owns the sessions, including when a stopped read is immediately restarted.
+let setup;
+function warmSpeech() {
+    if (!setup) setup = (async () => {
+        const json = async name => JSON.parse(new TextDecoder().decode(await asset(name+'.json')));
+        const phonemize = burmeseFrontend(await json('rules'));
+        const voice = await json('voice');
+        await configure();
+        const encoder = await session('encoder');
+        const decoder = await session('decoder');
+        return {phonemize, voice, encoder, decoder};
+    })();
+    return setup;
+}
+
+async function* speech(input) {
+    const {phonemize, voice:{centers, styles, vocab}, encoder, decoder} = await warmSpeech();
+    for (const {symbols, sentenceEnd} of readingPhrases(input, phonemize)) {
+        const ids = [...symbols.join(' ')].map(c => vocab[c]).filter(n => n != null);
+        if (!ids.length) continue;
+        if (ids.length > 508) throw Error('Oversized phrase');
+        const index = centers.reduce((a,b,i) => Math.abs(b-ids.length)<Math.abs(centers[a]-ids.length) ? i : a, 0);
+        const style = new ort.Tensor('float32', Float32Array.from(styles[index]), [1,styles[index].length]);
+        const tokens = new ort.Tensor('int64',BigInt64Array.from([0,...ids,0],BigInt),[1,ids.length+2]);
+        // Time only inference. Page setup, backpressure and user pauses should
+        // not make the keyboard think a fast device needs a large reserve.
+        let start = performance.now();
+        const phrase = await encoder.run({style,tokens});
+        for await (const {pcm, phraseEnd} of decode(decoder, {...phrase, style})) {
+            yield {pcm, phraseEnd, sentenceEnd: phraseEnd && sentenceEnd, milliseconds: performance.now() - start};
+            start = performance.now();
+        }
+    }
+}
+
+let stream, queue = Promise.resolve();
+function nextSpeech(text) {
+    const result = queue.then(async () => {
+        if (text != null) stream = speech(text);
+        const active = stream;
+        if (!active) return null;
+        const part = await active.next();
+        if (stream !== active) return null;
+        if (part.done) stream = null;
+        return part.value || null;
+    });
+    queue = result.then(() => {}, () => {});
+    return result;
+}
+function stopSpeech() { stream = null; }

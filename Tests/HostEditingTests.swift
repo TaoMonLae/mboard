@@ -18,6 +18,7 @@ private final class EditingHost: BurmeseEditHost {
     var ignoresCaretMoves = false
     var stripsJoiner = false
     var deletesScalar = false
+    var paragraphContext = false
     var hidesRight = false
     var hidesLeft = false
     var nilAtEmptyEdges = false
@@ -41,6 +42,12 @@ private final class EditingHost: BurmeseEditHost {
     var context: HostContext {
         contextReads += 1
         let visibleLeft = left + (excludesMark ? "" : (marked ?? ""))
+        if paragraphContext {
+            let before = visibleLeft.last == "\n" ? "\n" : String(visibleLeft.reversed().prefix { $0 != "\n" }.reversed())
+            let after = String(right.prefix { $0 != "\n" })
+            return HostContext(document: document, before: before.isEmpty ? nil : before,
+                               after: after.isEmpty ? nil : after, selection: selected)
+        }
         if let limit = utf16Limit {
             return HostContext(document: document, before: (visibleLeft as NSString).substring(from: max(0, visibleLeft.utf16.count - limit)),
                                after: (right as NSString).substring(to: min(right.utf16.count, limit)), selection: selected)
@@ -138,6 +145,18 @@ final class HostEditingTests: XCTestCase {
             XCTAssertTrue(host.right.isEmpty)
             XCTAssertEqual(host.deletions, 0)
         }
+    }
+
+    @MainActor func testDraftWithHiddenParagraphBoundaryRestoresCaret() async {
+        let original = "Today\nMeeting at noon.\nHello world."
+        let host = EditingHost(original)
+        host.paragraphContext = true
+        let field = TranslationField(anchor: host.context, allowsLongDrafts: true)
+        let reply = await field.capture(in: host)
+        XCTAssertEqual(reply, .selected(original))
+        XCTAssertEqual(host.left, original)
+        XCTAssertTrue(host.right.isEmpty)
+        XCTAssertEqual(host.deletions, 0)
     }
 
     @MainActor func testDelayedFirstWindowDoesNotRepeatTheCaretMove() async {

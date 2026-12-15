@@ -43,6 +43,20 @@ class VisualTest {
         bitmap.recycle()
     }
 
+    @Test fun speechReaderKeepsThePassageSeparateFromControls() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val panel = SpeechPanel(ctx) {}
+            val sample = "မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။ ".repeat(4)
+            panel.show(sample, Passage.validate(sample))
+            capture("ReadAloud", panel, ctx.dp(360), ctx.dp(248))
+            panel.playback("ခဏစောင့်ပါ...", true, false)
+            capture("ReadAloudCompact", panel, ctx.dp(320), ctx.dp(192))
+            assertTrue(panel.buttons.width >= panel.buttons.getChildAt(0).width + ctx.dp(104))
+            assertTrue(panel.scroll.height > 0)
+        }
+    }
+
     @Test fun labelLimitsFollowActualKeySpaceAndKeepTheSavedSize() {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()

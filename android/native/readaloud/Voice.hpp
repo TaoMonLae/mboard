@@ -160,7 +160,7 @@ inline void block(Pack &p, Matrix &x, int speaker = -1) {
     }
 }
 
-inline Matrix encode(Pack &p, const std::u16string &text) {
+inline Matrix encode(Pack &p, const std::u16string &text, float durationScale) {
     auto vocab = p.take<char16_t>(98);
     auto embedding = p.get(98*256);
     Matrix x;
@@ -185,9 +185,17 @@ inline Matrix encode(Pack &p, const std::u16string &text) {
     }
     auto durations = p.conv(x,1024,1);
     Matrix expanded;
+    float target = 0;
     for (size_t i = 0; i < durations.size(); i++) {
         float count = std::ceil(std::exp(durations[i]));
-        if (!(count >= 1 && count <= 384) || expanded.size()/128 + count > 384) throw TooLong();
+        if (!(count >= 1 && count <= 384)) throw TooLong();
+        // Mac comparison only. Round the cumulative timeline to avoid
+        // per-token rounding drift. Always keep a frame for every token.
+        if (durationScale != 1.f) {
+            target += count * durationScale;
+            count = std::max(1.f, std::round(target) - float(expanded.size()/128));
+        }
+        if (expanded.size()/128 + count > 384) throw TooLong();
         for (int j = 0; j < int(count); j++) expanded.insert(expanded.end(),&mu[i*128],&mu[i*128]+128);
     }
     return expanded;
@@ -311,10 +319,10 @@ inline Matrix vocode(Pack &p, const Matrix &mel) {
 }
 
 inline std::vector<int16_t> render(const uint8_t *data, size_t size, const std::u16string &text,
-                                   const Stop &stop, int stride = 1) {
+                                   const Stop &stop, int stride = 1, float durationScale = 1.f) {
     if (!data || size != 81095380 || std::memcmp(data,"MBT1",4)) throw std::runtime_error("Missing voice");
     Pack pack{data+4,data+size,stop};
-    auto mu = encode(pack,text);
+    auto mu = encode(pack,text,durationScale);
     auto mel = decode(pack,mu,stride);
     auto samples = vocode(pack,mel);
     float peak = 0;

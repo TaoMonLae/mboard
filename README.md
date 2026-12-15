@@ -118,7 +118,7 @@ Earlier MSpeech builds also offer **MBoard တွင် အသံဖြင့်
 
 ## Read Aloud
 
-On the test branch, choose **MBoard logo → Read Aloud → Current Draft** or **Copied Text**, then tap **Read Aloud**. Leave the cursor at the end of the draft without selecting text. On iOS, copied text requires Allow Full Access. The bundled Burmese voice works offline without the translation download. English words are skipped. Use Pause, Resume, Stop or the speed selector. You can also play the Burmese result in **Read in Burmese**.
+Tap the speaker icon on the keyboard or choose **MBoard → Read Aloud**. The preview shows your current draft if available. It accepts up to 2,000 written units and 32 KiB. A Burmese stack counts as one unit. Leave the cursor at the end without selecting text for best results. Tap **Paste** to replace the preview with copied text. Your draft stays unchanged. On iOS, Paste requires Allow Full Access. Tap **Read Aloud** to start the bundled Htet Myat voice offline. Longer sentences take more time to prepare. You can read English and Burmese together. Unfamiliar English words may be spelled out. Use Pause, Resume, Stop or the speed selector. You can also play the Burmese result in **Read in Burmese**.
 
 ## Read copied text in Burmese
 
@@ -148,7 +148,7 @@ Use MBoard and standalone MSpeech 0.4.0 or later. Install the English model (424
 
 ## Typing with MBoard
 
-By default, the idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Translate** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. Suggestions, calculations, dictation and Undo use the middle space when needed. You can always find **Themes** and **Hide Keyboard** in the logo menu.
+By default, the idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Read Aloud**, **Translate** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. When suggestions or calculations appear, tap the left chevron beside the microphone to show the full toolbar. The next edit brings suggestions back. Dictation and Undo also use the middle space. You can always find **Themes** and **Hide Keyboard** in the logo menu.
 
 **Quick Paste** is on by default. With **Allow Full Access**, it can show a Paste button in the center for one minute after the keyboard first detects copied text. Tap it to insert one text item. iOS may ask permission. Typing dismisses the button. You can turn off **Quick Paste** in the logo menu.
 

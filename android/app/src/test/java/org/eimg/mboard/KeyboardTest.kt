@@ -1087,15 +1087,85 @@ class KeyboardTest {
         assertEquals("", field.text.toString())
     }
 
+    @Test fun showToolbarTemporarilyReplacesSuggestionsWithoutChangingTheDraft() {
+        prefs.myanmar = false
+        val field = start()
+        tap("H", "e", "l")
+        awaitSuggestion("Hello")
+        fun has(name: String) = view.descendants().any { it.contentDescription == name }
+        assertTrue(has("Show toolbar"))
+        assertTrue(has("Set up dictation"))
+        assertFalse(has("Translate draft"))
+        assertFalse(has("Read Aloud"))
+        tap("Show toolbar")
+        assertEquals("Hel", field.text.toString())
+        assertTrue(has("Saved Text") && has("Read Aloud") && has("Translate draft"))
+        assertFalse(has("Show toolbar") || has("Hello"))
+        tap("l")
+        awaitSuggestion("Hello")
+        assertTrue(has("Show toolbar"))
+        tap("Hello")
+        assertEquals("Hello", field.text.toString())
+    }
+
+    @Test fun readAloudCountsStacksRejectsExcessAndSelectsSpeed() {
+        val field = start(text = "ကျောင်း မြန်မာ။")
+        tap("Read Aloud")
+        fun label(value: String) = view.descendants().filterIsInstance<TextView>().any { it.text == value }
+        assertTrue(label("5 / 2,000"))
+        tap("Playback speed 1.2×")
+        assertTrue(view.descendants().single { it.contentDescription == "Playback speed 1.2×" }.isSelected)
+        copyText("မြန်".repeat(2000))
+        tap("Paste")
+        assertTrue(label("2,000 / 2,000"))
+        copyText("မြန်".repeat(2001))
+        tap("Paste")
+        assertTrue(label(org.eimg.mboard.speech.BurmeseVoice.LIMIT_MESSAGE))
+        assertTrue(label("မြန်".repeat(2000)))
+        tap("Close panel")
+        assertEquals("ကျောင်း မြန်မာ။", field.text.toString())
+        start(text = "က".repeat(2001))
+        tap("Read Aloud")
+        assertTrue(label(org.eimg.mboard.speech.BurmeseVoice.LIMIT_MESSAGE))
+        assertFalse(view.descendants().single { it.contentDescription == "Play" }.isEnabled)
+    }
+
+    @Test fun disconnectDuringPreparationStopsSpeechAndLeavesDraftAlone() {
+        val field = start(text = "မင်္ဂလာပါ။")
+        tap("Read Aloud", "Play")
+        fun has(name: String) = view.descendants().any { it.contentDescription == name && it.visibility == View.VISIBLE }
+        assertTrue(has("Pause"))
+        activity.sendBroadcast(android.content.Intent(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue(has("Play"))
+        assertFalse(has("Stop"))
+        tap("Play", "Stop", "Close panel")
+        assertEquals("မင်္ဂလာပါ။", field.text.toString())
+    }
+
+    @Test fun emptyReadAloudDoesNotAutomaticallyPaste() {
+        val field = start()
+        activity.getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("", "မင်္ဂလာပါ။"))
+        tap("Read Aloud")
+        fun labels() = view.descendants().filterIsInstance<TextView>()
+        assertFalse(labels().any { it.text.toString() == "မင်္ဂလာပါ။" })
+        assertTrue(view.descendants().any { it.contentDescription == "Play" && !it.isEnabled })
+        tap("Paste")
+        assertTrue(labels().any { it.text.toString() == "မင်္ဂလာပါ။" })
+        tap("Close panel")
+        assertEquals("", field.text.toString())
+    }
+
     @Test fun readAloudPreservesDraftAndReadsClipboardOnlyWhenChosen() {
         val field = start(text = "မင်္ဂလာပါ။")
         fun labels() = view.descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
         val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "ကျေးဇူးတင်ပါတယ်။"))
-        tap("Keyboard tools", "Read Aloud", "Current Draft")
+        tap("Read Aloud")
         assertTrue("မင်္ဂလာပါ။" in labels())
         assertFalse("ကျေးဇူးတင်ပါတယ်။" in labels())
-        tap("Close panel", "Keyboard tools", "Read Aloud", "Copied Text")
+        tap("Close panel", "Keyboard tools", "Read Aloud", "Paste")
         assertTrue("ကျေးဇူးတင်ပါတယ်။" in labels())
         tap("Close panel")
         assertEquals("မင်္ဂလာပါ။", field.text.toString())

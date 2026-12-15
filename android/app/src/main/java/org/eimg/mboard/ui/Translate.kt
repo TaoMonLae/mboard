@@ -12,19 +12,23 @@ import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.translation.*
 
 /** Only call in response to a dedicated Paste action. Never resolve URIs or rich content. */
-internal fun Context.explicitPaste(privateLimit: Int? = null, copyTime: Long? = null): String? = runCatching {
+internal fun Context.explicitPaste(privateLimit: Int? = null, copyTime: Long? = null,
+                                   tooLong: () -> Unit = {}): String? = runCatching {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return@runCatching null
     if (copyTime != null && QuickPaste.recentText(clip.description) != copyTime) return@runCatching null
     if (clip.itemCount != 1) return@runCatching null
     val item = clip.getItemAt(0)
     if (item.uri != null || item.intent != null) return@runCatching null
     val text = item.text ?: return@runCatching null
-    if (text.length > (privateLimit ?: Passage.MAX_BYTES)) return@runCatching null
+    if (text.length > (privateLimit ?: Passage.MAX_BYTES)) {
+        tooLong()
+        return@runCatching null
+    }
     text.toString().also {
         if (privateLimit == null) Passage.validate(it)
         else require('\u0000' !in it)
     }
-}.getOrNull()
+}.onFailure { if (it is Passage.Problem && it.oversized) tooLong() }.getOrNull()
 
 internal fun Translation.explanation() = when {
     uncertain -> "စာအချို့ကို ဘာသာမပြန်ဘဲ မူရင်းအတိုင်း ထားနိုင်ပါသည်။ စစ်ဆေးပြီးမှ အသုံးပြုပါ။"

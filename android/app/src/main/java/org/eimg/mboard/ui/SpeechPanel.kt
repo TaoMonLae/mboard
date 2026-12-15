@@ -1,0 +1,118 @@
+package org.eimg.mboard.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.TextView
+import org.eimg.mboard.R
+
+/** A reading surface with fixed transport controls. Only the passage scrolls. */
+@SuppressLint("ViewConstructor")
+internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, "Read Aloud", close) {
+    private val palette = context.colors
+    private val prefs = Prefs(context)
+    private val count = context.label("", 12f, palette.muted)
+    private val passage = context.label("", 17f)
+    private val notice = context.label("", 14f, palette.muted)
+    private val speeds = context.row()
+    private val rates = listOf(0.8f, 1f, 1.2f)
+    private val play = context.iconButton(R.drawable.ic_speech_play, "Play", palette.onAccent) {}
+    private val stop = context.iconButton(R.drawable.ic_speech_stop, "Stop") {}
+    private val paste = context.iconButton(R.drawable.ic_clipboard, "Paste") {}
+
+    init {
+        heading.apply {
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(12, 17, 1, TypedValue.COMPLEX_UNIT_SP)
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        count.setPadding(context.dp(8), 0, context.dp(4), 0)
+        header.addView(count, header.indexOfChild(closeButton))
+        header.addView(paste, header.indexOfChild(closeButton), LayoutParams(context.dp(48), -1))
+        scroll.isFillViewport = true
+        scroll.isVerticalFadingEdgeEnabled = true
+        scroll.setFadingEdgeLength(context.dp(12))
+        body.setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(10))
+        notice.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        body.item(notice, 0)
+        body.item(passage, 0)
+        buttons.setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
+        speeds.background = context.tile(palette.card, 24)
+        speeds.setPadding(context.dp(4), 0, context.dp(4), 0)
+        for (label in listOf("0.8×", "1×", "1.2×")) {
+            speeds.weighted(context.label(label, 14f, bold = true).apply {
+                gravity = Gravity.CENTER
+                contentDescription = "Playback speed $label"
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            }, height = context.dp(40))
+        }
+        buttons.addView(speeds, context.dp(166), context.dp(48))
+        buttons.weighted(View(context), height = 1)
+        stop.background = context.ripple(palette.soft, 24)
+        buttons.addView(stop, context.dp(48), context.dp(48))
+        buttons.addView(play, LayoutParams(context.dp(48), context.dp(48)).apply {
+            marginStart = context.dp(8)
+        })
+        selectSpeed(1f)
+        show("", 0)
+        playback("", false, false)
+    }
+
+    override fun tapFeedback() {
+        prefs.hapticEffect(false)?.let { performHapticFeedback(it) }
+    }
+
+    fun bind(onPaste: () -> Unit, onPlayPause: () -> Unit, onStop: () -> Unit, onSpeed: (Float) -> Unit) {
+        fun View.listen(action: () -> Unit) {
+            setOnClickListener { if (live) { tapFeedback(); action() } }
+        }
+        paste.listen(onPaste)
+        play.listen(onPlayPause)
+        stop.listen(onStop)
+        rates.forEachIndexed { i, rate ->
+            speeds.getChildAt(i).listen { selectSpeed(rate); onSpeed(rate) }
+        }
+    }
+
+    private fun selectSpeed(rate: Float) {
+        rates.forEachIndexed { i, value ->
+            val selected = value == rate
+            (speeds.getChildAt(i) as TextView).apply {
+                isSelected = selected
+                setTextColor(if (selected) palette.onAccent else palette.muted)
+                background = context.ripple(if (selected) palette.accent else 0)
+            }
+        }
+    }
+
+    fun show(text: String, units: Int) {
+        count.text = String.format(java.util.Locale.US, "%,d / 2,000", units)
+        val compact = units > 48 || text.count { it == '\n' } >= 2
+        val empty = text.isBlank()
+        passage.text = if (empty) "Paste text to listen" else text
+        passage.setTextColor(if (empty) palette.muted else palette.ink)
+        passage.textSize = if (empty || compact) 14f else 17f
+        passage.setLineSpacing(context.dp(if (compact) 2 else 4).toFloat(), 1f)
+        passage.gravity = if (empty) Gravity.CENTER else Gravity.START
+        body.gravity = if (empty) Gravity.CENTER else Gravity.TOP
+        play.isEnabled = !empty
+        play.alpha = if (empty) 0.4f else 1f
+        play.background = context.ripple(palette.accent, 24)
+        scroll.scrollTo(0, 0)
+    }
+
+    fun playback(status: String, active: Boolean, paused: Boolean) {
+        heading.text = if (active) status else "Read Aloud"
+        val error = !active && status.isNotEmpty()
+        notice.visibility = if (error) VISIBLE else GONE
+        notice.text = if (error) status else ""
+        if (error) scroll.scrollTo(0, 0)
+        passage.visibility = if (error && !play.isEnabled) GONE else VISIBLE
+        stop.visibility = if (active) VISIBLE else GONE
+        play.contentDescription = if (!active) "Play" else if (paused) "Resume" else "Pause"
+        play.setImageResource(if (active && !paused) R.drawable.ic_speech_pause else R.drawable.ic_speech_play)
+    }
+}

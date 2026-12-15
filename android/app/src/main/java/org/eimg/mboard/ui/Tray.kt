@@ -11,7 +11,8 @@ import org.eimg.mboard.R
 /** Keep the exit and actions reachable while long previews scroll independently. */
 @SuppressLint("ViewConstructor")
 internal open class Tray(context: Context, title: String, private val close: () -> Unit) : LinearLayout(context) {
-    private var live = true
+    protected var live = true
+        private set
     fun dispose() { live = false }
     val header = context.row()
     val body = context.column()

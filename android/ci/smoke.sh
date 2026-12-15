@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
     exit 1
 }
 suite=${1:-smoke}
-[[ "$suite" = smoke || "$suite" = assist || "$suite" = editing ]] || exit 2
+[[ "$suite" = smoke || "$suite" = assist || "$suite" = editing || "$suite" = aloud ]] || exit 2
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm clear org.eimg.mboard

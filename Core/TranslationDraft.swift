@@ -41,11 +41,18 @@ enum TranslationDraft {
         }
     }
 
-    static func oversized(_ text: String) -> Bool {
-        if text.utf8.count > TranslationBridge.draftByteLimit { return true }
-        for (index, _) in Units(text[...]).enumerated() where index == TranslationBridge.draftLimit { return true }
-        return false
+    /// Return the same bounded count for preview and validation. Never slice a stack.
+    static func writtenCount(_ text: String) -> Int? {
+        guard text.utf8.count <= TranslationBridge.draftByteLimit else { return nil }
+        var count = 0
+        for _ in Units(text[...]) {
+            count += 1
+            if count > TranslationBridge.draftLimit { return nil }
+        }
+        return count
     }
+
+    static func oversized(_ text: String) -> Bool { writtenCount(text) == nil }
 
     // Scheduling estimates use the original workload threshold. A stack can
     // still take several tokens, even though it counts once toward the limit.

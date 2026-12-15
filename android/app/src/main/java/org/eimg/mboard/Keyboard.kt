@@ -64,6 +64,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var listening: VoiceControls? = null
     private var anchored: Window? = null
     private var readAloud: BurmeseVoice? = null
+    private var expandedToolbar = false
     private var translation: TranslationReview? = null
     private var writing: Writing? = null
     private var surface: Keys? = null
@@ -115,6 +116,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         clearHidden()
         active = false
         clearInteractions()
+        BurmeseVoice.releaseWarmVoice()
         writing = null
         surface?.toolbar(emptyList())
         session.finish()
@@ -202,6 +204,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun clearInteractions(keepSpeech: Boolean = false) {
+        expandedToolbar = false
         if (!keepSpeech) closePanel()
         surface?.cancelTouch()
         writing?.clear()
@@ -225,6 +228,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
         active = false
         clearInteractions()
+        BurmeseVoice.releaseWarmVoice()
         writing = null
         session.finish()
         editor.disconnect()
@@ -249,6 +253,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     override fun onUnbindInput() {
         closeField()
         super.onUnbindInput()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
+            level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            if (readAloud != null) dismiss()
+            BurmeseVoice.releaseWarmVoice()
+        }
     }
 
     override fun onDestroy() {
@@ -278,7 +291,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         (tray as? SavedTextTray)?.selectionChanged(newSelStart, newSelEnd)
         if (tray != null || resizing != null) return
         val changed = oldSelStart != newSelStart || oldSelEnd != newSelEnd
-        if (changed) voiceNotice = null
+        if (changed) {
+            voiceNotice = null
+            expandedToolbar = false
+        }
         val checkCaps = changed && !my && prefs.caps != Caps.OFF && rules.capitals != CapitalRequest.NONE && shift != Shift.LOCKED &&
             shift != Shift.ONCE && layer == Layer.LETTERS
         val disputed = session.composing &&
@@ -391,10 +407,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             if (rules.assist && listening == null) {
                 option(R.drawable.ic_read_aloud, "Read Aloud", "အသံထွက်ဖတ်မည်") {
-                    with(panel("Read Aloud")) {
-                        option(R.drawable.ic_edit, "Current Draft", "လက်ရှိရေးထားသောစာ") { speechPanel(false) }
-                        option(R.drawable.ic_clipboard, "Copied Text", "Copy ကူးထားသောစာ") { speechPanel(true) }
-                    }
+                    speechPanel()
                 }
             }
             if (rules.canInsertText) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
@@ -514,67 +527,61 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         }
     }
 
-    private fun speechPanel(copied: Boolean, preview: String? = null) {
+    private fun speechPanel(preview: String? = null) {
         if (!active || !rules.assist || listening != null) return
-        val view = panel("Read Aloud")
-        val text = preview ?: if (copied) explicitPaste() else {
-            val draft = editor.reviewDraft()
-            if (draft == null || !draft.collapsed || !draft.atEnd) {
-                view.message("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။")
+        val view = showPanel(SpeechPanel(this, ::dismiss))
+        val draft = if (preview == null) editor.reviewDraft() ?: editor.read(VerifiedEdits.MAX)
+            ?.takeIf { it.whole && it.collapsed } else null
+        anchored = draft
+        var text = ""
+        lateinit var voice: BurmeseVoice
+        voice = BurmeseVoice(this) { status, playing ->
+            if (tray === view && readAloud === voice) view.playback(status, playing, voice.paused)
+        }
+        readAloud = voice
+
+        fun display(value: String, autoplay: Boolean = false) {
+            val count = try { Passage.validate(value) } catch (e: Passage.Problem) {
+                voice.stop(if (e.oversized) BurmeseVoice.LIMIT_MESSAGE else e.explanation)
                 return
             }
-            anchored = draft
-            draft.left
+            text = value
+            view.show(value, count)
+            if (autoplay) voice.play(value) else voice.preview(value)
         }
-        if (text.isNullOrBlank()) {
-            view.message(if (copied) "အသံထွက်ဖတ်ရန် မြန်မာစာကို အရင် Copy ကူးပါ။" else "အသံထွက်ဖတ်ရန် မြန်မာစာရေးပါ။")
-            return
-        }
-        try { Passage.validate(text) } catch (e: Passage.Problem) {
-            view.message(e.explanation)
-            return
-        }
-        if (text.none { it in 'က'..'ဪ' || it == 'ဿ' || it in '၀'..'၉' }) {
-            view.message("မြန်မာစာကိုသာ အသံထွက်ဖတ်နိုင်ပါသည်။")
-            return
-        }
-        view.message(text)
-        lateinit var voice: BurmeseVoice
-        fun controls(status: String, playing: Boolean) {
-            if (tray !== view || readAloud !== voice) return
-            view.heading.text = status.ifEmpty { "Read Aloud" }
-            view.buttons.removeAllViews()
-            view.button(if (voice.speed == 1f) "1×" else "${voice.speed}×") {
-                voice.speed = when (voice.speed) { 1f -> 1.2f; 1.2f -> 0.8f; else -> 1f }
-                controls(status, playing)
-            }
-            if (playing) {
-                view.button(if (voice.paused) "Resume" else "Pause", true) { voice.toggle() }
-                view.button("Stop") { voice.stop() }
+        view.bind(onPaste = {
+            var oversized = false
+            val pasted = explicitPaste(tooLong = { oversized = true })
+            if (pasted == null) {
+                voice.stop(if (oversized) BurmeseVoice.LIMIT_MESSAGE else "No readable text to paste")
             } else {
-                view.button("Read Aloud", true) { if (tray === view && active && rules.assist) voice.play(text) }
+                voice.stop()
+                display(pasted)
             }
-        }
-        voice = BurmeseVoice(this, ::controls)
-        readAloud = voice
-        if (preview == null) controls("", false) else voice.play(text)
+        }, onPlayPause = {
+            if (voice.playing) voice.toggle() else if (text.isNotBlank()) voice.play(text)
+        }, onStop = { voice.stop() }, onSpeed = { voice.speed = it })
+        val initial = preview ?: draft?.let { it.left + it.right }.orEmpty()
+        if (initial.isNotBlank()) display(initial, autoplay = preview != null) else voice.prepare()
     }
 
     private fun readInBurmese() {
         if (!active || !translationEnabled || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Read in Burmese", ::dismiss))
+        BurmeseVoice.releaseWarmVoice()
         val text = explicitPaste()
         if (text.isNullOrBlank()) {
             panel.notice("မြန်မာလို ဖတ်လိုသည့်စာကို အရင် Copy ကူးပါ။")
             return
         }
         translation = TranslationReview(panel, text, { openScreen(Models::class.java) },
-            speak = { if (tray === panel) speechPanel(true, it) }).also { it.begin() }
+            speak = { if (tray === panel) speechPanel(it) }).also { it.begin() }
     }
 
     private fun translateDraft() {
         if (!active || !translationEnabled || listening != null) return
         val panel = showPanel(TranslationPanel(this, "Translate", ::dismiss))
+        BurmeseVoice.releaseWarmVoice()
         val at = editor.reviewDraft()
         if (at == null || !at.collapsed) {
             panel.notice("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
@@ -629,6 +636,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active || !rules.canDictate) return
         session.finish()
         clearInteractions()
+        BurmeseVoice.releaseWarmVoice()
         if (!prefs.keyboardDictation || !canRecord()) {
             return showVoiceNotice(getString(R.string.mic_setup), setup = true)
         }
@@ -754,7 +762,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val notice = voiceNotice
         val busy = voice != null || pending != null || notice != null || offers.isNotEmpty() || edits.canUndo
         val paste = quickPaste.offer?.takeIf { !busy && active && rules.canInsertText && prefs.quickPaste }
-        val compact = busy || paste != null
+        val suggesting = offers.isNotEmpty() && voice == null && pending == null && notice == null &&
+            !edits.dictationUndo && !edits.explicitTextUndo
+        val compact = voice != null || pending != null || notice != null ||
+            (!expandedToolbar && (busy || paste != null))
         val width = if (compact) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (voice != null) {
@@ -802,8 +813,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         } else if (rules.canInsertText) {
             tools += Tool("", "Saved Text", icon = R.drawable.ic_saved_text) { savedText() }
         }
-        if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
-            enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
+        if (suggesting && compact) {
+            tools += Tool("", "Show toolbar", width, icon = R.drawable.ic_show_toolbar) {
+                feedback(false)
+                expandedToolbar = true
+                writing?.hideCandidates()
+                toolbar()
+            }
+        } else {
+            if (rules.assist && voice == null) tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) {
+                speechPanel()
+            }
+            if (translationEnabled) tools += Tool("", "Translate draft", width, icon = R.drawable.ic_translate,
+                enabled = voice == null, hold = Tool.Hold("Read in Burmese", ::readInBurmese), tap = ::translateDraft)
+        }
         if (voice != null) {
             tools += Tool("", weight = 0f, content = voice.microphone)
         } else {
@@ -819,6 +842,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun accept(key: Key, alternate: String?) {
         if (!active || emoji != null || tray != null || resizing != null) return
+        expandedToolbar = false
         when (key.command) {
             Command.TYPE, Command.SPACE, Command.ENTER, Command.DELETE -> quickPaste.dismiss()
             else -> Unit

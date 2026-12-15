@@ -98,6 +98,9 @@ internal class Writing(
         }, delay)
     }
 
+    // Remove stale labels without resetting composition or spacing history.
+    fun hideCandidates() = invalidate()
+
     fun candidates() = offers
 
     fun accept(candidate: Candidate, my: Boolean): Boolean {

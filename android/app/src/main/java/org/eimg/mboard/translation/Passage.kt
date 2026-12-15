@@ -22,8 +22,8 @@ internal object Passage {
     private const val END = ".!?။…"
     private const val PAUSE = ",၊:;—"
     private val lines = Regex("[$BREAKS]+")
-    class Problem(val explanation: String) : IllegalArgumentException(explanation)
-    private fun fail(): Nothing = throw Problem("Choose a shorter passage, up to 2,000 written units and 32 KiB.")
+    class Problem(val explanation: String, val oversized: Boolean = false) : IllegalArgumentException(explanation)
+    private fun fail(): Nothing = throw Problem("Choose a shorter passage, up to 2,000 written units and 32 KiB.", oversized = true)
 
     fun toBurmese(text: String): Boolean =
         text.count { it.isLatinLetter() } > text.count { it.isMyanmarWord() }
@@ -42,6 +42,7 @@ internal object Passage {
         while (i < text.length) {
             val first = text.codePointAt(i)
             val local = base(text[i])
+            if (first == '\r'.code && text.getOrNull(i + 1) == '\n') i++
             i += Character.charCount(first)
             if (first in 0x1F1E6..0x1F1FF && i < text.length && text.codePointAt(i) in 0x1F1E6..0x1F1FF) i += 2
             while (i < text.length) {
@@ -63,9 +64,9 @@ internal object Passage {
         return indices
     }
 
-    fun validate(text: String) {
+    fun validate(text: String): Int {
         validateBytes(text)
-        boundaries(text)
+        return boundaries(text).size - 1
     }
 
     fun validateBytes(text: String) {
