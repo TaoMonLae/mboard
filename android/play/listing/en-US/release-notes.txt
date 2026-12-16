@@ -1,1 +1,3 @@
-Listen to Burmese and English drafts, copied text and notes offline. One voice is included and three more are available to download. Float or resize your keyboard and adjust letter sizes separately. Save replies in Saved Text, use Quick Paste or turn on optional clipboard history. Hold Burmese keys for more Burmese and Pali combinations. If a language pack is unavailable, preview the English translation.
+Tap ∞ in MSpeech Lite to record one continuous note, even with the screen locked. Pause and resume, then search or edit individual paragraphs. Quick notes can now run past 20 seconds.
+
+Listen to Burmese and English offline. One voice is included and three more are available to download. Float or resize your keyboard, adjust letter sizes, save replies in Saved Text and use Quick Paste. Hold Burmese keys for more Burmese and Pali combinations.

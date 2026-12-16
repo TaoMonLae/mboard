@@ -2,6 +2,10 @@
 
 No sign-in is required. Enable and select MBoard in Android keyboard settings. Microphone permission is optional. Download the translation model in MBoard → Translation.
 
+To test MSpeech Lite before keyboard setup, open the MSpeech tab. Tap ∞, allow microphone access and speak in Burmese. Switch to another app, keep speaking and return. Silence leaves this note open. Pause, verify that the timer stops, resume and tap the red Stop button. One transcript opens in the reader. Search for a phrase, then hold a paragraph to copy or edit it. Delete the sample from its note menu.
+
+For quick notes, tap the round microphone. A pause in speech ends the note. Keyboard dictation inserts a phrase in the current editor and stays out of note history.
+
 Tap the speaker above the keys to hear a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and press Play. Htet Myat and the four samples work offline without microphone permission. The other three voices are optional downloads from GitHub.
 
 Tap the bookmark for Saved Text. Clipboard history starts off. If enabled under Keyboard Preferences it reads new plain text copies while the keyboard service runs, including when hidden. Use invented text. Turn it off to clear recent copies.

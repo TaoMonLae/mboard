@@ -2,7 +2,13 @@
 
 The [0.5.0 candidate](../README.md) uses version code 14. The English and Burmese listing text, reviewer instructions and web sources in this directory target that build. The screenshots are from 0.4.2. Check them against the new toolbar and MSpeech Lite controls before submission.
 
+The 0.5.0 release bundle is unsigned and unsubmitted. Prepare the [microphone foreground service declaration and demonstration](DATA-SAFETY.md#foreground-service-declaration) for continuous notes. Check the updated recovery and deletion wording in Help, the [privacy page](web/privacy.html) and the [reviewer steps](REVIEW.md).
+
 Before rollout, test a Play-signed upgrade from the direct 0.4.3 APK (13). Verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
+
+### Local verification · December 16, 2026
+
+Build 14 passed 257 host tests, app and probe lint, and debug and release APK checks. Bundletool validated the unsigned bundle. Its manifest declares a private microphone service, and its app assets and native libraries match the release APK. The English and Burmese listing files and 18 existing screenshots passed the local format checks. These checks do not cover Play signing, store review or physical-device recording.
 
 ## Previous submission
 

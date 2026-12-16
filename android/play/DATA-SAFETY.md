@@ -8,6 +8,21 @@ In 0.5.0 (14), Read Aloud runs locally. Optional voice downloads add GitHub and 
 
 Saved Text persists only entries the user saves. Optional Clipboard history is off by default. While enabled, it can read new plain text copies even when the keyboard is hidden. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
 
+### Voice notes and recovery
+
+The version 14 bundle adds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` alongside `RECORD_AUDIO`. The private microphone service is limited to explicit ∞ recording in MSpeech Lite. Keyboard dictation and quick notes do not use it. Check the [foreground service declaration](#foreground-service-declaration) separately from Data safety.
+
+Continuous and longer notes may temporarily store queued PCM in the private, backup-excluded notes database. Recognition replaces each processed block with text. Committing the note removes the queue. An interrupted recording can retain unprocessed blocks until recovery or explicit discard. Recovery never restarts the microphone. Completed notes include text, date, duration and continuous mode. Test deletion of both a note and an unfinished recording. Keep the distinction between local processing and sending data off the device in the [Play Data safety review](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en).
+
+### Foreground service declaration
+
+Draft for **Play Console → App content → Foreground service permissions**, based on [Google Play’s declaration instructions](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en).
+
+- **Microphone · Background Audio Access** — A user starts a continuous Burmese voice note by tapping ∞ in MSpeech Lite. The microphone stays available through silence, screen lock and app switches. Offline recognition produces one editable note. The user can pause, resume or stop in the app. The ongoing notification offers Stop when visible.
+- **Impact of a delayed start** — The opening words of a live conversation would be missing. Speech that occurred before capture started cannot be reconstructed.
+- **Impact of interruption** — The note would have gaps and the most recent unprocessed speech could be lost. Reopening MSpeech can recover checkpointed sections. Only the user can start a new recording.
+- **Video pending** — Film a test phone using invented speech. Show the idle screen, tap ∞, grant microphone access, speak, switch apps and return. Show the advancing timer, Pause, Resume, Stop and one saved transcript. Use an external camera for the private note screen. Supply a reviewer-accessible video link in Play Console before submission.
+
 ## Submitted Play answers · 0.4.2 (11)
 
 MBoard uses encrypted connections for optional model downloads and translation SDK data. There are no accounts or external sign-ins. The optional data deletion badge was left unclaimed. Local deletion instructions, support contact and provider links appear in the [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html).

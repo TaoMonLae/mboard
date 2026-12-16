@@ -63,7 +63,7 @@ Once you have notes on seven different days, tap the calendar in the toolbar to 
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
 
-Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and Back navigation. With the three optional voice ZIPs available locally, run `bash ci/smoke.sh voices ../releases/voices-v1` to check offline samples, verified installation, synthesis, removal and fallback. Each run clears MBoard data on the emulator.
+Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo, Back navigation and continuous recording across an app switch, Pause and Resume. Run `bash ci/speech.sh /path/to/example.mp3` on a fresh disposable profile to check real offline speech recognition and recovery from a partially decoded note. With the three optional voice ZIPs available locally, run `bash ci/smoke.sh voices ../releases/voices-v1` to check offline samples, verified installation, synthesis, removal and fallback. Each run clears MBoard data on the emulator.
 
 Opening MSpeech history upgrades the local note database from schema 1 or 2 to 3 and preserves existing translations. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 

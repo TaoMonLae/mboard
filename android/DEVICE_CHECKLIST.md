@@ -4,6 +4,9 @@ Hardware test checklist for 0.5.0 (build 14). Record results separately for each
 
 ## First regression checks
 
+- Upgrade a disposable profile with old notes and translations. Check both survive. Record past 20 seconds using the microphone, then pause speaking to finish. Tap ∞ and continue through silence, screen lock and switching apps. Verify Pause freezes the timer, Resume continues the same note, and Stop works both in MSpeech and from the notification when visible. Confirm microphone access ends.
+- Interrupt an ∞ note after multiple completed sections. Relaunch and check recovery without a new microphone session or duplicated text. Test Retry and confirmed discard separately. Check search, paragraph edits, translation, playback, the continuous filter and the seven-day calendar threshold.
+
 - Start offline with Htet Myat. Open Read Aloud with a mixed draft, paste another passage, play at each speed, pause, resume, stop and replay. Check every control at the smallest floating width. Reject an oversized paste without losing the preview. Change fields or disconnect headphones during preparation and playback. Confirm the original draft survives. Switch back to dictation.
 - In MSpeech Lite, try Clear and Undo in the reader, then listen to a saved note and its English translation. Tap Back during playback, then reopen the reader from the speaker next to the microphone and check the draft. Try all four offline samples. Pause and resume a voice download, restart during installation, select it on the keyboard, remove it and verify fallback to Htet Myat.
 - With a missing additional language, try Show English on a draft and a note. Verify the target stays selected, the draft is untouched and saving the note preview takes an explicit tap. Retry after installing the language.

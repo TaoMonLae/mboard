@@ -5,7 +5,9 @@
 ### Both platforms
 
 - Listen to Burmese, English or mixed text offline with **Read Aloud** on the keyboard and in MSpeech Lite. Try the included Htet Myat voice or preview and download Shoon, Thazin or Ko Banyar. Change speed, pause and replay without editing your draft.
-- Record a continuous note with ∞, pause and resume, then search or edit paragraphs in the reader. Quick dictation continues beyond 20 seconds.
+- Tap **∞** in MSpeech Lite to keep one note running through silence, app switches and screen lock. Pause and resume, scroll back through the live transcript and tap the down arrow to follow new text. Quick dictation continues past 20 seconds while you speak.
+- Search a long note, hold a paragraph to copy or edit it, and read or translate the full transcript. Filter history to continuous notes from the menu.
+- Reopen MSpeech Lite after an interruption to recover saved sections. The app queues audio privately on the device and removes it after processing. The most recent speech may be missing.
 - Open Read Aloud from the speaker above the microphone or to its left in history. Tap Back to return to your notes. The calendar appears after you save notes on seven different days.
 - Tap the speaker on a saved note or hear a Burmese result from **Read in Burmese**. Find Burmese guides for listening and translation in Help & Info.
 - Use **Translate Draft** for your own text and **Read in Burmese** for a copied message. When an additional language is unavailable, **Show English** lets you review a draft without changing the preferred language.

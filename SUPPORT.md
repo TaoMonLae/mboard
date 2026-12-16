@@ -23,6 +23,10 @@ For [Translate Draft on the toolbar](README.md#translate-from-the-toolbar), open
 
 For copied text, choose **Read in Burmese** or hold **Translate Draft**. Tap **အသံထွက်ဖတ်ပြပါ** to hear the Burmese result. To hear a draft or pasted text in its original language, use **Read Aloud**. It works without the translation model.
 
+For a single longer note, tap **∞** in MSpeech Lite. The timer counts only active recording time. Tap the down arrow to catch up after scrolling back. Tap the red Stop button and allow time for recognition to finish. Use **Details** to search the note and hold a paragraph to correct it. The regular microphone finishes a quick note when you pause speaking or leave MSpeech.
+
+If a call or audio change interrupts a note, reopen MSpeech and check the recovered text. Speech since the last saved section may be missing. If saving fails, copy the text somewhere safe and retry after freeing storage. **Discard Unfinished Recording** permanently deletes an unreadable recording. It leaves saved notes intact.
+
 For voice playback, try **Htet Myat** first. It works offline without microphone permission. In **MBoard → အသံထွက်ဖတ်ပြခြင်း**, a sample plays without selecting the voice. Download an optional voice, then tap its name to select it. If you copy something else while Paste is loading, tap Paste again.
 
 When keyboard memory is low, MBoard frees idle resources and retries once. Even a single letter needs enough memory to load the model. If the warning remains, wait a moment and tap **Try Again**. Save your draft before leaving the editor. For toolbar translation, finish dictation and leave the cursor at the end of the draft without selecting text. The toolbar and Triple Back Tap accept up to 2,000 written units (32 KiB, counting each Burmese syllable once). Some editors hide the middle of a selection. Add Below always keeps the original with a blank line before the translation. Replace is disabled when the editor shows the original only in sections. A replacement may be irreversible. MBoard offers Undo only after a verified replacement. Check that the app accepted the complete addition in fields with character limits.

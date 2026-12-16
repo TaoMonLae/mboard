@@ -7,11 +7,15 @@
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
 | Previous release | 0.4.1 (27) |
-| Release candidate | 0.5.0 (30), app and keyboard extension |
+| Release candidate | 0.5.0 (30), app, keyboard and Live Activity extensions · unreleased |
 | Submitted version | 0.4.2 (28), app and keyboard extension |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
 | Privacy answers | Data Not Collected, no tracking |
+
+## Local verification · December 16, 2026
+
+The 0.5.0 archive contains the app, keyboard and Live Activity extension at build 30. Local signature and debug symbol checks passed. All 229 Swift package tests and 44 selected simulator tests passed, including offline recognition, interrupted notes, shortcuts, keyboard dictation, clipboard translation and reader accessibility. The translation test used a verified local English model. The [physical device checks](#physical-device-checks) and App Store distribution steps remain separate.
 
 ## Submission · December 14, 2026
 
@@ -49,6 +53,8 @@ Type the Burmese e vowel before or after the consonant. Hold keys for stacked co
 
 ## What’s New in 0.5.0
 
+Record a whole conversation as one Burmese note. Tap ∞ in MSpeech Lite to keep recording through pauses, while using another app or with your screen locked. Pause and resume, then search the transcript, edit a paragraph or listen to the note offline. Quick notes now continue past 20 seconds while you speak.
+
 Dictate with MBoard and Translate with MBoard are now available directly in MBoard on iOS and iPadOS 18 or later. If you use the MSpeech actions, open Help & Info to update your saved shortcuts and check Back Tap.
 
 Listen to drafts, copied messages and notes in Burmese and English. One voice is included and three more are available to download.
@@ -63,6 +69,10 @@ Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal 
 
 ## App Review notes for 0.5.0
 
+To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. The reader opens one saved transcript. Recognition runs locally. MBoard temporarily queues audio for recovery and removes it after processing. Delete the sample from its note menu.
+
+To test quick dictation, tap the round microphone instead. A pause in speech, leaving MSpeech or locking the screen ends a quick note. Keyboard dictation and the shortcut below do not add to this history.
+
 Both optional Shortcuts actions require Full Access and a visible MBoard keyboard. Dictate with MBoard uses the app’s microphone permission, Live Activity and background audio for continuous offline dictation. Pause to insert a phrase. Run the action again to stop or wait two idle minutes. Translate with MBoard opens the keyboard’s draft translation preview. Neither action requires standalone MSpeech.
 
 Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 424 MB model in MBoard → Translation.
@@ -72,6 +82,8 @@ Typing, draft translation and listening to a draft work without Full Access. Try
 The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, direct translation, a translated MSpeech Lite note, dark typing and emoji in that order. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original PNG sizes are 1320 × 2868 and 2064 × 2752.
 
 ## Physical device checks
+
+- Compare quick and ∞ notes over a minute. During ∞, scroll up while text arrives, return to live, pause, resume, lock, unlock and stop. Verify one note, the active duration, search, paragraph editing, translation and playback. Interrupt a second test after a checkpoint and reopen. Check for duplicate text and missing sections before deleting the sample.
 
 - With Full Access off, listen to a bilingual draft and insert a saved reply. With access on, try a new copy during Paste, then paste again. Check that the draft survives playback, Stop and switching apps. After using translation and Saved Text, play a long passage, disconnect headphones, stop and start keyboard dictation.
 - Preview, download, select and remove a voice. Check that the keyboard and MSpeech Lite use the same voice and fall back to Htet Myat. Edit a sample note, reopen it and verify that its previous translation is gone.

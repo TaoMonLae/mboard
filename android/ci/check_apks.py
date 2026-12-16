@@ -58,6 +58,13 @@ def check_product(path):
             "android:allowBackup(0x01010280)=(type 0x12)0x0" in manifest and
             manifest.count("android:exported(0x01010010)=(type 0x12)0xffffffff") == 2,
             f"Backup or component policy for {path}")
+    # Keep the user-started continuous recorder private and microphone-only.
+    recorder = [service for service in re.findall(r'E: service [^\n]*(?:\n +A: [^\n]*)*', manifest)
+                if '"org.eimg.mboard.speech.RecordingService"' in service]
+    require(len(recorder) == 1 and
+            "android:exported(0x01010010)=(type 0x12)0x0" in recorder[0] and
+            re.search(r'android:foregroundServiceType\(0x01010599\)=\(type 0x11\)0x80$', recorder[0], re.M),
+            f"Continuous recording service for {path}")
     # AndroidX Core protects unexported runtime receivers on older Android releases.
     require(re.search(r'E: permission .*\n +A: android:name.*"org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION".*\n'
                       r' +A: android:protectionLevel.*=\(type 0x11\)0x2\b', manifest),

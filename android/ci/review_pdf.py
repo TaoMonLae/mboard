@@ -153,7 +153,7 @@ finish()
 phone("Preferences", "Colors and photos", "Themes",
       "Follow the system, choose a fixed palette or select one photo. MBoard stores a resized copy without the original metadata. You can remove the copy.")
 phone("Speech", "MSpeech Lite", "SpeechTab",
-      "Record up to 20 seconds of Burmese. Pause to save the text locally. Audio stays in memory. Keyboard dictation inserts at the unchanged cursor and offers Undo.")
+      "Tap the speaker to listen, the microphone for a quick note or the infinity button to keep recording through pauses. Tap Stop to open the long note.")
 keys("Review before editing", "DraftReview",
      "Tap Translate at the end of your draft. Hold Translate to read copied text in Burmese without editing the draft.",
      "Tap Copy beside Close, then close the review.",
@@ -183,7 +183,7 @@ paragraph("Use an authorized ARM64 test phone and invented text. Start with Andr
 for i, (heading, detail) in enumerate([
     ("Installation and recovery", "Enable, switch, reboot and return to MBoard. Load both models offline. Include a 16 KiB page device."),
     ("Editor safety", "Move the caret during an edit or review. Try a browser, Compose, messaging drafts and masked fields."),
-    ("Microphone lifecycle", "Deny and revoke access, switch apps and lock the screen. Confirm recording stops and no text moves to another field."),
+    ("Microphone lifecycle", "Lock the screen. Quick notes should end and continuous notes should keep recording. Pause, resume and stop. Check one saved note."),
     ("Offline translation", "Download, pause, resume, verify and remove the model. Try a damaged file. Check Replace, Add below, Copy and Undo."),
     ("Language and accessibility", "Check Burmese stacks, alternate keys, TalkBack, small screens and speech quality with fluent users.")]):
     y = 207 + i*97
