@@ -25,7 +25,7 @@ Version 0.5.0 also adds a [floating keyboard and optional clipboard history](and
 
 MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhone and iPad. You can switch languages without leaving the keyboard, complete a Burmese word in the middle of an unspaced sentence, and search emoji in either language.
 
-The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a short voice note on the **MSpeech** tab. Tap **Translate Draft** beside the microphone to translate Burmese offline after a one-time model download. Standalone MSpeech also provides continuous dictation and translation shortcuts.
+The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a short voice note on the **MSpeech** tab. Tap **Translate Draft** beside the microphone to translate Burmese offline after a one-time model download. MBoard includes shortcuts for continuous dictation and translation.
 
 Requires iOS or iPadOS 16 or later.
 
@@ -64,7 +64,7 @@ Open the **MSpeech** tab in MBoard and tap the microphone to dictate in Burmese.
 
 Freococo works offline immediately. History cards show up to five lines. Tap **Expand** on a longer note to read and copy the full text. Copy and Share always use the complete selected version. Open a note’s menu to share or delete it. The calendar appears after you have notes on seven distinct days. **MSpeech → More (…) → Clear History** asks for confirmation. Keyboard dictation stays out of this history. Standalone MSpeech keeps its own notes, speech downloads and preferences. Both apps can use the same downloaded English translation model.
 
-MSpeech Lite and the keyboard use the same bundled quantized Freococo model and minimal ONNX Runtime. The app keeps the transcript and discards the audio after recognition. If a shortcut is starting or standalone MSpeech is using the microphone, finish that session before recording a note. Previously saved transcript versions remain readable and selectable. **More (…) → About MSpeech** explains the difference in Burmese and links to the standalone app for additional models and retranscription.
+MSpeech Lite and the keyboard use the same bundled quantized Freococo model and minimal ONNX Runtime. The app keeps the transcript and discards the audio after recognition. If a dictation shortcut is starting or active, finish that session before recording a note. Previously saved transcript versions remain readable and selectable. **More (…) → About MSpeech** explains the difference in Burmese and links to the standalone app for additional models and retranscription.
 
 ### Listen in MSpeech Lite
 
@@ -82,7 +82,7 @@ Lite starts with English and remembers the last successful language choice separ
 
 ### Continuous dictation
 
-For continuous dictation on iOS 18 or later, use the standalone **MSpeech → Dictate with MBoard** shortcut. Allow microphone access and Live Activities for MSpeech and Full Access for the MBoard keyboard. If you created a shortcut using the MBoard action in a development build, replace that action with the MSpeech action and check your Back Tap assignment.
+Use [Dictate with MBoard](#dictate-with-mboard) to dictate several phrases in a row. [Update an existing shortcut](#update-an-existing-shortcut) if you used the MSpeech version.
 
 ## Enable MBoard
 
@@ -90,7 +90,7 @@ For continuous dictation on iOS 18 or later, use the standalone **MSpeech → Di
 2. Choose **MBoard**.
 3. In a text field, touch and hold the globe 🌐 and choose **MBoard**.
 
-The MBoard tab’s **Keyboard ထည့်ရန်** guide shows keyboard setup, optional Full Access for voice typing, the MSpeech translation shortcut, tap sounds and supported haptics, then the language-switch tip. **iPhone Settings ဖွင့်ရန်** or **iPad Settings ဖွင့်ရန်** opens MBoard’s page in the system Settings app. The ↗ arrow also marks the Full Access link in Keyboard Preferences. Tap outside the practice field or drag the list to hide the keyboard. Open **Help & Info** below Themes on the MBoard tab or from the MSpeech Lite ellipsis menu for the version, Typing Tips, support, privacy policy and credits. On iPhones running iOS 18 or later, **Help & Info** has separate Back Tap guides for dictation and translation. The MBoard gear opens preferences. The MSpeech Lite ellipsis opens the actions menu.
+The MBoard tab’s **Keyboard ထည့်ရန်** guide shows keyboard setup, optional Full Access for voice typing, both MBoard shortcuts, tap sounds and supported haptics, then the language-switch tip. **iPhone Settings ဖွင့်ရန်** or **iPad Settings ဖွင့်ရန်** opens MBoard’s page in the system Settings app. The ↗ arrow also marks the Full Access link in Keyboard Preferences. Tap outside the practice field or drag the list to hide the keyboard. Open **Help & Info** below Themes on the MBoard tab or from the MSpeech Lite ellipsis menu for the version, Typing Tips, support, privacy policy and credits. On iPhones running iOS 18 or later, **Help & Info** has separate Back Tap guides for dictation and translation. The MBoard gear opens preferences. The MSpeech Lite ellipsis opens the actions menu.
 
 ## Dictate directly in the keyboard
 
@@ -103,30 +103,38 @@ You can dictate Burmese without leaving the app where you are typing. This optio
 
 The completed phrase inserts automatically while the original cursor remains unchanged. Typing, moving the cursor or selecting text keeps the result for explicit insertion through **စာထည့်ရန်** for up to two minutes after recognition. Hiding the keyboard stops recording and finishes recognition; the result can survive reopening while the extension process remains alive. Clear any selection before inserting. Starting another phrase replaces the pending result. Turning off direct dictation or Full Access clears it.
 
-After a phrase inserts, tap the blue **Undo** action in the suggestion area to remove that latest phrase once. This works with built-in dictation, Back Tap shortcuts and MSpeech, including with Word Suggestions off. Typing, moving the cursor, closing the keyboard or manually starting another phrase dismisses Undo. With Back Tap, Undo stays available between phrases and after stopping during silence. The next draft or transcription replaces it. It appears only when the host exposes and confirms the full inserted phrase at the unchanged cursor.
+After a phrase inserts, tap the blue **Undo** action in the suggestion area to remove that latest phrase once. This works with built-in dictation and Back Tap shortcuts, including with Word Suggestions off. Typing, moving the cursor, closing the keyboard or manually starting another phrase dismisses Undo. With Back Tap, Undo stays available between phrases and after stopping during silence. The next draft or transcription replaces it. It appears only when the host exposes and confirms the full inserted phrase at the unchanged cursor.
 
-Built-in dictation records only when you tap the microphone icon. Enabling the switch or opening the keyboard does not start recording. The microphone closes automatically after detecting the end of your speech (about 1.7 seconds of silence); it stays off until you tap again. Capture and recognition work fully offline with the bundled model. No audio recording is saved or uploaded: audio stays in memory through recognition and is then discarded. Dictated words do not train suggestions. You can dictate in search boxes, browser address bars and email fields. The microphone stays unavailable for passwords, one-time codes, payment details, phone and numeric fields, and emoji search. If capture fails, check MBoard’s Microphone permission and Full Access, then retry or use MSpeech. [Dictation privacy](PRIVACY.md#optional-on-demand-keyboard-dictation)
+Built-in dictation records only when you tap the microphone icon. Enabling the switch or opening the keyboard does not start recording. The microphone closes automatically after detecting the end of your speech (about 1.7 seconds of silence); it stays off until you tap again. Capture and recognition work fully offline with the bundled model. No audio recording is saved or uploaded: audio stays in memory through recognition and is then discarded. Dictated words do not train suggestions. You can dictate in search boxes, browser address bars and email fields. The microphone stays unavailable for passwords, one-time codes, payment details, phone and numeric fields, and emoji search. If capture fails, check MBoard’s Microphone permission and Full Access, then retry. [Dictation privacy](PRIVACY.md#optional-on-demand-keyboard-dictation)
 
 <a id="voice-typing-with-mspeech"></a>
 
-## Companion dictation with MSpeech
+## Update an existing shortcut
 
-MSpeech remains available for continuous Burmese dictation through **Dictate with MBoard**. Its microphone permission is separate from MBoard’s built-in dictation permission. An active MSpeech session or its unclaimed transcript takes precedence over the embedded recognizer. End the companion session and insert its pending result before returning to direct dictation.
+**Dictate with MBoard** and **Translate with MBoard** now run from MBoard on iOS and iPadOS 18 or later. Standalone MSpeech remains available for voice notes and larger models.
 
-1. Allow Microphone access in **MSpeech**, enable its Live Activities, and turn on **Allow Full Access** for MBoard. The MSpeech 0.2.2 shortcut requires iOS 18 or later and MBoard 0.2.2 or later.
-2. In **Shortcuts**, add **MSpeech → Dictate with MBoard**. On a compatible iPhone, assign it under **Settings → Accessibility → Touch → Back Tap → Double Tap**. In MBoard, open **Help & Info → Back Tap အသုံးပြု၍ အသံဖြင့်စာရေးနည်း** for the setup guide.
+1. Update MBoard. In Shortcuts, tap **…** on your saved shortcut.
+2. Remove the MSpeech action and add the matching action from **MBoard** in the same position. Keep any other steps. Save your changes.
+3. On a supported iPhone, check **Settings → Accessibility → Touch → Back Tap**. Confirm Double Tap or Triple Tap still points to your saved shortcut. Test it with MBoard visible in a text field.
+
+Repeat for each shortcut you use. The Burmese guides in **MBoard → Help & Info** cover both actions.
+
+## Dictate with MBoard
+
+Use iOS or iPadOS 18 or later. Keyboard dictation stays out of voice note history.
+
+1. In MBoard, turn on **ကီးဘုတ်တွင် အသံဖြင့် စာရေးရန်** to grant microphone access. Allow Live Activities for MBoard and enable **Allow Full Access** for its keyboard.
+2. In **Shortcuts**, add **MBoard → Dictate with MBoard**. On a compatible iPhone, assign it under **Settings → Accessibility → Touch → Back Tap → Double Tap**. In MBoard, open **Help & Info → Back Tap အသုံးပြု၍ အသံဖြင့်စာရေးနည်း** for the setup guide.
 3. Focus a text field, select MBoard and trigger the shortcut. Start speaking when MBoard shows **နားထောင်နေသည်…** or you feel the ready vibration. Pause to insert each phrase, then speak again when the text appears.
-4. Trigger the shortcut again to finish and close the microphone, or stop the session from MSpeech’s banner. Two idle minutes also end it.
+4. Run the shortcut again to finish and close the microphone, or tap **မိုက်ပိတ်ရန်** on MBoard’s MSpeech Lite tab. Two idle minutes also end the session.
 
-Finish direct keyboard dictation before triggering the shortcut. It checks that MBoard’s typing keys and an eligible cursor were already active; otherwise the microphone stays off. If you type, move the cursor or reopen the keyboard during a phrase, tap **စာထည့်ရန်** to insert the finished phrase at an eligible cursor with no selection.
-
-Earlier MSpeech builds also offer **MBoard တွင် အသံဖြင့် စာရိုက်ရန်** to start a companion session in the app, compatible with MBoard 0.2.0 or later. Older one-phrase shortcut builds close the microphone after recognition. Standalone MSpeech recordings can still be copied and pasted. [MSpeech dictation guide](https://github.com/eimg/mspeech#voice-typing-with-mboard)
+Finish direct keyboard dictation before triggering the shortcut. It checks that MBoard’s typing keys and an eligible cursor were already active. Otherwise the microphone stays off. If you type, move the cursor or reopen the keyboard during a phrase, tap **စာထည့်ရန်** to insert the finished phrase at an eligible cursor with no selection.
 
 ## Read Aloud
 
 For the Burmese guide, open **စာကို နားထောင်နည်း** below the voice list or in **Help & Info**.
 
-Open **MBoard → အသံထွက်ဖတ်ပြခြင်း** above Translation. Tap ▶ to hear any voice offline. Htet Myat is included. Download Shoon, Thazin or Ko Banyar (about 58 MB each), then tap a name to select it. Use **⋯ → Remove Voice** to free space. Removing the selected voice restores Htet Myat. With more than one voice installed, tap the name in the Read Aloud header to switch. The same voice reads Burmese translations. [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors, [optimized for MBoard](https://github.com/eimg/mboard/releases/tag/voices-v1).
+Open **MBoard → အသံထွက်ဖတ်ပြခြင်း** above Translation. Tap ▶ to hear any voice offline. Htet Myat is included. Download Shoon, Thazin or Ko Banyar (about 58 MB each), then tap a name to select it. Use **⋯ → Remove Voice** to free space. Standalone MSpeech can reuse installed voices. Removing a voice affects both apps and restores Htet Myat if needed. With more than one voice installed, tap the name in the Read Aloud header to switch. The same voice reads Burmese translations. [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors, [optimized for MBoard](https://github.com/eimg/mboard/releases/tag/voices-v1).
 
 Tap the speaker icon on the keyboard or choose **MBoard → Read Aloud**. The preview shows your current draft if available. It accepts up to 2,000 written units and 32 KiB. A Burmese stack counts as one unit. Leave the cursor at the end without selecting text for best results. Tap **Paste** to replace the preview with copied text. Your draft stays unchanged. On iOS, Paste requires Allow Full Access. Tap **Read Aloud** to start the selected voice offline. Longer sentences take more time to prepare. You can read English and Burmese together. Unfamiliar English words may be spelled out. Use Pause, Resume, Stop or the speed selector. In **Read in Burmese**, tap **အသံထွက်ဖတ်ပြပါ** to hear the Burmese text.
 
@@ -142,19 +150,19 @@ Leave the cursor at the end of your Burmese draft without selecting text. The ke
 
 If you already downloaded the English model in MSpeech, open updated MSpeech once to share it. In **MBoard → Translation**, skip the 424 MB download if you see **Ready offline**. The progress bar shows downloaded MB and percent. Pause keeps the partial files in MBoard’s cache. Resume Download continues from the saved bytes when available. Cancel Download discards them. Removing the shared model affects both apps. The keyboard reads the model locally. It never downloads files itself. With Full Access, **Set Up in MBoard** requests the setup screen the next time you open MBoard. You can also navigate there manually.
 
-On iOS 18 or later, tap the language above the preview to choose another supported target. The keyboard starts with English and remembers its last successful target independently of MSpeech’s shortcut preference. Other languages use Apple Translation on the English result. Confirm Download if the language pack is missing. You can also install packs from **MBoard → Translation**.
+On iOS 18 or later, tap the language above the preview to choose another supported target. The keyboard starts with English and remembers its last successful target for the toolbar and shortcut. Other languages use Apple Translation on the English result. Confirm Download if the language pack is missing. You can also install packs from **MBoard → Translation**.
 
-For an excerpt, first put it in a separate field. Toolbar translation accepts up to 2,000 written units (32 KiB). A Burmese syllable counts once, including its stacked letters and marks. Other text counts by grapheme, including spaces and punctuation. It reads the field in both directions, then translates longer passages in sections. The toolbar and MSpeech shortcut preserve typed line breaks and blank lines in every target language. They translate lines separately, so check meaning across lines. Some editors hide text or report ambiguous cursor positions. If MBoard cannot verify the whole draft, try a shorter excerpt in a separate field. Check the result before sending, especially in fields with length limits. If memory is low, MBoard frees idle resources and retries once. If the warning remains, wait a moment and tap **Try Again**.
+For an excerpt, first put it in a separate field. Toolbar translation accepts up to 2,000 written units (32 KiB). A Burmese syllable counts once, including its stacked letters and marks. Other text counts by grapheme, including spaces and punctuation. It reads the field in both directions, then translates longer passages in sections. The toolbar and MBoard shortcut preserve typed line breaks and blank lines in every target language. They translate lines separately, so check meaning across lines. Some editors hide text or report ambiguous cursor positions. If MBoard cannot verify the whole draft, try a shorter excerpt in a separate field. Check the result before sending, especially in fields with length limits. If memory is low, MBoard frees idle resources and retries once. If the warning remains, wait a moment and tap **Try Again**.
 
-## Translate with MSpeech
+## Translate with MBoard
 
-Use MBoard and standalone MSpeech 0.4.0 or later. Install the English model (424 MB) under **MSpeech → Menu → View Models** and turn on **Allow Full Access** for MBoard. Translation works without microphone permission or Live Activities.
+On iOS or iPadOS 18 or later, check **MBoard → Translation** for **Ready offline** and enable **Allow Full Access**. This shortcut needs no microphone permission or Live Activities.
 
-1. In Shortcuts, save **MSpeech → Translate with MBoard**. On a supported iPhone, assign it to **Settings → Accessibility → Touch → Back Tap → Triple Tap**. In MBoard, open **Help & Info → Back Tap နှင့် ဘာသာပြန်စနစ်အသုံးပြုနည်း** for the setup guide.
-2. Finish any dictation session. Leave the cursor at the end without selecting text. Update both apps for the same 2,000 written units and 32 KiB limit as the toolbar. Older pairings may still stop at 240 characters.
+1. In Shortcuts, save **MBoard → Translate with MBoard**. On a supported iPhone, assign it to **Settings → Accessibility → Touch → Back Tap → Triple Tap**. In MBoard, open **Help & Info → Back Tap နှင့် ဘာသာပြန်စနစ်အသုံးပြုနည်း** for the setup guide.
+2. Finish dictation. Leave the cursor at the end of the draft without selecting text. The same 2,000 written units and 32 KiB limits apply as for Translate Draft.
 3. Run the shortcut. Review the translation and choose Add Below, Replace when enabled, or Cancel. Add Below leaves a blank line after the original. Undo restores a verified replacement while the cursor stays in place. Some apps restrict input length or hide the result, which can prevent verification and Undo.
 
-**MSpeech → Menu → Default Translation Language** applies to the shortcut and new note translations in standalone MSpeech. MSpeech Lite keeps its own preference. Last Used starts with English and follows the last successful language choice in a note. Pick a named language to keep it pinned. The translation shortcut requires iOS 18 or later for English. Other targets require iOS 26 or later and installed Apple languages. To download them, translate a saved note into that language in MSpeech. The keyboard shows progress and short Burmese recovery messages in the suggestion strip.
+The shortcut uses the same language and preview as **Translate Draft**. Tap the language above the result to change it. MSpeech’s default language applies only to its own notes.
 
 ## Typing with MBoard
 

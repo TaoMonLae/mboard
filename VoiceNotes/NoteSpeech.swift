@@ -19,7 +19,8 @@ final class NoteSpeech: ObservableObject {
     }
 
     func play(_ text: String, from source: Source) {
-        guard RecordingSession.shared.phase == .ready else { return }
+        guard RecordingSession.shared.phase == .ready, !KeyboardDictation.shared.active,
+              !KeyboardDictation.shared.starting else { return }
         if self.source == source && voice.active {
             voice.togglePause()
             return

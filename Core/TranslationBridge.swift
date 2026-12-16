@@ -3,7 +3,7 @@ import Foundation
 import notify
 #endif
 
-/// Local, one-shot handoff. Keep this file identical in MBoard and MSpeech.
+/// One-shot handoff. Older MSpeech actions still use the source and result messages.
 struct TranslationBridge {
     static let changes = "com.eimg.mboard.translate.v1"
     // Older shortcut versions send one model pass and cannot process long drafts.
@@ -18,6 +18,8 @@ struct TranslationBridge {
         let invoked: Date
         var includesWholeField: Bool?
         var supportsLongDrafts: Bool?
+        // MBoard actions only ask the visible keyboard to open its own translator.
+        var translateInKeyboard: Bool?
         var allowsLongDrafts: Bool { includesWholeField == true && supportsLongDrafts == true }
     }
 
@@ -77,11 +79,13 @@ struct TranslationBridge {
     }
     #endif
 
-    func begin(at date: Date = Date(), includesWholeField: Bool = false, supportsLongDrafts: Bool = false) throws -> Request {
+    func begin(at date: Date = Date(), includesWholeField: Bool = false, supportsLongDrafts: Bool = false,
+               translateInKeyboard: Bool = false) throws -> Request {
         let files = FileManager.default
         try prepareHandoff()
         let request = Request(id: UUID(), invoked: date, includesWholeField: includesWholeField ? true : nil,
-                              supportsLongDrafts: supportsLongDrafts && includesWholeField ? true : nil)
+                              supportsLongDrafts: supportsLongDrafts && includesWholeField ? true : nil,
+                              translateInKeyboard: translateInKeyboard ? true : nil)
         try files.createDirectory(at: folder(request), withIntermediateDirectories: false)
         do {
             try write(JSONEncoder().encode(request), to: directory.appendingPathComponent("request"))
@@ -133,7 +137,8 @@ struct TranslationBridge {
     }
 
     func respond(to request: Request, reply: Reply) -> Bool {
-        guard current(now: Date(), lifetime: isReading(request) ? Self.captureTimeout : 4) == request else { return false }
+        guard request.translateInKeyboard != true,
+              current(now: Date(), lifetime: isReading(request) ? Self.captureTimeout : 4) == request else { return false }
         if case .selected(let text) = reply, Self.reply(for: text, longDraft: request.allowsLongDrafts) != reply { return false }
         let claim = folder(request).appendingPathComponent("keyboard")
         do {

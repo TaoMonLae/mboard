@@ -47,6 +47,16 @@
                ReferencedContainer = "container:MBoard.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "D57095636E4FE1A37882A200"
+               BuildableName = "ShortcutTests.xctest"
+               BlueprintName = "ShortcutTests"
+               ReferencedContainer = "container:MBoard.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

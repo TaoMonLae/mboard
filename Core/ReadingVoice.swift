@@ -16,8 +16,10 @@ enum ReadingVoice: String, Codable, CaseIterable, Identifiable {
 
     static var installed: [Self] { allCases.filter { $0 == .htetMyat || $0.folder != nil } }
     var folder: URL? {
-        guard let pack, let root = VoicePack.root, pack.ready(in: root) else { return nil }
-        return pack.folder(in: root)
+        guard let pack else { return nil }
+        if let root = VoicePack.root, pack.ready(in: root) { return pack.folder(in: root) }
+        guard let legacy = VoicePack.legacyRoot, pack.ready(in: legacy) else { return nil }
+        return pack.folder(in: legacy)
     }
 
     static var selected: Self {
@@ -51,12 +53,18 @@ struct VoicePack: Decodable {
               let data = try? Data(contentsOf: url) else { return [] }
         return (try? JSONDecoder().decode([Self].self, from: data)) ?? []
     }()
-    static var root: URL? {
+    static var legacyRoot: URL? {
         KeyboardPreferences.sharedFile?.deletingLastPathComponent().appendingPathComponent(revision, isDirectory: true)
+    }
+    static var root: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: DictationBridge.group)?
+            .appendingPathComponent("Library/Application Support/" + revision, isDirectory: true)
     }
     func folder(in root: URL) -> URL { root.appendingPathComponent(id.rawValue, isDirectory: true) }
     func ready(in root: URL) -> Bool {
         let dir = folder(in: root)
+        guard let attributes = try? dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              attributes.isDirectory == true, attributes.isSymbolicLink == false else { return false }
         return files.allSatisfy { part in
             let values = try? dir.appendingPathComponent(part.name).resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
             return values?.isRegularFile == true && values?.fileSize == part.size

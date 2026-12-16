@@ -129,7 +129,7 @@ struct TranslationSetup: View {
                 if let error = download.error { Text(error).foregroundStyle(.red) }
             } footer: {
                 if download.ready {
-                    Text("MBoard and MSpeech share this offline model. Use Translate Draft for your writing or Read in Burmese for copied text. Only copied text requires Allow Full Access.")
+                    Text("MBoard and MSpeech share this offline model. Use Translate Draft for your writing or Read in Burmese for copied text. Copied text and Shortcuts require Allow Full Access.")
                 } else {
                     Text("If you downloaded the model in MSpeech, open the updated MSpeech app once. Otherwise, download it from Hugging Face here. Your drafts and notes stay on this device.")
                 }

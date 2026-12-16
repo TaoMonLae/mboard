@@ -5,8 +5,10 @@ import AVFoundation
 final class SpeechCapture: @unchecked Sendable {
     private let lock = NSLock()
     let rate: Double
+    let waitsForSpeech: Bool
     private var samples: [Float] = []
     private var voicedFrames = 0
+    private var speechBegan: Date?
     private var lastPreviewVoice = 0
     private var lastVoice = 0
     private var ended = false
@@ -14,8 +16,9 @@ final class SpeechCapture: @unchecked Sendable {
     private var inputChannel = 0
     private static let voiceThreshold: Float = 0.006
 
-    init(rate: Double) {
+    init(rate: Double, waitsForSpeech: Bool = false) {
         self.rate = rate
+        self.waitsForSpeech = waitsForSpeech
         samples.reserveCapacity(Int(rate * 20))
     }
 
@@ -58,11 +61,32 @@ final class SpeechCapture: @unchecked Sendable {
         if rms > Self.voiceThreshold {
             voicedFrames += length
             lastVoice = samples.count
+            if waitsForSpeech && speechBegan == nil && hasVoice { speechBegan = Date() }
         }
         let quiet = samples.count - lastVoice
+        if waitsForSpeech && !hasVoice && Double(quiet) >= rate * 0.5 {
+            // Keep a short lead-in without filling a phrase with minutes of silence.
+            samples.removeFirst(samples.count - Int(rate * 0.2))
+            voicedFrames = 0
+            lastVoice = 0
+            return false
+        }
         let finishedPhrase = hasVoice && Double(quiet) >= rate * 1.7
-        let stillWaiting = !hasVoice && Double(samples.count) >= rate * 6
+        let stillWaiting = !waitsForSpeech && !hasVoice && Double(samples.count) >= rate * 6
         ended = finishedPhrase || stillWaiting || samples.count >= Int(rate * 20)
+        return ended
+    }
+
+    /// Bound the idle-time extension even if an audio route stops delivering buffers.
+    var remainingPhraseTime: TimeInterval? {
+        lock.lock()
+        defer { lock.unlock() }
+        return speechBegan.map { $0.addingTimeInterval(20).timeIntervalSinceNow }
+    }
+
+    var reachedEndpoint: Bool {
+        lock.lock()
+        defer { lock.unlock() }
         return ended
     }
 

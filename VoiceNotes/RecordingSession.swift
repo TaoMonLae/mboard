@@ -171,8 +171,8 @@ final class RecordingSession: ObservableObject {
     }
 
     private func microphoneAvailable() -> Bool {
-        guard DictationBridge.shared?.microphoneInUse() == true else { return true }
-        notice = Notice(text: "ပင်မ MSpeech App တွင် အသံဖြင့် စာရေးခြင်းကို အရင်ရပ်ပါ။", kind: .microphone)
+        guard KeyboardDictation.shared.active || KeyboardDictation.shared.starting || DictationBridge.shared?.microphoneInUse() == true else { return true }
+        notice = Notice(text: "Dictate with MBoard ကို အရင်ရပ်ပါ။", kind: .microphone)
         return false
     }
 

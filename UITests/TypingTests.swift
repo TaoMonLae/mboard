@@ -2996,71 +2996,34 @@ final class TypingTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
-    func testPairedMSpeechSessionAppearsAndEndsInKeyboard() throws {
-        guard ProcessInfo.processInfo.environment["MBOARD_PAIRED_SPEECH"] == "1" else {
-            throw XCTSkip("Install both apps on the simulator and enable the paired test (see CONTRIBUTING.md).")
-        }
+    @MainActor func testMBoardShortcutTranslatesInsideKeyboard() async throws {
+        let group = try translationTestGroup()
+        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
+            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
         continueAfterFailure = false
         let app = XCUIApplication()
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        let companion = XCUIApplication(bundleIdentifier: "com.eimg.burmesespeech")
+        try enableDictationAccess(in: app)
+        let draft = "ဒီနေ့ ရုံးမသွားဘူး။"
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = draft
         app.launch()
-        let settingsLink = app.cells["openSettings"]
-        for _ in 0..<5 where !settingsLink.isHittable { app.tables.firstMatch.swipeUp() }
-        settingsLink.tap()
-        openSystemSwitch()
-        let original = settings.switches["Allow Full Access"].firstMatch.value as? String == "1"
-        addTeardownBlock { self.setAccess(original) }
-        setAccess(true)
-        companion.launch()
-        if companion.buttons["appMenu"].waitForExistence(timeout: 3) {
-            companion.buttons["appMenu"].tap()
-            companion.buttons["appInformation"].tap()
-            companion.buttons["backTapGuide"].tap()
-            XCTAssertTrue(companion.navigationBars["Dictate with MBoard"].waitForExistence(timeout: 3))
-            XCTAssertFalse(companion.buttons["keyboardSession"].exists)
-            return
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let request = try bridge.begin(includesWholeField: true, supportsLongDrafts: true, translateInKeyboard: true)
+        defer { bridge.finish(request) }
+        for _ in 0..<80 where !bridge.wasReceived(request) {
+            try await Task.sleep(for: .milliseconds(50))
         }
-        let session = companion.buttons["keyboardSession"]
-        XCTAssertTrue(session.waitForExistence(timeout: 5))
-        captureComposition(companion, "MSpeech recorder and keyboard action")
-        session.tap()
-        let end = companion.buttons["endKeyboardSession"]
-        XCTAssertTrue(end.waitForExistence(timeout: 8), companion.debugDescription)
-        XCTAssertTrue(companion.buttons["record"].isEnabled)
-        XCTAssertGreaterThan(end.frame.minY, companion.buttons["appInformation"].frame.maxY)
-        XCTAssertLessThan(end.frame.maxY, companion.buttons["record"].frame.minY)
-        captureComposition(companion, "MSpeech keyboard session active")
-        defer {
-            companion.activate()
-            if end.exists { end.tap() }
-        }
-        app.launch()
-        app.textViews["practice"].tap()
-        selectKeyboard("English", in: app)
-        let mic = app.buttons["speechMic"]
-        XCTAssertTrue(mic.waitForExistence(timeout: 6), app.debugDescription)
-        XCTAssertEqual(mic.label, "Dictate with MSpeech")
-        companion.activate()
-        XCTAssertTrue(companion.wait(for: .runningForeground, timeout: 5))
-        XCTAssertTrue(end.waitForExistence(timeout: 3), companion.debugDescription)
-        end.tap()
-        XCTAssertTrue(companion.buttons["keyboardSession"].waitForExistence(timeout: 5), companion.debugDescription)
-        app.activate()
-        app.textViews["practice"].tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 5))
-        expectation(for: NSPredicate(format: "label == %@", "Dictation setup"), evaluatedWith: mic)
-        waitForExpectations(timeout: 10)
-
-        companion.activate()
-        session.tap()
-        XCTAssertTrue(end.waitForExistence(timeout: 5))
-        let record = companion.buttons["record"]
-        record.tap()
-        expectation(for: NSPredicate(format: "label == %@", "အသံသွင်းခြင်း ရပ်ရန်"), evaluatedWith: record)
-        waitForExpectations(timeout: 5)
-        record.tap()
-        XCTAssertTrue(session.waitForExistence(timeout: 10))
+        XCTAssertTrue(bridge.wasReceived(request))
+        XCTAssertNil(bridge.takeReply(request))
+        bridge.finish(request)
+        let preview = app.staticTexts["translationPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 30))
+        XCTAssertEqual(preview.label, "I won't go to work today.")
+        XCTAssertEqual(field.value as? String, draft)
+        app.buttons["appendTranslation"].tap()
+        checkAddedNotice(app)
+        XCTAssertEqual(field.value as? String, draft + "\n\n" + "I won't go to work today.")
     }
 
     private func prepareDirectDictation(in app: XCUIApplication) throws -> DictationBridge? {
@@ -3167,7 +3130,7 @@ final class TypingTests: XCTestCase {
             try companion.prepare()
             defer { companion.clear() }
             try companion.publish(.init(session: UUID(), phase: .ready, preview: "", expires: Date().addingTimeInterval(14)))
-            waitForMic("Dictate with MSpeech")
+            waitForMic("Dictate with MBoard")
             companion.clear()
             expectation(for: NSPredicate(format: "label == %@", "Insert dictation"), evaluatedWith: insert)
             waitForExpectations(timeout: 10)
@@ -3232,7 +3195,7 @@ final class TypingTests: XCTestCase {
         let takeover = try await peer.reserveMicrophone(at: Date())
         XCTAssertNotNil(takeover)
         try peer.publish(.init(session: UUID(), phase: .ready, preview: "", expires: Date().addingTimeInterval(8)))
-        waitForMic("Dictate with MSpeech")
+        waitForMic("Dictate with MBoard")
         XCTAssertNil(peer.shortcutReservation(), "The live session replaces its startup reservation.")
         peer.clear()
         waitForMic("Dictate with MBoard")
@@ -3312,7 +3275,7 @@ final class TypingTests: XCTestCase {
         let mic = app.buttons["speechMic"]
         func finishPhrase(_ text: String) throws {
             try peer.publish(.init(session: session, phase: .ready, preview: "", expires: Date().addingTimeInterval(14)))
-            expectation(for: NSPredicate(format: "label == %@", "Dictate with MSpeech"), evaluatedWith: mic)
+            expectation(for: NSPredicate(format: "label == %@", "Dictate with MBoard"), evaluatedWith: mic)
             waitForExpectations(timeout: 5)
             mic.tap()
             let command = try XCTUnwrap(peer.command())

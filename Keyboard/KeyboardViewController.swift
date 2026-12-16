@@ -2970,6 +2970,18 @@ private extension KeyboardViewController {
         }
         guard let request = bridge.pending(), request != translationRequest,
               visibleSpeechContext == context, speechContextSince <= request.invoked else { return }
+        if request.translateInKeyboard == true {
+            guard translationRequest == nil, hasFullAccess, bridge.startReading(request) else { return }
+            do { try bridge.acknowledge(request) } catch { bridge.finish(request); return }
+            // Keep the draft in the keyboard. The action can finish before a long cursor scan.
+            if TranslationModel.shared?.installed != true {
+                startReview(request, at: context)
+                presentDirectTranslation("", request: request)
+            } else {
+                captureTranslation(request, via: nil, context: context)
+            }
+            return
+        }
         if request.allowsLongDrafts, !bridge.startReading(request) { return }
         clearTranslation()
         captureTranslation(request, via: bridge, context: context)
@@ -3499,7 +3511,7 @@ private extension KeyboardViewController {
             speechPreview.isHidden = true
             return
         }
-        // Keep the mic busy until MSpeech acknowledges the start, replaces the phrase or the command expires.
+        // Keep the mic busy until the recording app acknowledges the start, replaces the phrase or the command expires.
         if let pending = pendingSpeechStart,
            state.session != pending.session || state.phrase != pending.previousPhrase
             || state.phase == .listening || state.microphoneReleased == true || Date().timeIntervalSince(pending.issued) >= 5 {
@@ -3522,7 +3534,7 @@ private extension KeyboardViewController {
             }
         }
         var symbol = state.microphoneReleased == true ? "mic.circle" : "mic"
-        var label = state.microphoneReleased == true ? "Dictation setup" : "Dictate with MSpeech"
+        var label = state.microphoneReleased == true ? "Dictation setup" : "Dictate with MBoard"
         var preview: String?
         switch state.phase {
         case .listening, .finishing:

@@ -191,7 +191,7 @@ struct TranslationButton: UIViewRepresentable {
 
 enum TranslationAction { case replace, append }
 
-/// Both the toolbar and the MSpeech shortcut present this native review panel.
+/// The toolbar and translation shortcuts present this native review panel.
 final class TranslationReviewPanel: UIStackView {
     let preview = TranslationResultScroll()
     let header = UIView()

@@ -1,6 +1,6 @@
 import UIKit
 
-/// Recent MSpeech microphone levels for the toolbar recording control.
+/// Recent dictation microphone levels for the toolbar recording control.
 struct SpeechWaveform {
     private var levels = Array(repeating: 0, count: 13)
     private var phraseID: UUID?

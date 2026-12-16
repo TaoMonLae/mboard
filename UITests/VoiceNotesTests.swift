@@ -59,19 +59,20 @@ final class VoiceNotesTests: XCTestCase {
                 XCTAssertEqual(translation.label, "Back Tap နှင့် ဘာသာပြန်စနစ်အသုံးပြုနည်း")
                 if title == "MBoard" {
                     for (guide, shortcut, gesture, setup, usage) in [
-                        (dictation, "Dictate with MBoard", "Double Tap", "MSpeech နှင့် ပူးတွဲအသုံးပြုရန်", "နှစ်ချက်တို့ပါ"),
+                        (dictation, "Dictate with MBoard", "Double Tap", "အသံဖြင့် စာရေးရန် ပြင်ဆင်ပါ", "နှစ်ချက်တို့ပါ"),
                         (translation, "Translate with MBoard", "Triple Tap", "ဘာသာပြန်ရန် ပြင်ဆင်ပါ", "သုံးချက်တို့ပါ")
                     ] {
                         guide.tap()
                         let guideBar = app.navigationBars[shortcut]
                         XCTAssertTrue(guideBar.waitForExistence(timeout: 5))
-                        XCTAssertTrue(app.descendants(matching: .any)["getMSpeech"].firstMatch.exists)
+                        XCTAssertFalse(app.descendants(matching: .any)["getMSpeech"].firstMatch.exists)
+                        XCTAssertTrue(app.staticTexts["MSpeech Shortcut သုံးနေသူများအတွက်"].exists)
                         XCTAssertTrue(app.staticTexts[setup].isHittable)
                         let shot = XCTAttachment(screenshot: app.screenshot())
                         shot.name = shortcut + " setup"
                         shot.lifetime = .keepAlways
                         add(shot)
-                        let path = NSPredicate(format: "label BEGINSWITH %@", "Shortcuts App → + → MSpeech → \(shortcut)")
+                        let path = NSPredicate(format: "label BEGINSWITH %@", "Shortcuts App → + → MBoard → \(shortcut)")
                         let setting = NSPredicate(format: "label CONTAINS %@", "Back Tap → \(gesture) တွင် \(shortcut)")
                         let assignment = app.staticTexts.matching(setting).firstMatch
                         for _ in 0..<3 where !assignment.isHittable { app.swipeUp() }
@@ -94,6 +95,9 @@ final class VoiceNotesTests: XCTestCase {
                         guideBar.buttons.firstMatch.tap()
                     }
                 }
+            } else if #available(iOS 18, *) {
+                XCTAssertEqual(dictation.label, "Dictate with MBoard")
+                XCTAssertEqual(translation.label, "Translate with MBoard")
             } else {
                 XCTAssertFalse(dictation.exists)
                 XCTAssertFalse(translation.exists)

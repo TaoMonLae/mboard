@@ -34,6 +34,38 @@ final class ReadingVoiceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: valid.folder(in: root).appendingPathComponent("voice.json")), Data("{}".utf8))
     }
 
+    func testMigratesOnlyCompletePacksAndPreservesBusyStaging() throws {
+        let fm = FileManager.default
+        let old = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: old) }
+        let shared = old.appendingPathComponent("shared")
+        let pack = VoicePack(id: .shoon, bytes: 1, sha256: "",
+                             files: [.init(name: "voice.json", offset: 0, compressed: 1, size: 2)])
+        try fm.createDirectory(at: pack.folder(in: old), withIntermediateDirectories: true)
+        let metadata = pack.folder(in: old).appendingPathComponent("voice.json")
+        try Data().write(to: metadata)
+        try pack.migrate(from: old, to: shared)
+        XCTAssertFalse(pack.ready(in: shared))
+        try Data("{}".utf8).write(to: metadata)
+        try pack.migrate(from: old, to: old)
+        XCTAssertTrue(pack.ready(in: old))
+        let unrelated = pack.folder(in: old).appendingPathComponent("other")
+        try Data().write(to: unrelated)
+        try pack.migrate(from: old, to: shared)
+        XCTAssertFalse(pack.ready(in: shared))
+        try fm.removeItem(at: unrelated)
+        try pack.coordinated(in: shared) {
+            try fm.createDirectory(at: pack.stagingFolder(in: shared), withIntermediateDirectories: true)
+            pack.cleanStaging(in: shared)
+            XCTAssertTrue(fm.fileExists(atPath: pack.stagingFolder(in: shared).path))
+            XCTAssertThrowsError(try pack.migrate(from: old, to: shared))
+        }
+        XCTAssertTrue(pack.ready(in: old))
+        try pack.migrate(from: old, to: shared)
+        XCTAssertTrue(pack.ready(in: shared))
+        XCTAssertFalse(pack.ready(in: old))
+    }
+
     func testCatalogAndVerifiedInstallation() throws {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let library = repo.appendingPathComponent("android/app/src/main/assets/voices")

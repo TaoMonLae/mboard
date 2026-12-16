@@ -5,6 +5,11 @@ import notify
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        _ = VoiceDownloads.shared // Migrate installed voices even if the manager is never opened.
+        return true
+    }
+
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
         guard identifier == VoiceDownloads.identifier else { completionHandler(); return }
@@ -23,6 +28,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var setupObserver: Int32?
     func sceneDidBecomeActive(_ scene: UIScene) {
+        VoiceDownloads.shared.refreshInstalled()
         (window?.rootViewController as? MBoardTabs)?.checkTranslationSetup()
     }
     func sceneDidDisconnect(_ scene: UIScene) {
@@ -113,7 +119,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။")
         ]
         var features = "Copy လုပ်ထားသည့်စာကို မြန်မာလို ဖတ်ခြင်း၊ အသံဖြင့် စာရေးခြင်း"
-        if #available(iOS 18, *) { features += "၊ MSpeech ၏ Translate with MBoard Shortcut" }
+        if #available(iOS 18, *) { features += "၊ MBoard ၏ Dictate နှင့် Translate Shortcuts" }
         features += KeyboardHaptics.isSupported ? "၊ ခလုတ်နှိပ်သံ သို့မဟုတ် Haptic Feedback" : " သို့မဟုတ် ခလုတ်နှိပ်သံ"
         instructions.append(.instruction("\(features) သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"))
         instructions.append(.instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"))

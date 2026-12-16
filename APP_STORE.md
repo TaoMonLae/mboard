@@ -49,6 +49,8 @@ Type the Burmese e vowel before or after the consonant. Hold keys for stacked co
 
 ## What’s New in 0.5.0
 
+Dictate with MBoard and Translate with MBoard are now available directly in MBoard on iOS and iPadOS 18 or later. If you use the MSpeech actions, open Help & Info to update your saved shortcuts and check Back Tap.
+
 Listen to drafts, copied messages and notes in Burmese and English. One voice is included and three more are available to download.
 
 Save your favorite replies, paste a recent copy from the toolbar and edit voice notes in MSpeech Lite. Adjust keyboard height and letter sizes, and hold Burmese keys for more Burmese and Pali combinations.
@@ -61,6 +63,8 @@ Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal 
 
 ## App Review notes for 0.5.0
 
+Both optional Shortcuts actions require Full Access and a visible MBoard keyboard. Dictate with MBoard uses the app’s microphone permission, Live Activity and background audio for continuous offline dictation. Pause to insert a phrase. Run the action again to stop or wait two idle minutes. Translate with MBoard opens the keyboard’s draft translation preview. Neither action requires standalone MSpeech.
+
 Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or open MSpeech → အသံထွက်ဖတ်ရန် before enabling the keyboard. Playback needs no microphone. Optional voices download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 424 MB model in MBoard → Translation.
 
 ## Screenshots submitted with 0.4.2
@@ -72,4 +76,4 @@ The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets sho
 - With Full Access off, listen to a bilingual draft and insert a saved reply. With access on, try a new copy during Paste, then paste again. Check that the draft survives playback, Stop and switching apps. After using translation and Saved Text, play a long passage, disconnect headphones, stop and start keyboard dictation.
 - Preview, download, select and remove a voice. Check that the keyboard and MSpeech Lite use the same voice and fall back to Htet Myat. Edit a sample note, reopen it and verify that its previous translation is gone.
 - Check microphone permission denial, interruptions, backgrounding, lock, rapid restart, repeated long phrases, memory use and typing in several host apps on physical devices. A speech fixture checks inference for one recording. Broader accuracy testing needs a held-out multi-speaker corpus.
-- Check Translate with MBoard on a physical iPhone with MBoard 0.5.0 and the current MSpeech app. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.
+- On iOS 18 or later, replace saved MSpeech actions with the MBoard actions, verify Double and Triple Back Tap, then test both actions without standalone MSpeech. Check consecutive phrases, Stop, lock and Live Activity dismissal. For Translate with MBoard, check that the target follows Translate Draft. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.

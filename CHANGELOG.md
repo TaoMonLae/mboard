@@ -25,6 +25,7 @@
 
 ### iOS and iPadOS · Build 30
 
+- Use **Dictate with MBoard** and **Translate with MBoard** directly from MBoard. If you used the MSpeech actions, [update your saved shortcuts](README.md#update-an-existing-shortcut) and check Back Tap. Help & Info includes Burmese instructions.
 - Edit a saved MSpeech Lite transcript. MBoard keeps its date and removes obsolete translations while preserving results still used by another version.
 - Open the native logo menu for keyboard tools. Hide Keyboard stays available beside Quick Paste.
 - Retry stalled Apple translations, or use the English preview when available.

@@ -3,7 +3,7 @@ import Foundation
 import notify
 #endif
 
-/// Version 1 of the on-device MSpeech/MBoard protocol. Keep this file in both projects.
+/// MBoard app and keyboard session protocol, compatible with earlier MSpeech actions.
 struct DictationBridge {
     static let group = "group.com.eimg.mboard.dictation"
     static let updates = "com.eimg.mboard.dictation.state.v1"

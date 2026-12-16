@@ -39,6 +39,7 @@ private struct MSpeechModePicker: UIViewRepresentable {
 
 struct VoiceNotesView: View {
     @ObservedObject var session: RecordingSession
+    @ObservedObject private var keyboard = KeyboardDictation.shared
     @StateObject private var speech = NoteSpeech()
     @State private var readingText = false
     @State private var readerDraft = ReaderDraft()
@@ -94,6 +95,13 @@ struct VoiceNotesView: View {
         }
         let hasCalendar = savedDates.count >= HistoryDatePicker.minimumSavedDays
         return VStack(spacing: 0) {
+            if keyboard.active {
+                Button { keyboard.closeShortcut() } label: {
+                    Label("မိုက်ပိတ်ရန်", systemImage: "mic.slash.fill")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("endKeyboardSession")
+            }
             MSpeechModePicker(reading: $readingText)
                 .disabled(session.phase != .ready)
                 .padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: 640)
@@ -108,6 +116,7 @@ struct VoiceNotesView: View {
         .background((readingText ? Color(uiColor: .systemGroupedBackground) : listBackground).ignoresSafeArea())
         .background(NoteSpeechHost(speech: speech).frame(width: 1, height: 1).allowsHitTesting(false))
         .environmentObject(speech)
+        .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in speech.close() }
         .onChange(of: readingText) { _ in speech.close() }
         .onChange(of: session.phase) { phase in if phase != .ready { speech.close() } }
         .onDisappear { speech.close() }

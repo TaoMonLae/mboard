@@ -23,18 +23,24 @@ import Foundation
 
     override private init() {
         super.init()
-        // No download delegate can be installing yet. Clean up even if iOS
-        // already purged the cached ZIP after an interrupted verification.
-        if let root = VoicePack.root {
-            for pack in VoicePack.catalog {
-                try? FileManager.default.removeItem(at: pack.stagingFolder(in: root))
-            }
-        }
         Task {
+            // A migration can require copying weights across containers.
+            // Keep the previous location readable until publication succeeds.
+            await Task.detached(priority: .utility) {
+                guard let root = VoicePack.root else { return }
+                for pack in VoicePack.catalog {
+                    pack.cleanStaging(in: root)
+                    if let old = VoicePack.legacyRoot {
+                        pack.cleanStaging(in: old)
+                        try? pack.migrate(from: old, to: root)
+                    }
+                }
+            }.value
             let pending = await session.allTasks
             for case let task as URLSessionDownloadTask in pending {
                 guard let voice = identify(task), tasks[voice] == nil, states[voice] == nil,
                       task.state == .running || task.state == .suspended else { continue }
+                guard voice.folder == nil else { task.cancel(); continue }
                 tasks[voice] = task
                 states[voice] = task.state == .suspended ? .paused(task.countOfBytesReceived) : .downloading(task.countOfBytesReceived)
             }
@@ -57,6 +63,11 @@ import Foundation
     private func archive(_ voice: ReadingVoice) -> URL {
         URL.cachesDirectory.appendingPathComponent("voices-v1-\(voice.rawValue).zip")
     }
+    // MSpeech may have installed a voice while this app was suspended.
+    func refreshInstalled() {
+        for voice in Array(tasks.keys) where voice.folder != nil { cancel(voice) }
+    }
+
     func start(_ pack: VoicePack) {
         guard !restoring, tasks[pack.id] == nil, states[pack.id] != .checking, pack.id.folder == nil else { return }
         let task = session.downloadTask(with: pack.source)
@@ -104,12 +115,14 @@ import Foundation
             return
         }
         if case .downloading(let last) = states[voice], bytes / 131072 != last / 131072 {
+            if voice.folder != nil { cancel(voice); return }
             states[voice] = .downloading(bytes)
         }
     }
     func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let voice = identify(task), let pack = voice.pack, restoring || tasks[voice] === task else { return }
         tasks[voice] = nil
+        guard voice.folder == nil else { states[voice] = nil; return }
         let destination = archive(voice)
         do {
             guard let response = task.response as? HTTPURLResponse, [200, 206].contains(response.statusCode) else {

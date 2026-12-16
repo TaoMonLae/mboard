@@ -150,6 +150,22 @@ final class DictationBridgeTests: XCTestCase {
 }
 
 final class TranslationBridgeTests: XCTestCase {
+    func testMBoardShortcutClaimsOnceWithoutExportingDraft() throws {
+        let bridge = TranslationBridge(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: bridge.directory) }
+        let request = try bridge.begin(includesWholeField: true, supportsLongDrafts: true, translateInKeyboard: true)
+        XCTAssertEqual(bridge.pending(), request)
+        XCTAssertTrue(bridge.startReading(request))
+        XCTAssertFalse(bridge.startReading(request))
+        XCTAssertFalse(bridge.respond(to: request, selection: "private draft"))
+        XCTAssertNil(bridge.takeReply(request))
+        try bridge.acknowledge(request)
+        XCTAssertTrue(bridge.wasReceived(request))
+        bridge.finish(request)
+        XCTAssertNil(bridge.pending())
+        XCTAssertFalse(bridge.startReading(request))
+    }
+
     func testTranslationLimitsUseGraphemesAndAnIndependentByteCeiling() {
         let atLimit = String(repeating: "👩🏽‍💻", count: 240)
         XCTAssertEqual(TranslationBridge.reply(for: atLimit), .selected(atLimit))

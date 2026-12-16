@@ -48,21 +48,25 @@ struct ReadingVoicesView: View {
         .navigationTitle(Self.title).navigationBarTitleDisplayMode(.inline)
         .onAppear { selected = .selected }
         .onDisappear { sample.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in sample.stop() }
         .onChange(of: phase) { if $0 != .active { sample.stop() } else { selected = .selected } }
         .alert("Remove \(removing?.name ?? "")?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { voice in
             Button("Remove", role: .destructive) { remove(voice) }
             Button("Cancel", role: .cancel) {}
         } message: { voice in
-            Text(selected == voice ? "Htet Myat will be selected. You can download this voice again." :
-                    "You can download this voice again.")
+            Text(selected == voice ? "Htet Myat will be selected. This removes the voice from MBoard and MSpeech." :
+                    "This removes the voice from MBoard and MSpeech.")
         }
     }
 
     private func remove(_ voice: ReadingVoice) {
         guard voice != .htetMyat, let folder = voice.folder else { return }
         do {
-            try FileManager.default.removeItem(at: folder)
+            guard let pack = voice.pack, let root = VoicePack.root else { throw URLError(.fileDoesNotExist) }
+            try pack.coordinated(in: root) {
+                try FileManager.default.removeItem(at: folder)
+            }
             if KeyboardPreferences.readingVoiceID == voice.rawValue { ReadingVoice.htetMyat.select() }
             selected = .selected
             error = nil
@@ -176,6 +180,7 @@ struct ReadingVoicesView: View {
                 else { throw URLError(.fileDoesNotExist) }
             let clip = try AVAudioPlayer(contentsOf: url)
             clip.delegate = self
+            guard !KeyboardDictation.shared.active, !KeyboardDictation.shared.starting else { return }
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
             player = clip
             guard clip.play() else { throw URLError(.cannotDecodeContentData) }

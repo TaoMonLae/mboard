@@ -4,8 +4,23 @@ import Foundation
 
 @available(macOS 12, *)
 extension VoicePack {
-    // The app serializes installs per voice. Reuse the same private staging
-    // path so a termination during extraction cannot strand a model on disk.
+    // Both apps can publish, recover or remove the same voice. Readers only
+    // see complete folders. Never let one app delete another's live staging.
+    func coordinated(in root: URL, _ work: () throws -> Void) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fd = open(root.appendingPathComponent("." + id.rawValue + ".lock").path, O_RDWR | O_CREAT, 0o600)
+        guard fd >= 0 else { throw POSIXError(.EACCES) }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw POSIXError(.EBUSY) }
+        try work()
+    }
+
+    func cleanStaging(in root: URL) {
+        let staging = stagingFolder(in: root)
+        guard FileManager.default.fileExists(atPath: staging.path) else { return }
+        try? coordinated(in: root) { try FileManager.default.removeItem(at: staging) }
+    }
+
     func stagingFolder(in root: URL) -> URL {
         root.appendingPathComponent("." + id.rawValue + ".installing", isDirectory: true)
     }
@@ -25,6 +40,13 @@ extension VoicePack {
         }
         guard digest.finalize().map({ String(format: "%02x", $0) }).joined() == sha256 else { throw invalid }
 
+        try coordinated(in: root) {
+            try extract(input, in: root)
+        }
+    }
+
+    private func extract(_ input: FileHandle, in root: URL) throws {
+        let invalid = URLError(.cannotDecodeContentData)
         let fm = FileManager.default
         var staging = stagingFolder(in: root)
         if fm.fileExists(atPath: staging.path) { try fm.removeItem(at: staging) }
@@ -62,5 +84,32 @@ extension VoicePack {
         let destination = folder(in: root)
         if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
         try fm.moveItem(at: staging, to: destination)
+    }
+
+    // Earlier builds published verified voices beside keyboard preferences.
+    // Move only a complete catalog entry. Retain the original on failure.
+    func migrate(from old: URL, to root: URL) throws {
+        guard old.standardizedFileURL != root.standardizedFileURL, ready(in: old) else { return }
+        let fm = FileManager.default
+        let source = folder(in: old)
+        let expected = Set(files.map(\.name))
+        guard try Set(fm.contentsOfDirectory(atPath: source.path)) == expected else { return }
+        try coordinated(in: root) {
+            let destination = folder(in: root)
+            if !ready(in: root) {
+                if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+                if rename(source.path, destination.path) == 0 { return }
+                // Cross-container moves may need a copy. Publish only once complete.
+                var staging = stagingFolder(in: root)
+                if fm.fileExists(atPath: staging.path) { try fm.removeItem(at: staging) }
+                try fm.copyItem(at: source, to: staging)
+                defer { try? fm.removeItem(at: staging) }
+                var flags = URLResourceValues()
+                flags.isExcludedFromBackup = true
+                try staging.setResourceValues(flags)
+                try fm.moveItem(at: staging, to: destination)
+            }
+            if ready(in: root) { try fm.removeItem(at: source) }
+        }
     }
 }
