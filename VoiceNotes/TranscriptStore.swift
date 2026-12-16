@@ -23,6 +23,7 @@ struct SavedTranscript: Identifiable, Codable, Equatable {
     var translations: [String: String] = [:]
     var duration: TimeInterval?
     var continuous = false
+    var recording: OriginalRecording?
     var isLongNote: Bool { continuous || (duration ?? 0) > 20 }
 
     static func elapsed(_ duration: TimeInterval) -> String {
@@ -67,16 +68,20 @@ extension SavedTranscript {
                   text: alternate ?? original, alternatives: alternatives, selectedModel: selection,
                   translations: try fields.decodeIfPresent([String: String].self, forKey: .translations) ?? [:],
                   duration: try fields.decodeIfPresent(Double.self, forKey: .duration),
-                  continuous: try fields.decodeIfPresent(Bool.self, forKey: .continuous) ?? false)
+                  continuous: try fields.decodeIfPresent(Bool.self, forKey: .continuous) ?? false,
+                  // A malformed attachment must not block the whole history. In particular,
+                  // never turn an unreadable expiration date into unlimited retention.
+                  recording: try? fields.decodeIfPresent(OriginalRecording.self, forKey: .recording))
     }
 
-    private enum CodingKeys: String, CodingKey { case id, created, text, alternatives, selectedModel, translations, duration, continuous }
+    private enum CodingKeys: String, CodingKey { case id, created, text, alternatives, selectedModel, translations, duration, continuous, recording }
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(id, forKey: .id)
         try fields.encode(created, forKey: .created)
         try fields.encode(text, forKey: .text)
         try fields.encodeIfPresent(duration, forKey: .duration)
+        try fields.encodeIfPresent(recording, forKey: .recording)
         if continuous { try fields.encode(true, forKey: .continuous) }
         if !translations.isEmpty { try fields.encode(translations, forKey: .translations) }
         if !alternatives.isEmpty {

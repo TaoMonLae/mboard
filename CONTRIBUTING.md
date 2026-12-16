@@ -40,6 +40,8 @@ The UIKit tab controller hosts the SwiftUI recorder in MSpeech Lite. The app and
 
 For long notes, set `TEST_RUNNER_MBOARD_SHORTCUT_AUDIO` to the local Freococo example MP3 and run `ShortcutTests/LongNoteTests`. Check `testContinuousRecorderAndUnifiedHistory`, `testFocusedRecorderScrollBackAndReturnToLive`, `testLongNoteEditingAndPlayback` and `testLongNoteLanguageSwitchAndSearch` in VoiceNotesTests. Confirm keyboard isolation with `MBoardUITests/DirectDictationTests`.
 
+For original recordings, run VoiceNotesTests `testOriginalPlaybackFromHistoryCard`, `testOriginalPlaybackSearchAndEdit` and `testOriginalRecordingSettingsAndDeletion`. Check that Stop returns to history and only notes with alternative transcripts offer a model selector. LongNoteTests also covers audio expiration, damaged metadata and text recovery when recording storage fails.
+
 For MSpeech Lite playback, run `VoiceNotesTests/testReaderPlayAtLargeTextSize`, `VoiceNotesTests/testReaderPastePauseUndoAndModeSwitch` and `VoiceNotesTests/testNotePlaybackAndCachedTranslation` on a simulator. These use synthetic notes, replace the simulator clipboard, exercise the embedded voice and check that going back to notes or hiding the translation cancels playback. Check playback after opening a long note and after returning to history. Run `testReaderDismissesKeyboardWithoutDone` with the software keyboard enabled.
 
 For saved note editing, run `VoiceNotesTests/testDiscardTranscriptEdit`, `testEditSelectedTranscriptAndReload` and `testEditOriginalPreservesSharedTranslation`. They cover blank edits, discard confirmation, persistence across relaunch and translations shared by older transcript versions.

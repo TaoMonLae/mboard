@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.NoteRecording
+import org.eimg.mboard.speech.RecordingRetention
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.speech.Note
@@ -28,12 +29,14 @@ import java.time.ZoneId
 private const val MINIMUM_SAVED_DAYS = 7
 private const val READ_ALOUD = "အသံထွက်ဖတ်ရန်"
 
-/** Pending blocks are private. Only finalized text goes into history. */
+/** Pending blocks are private. Only finalized notes go into history. */
 class VoiceNotes : MBoardActivity() {
     private val tab by lazy { intent.getBooleanExtra(SPEECH_TAB, false) }
     private val playback by lazy { NotePlayback(this) }
     private var reader: TextReader? = null
     private var longReader: LongNoteReader? = null
+    private var firstVisibleExpiry: Long? = null
+    private var editorPlayer: LinearLayout? = null
     private var readerDraft = TextReader.Draft()
     private lateinit var paste: View
     private lateinit var notesHeading: View
@@ -93,7 +96,7 @@ class VoiceNotes : MBoardActivity() {
     private var pending by mutableStateOf<Save?>(null)
     private val saving get() = pending != null
     // The worker owns only the data. All observer changes and delivery happen on main.
-    private class Save(val automatic: String? = null) {
+    private class Save(val automatic: String? = null, val audioFailed: Boolean = false) {
         var complete: Boolean? = null
         var observer: (() -> Unit)? = null
         fun finish(success: Boolean) {
@@ -139,6 +142,8 @@ class VoiceNotes : MBoardActivity() {
                                     continuousOnly = !continuousOnly
                                     resetFilter()
                                 })
+                                if (reader == null) add(SpeechAction("Original Recordings", R.drawable.ic_wave,
+                                    enabled = canModify) { recordingSettings() })
                                 add(SpeechAction("Manage Voices", R.drawable.ic_read_aloud,
                                     enabled = canModify) { manageVoices() })
                                 add(SpeechAction("Help & Info", R.drawable.ic_help) {
@@ -195,6 +200,7 @@ class VoiceNotes : MBoardActivity() {
                 page.removeView(it.panel)
             }
             reader = null
+            refreshExpiredCards()
         }
         renderRecorder()
         (page.parent as? ScrollView)?.scrollTo(0, 0)
@@ -233,6 +239,7 @@ class VoiceNotes : MBoardActivity() {
 
     override fun onDestroy() {
         pending?.observer = null
+        notice.removeCallbacks(expireAudio)
         longReader?.dismiss()
         notice.removeCallbacks(clearNotice)
         val session = recorder
@@ -257,7 +264,7 @@ class VoiceNotes : MBoardActivity() {
                     idle()
                     resetFilter()
                     history.post { (history.parent?.parent as? ScrollView)?.scrollTo(0, 0) }
-                    message("Note saved", temporary = true)
+                    message(if (save.audioFailed) audioFailureMessage else "Note saved", temporary = true)
                 } else {
                     save.automatic?.let { review(null, it) }
                     message("စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။")
@@ -270,6 +277,7 @@ class VoiceNotes : MBoardActivity() {
     override fun onResume() {
         super.onResume()
         reader?.refreshVoice()
+        maintainAudio()
         updateOptions()
         listNotes()
         val session = NoteRecording.current
@@ -293,6 +301,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     override fun onPause() {
+        notice.removeCallbacks(expireAudio)
         playback.stop()
         collapse()
         val session = recorder
@@ -324,6 +333,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun updateOptions() {
         options.removeAllViews()
+        if (!tab) options.item(action("Original Recordings") { if (canModify) recordingSettings() })
         val allowed = canRecord()
         if (allowed || !prefs.flag("askedMic")) return
         with(options) {
@@ -350,12 +360,14 @@ class VoiceNotes : MBoardActivity() {
     }
 
     private fun idle() {
+        playback.stop()
         val previous = recorder
         recorder = null
         previous?.cancel()
         processing = false
         live.text = ""
         review = null
+        editorPlayer = null
         current = null
         renderRecorder()
     }
@@ -558,6 +570,7 @@ class VoiceNotes : MBoardActivity() {
         fun confirmed() {
             if (field !== review || saving) return
             idle()
+            refreshExpiredCards()
             after()
         }
         if (field.text.toString() == current?.body.orEmpty()) return confirmed()
@@ -624,6 +637,8 @@ class VoiceNotes : MBoardActivity() {
         }
     }
 
+    private val audioFailureMessage = "Text saved. Couldn’t save the recording."
+
     private fun completed(event: VoiceUpdate) {
         idle()
         when (event) {
@@ -646,12 +661,16 @@ class VoiceNotes : MBoardActivity() {
                     if (!event.saved.continuous) continuousOnly = false
                     resetFilter()
                     (page.parent as? ScrollView)?.scrollTo(0, 0)
-                    message(if (event.interrupted) "Recovered note · Last part may be missing" else "Note saved", true)
-                    if (event.saved.continuous) openLongNote(event.saved)
+                    maintainAudio()
+                    message(when {
+                        event.audioFailed -> audioFailureMessage
+                        event.interrupted -> "Recovered note · Last part may be missing"
+                        else -> "Note saved"
+                    }, true)
                 } else if (event.text.isBlank() || !canRecord()) {
                     message("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။", temporary = true)
                 } else {
-                    val operation = Save(event.text)
+                    val operation = Save(event.text, event.audioFailed)
                     observeSave(operation)
                     Notebook.run(applicationContext, { save(null, event.text) }) {
                         operation.finish(it.isSuccess)
@@ -695,6 +714,12 @@ class VoiceNotes : MBoardActivity() {
             item(label(if (note == null) "မသိမ်းရသေးသော စာ" else "သိမ်းထားသောစာကို ပြင်ရန်", 18f,
                 colors.ink, true), 0)
             item(field)
+            if (note?.audio != null && !note.audio.expired()) {
+                item(column().also {
+                    editorPlayer = it
+                    playback.editor(it, note)
+                }, 8)
+            }
             item(row().apply {
                 weighted(action("Cancel") { discard() })
                 weighted(action("Copy") { copyPrivate(field.text.toString()) }, gap = 8)
@@ -767,6 +792,7 @@ class VoiceNotes : MBoardActivity() {
                 renderRecorder()
                 return@run message("Cannot open notes on this device.")
             }
+            firstVisibleExpiry = notes.mapNotNull { it.audio?.expires?.takeIf { time -> time > 0 } }.minOrNull()
             hasContinuous = anyContinuous
             if (only && !anyContinuous) {
                 continuousOnly = false
@@ -809,10 +835,15 @@ class VoiceNotes : MBoardActivity() {
     private fun card(record: Note): View = column().apply {
         background = tile(colors.card, 24)
         setPaddingRelative(dp(16), dp(4), dp(6), dp(12))
+        val audio = column()
+        val version = generation
         if (record.isLong) {
             item(row().apply {
                 val kind = if (record.continuous) "∞  " else ""
                 weighted(label(kind + clock.format(record.created) + " · " + durationLabel(record.seconds), 14f, colors.muted))
+                if (record.audio != null) addView(playback.listen(audio, record) {
+                    canModify && version == generation && reader == null
+                }, dp(48), dp(48))
                 addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
             }, 0)
             item(privateLabel(record.body.take(1200), 18f).apply {
@@ -821,20 +852,19 @@ class VoiceNotes : MBoardActivity() {
                 setLineSpacing(dp(6).toFloat(), 1f)
                 setOnClickListener { openLongNote(record) }
             }, 0)
+            item(audio, 0)
             item(action("Details") { openLongNote(record) }, 4, -2)
             return@apply
         }
         val details = column()
-        val audio = column()
-        val version = generation
         var translated = record.translation != null
         fun caption() = if (translated) "View saved translation" else "Translate"
         item(row().apply {
             weighted(label(clock.format(record.created), 14f, colors.muted))
-            addView(playback.speaker(audio, record.body, "Read note aloud") {
+            addView(playback.listen(audio, record) {
                 canModify && version == generation && reader == null
             }, dp(48), dp(48))
-            val button = iconButton(R.drawable.ic_translate, caption()) {}
+            val button = iconButton(R.drawable.ic_translate, caption(), colors.muted) {}
             button.setOnClickListener {
                 if (!canModify || version != generation || isFinishing) return@setOnClickListener
                 val closing = expanded === details
@@ -843,14 +873,16 @@ class VoiceNotes : MBoardActivity() {
                 expanded = details
                 button.contentDescription = "Hide translation"
                 button.isSelected = true
+                button.setColorFilter(colors.accent)
                 button.background = ripple(colors.soft, 24)
                 restoreIcon = {
                     button.contentDescription = caption()
                     button.isSelected = false
+                    button.setColorFilter(colors.muted)
                     button.background = ripple(0, 24)
                 }
                 inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
-                    inlineSource = record.body, playback = playback, bottomClearance = bottomSpace.layoutParams.height) {
+                    inlineSource = record.body, playback = playback, closeInline = ::collapse, bottomClearance = bottomSpace.layoutParams.height) {
                     translated = true
                     if (expanded !== details) button.contentDescription = caption()
                 }.also { it.start() }
@@ -903,7 +935,7 @@ class VoiceNotes : MBoardActivity() {
                 setPadding(dp(8), dp(8), dp(8), 0)
                 addView(iconButton(R.drawable.ic_close, "Close", colors.muted) { dialog.dismiss() }, dp(48), dp(48))
                 weighted(Space(context))
-                addView(playback.speaker(audio, record.body, "Read note aloud"), dp(48), dp(48))
+                addView(playback.listen(audio, record), dp(48), dp(48))
                 addView(iconButton(R.drawable.ic_translate, "Translate") {
                     dialog.dismiss()
                     startActivity(Intent(this@VoiceNotes, Translate::class.java).putExtra("note", record.id))
@@ -922,7 +954,7 @@ class VoiceNotes : MBoardActivity() {
         dialog.show()
     }
 
-    private fun noteActions(record: Note) = listOf(
+    private fun noteActions(record: Note) = listOfNotNull(
         SpeechAction("Edit", R.drawable.ic_edit, enabled = canModify) {
             if (canModify) review(record, record.body)
         },
@@ -932,16 +964,81 @@ class VoiceNotes : MBoardActivity() {
                 putExtra(Intent.EXTRA_TEXT, record.body)
             }, "Share note"))
         },
+        if (record.audio == null) null else SpeechAction("Delete Recording…", R.drawable.ic_wave,
+            enabled = canModify, destructive = true) { confirmAudio(record) },
         SpeechAction("Delete", R.drawable.ic_trash, enabled = canModify, destructive = true) {
             confirm(record)
         }
     )
 
+    // A daily cleanup pass must not close an unrelated translation or stop playback.
+    private fun refreshExpiredCards() {
+        val expiry = firstVisibleExpiry ?: return
+        if (expiry <= System.currentTimeMillis() && canModify && reader == null && longReader == null) listNotes()
+    }
+
+    private val expireAudio = Runnable {
+        if (!isFinishing && !isDestroyed) {
+            maintainAudio()
+            refreshExpiredCards()
+        }
+    }
+
+    private fun maintainAudio() {
+        longReader?.expireAudio()
+        if (current?.audio?.expired() == true) {
+            editorPlayer?.let {
+                playback.stop(it)
+                it.visibility = View.GONE
+            }
+            current = current?.copy(audio = null)
+        }
+        Notebook.run(this, { maintainAudio(System.currentTimeMillis()) }) { result ->
+            if (isDestroyed || isFinishing || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                return@run
+            notice.removeCallbacks(expireAudio)
+            result.onSuccess { next ->
+                if (next != null) notice.postDelayed(expireAudio, (next - System.currentTimeMillis()).coerceIn(1000L, 86_400_000L))
+            }.onFailure {
+                notice.postDelayed(expireAudio, 60_000)
+                message("Couldn’t check saved recordings. Will retry.", true)
+            }
+        }
+    }
+
+    private fun recordingSettings() {
+        playback.stop()
+        val choices = RecordingRetention.entries
+        AlertDialog.Builder(this).setTitle("Original Recordings")
+            .setSingleChoiceItems(choices.map { it.title }.toTypedArray(), RecordingRetention.selected(this).ordinal) { _, index ->
+                choices[index].save(this)
+            }.setPositiveButton("Done", null)
+            .setNeutralButton("Delete All Recordings…") { _, _ -> confirmAudio(null) }
+            .setView(label("For new notes only. Audio stays on this device, outside backups. Existing recordings keep their original expiration dates.", 14f, colors.muted).apply {
+                setPadding(dp(24), dp(12), dp(24), dp(8))
+            }).show()
+    }
+
+    private fun confirmAudio(note: Note?) {
+        playback.stop()
+        AlertDialog.Builder(this).setTitle(if (note == null) "Delete all recordings?" else "Delete this recording?")
+            .setMessage("Audio will be permanently deleted. Text and translations will stay.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                Notebook.run(this, { deleteAudio(note?.id) }) {
+                    if (!isDestroyed && !isFinishing) {
+                        listNotes()
+                        message(if (it.isSuccess) "Recording deleted" else "Couldn’t delete all requested recordings.", true)
+                    }
+                }
+            }.show()
+    }
+
     private fun confirm(record: Note?) {
         playback.stop()
         if (!canModify) return message("လက်ရှိစာကို အရင်သိမ်းပါ သို့မဟုတ် Cancel ကို နှိပ်ပါ။")
         AlertDialog.Builder(this).setTitle(if (record == null) "Delete all saved notes?" else "Delete this note?")
-            .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များကိုလည်း ဖျက်ပါမည်။")
+            .setMessage("ဖျက်ပြီးပါက ပြန်ယူ၍ မရပါ။ သိမ်းထားသော ဘာသာပြန်ချက်များနှင့် မူရင်းအသံများကိုလည်း ဖျက်ပါမည်။")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 collapse()

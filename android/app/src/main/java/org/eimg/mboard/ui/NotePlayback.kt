@@ -12,6 +12,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.core.widget.doAfterTextChanged
 import org.eimg.mboard.R
+import org.eimg.mboard.speech.Note
+import org.eimg.mboard.speech.NoteAudio
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.translation.Passage
@@ -60,6 +62,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
     }
 
     private fun release() {
+        releaseOriginal()
         engine?.cancel()
         engine = null
         focus?.let { audio.abandonAudioFocusRequest(it) }
@@ -83,18 +86,10 @@ internal class NotePlayback(private val host: MBoardActivity) {
         }
         if (sections.isEmpty()) return report("No readable text", false, false)
         var index = 0
-        lateinit var request: AudioFocusRequest
-        request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setOnAudioFocusChangeListener { change ->
-                if (change < 0 && focus === request) stop()
-            }.build()
-        if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+        if (!requestFocus()) {
             report("Couldn’t start playback. Try again.", false, false)
             return
         }
-        focus = request
         lateinit var voice: BurmeseVoice
         voice = BurmeseVoice(host) { status, active ->
             if (engine === voice) {
@@ -111,6 +106,211 @@ internal class NotePlayback(private val host: MBoardActivity) {
         voice.play(sections.first())
     }
 
+    private var original: android.media.MediaPlayer? = null
+    private var ready = false
+    private var noisy: android.content.BroadcastReceiver? = null
+    private var updatePlayer: Runnable? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var originalButton: ImageButton? = null
+    private var paragraph: ((Int) -> Unit)? = null
+    private var pendingStart = 0
+
+    private fun releaseOriginal() {
+        updatePlayer?.let(handler::removeCallbacks)
+        updatePlayer = null
+        original?.release()
+        original = null
+        ready = false
+        noisy?.let { host.unregisterReceiver(it) }
+        noisy = null
+        originalButton = null
+        paragraph?.invoke(-1)
+        paragraph = null
+    }
+
+    private fun requestFocus(): Boolean {
+        lateinit var request: AudioFocusRequest
+        request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { change ->
+                if (change < 0 && focus === request) stop()
+            }.build()
+        if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        focus = request
+        return true
+    }
+
+    fun listen(slot: LinearLayout, note: Note, highlight: ((Int) -> Unit)? = null, enabled: () -> Boolean = { true }): ImageButton {
+        val audio = note.audio
+        if (audio == null || audio.expired()) return speaker(slot, note.body, "Read note aloud", enabled)
+        return host.iconButton(R.drawable.ic_wave, "Play original recording", host.colors.muted) {
+            if (enabled()) replay(slot, note, highlight = highlight)
+        }
+    }
+
+    fun editor(slot: LinearLayout, note: Note, start: Int = 0) {
+        val recording = note.audio ?: return
+        if (recording.expired()) return
+        slot.gravity = Gravity.CENTER
+        slot.item(host.action("Play Original") { replay(slot, note, start, editor = true) }.apply {
+            val icon = context.getDrawable(R.drawable.ic_wave)!!.mutate().apply { setTint(context.colors.accent) }
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            compoundDrawablePadding = context.dp(6)
+            setPadding(context.dp(18), context.dp(6), context.dp(18), context.dp(6))
+        }, 0, -2)
+    }
+
+    private fun failed(slot: LinearLayout, note: Note, editing: Boolean) {
+        stop()
+        host.toastPlaybackError()
+        if (!editing) {
+            owner = slot
+            listener = { _, _, _ -> slot.removeAllViews() }
+            slot.item(host.action("Read Aloud") { playNote(slot, note.body) }, 4, -2)
+        }
+    }
+
+    // A native playback error may arrive between a control event and the error callback.
+    private inline fun withPlayer(player: android.media.MediaPlayer, action: () -> Unit) {
+        if (original !== player || !ready) return
+        try { action() } catch (_: RuntimeException) {
+            stop()
+            host.toastPlaybackError()
+        }
+    }
+
+    private fun toggleOriginal() {
+        val player = original ?: return
+        withPlayer(player) {
+            if (player.isPlaying) player.pause() else player.start()
+            refreshToggle(player)
+        }
+    }
+
+    private fun refreshToggle(player: android.media.MediaPlayer) {
+        val playing = player.isPlaying
+        originalButton?.apply {
+            setImageResource(if (playing) R.drawable.ic_speech_pause else R.drawable.ic_speech_play)
+            contentDescription = if (playing) "Pause" else "Resume"
+        }
+    }
+
+    private fun MBoardActivity.toastPlaybackError() =
+        Toast.makeText(this, "Couldn’t play the recording.", Toast.LENGTH_SHORT).show()
+
+    fun replay(slot: LinearLayout, note: Note, start: Int? = null,
+               highlight: ((Int) -> Unit)? = null, editor: Boolean = false) {
+        val recording = note.audio ?: return
+        if (recording.expired()) {
+            stop()
+            if (!editor) playNote(slot, note.body) else slot.removeAllViews()
+            return
+        }
+        val current = original
+        if (current != null && owner === slot) {
+            if (start == null) toggleOriginal() else {
+                pendingStart = start
+                withPlayer(current) {
+                    current.seekTo(start.toLong(), android.media.MediaPlayer.SEEK_CLOSEST)
+                    if (!current.isPlaying) current.start()
+                    refreshToggle(current)
+                }
+            }
+            return
+        }
+        stop()
+        if (!requestFocus()) return host.toastPlaybackError()
+        owner = slot
+        pendingStart = start ?: 0
+        paragraph = highlight
+        listener = { _, _, _ ->
+            slot.removeAllViews()
+            if (editor) this.editor(slot, note, pendingStart)
+        }
+        slot.removeAllViews()
+        slot.item(host.label("Loading recording…", 14f, host.colors.muted), 0)
+        try {
+            val player = android.media.MediaPlayer()
+            original = player
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: android.content.Intent) {
+                    if (original === player) stop()
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(host, receiver,
+                android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            noisy = receiver
+            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            player.setOnErrorListener { _, _, _ ->
+                if (original === player) failed(slot, note, editor)
+                true
+            }
+            player.setOnCompletionListener { if (original === player) stop() }
+            player.setOnPreparedListener {
+                if (original !== player) return@setOnPreparedListener
+                try {
+                    ready = true
+                    if (pendingStart > 0) player.seekTo(pendingStart.toLong(), android.media.MediaPlayer.SEEK_CLOSEST)
+                    if (speed != 1f) player.playbackParams = player.playbackParams.setSpeed(speed)
+                    player.start()
+                    originalControls(player, slot, recording)
+                } catch (_: Exception) { failed(slot, note, editor) }
+            }
+            player.setDataSource(recording.file.path)
+            player.prepareAsync()
+        } catch (_: Exception) { failed(slot, note, editor) }
+    }
+
+    private fun originalControls(player: android.media.MediaPlayer, slot: LinearLayout, recording: NoteAudio) = with(host) {
+        val time = label("00:00", 13f, colors.muted)
+        val seek = SeekBar(host).apply {
+            max = player.duration
+            contentDescription = "Recording position"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) {
+                    if (user) time.text = durationLabel(value / 1000)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    withPlayer(player) { player.seekTo(bar.progress.toLong(), android.media.MediaPlayer.SEEK_CLOSEST) }
+                }
+            })
+        }
+        slot.removeAllViews()
+        slot.item(column().apply {
+            background = tile(colors.soft, 22)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            item(row().apply {
+                addView(time)
+                weighted(seek)
+                addView(label(durationLabel(player.duration / 1000), 13f, colors.muted))
+            }, 0)
+            item(row().apply {
+                weighted(speeds())
+                originalButton = iconButton(R.drawable.ic_speech_pause, "Pause") { toggleOriginal() }
+                addView(originalButton, dp(48), dp(48))
+                addView(iconButton(R.drawable.ic_speech_stop, "Stop") { stop() }, dp(48), dp(48))
+            }, 0)
+        }, 0)
+        updatePlayer = object : Runnable {
+            override fun run() {
+                if (original !== player) return
+                if (recording.expired()) { stop(); return }
+                if (!seek.isPressed) withPlayer(player) {
+                    val ms = player.currentPosition
+                    seek.progress = ms
+                    time.text = durationLabel(ms / 1000)
+                    paragraph?.invoke(recording.paragraphs.indexOfLast { it <= ms })
+                }
+                handler.postDelayed(this, 200)
+            }
+        }.also { it.run() }
+    }
+
+
     fun speeds() = host.row().apply {
         background = context.tile(context.colors.soft, 22)
         val rates = listOf(0.8f, 1f, 1.2f)
@@ -126,8 +326,17 @@ internal class NotePlayback(private val host: MBoardActivity) {
         }
         rates.forEach { rate ->
             weighted(context.action(if (rate == 1f) "1×" else "$rate×") {
+                val previous = speed
                 speed = rate
                 engine?.speed = rate
+                original?.let { player ->
+                    withPlayer(player) {
+                        val playing = player.isPlaying
+                        player.playbackParams = player.playbackParams.setSpeed(rate)
+                        if (!playing) player.pause()
+                    }
+                    if (original !== player) speed = previous
+                }
                 paint()
             }.apply {
                 setPadding(0, 0, 0, 0)

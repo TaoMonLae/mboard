@@ -6,6 +6,8 @@ import android.widget.EditText
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.speech.Notebook
+import org.eimg.mboard.speech.NoteAudio
+import org.eimg.mboard.speech.RecordingRetention
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.ui.Help
@@ -158,6 +160,22 @@ class PrivateDataTest {
             controller.resume()
             Notebook(app).use { assertEquals(listOf("က", "မင်္ဂလာပါ"), it.list().map { note -> note.body }) }
             assertFalse(Prefs(app).data.contains("voice"))
+        }
+    }
+
+    @Test fun automaticTextRetryDisclosesLostRecording() {
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use { controller ->
+            val root = controller.get().window.decorView
+            val send = controller.get().startNote()
+            send(VoiceUpdate.Result("Recovered text", audioFailed = true))
+            await("Recording warning") {
+                root.descendants().filterIsInstance<TextView>().any { it.text == "Text saved. Couldn’t save the recording." }
+            }
+            Notebook(app).use { db ->
+                val note = db.list().single()
+                assertEquals("Recovered text", note.body)
+                assertNull(note.audio)
+            }
         }
     }
 
@@ -349,7 +367,7 @@ class PrivateDataTest {
             assertNull(text("First"))
             assertNotNull(text("Second"))
             search.setText("")
-            text("Original")!!.performClick()
+            tap("Return to original transcript")
             text("အပိုင်းနှစ်")!!.performLongClick()
             val options = ShadowAlertDialog.getLatestAlertDialog()
             shadowOf(options).clickOnItem(1)
@@ -361,6 +379,41 @@ class PrivateDataTest {
             assertEquals("အပိုင်းတစ်\n\nEdited", saved.body)
             assertTrue(saved.continuous && saved.seconds == 92 && saved.translations.isEmpty())
             dialog.dismiss()
+        }
+    }
+
+    @Test fun stopReturnsToHistoryAndRetentionChangesLeaveSavedNotesIntact() {
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val root = controller.get().window.decorView
+            val send = controller.get().startNote()
+            send(VoiceUpdate.Reading)
+            val audio = NoteAudio(NoteAudio.directory(app).apply { mkdirs() }
+                .resolve(java.util.UUID.randomUUID().toString() + ".m4a").apply { writeBytes(byteArrayOf(1)) },
+                0, listOf(0))
+            val saved = Notebook(app).use { db ->
+                db.find(db.save(null, "Continuous", continuous = true, seconds = 70, audio = audio))!!
+            }
+            send(VoiceUpdate.Result(saved.body, saved))
+            await("Saved note") { root.descendants().any { it.contentDescription == "Play original recording" } }
+            assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "Note saved" })
+            assertTrue(root.descendants().none { it is EditText || it.contentDescription == "Read note aloud" })
+            assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "Details" })
+            root.openMenu("MSpeech options").chooseMenu("Original Recordings")
+            val choices = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals(4, choices.listView.adapter.count)
+            assertEquals("Until I delete them", choices.listView.adapter.getItem(3))
+            shadowOf(choices).clickOnItem(0)
+            assertEquals(RecordingRetention.OFF, RecordingRetention.selected(app))
+            assertTrue(audio.file.exists())
+            choices.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val confirm = ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(audio.file.exists())
+            confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Deleted recording") { root.descendants().none { it.contentDescription == "Play original recording" } }
+            assertFalse(audio.file.exists())
+            Notebook(app).use { assertEquals("Continuous", it.find(saved.id)!!.body) }
         }
     }
 
@@ -527,7 +580,7 @@ class PrivateDataTest {
             chooser.window!!.decorView.descendants().single { it.contentDescription == "Switch direction" }.performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(root.descendants().any { it.contentDescription == "Read translation aloud" })
-            toggle.performClick()
+            root.descendants().single { it.contentDescription == "Close translation" }.performClick()
             assertFalse(toggle.isSelected)
             assertNull(shadowOf(it.get()).nextStartedActivity)
             root.descendants().filterIsInstance<TextView>().single { it.text.toString() == "Hello" }.performClick()

@@ -24,6 +24,9 @@ struct VoiceNotesView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingInformation = false
+    @State private var recentlySaved: UUID?
+    @State private var showingRecordings = false
+    @State private var recordingToDelete: SavedTranscript?
     @State private var showingAbout = false
     @State private var managingVoices = false
     @State private var confirmingClear = false
@@ -125,6 +128,30 @@ struct VoiceNotesView: View {
         .background(NoteSpeechHost(speech: speech).frame(width: 1, height: 1).allowsHitTesting(false))
         .environmentObject(speech)
         .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in speech.close() }
+        .onReceive(session.$entries) { notes in
+            guard speech.original != nil else { return }
+            switch speech.source {
+            case let .note(id), let .editor(id):
+                if !notes.contains(where: { $0.id == id && $0.recording != nil }) { speech.close() }
+            default: break
+            }
+        }
+        .onChange(of: session.lastSavedID) { id in
+            guard let latest = session.entries.first, latest.id == id else { return }
+            if !latest.continuous { continuousOnly = false }
+            guard session.notice == nil, UIApplication.shared.applicationState == .active else { return }
+            if latest.continuous {
+                recentlySaved = latest.id
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+            UIAccessibility.post(notification: .announcement,
+                                 argument: latest.isLongNote ? "မှတ်စု သိမ်းပြီးပါပြီ။" : latest.displayedText)
+        }
+        .task(id: recentlySaved) {
+            guard recentlySaved != nil else { return }
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            recentlySaved = nil
+        }
         .onChange(of: session.entries.contains(where: \.continuous)) { hasContinuousNotes in
             if !hasContinuousNotes { continuousOnly = false }
         }
@@ -157,20 +184,29 @@ struct VoiceNotesView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes every saved transcript and translation on this device.")
+            Text("This permanently deletes every saved transcript, translation and recording on this device.")
+        }
+        .sheet(isPresented: $showingRecordings) { RecordingPreferences(session: session) }
+        .alert(item: $recordingToDelete) { entry in
+            Alert(title: Text("Delete original recording?"),
+                  message: Text("This permanently deletes the audio. The transcript and translations will stay."),
+                  primaryButton: .destructive(Text("Delete Recording")) {
+                      speech.stopNote(entry.id)
+                      session.deleteRecordings([entry])
+                  }, secondaryButton: .cancel())
         }
         .sheet(isPresented: $showingInformation) { AppInformation() }
         .sheet(isPresented: $showingAbout) { AboutMSpeech() }
         .sheet(item: $session.openNote) { entry in
-            LongNoteReader(session: session, id: entry.id, selection: $expandedTranslations[entry.id],
+            LongNoteReader(session: session, id: entry.id,
                            preferredTarget: $preferredTarget, defaultTarget: defaultTarget)
                 .environmentObject(speech)
         }
         .sheet(item: $transcriptToEdit) { entry in
-            TranscriptEditor(text: entry.displayedText) { text in
+            TranscriptEditor(text: entry.displayedText, entry: entry, session: session) { text in
                 try session.saveEdit(text, for: entry)
                 expandedTranslations[entry.id] = nil
-            }
+            }.environmentObject(speech)
         }
         .sheet(isPresented: $managingVoices) {
             NavigationStack {
@@ -239,6 +275,9 @@ struct VoiceNotesView: View {
                 Label(AppInformation.title, systemImage: "info.circle")
             }.accessibilityIdentifier("appInformation")
             if !forReader {
+                Button { speech.close(); showingRecordings = true } label: {
+                    Label("Original Recordings", systemImage: "waveform")
+                }.accessibilityIdentifier("originalRecordings")
                 if session.invalidCheckpoint {
                     Button(role: .destructive) { confirmingDiscard = true } label: {
                         Label("Discard Unfinished Recording…", systemImage: "trash")
@@ -297,7 +336,7 @@ struct VoiceNotesView: View {
         .background(listBackground.ignoresSafeArea())
         .alert(item: $transcriptToDelete) { entry in
             Alert(title: Text("Delete transcript?"),
-                  message: Text("This deletes the transcript, all its versions and their translations."),
+                  message: Text("This deletes the transcript, its versions, translations and any recording."),
                   primaryButton: .destructive(Text("Delete")) {
                       speech.close()
                       session.delete(entry)
@@ -306,13 +345,6 @@ struct VoiceNotesView: View {
                   secondaryButton: .cancel())
         }
         .onAppear { session.refreshPermission() }
-        // Deleting the latest note also changes the first ID. Never read the previous note aloud.
-        .onChange(of: session.entries.count) { [previous = session.entries.count] count in
-            guard count > previous, UIApplication.shared.applicationState == .active,
-                  let latest = session.entries.first else { return }
-            if !latest.continuous { continuousOnly = false }
-            UIAccessibility.post(notification: .announcement, argument: latest.isLongNote ? "မှတ်စု သိမ်းပြီးပါပြီ။" : latest.text)
-        }
     }
 
     private var emptyRecorder: some View {
@@ -562,48 +594,43 @@ struct VoiceNotesView: View {
         let alternate = entry.selectedAlternative
         let displayedText = entry.displayedText
         let selection = $expandedTranslations[entry.id]
+        let justSaved = latest && saved && recentlySaved == entry.id
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 2) {
                 let timestamp = Text(entry.created, format: historyFormat(date: latest ? .abbreviated : .omitted, time: .shortened))
                     .font(.footnote)
                 Group {
-                    if entry.alternatives.isEmpty {
-                        timestamp
+                    if justSaved {
+                        Label("မှတ်စု သိမ်းပြီးပါပြီ။", systemImage: "checkmark.circle.fill")
+                            .font(.footnote.weight(.medium)).foregroundStyle(.green)
+                            .accessibilityIdentifier("noteSaved")
                     } else {
-                        let model = Text(verbatim: alternate?.model.name ?? "Freococo").font(.caption)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 5) { timestamp; Text("·"); model }.fixedSize()
-                            VStack(alignment: .leading, spacing: 2) { timestamp; model }
-                        }
+                        timestamp
                     }
                 }
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                if saved && (!entry.isLongNote || entry.recording != nil) {
+                    NoteListenButton(entry: entry, session: session)
+                }
                 if saved && !entry.isLongNote {
-                    NoteSpeaker(source: .note(entry.id), text: displayedText)
                     TranslationToggle(selection: selection, defaultTarget: defaultTarget)
                 }
                 CopyTranscriptButton(text: displayedText, inReader: false)
                     .id(alternate?.model)
                 if saved {
                     Menu {
-                        if !entry.alternatives.isEmpty {
-                            Picker("စာသား ရွေးရန်", selection: Binding(get: { alternate?.model }, set: { choice in
-                                speech.close()
-                                session.selectModel(choice, for: entry.id)
-                            })) {
-                                Text("Freococo").tag(nil as SpeechModel?)
-                                ForEach(entry.alternatives, id: \.model.repositoryID) { result in
-                                    Text(verbatim: result.model.name).tag(Optional(result.model))
-                                }
-                            }.pickerStyle(.inline)
-                        }
                         Button {
                             speech.close()
                             transcriptToEdit = entry
                         } label: {
                             Label("Edit", systemImage: "pencil")
+                        }
+                        if entry.recording != nil {
+                            Button(role: .destructive) { recordingToDelete = entry } label: {
+                                Label("Delete Recording…", systemImage: "waveform.slash")
+                            }
                         }
                         ShareLink(item: displayedText)
                         Button(role: .destructive) { transcriptToDelete = entry } label: {
@@ -637,6 +664,14 @@ struct VoiceNotesView: View {
         .padding(.bottom, entry.isLongNote && saved ? 6 : 16)
         .background(Color(uiColor: .secondarySystemGroupedBackground),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            if justSaved {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color.green.opacity(0.45), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: justSaved)
         .listRowInsets(EdgeInsets(top: latest ? 16 : 6, leading: 16, bottom: 6, trailing: 16))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -795,16 +830,60 @@ struct TranscriptEditor: View {
     @State private var saveFailed = false
     @State private var conflict = false
     @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 8
+    @EnvironmentObject private var speech: NoteSpeech
+    @ObservedObject var session: RecordingSession
+    private let id: UUID
+    private let start: TimeInterval
     private let original: String
     private let save: (String) throws -> Void
 
-    init(text: String, save: @escaping (String) throws -> Void) {
+    init(text: String, entry: SavedTranscript, session: RecordingSession, start: TimeInterval = 0, save: @escaping (String) throws -> Void) {
+        self.session = session
+        id = entry.id
+        self.start = start
         original = text
         _draft = State(initialValue: text)
         self.save = save
     }
 
     private var changed: Bool { !draft.utf8.elementsEqual(original.utf8) }
+
+    private func playbackBar(_ entry: SavedTranscript) -> some View {
+        let playing = speech.source == .editor(id) && speech.original != nil
+        return VStack(spacing: 6) {
+            if !playing {
+                Button {
+                    speech.replay(entry, url: session.recordingURL(id), at: start, editing: true)
+                } label: {
+                    Label("Play Original", systemImage: "waveform")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 44)
+                        .background {
+                            if #available(iOS 26, *) {
+                                Color.clear.glassEffect(.regular.interactive(), in: Capsule())
+                            } else {
+                                Capsule().fill(Color.accentColor.opacity(0.1))
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            NotePlayback(source: .editor(id))
+        }
+        .padding(.horizontal, playing ? 16 : 0)
+        .padding(.vertical, playing ? 6 : 0)
+        .background {
+            if playing {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.regularMaterial)
+            }
+        }
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
 
     var body: some View {
         NavigationStack {
@@ -815,6 +894,12 @@ struct TranscriptEditor: View {
                 .focused($focused)
                 .accessibilityLabel("Transcript").accessibilityIdentifier("editTranscript")
                 .padding(.horizontal, 15).padding(.vertical, 8)
+                .safeAreaInset(edge: .bottom) {
+                    if let entry = session.entries.first(where: { $0.id == id }), entry.recording != nil {
+                        playbackBar(entry)
+                    }
+                }
+                .onDisappear { speech.stopNote(id) }
                 .navigationTitle("Edit Note")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -854,7 +939,7 @@ struct TranscriptEditor: View {
 
 private struct TranscriptBody: View {
     @EnvironmentObject private var speech: NoteSpeech
-    let session: RecordingSession
+    @ObservedObject var session: RecordingSession
     let entry: SavedTranscript
     let saved: Bool
     let latest: Bool
@@ -870,9 +955,10 @@ private struct TranscriptBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             content(preview: true)
+            if saved && entry.isLongNote && session.openNote == nil { NotePlayback(source: .note(entry.id)) }
             if truncated || entry.isLongNote {
                 Button {
-                    if entry.isLongNote && saved { session.openNote = entry }
+                    if entry.isLongNote && saved { speech.close(); session.openNote = entry }
                     else { reading = true }
                 } label: {
                     if entry.isLongNote {
@@ -899,7 +985,14 @@ private struct TranscriptBody: View {
                 .accessibilityIdentifier("expandTranscript")
             }
         }
-        .onChange(of: selection) { _ in speech.stopTranslation(entry.id) }
+        .onChange(of: selection) { target in
+            speech.stopTranslation(entry.id)
+            if target == nil { pendingPreference = nil }
+        }
+        .onChange(of: entry.selectedModel) { _ in
+            speech.stopNote(entry.id)
+            pendingPreference = nil
+        }
         .onChange(of: entry) { [entry] updated in
             guard !updated.containsVersion(entry.displayedText) else { return }
             let previous = NoteTranslationRequest(entry)
@@ -908,11 +1001,15 @@ private struct TranscriptBody: View {
             pendingPreference = nil
         }
         .onPreferenceChange(PreviewOverflow.self) { truncated = $0 }
+        .accessibilityHidden(reading)
         .sheet(isPresented: $reading) {
             NavigationStack {
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
+                            if saved && !entry.alternatives.isEmpty {
+                                TranscriptModelMenu(session: session, entry: entry, inReader: true)
+                            }
                             content(preview: false)
                         }
                         .padding(.horizontal, 20)
@@ -927,7 +1024,7 @@ private struct TranscriptBody: View {
                     SheetCloseItem(identifier: "closeTranscript") { reading = false }
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if saved {
-                            NoteSpeaker(source: .note(entry.id), text: entry.displayedText)
+                            NoteListenButton(entry: entry, session: session, inReader: true)
                             TranslationToggle(selection: $selection, defaultTarget: defaultTarget, inReader: true)
                         }
                         CopyTranscriptButton(text: entry.displayedText, inReader: true)
@@ -952,13 +1049,16 @@ private struct TranscriptBody: View {
             .font(compact ? .subheadline : (preview && latest ? .title2.weight(.medium) : .body))
             .lineSpacing(compact ? leading / 3 : leading)
             .padding(.vertical, compact ? 2 : leading / 2)
-        // Long notes keep their reader language when closed, but history stays an excerpt.
         if saved && !compact { NotePlayback(source: .note(entry.id)) }
+        if preview && saved && !entry.alternatives.isEmpty {
+            TranscriptModelMenu(session: session, entry: entry)
+        }
         if saved, !compact, let selection {
             let request = NoteTranslationRequest(entry, target: selection)
             Divider().padding(.top, 8).id("translationStart")
             NoteTranslationResult(session: session, request: request, translations: entry.translations,
-                                  preview: preview, active: session.openNote == nil && (!preview || !reading), transient: $transient) { language in
+                                  preview: preview, active: session.openNote == nil && (!preview || !reading), transient: $transient,
+                                  closeInline: { self.selection = nil }) { language in
                 pendingPreference = language
                 self.selection = language
             }

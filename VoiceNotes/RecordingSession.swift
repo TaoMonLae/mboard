@@ -21,6 +21,12 @@ final class RecordingSession: ObservableObject {
             do {
                 let entries = try JSONDecoder().decode([SavedTranscript].self, from: Data(fixture.utf8))
                 try store.save(entries)
+                for entry in entries where entry.recording != nil {
+                    let sample = Bundle.main.url(forResource: "htet-myat", withExtension: "m4a", subdirectory: "voices")!
+                    try FileManager.default.createDirectory(at: store.recordings, withIntermediateDirectories: true)
+                    try store.removeRecording(entry.id)
+                    try FileManager.default.copyItem(at: sample, to: store.recordingURL(entry.id))
+                }
                 if damaged {
                     let note = SavedTranscript(id: UUID(), created: Date(), text: "")
                     try RecordingJournal(store: store).start(.init(note: note, through: -1))
@@ -55,6 +61,8 @@ final class RecordingSession: ObservableObject {
     // Read the signed extension's resources without loading its executable.
     private let transcriber = Transcriber(bundle: Bundle.keyboardResources)
     private let store: TranscriptStore
+    private var expirationTask: Task<Void, Never>?
+    @Published private(set) var lastSavedID: UUID?
     private var ownsAudioSession = false
     private var engine: AVAudioEngine?
     private var capture: NoteCapture?
@@ -89,6 +97,7 @@ final class RecordingSession: ObservableObject {
     }
 
     deinit {
+        expirationTask?.cancel()
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         if let configurationChange { NotificationCenter.default.removeObserver(configurationChange) }
         previewTask?.cancel()
@@ -102,6 +111,7 @@ final class RecordingSession: ObservableObject {
 
     func refreshPermission() {
         visible = true
+        expireRecordings()
         guard notice?.kind == .permission else { return }
         if AVAudioSession.sharedInstance().recordPermission == .granted { notice = nil }
     }
@@ -136,7 +146,7 @@ final class RecordingSession: ObservableObject {
         #if DEBUG && targetEnvironment(simulator)
         if let text = ProcessInfo.processInfo.environment["MBOARD_TEST_LIVE_DRAFT"] {
             requestID = nil
-            listen(to: NoteCapture(rate: 16_000, continuous: continuous))
+            listen(to: NoteCapture(rate: 16_000, continuous: continuous, retention: .off))
             // Simulate a saved section followed by a live draft for multi-paragraph fixtures.
             if continuous, let split = text.range(of: "\n\n", options: .backwards) {
                 confirmed = [String(text[..<split.lowerBound])]
@@ -225,6 +235,11 @@ final class RecordingSession: ObservableObject {
         lastPreviewCount = 0
         let note = SavedTranscript(id: UUID(), created: Date(), text: "", continuous: continuous)
         let initial = RecordingJournal.Progress(note: note)
+        let writer = capture.original.map { original in
+            Task.detached(priority: .userInitiated) { [store] in
+                await original.write(to: store, id: note.id, rate: capture.rate)
+            }
+        }
         let items = AsyncStream<RecordingJournal.Item>.makeStream()
         let journal = self.journal
         // Buffer only the references when decoding falls behind. The serial
@@ -249,7 +264,7 @@ final class RecordingSession: ObservableObject {
             }
         }
         Task { [weak self] in
-            await self?.consume(items.stream, initial: initial, capture: capture)
+            await self?.consume(items.stream, initial: initial, capture: capture, writer: writer)
         }
         previewTask = Task { [weak self, transcriber] in
             while !Task.isCancelled {
@@ -362,7 +377,15 @@ final class RecordingSession: ObservableObject {
     private func loadHistory() {
         invalidCheckpoint = false
         do {
-            entries = try store.load()
+            var history = try store.load()
+            do {
+                if try store.reconcileRecordings(&history) { try store.save(history) }
+            } catch {
+                // A problem with optional audio must not block text or journal recovery.
+                notice = Notice(text: "Couldn’t check saved recordings. Your text is available.", kind: .history)
+            }
+            entries = history
+            expireRecordings()
             try recoverRecording()
             needsRecovery = false
         } catch {
@@ -403,7 +426,8 @@ final class RecordingSession: ObservableObject {
     }
 
     private func consume(_ stream: AsyncStream<RecordingJournal.Item>, initial: RecordingJournal.Progress,
-                         capture: NoteCapture?) async {
+                         capture: NoteCapture?, writer: Task<Bool, Never>? = nil) async {
+        var sections: [OriginalRecording.Section] = []
         var progress = initial
         for await item in stream {
             var paragraph = false
@@ -418,13 +442,17 @@ final class RecordingSession: ObservableObject {
                     audio = Utterance(mono: audio.mono + Array(repeating: 0, count: minimum - audio.mono.count),
                                       sampleRate: audio.sampleRate)
                 }
-                addition = try await transcriber.syllables(in: audio, keepLoaded: true).joined()
                 paragraph = part.paragraph || item.number.isMultiple(of: 4)
+                addition = try await transcriber.syllables(in: audio, keepLoaded: true).joined()
+                // An empty recognition window contributes no line to the transcript.
+                if writer != nil && !addition.isEmpty {
+                    sections.append(.init(part, paragraph: paragraph || progress.note.text.isEmpty))
+                }
             } catch {
                 progress.incomplete = true
                 addition = progress.note.text.isEmpty ? "" : " […] "
             }
-            if paragraph && !progress.note.text.isEmpty { progress.note.text += "\n\n" }
+            if paragraph && !addition.isEmpty && !progress.note.text.isEmpty { progress.note.text += "\n\n" }
             progress.note.text += addition
             progress.through = item.number
             if item.file != nil {
@@ -444,6 +472,8 @@ final class RecordingSession: ObservableObject {
         }
         // An empty quick recording returns synchronously so it may already
         // have been replaced by the time its producer wakes up.
+        let recorded = await writer?.value == true
+        if recorded && progress.note.text.isEmpty { try? store.removeRecording(initial.note.id) }
         if let capture, capture.completed == 0 { return }
         defer { resetCapture() }
         if let capture {
@@ -456,11 +486,16 @@ final class RecordingSession: ObservableObject {
             notice = Notice(text: "စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။", kind: .microphone)
             return
         }
+        if recorded, let capture {
+            progress.note.recording = OriginalRecording(expires: capture.retention.expiration(from: Date()), sections: sections)
+        }
         unsaved = progress.note
         saveResult()
         if unsaved == nil {
             if storageError {
                 notice = Notice(text: "သိမ်းရန် နေရာမလုံလောက်ပါ။ ရရှိထားသော စာကို သိမ်းထားပါသည်။", kind: .history)
+            } else if writer != nil && !recorded {
+                notice = Notice(text: "Saved the text, but couldn’t save the original recording.", kind: .history)
             } else if progress.incomplete || interrupted || capture == nil {
                 notice = Notice(text: "အသံမှတ်စု အပြည့်အစုံ မရပါ။ ရရှိထားသော စာကို သိမ်းထားပါသည်။", kind: .history)
             }
@@ -559,7 +594,8 @@ final class RecordingSession: ObservableObject {
             entries = updated
             self.unsaved = nil
             notice = nil
-            if unsaved.continuous { openNote = unsaved }
+            if unsaved.recording != nil { expireRecordings() }
+            lastSavedID = unsaved.id
             do { try journal.clear() }
             catch {
                 needsRecovery = true
@@ -568,12 +604,50 @@ final class RecordingSession: ObservableObject {
         } catch { notice = Notice(text: "စာကို မသိမ်းနိုင်သေးပါ။", kind: .history) }
     }
 
+    func recordingURL(_ id: UUID) -> URL { store.recordingURL(id) }
+
+    func deleteRecordings(_ notes: [SavedTranscript]) {
+        do { try removeRecordings(notes.filter { $0.recording != nil }) }
+        catch { notice = Notice(text: "Couldn’t remove all requested recordings. Try again.", kind: .history) }
+    }
+
+    private func removeRecordings(_ notes: [SavedTranscript]) throws {
+        guard !notes.isEmpty else { return }
+        var saved = try store.load()
+        let ids = Set(notes.map(\.id))
+        // Keep successful deletions reflected in history even if a later file fails.
+        var failure: Error?
+        for index in saved.indices where ids.contains(saved[index].id) {
+            let id = saved[index].id
+            do { try store.removeRecording(id) }
+            catch { failure = error; continue }
+            saved[index].recording = nil
+        }
+        entries = saved
+        try store.save(saved)
+        if let failure { throw failure }
+    }
+
+    private func expireRecordings() {
+        expirationTask?.cancel()
+        let now = Date()
+        let expired = entries.filter { ($0.recording?.expires ?? .distantFuture) <= now }
+        deleteRecordings(expired)
+        guard let next = entries.compactMap({ $0.recording?.expires }).min() else { return }
+        let delay = next <= now ? 60 : min(86400, max(1, next.timeIntervalSinceNow))
+        expirationTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            self?.expireRecordings()
+        }
+    }
+
     func clearHistory() throws {
         guard phase == .ready else { throw TranscriptChanged() }
         if unsaved == nil && !invalidCheckpoint {
             try journal.clear()
             needsRecovery = false
         }
+        try removeRecordings(entries.filter { $0.recording != nil })
         try store.save([])
         entries = []
     }
@@ -581,6 +655,7 @@ final class RecordingSession: ObservableObject {
     func delete(_ entry: SavedTranscript) {
         do {
             if needsRecovery, !invalidCheckpoint, try journal.restore()?.0.note.id == entry.id { try journal.clear() }
+            if entry.recording != nil { try removeRecordings([entry]) }
             let updated = try store.load().filter { $0.id != entry.id }
             try store.save(updated)
             entries = updated

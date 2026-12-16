@@ -14,7 +14,7 @@ Tap the speaker above the keys to hear a draft, or open MSpeech to listen to typ
 Speak in Burmese
 Tap the keyboard microphone and pause to insert a phrase. For a voice note, open MSpeech Lite in the app, even before setting up the keyboard. Tap the round microphone for a quick note or ∞ for continuous recording. Keep recording through silence, with the screen locked or while using another app. Pause and resume, then tap Stop to save one transcript.
 
-Search long notes, edit a paragraph, listen, translate, copy or share. Notes stay on your device. MSpeech Lite temporarily stores queued audio for recovery and removes it after processing. Microphone access is optional.
+Search long notes, edit a paragraph, listen, translate, copy or share. Notes stay on your device. MSpeech Lite keeps original recordings by default. Choose how long to keep them or turn this off in Original Recordings. Microphone access is optional.
 
 Translate a draft
 Download the 424 MB model once in Translation. Place the cursor at the end of your Burmese draft and tap Translate Draft. Review the English result, copy it, replace your draft or keep both versions. To read a message in Burmese, copy it and choose Read in Burmese from the keyboard menu.

@@ -25,6 +25,10 @@ For copied text, choose **Read in Burmese** or hold **Translate Draft**. Tap **�
 
 For a single longer note, tap **∞** in MSpeech Lite. The timer counts only active recording time. Tap the down arrow to catch up after scrolling back. Tap the red Stop button and allow time for recognition to finish. Use **Details** to search the note and hold a paragraph to correct it. The regular microphone finishes a quick note when you pause speaking or leave MSpeech.
 
+New quick and continuous notes keep their original audio on this device by default. In **MSpeech → More (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
+
+Tap the waveform to play the original, adjust the speed or seek. In **Details**, tap a timed paragraph to listen from there. **Play Original** also works while editing. Notes without recordings offer **Read Aloud**. Close an inline translation with × or use the translate icon with the left chevron to return to the original in long notes.
+
 If a call or audio change interrupts a note, reopen MSpeech and check the recovered text. Speech since the last saved section may be missing. If saving fails, copy the text somewhere safe and retry after freeing storage. **Discard Unfinished Recording** permanently deletes an unreadable recording. It leaves saved notes intact.
 
 For voice playback, try **Htet Myat** first. It works offline without microphone permission. In **MBoard → အသံထွက်ဖတ်ပြခြင်း**, a sample plays without selecting the voice. Download an optional voice, then tap its name to select it. If you copy something else while Paste is loading, tap Paste again.

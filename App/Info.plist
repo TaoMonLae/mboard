@@ -9,7 +9,7 @@
 		<string>audio</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>အသံမှတ်စုများ ဖန်တီးရန်နှင့် ကီးဘုတ်တွင် အသံဖြင့် စာရေးရန် မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုအပ်ပါသည်။</string>
+	<string>အသံမှတ်စုများ ဖန်တီးရန်နှင့် ကီးဘုတ်တွင် အသံဖြင့် စာရေးရန် မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုအပ်ပါသည်။ MSpeech Lite မှတ်စုများ၏ မူရင်းအသံကို ဤစက်ပေါ်တွင် သိမ်းထားပါသည်။ မသိမ်းလိုပါက Original Recordings တွင် Off ကို ရွေးပါ။</string>
 	<key>CFBundleDisplayName</key>
 	<string>MBoard</string>
 	<key>CFBundleExecutable</key>

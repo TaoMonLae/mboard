@@ -1,12 +1,14 @@
+import AVFoundation
 import SwiftUI
 
-/// A single renderer for the entire tab, including sheets. Never attach the
+/// A single renderer for the entire screen, including sheets. Never attach the
 /// WebKit page to a recyclable history row or store speech in a transcript.
 @MainActor
 final class NoteSpeech: ObservableObject {
     enum Source: Equatable {
         case reader
         case note(UUID)
+        case editor(UUID)
         case translation(UUID, String)
     }
 
@@ -14,37 +16,257 @@ final class NoteSpeech: ObservableObject {
     let voice: ReadAloud
     @Published private(set) var source: Source?
 
+    @Published private(set) var original: OriginalPlayback?
+    @Published private(set) var paragraph: Int?
+    @Published private(set) var playbackError: String?
+
+    func replay(_ entry: SavedTranscript, url: URL, at time: TimeInterval? = nil, editing: Bool = false) {
+        guard Self.canPlay, let recording = entry.recording else { return }
+        let target: Source = editing ? .editor(entry.id) : .note(entry.id)
+        if source == target, let original {
+            if let time { original.seek(time, resume: true) }
+            else { original.togglePause() }
+            return
+        }
+        close()
+        source = target
+        do {
+            let playback = try OriginalPlayback(url: url, paragraphs: recording.paragraphs, owner: self)
+            original = playback
+            try playback.start(at: time ?? 0)
+        } catch {
+            playbackFailed()
+        }
+    }
+
+    fileprivate func highlight(_ index: Int?) {
+        if paragraph != index { paragraph = index }
+    }
+
+    fileprivate func playbackFailed() {
+        original?.stop()
+        original = nil
+        paragraph = nil
+        playbackError = "Couldn’t play the recording."
+    }
+
     init() {
         voice = ReadAloud(host: host)
     }
 
+    static var canPlay: Bool {
+        RecordingSession.shared.phase == .ready && !KeyboardDictation.shared.active && !KeyboardDictation.shared.starting
+    }
+
     func play(_ text: String, from source: Source) {
-        guard RecordingSession.shared.phase == .ready, !KeyboardDictation.shared.active,
-              !KeyboardDictation.shared.starting else { return }
+        guard Self.canPlay else { return }
         if self.source == source && voice.active {
             voice.togglePause()
             return
         }
-        if self.source != source { close() }
+        if self.source != source || original != nil || playbackError != nil { close() }
         self.source = source
         voice.start(text, savedNote: source != .reader, current: { [weak self] in
-            self?.source == source && RecordingSession.shared.phase == .ready
+            self?.source == source && Self.canPlay
         }, prepare: {})
     }
 
     func close() {
         guard source != nil else { return }
+        original?.stop()
+        original = nil
+        paragraph = nil
+        playbackError = nil
         voice.close()
         source = nil
     }
 
     func stopNote(_ id: UUID) {
-        if source == .note(id) { close() }
+        if source == .note(id) || source == .editor(id) { close() }
         else { stopTranslation(id) }
     }
 
     func stopTranslation(_ id: UUID) {
         if case let .translation(note, _) = source, note == id { close() }
+    }
+}
+
+@MainActor
+final class OriginalPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    // AVAudioPlayer.play() may activate the audio session synchronously.
+    // Keep player commands in tap order, separate from main-actor UI state.
+    private let commands = DispatchQueue(label: "MSpeech.OriginalPlayback", qos: .userInitiated)
+    private let player: AVAudioPlayer
+    private let paragraphs: [TimeInterval]
+    private weak var owner: NoteSpeech?
+    private var timer: Task<Void, Never>?
+    private var ownsSession = false
+    @Published private(set) var paused = false
+    @Published private(set) var position: TimeInterval = 0
+    @Published var rate: Float = 1 {
+        didSet { commands.async { [player, rate] in player.rate = rate } }
+    }
+    let duration: TimeInterval
+
+    init(url: URL, paragraphs: [TimeInterval], owner: NoteSpeech) throws {
+        player = try AVAudioPlayer(contentsOf: url)
+        duration = player.duration
+        self.paragraphs = paragraphs
+        self.owner = owner
+        super.init()
+        player.delegate = self
+        player.enableRate = true
+    }
+
+    func start(at time: TimeInterval) throws {
+        let audio = AVAudioSession.sharedInstance()
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: audio)
+        center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: audio)
+        try audio.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
+        ownsSession = true
+        seek(time)
+        play()
+        timer = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                guard let self else { return }
+                if !self.paused { await self.update() }
+            }
+        }
+    }
+
+    private func play() {
+        commands.async { [weak self, player] in
+            if !player.play() {
+                Task { @MainActor in self?.owner?.playbackFailed() }
+            }
+        }
+    }
+
+    private func update() async {
+        let previous = position
+        let time: TimeInterval = await withCheckedContinuation { continuation in
+            commands.async { [player] in continuation.resume(returning: player.currentTime) }
+        }
+        guard !Task.isCancelled, !paused, previous == position else { return }
+        position = time
+        highlightPosition()
+    }
+
+    private func highlightPosition() {
+        owner?.highlight(paragraphs.lastIndex { $0 <= position + 0.02 })
+    }
+
+    func seek(_ time: TimeInterval, resume: Bool = false) {
+        position = min(max(0, duration - 0.01), max(0, time))
+        commands.async { [player, position] in player.currentTime = position }
+        highlightPosition()
+        if resume && paused { togglePause() }
+    }
+
+    func togglePause() {
+        paused.toggle()
+        if paused { commands.async { [player] in player.pause() } }
+        else { play() }
+    }
+
+    func stop() {
+        timer?.cancel()
+        NotificationCenter.default.removeObserver(self)
+        // Finish any queued playback before handing audio back to the mic.
+        commands.sync {
+            player.delegate = nil
+            player.stop()
+        }
+        owner = nil
+        guard ownsSession else { return }
+        ownsSession = false
+        let audio = AVAudioSession.sharedInstance()
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            audio.deactivate(options: [.notifyOthersOnDeactivation]) { _, _ in }
+            return
+        }
+        #endif
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    @objc nonisolated private func interrupted() {
+        Task { @MainActor in owner?.close() }
+    }
+
+    @objc nonisolated private func routeChanged(_ note: Notification) {
+        if note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+            interrupted()
+        }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            if flag { owner?.close() } else { owner?.playbackFailed() }
+        }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        Task { @MainActor in owner?.playbackFailed() }
+    }
+}
+
+struct NoteListenButton: View {
+    @EnvironmentObject private var speech: NoteSpeech
+    let entry: SavedTranscript
+    let session: RecordingSession
+    var inReader = false
+
+    var body: some View {
+        let failed = speech.source == .note(entry.id) && speech.playbackError != nil
+        if entry.recording != nil && !failed {
+            TranscriptActionButton(symbol: "waveform.circle.fill", label: "Play original recording",
+                                   highlighted: speech.source == .note(entry.id) && speech.original != nil) {
+                speech.replay(entry, url: session.recordingURL(entry.id))
+            }
+            .frame(width: 44, height: 44)
+            .accessibilityIdentifier(inReader ? "playFullOriginal" : "playOriginal")
+        } else {
+            NoteSpeaker(source: .note(entry.id), text: entry.displayedText)
+        }
+    }
+}
+
+private struct OriginalPlaybackControls: View {
+    @EnvironmentObject private var speech: NoteSpeech
+    @ObservedObject var playback: OriginalPlayback
+    @State private var scrubbing: TimeInterval?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(SavedTranscript.elapsed(scrubbing ?? playback.position))
+                Slider(value: Binding(get: { scrubbing ?? playback.position }, set: { scrubbing = $0 }),
+                       in: 0...playback.duration, onEditingChanged: { editing in
+                    if !editing, let value = scrubbing { playback.seek(value); scrubbing = nil }
+                })
+                .accessibilityLabel("Original recording position")
+                .accessibilityValue(SavedTranscript.elapsed(playback.position))
+                .accessibilityAdjustableAction { direction in
+                    playback.seek(playback.position + (direction == .increment ? 10 : -10))
+                }
+                Text(SavedTranscript.elapsed(playback.duration))
+            }
+            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                PlaybackSpeed(rate: $playback.rate)
+                Spacer(minLength: 0)
+                Button { playback.togglePause() } label: {
+                    Label(playback.paused ? "Resume" : "Pause", systemImage: playback.paused ? "play.fill" : "pause.fill")
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }.accessibilityIdentifier("pauseOriginal")
+                Button { speech.close() } label: {
+                    Label("Stop", systemImage: "stop.fill").labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }.accessibilityIdentifier("stopOriginal")
+            }.buttonStyle(.borderless)
+        }
     }
 }
 
@@ -75,10 +297,10 @@ struct NoteSpeaker: View {
 }
 
 private struct PlaybackSpeed: View {
-    @ObservedObject var voice: ReadAloud
+    @Binding var rate: Float
 
     var body: some View {
-        Picker("Playback speed", selection: $voice.rate) {
+        Picker("Playback speed", selection: $rate) {
             Text("0.8×").tag(Float(0.8))
             Text("1×").tag(Float(1))
             Text("1.2×").tag(Float(1.2))
@@ -95,7 +317,13 @@ struct NotePlayback: View {
 
     var body: some View {
         if speech.source == source {
-            NotePlaybackControls(voice: speech.voice)
+            if let playback = speech.original {
+                OriginalPlaybackControls(playback: playback)
+            } else if let error = speech.playbackError {
+                Text(error).font(.footnote).foregroundStyle(.secondary)
+            } else {
+                NotePlaybackControls(voice: speech.voice)
+            }
         }
     }
 }
@@ -118,7 +346,7 @@ private struct NotePlaybackControls: View {
         }
         if voice.active {
             HStack(spacing: 4) {
-                PlaybackSpeed(voice: voice)
+                PlaybackSpeed(rate: $voice.rate)
                 Spacer(minLength: 0)
                 Button { voice.togglePause() } label: {
                     Label(voice.paused ? "Resume" : "Pause", systemImage: voice.paused ? "play.fill" : "pause.fill")
@@ -274,7 +502,7 @@ struct TextReader: View {
             layout {
                 voiceMenu
                 if !type.isAccessibilitySize { Spacer(minLength: 0) }
-                PlaybackSpeed(voice: voice)
+                PlaybackSpeed(rate: $voice.rate)
             }.padding(.horizontal, 2)
             HStack {
                 Button {
@@ -308,6 +536,47 @@ struct TextReader: View {
                 }
             }
             .buttonBorderShape(.capsule).controlSize(.large).font(.headline)
+        }
+    }
+}
+
+struct RecordingPreferences: View {
+    @ObservedObject var session: RecordingSession
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(RecordingRetention.key, store: RecordingRetention.preferences) private var retention = RecordingRetention.defaultValue
+    @State private var confirming = false
+
+    var body: some View {
+        let saved = session.entries.filter { $0.recording != nil }
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Keep Original Recordings", selection: $retention) {
+                        ForEach(RecordingRetention.allCases, id: \.self) { value in
+                            Text(value.title).tag(value)
+                        }
+                    }.pickerStyle(.inline)
+                } footer: {
+                    Text("By default, new notes keep the original audio until you delete it. Choose Off to save only text for future notes. Audio stays on this device, outside backups, and uses about 15 MB per hour.")
+                }
+                if !saved.isEmpty {
+                    Section {
+                        Button("Delete All Recordings…", role: .destructive) { confirming = true }
+                    } footer: {
+                        Text("Existing recordings keep their original expiration dates. Deleting audio keeps your text and translations.")
+                    }
+                }
+            }
+            .navigationTitle("Original Recordings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { SheetCloseItem(identifier: "closeRecordings") { dismiss() } }
+            .alert("Delete all original recordings?", isPresented: $confirming) {
+                Button("Delete Recordings", role: .destructive) {
+                    session.deleteRecordings(saved)
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("This permanently deletes saved audio for all notes, including hidden notes. Your text and translations will stay.") }
         }
     }
 }

@@ -32,6 +32,7 @@ struct TranslationToggle: View {
     @Binding var selection: TranslationTarget?
     let defaultTarget: TranslationTarget
     var inReader = false
+    var longNote = false
 
     private var symbol: String {
         if #available(iOS 18, *) { return "translate" }
@@ -41,14 +42,26 @@ struct TranslationToggle: View {
     var body: some View {
         let visible = selection != nil
         let target = selection ?? defaultTarget
-        TranscriptActionButton(symbol: symbol,
-                               label: visible ? "Hide \(target.name) translation" : "Show \(target.name) translation",
-                               highlighted: visible) {
+        let returnToOriginal = visible && longNote
+        return Button {
             if !visible { TranslationDownload.shared.refresh() }
             selection = visible ? nil : target
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .leading) {
+                    if returnToOriginal {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(visible ? Color.accentColor : Color.secondary)
+                .contentShape(Rectangle())
         }
-        .frame(width: 44, height: 44)
-        .background(.tint.opacity(visible ? 0.12 : 0), in: Circle())
+        .buttonStyle(.borderless)
+        .accessibilityLabel(returnToOriginal ? "Return to original transcript" :
+                            (visible ? "Hide \(target.name) translation" : "Show \(target.name) translation"))
         .accessibilityIdentifier(inReader ? "toggleFullTranslation" : "toggleTranslation")
     }
 }
@@ -108,7 +121,7 @@ struct NoteTranslationResult: View {
     let preview: Bool
     let active: Bool
     @Binding var transient: NoteTranslationState
-    var showOriginal: (() -> Void)? = nil
+    var closeInline: (() -> Void)? = nil
     let select: (TranslationTarget) -> Void
     @ObservedObject private var download = TranslationDownload.shared
     @available(iOS 18, *)
@@ -117,16 +130,12 @@ struct NoteTranslationResult: View {
 
     private var languageMenu: some View {
         Menu {
-            if let showOriginal {
-                Button("မြန်မာ (Original)", action: showOriginal)
-                Divider()
-            }
             if #available(iOS 18, *) {
                 let saved = Set(translations.keys.compactMap(request.cachedLanguage)
                                 + transient.unsaved.keys.compactMap(request.cachedLanguage))
                 let choices = TranslationLanguages(supported: Set(languages.primary + languages.more).union(saved))
                     .choices(for: request.target)
-                let cached = showOriginal == nil ? [] : saved.filter { !$0.staysInMoreLanguages }.sorted { $0.name < $1.name }
+                let cached = closeInline != nil ? [] : saved.filter { !$0.staysInMoreLanguages }.sorted { $0.name < $1.name }
                 let quick = choices.quick.filter { !cached.contains($0) }
                 let more = choices.more.filter { !cached.contains($0) }
                 if !cached.isEmpty {
@@ -169,22 +178,28 @@ struct NoteTranslationResult: View {
         HStack {
             if #available(iOS 18, *) {
                 languageMenu.task { languages = await Self.catalog.value }
-            } else if showOriginal != nil {
-                languageMenu
             } else {
                 Text("English").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             }
             Spacer()
-            if let result, showOriginal == nil {
+            if let result, closeInline != nil {
                 if request.target == .english {
                     NoteSpeaker(source: .translation(request.id, request.cacheKey), text: result)
                 }
                 CopyTranscriptButton(text: result, inReader: !preview, translationLanguage: request.target.name)
                     .accessibilityIdentifier(preview ? "copyTranslation" : "copyFullTranslation")
             }
+            if let closeInline {
+                Button(action: closeInline) {
+                    Label("Close translation", systemImage: "xmark")
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless).foregroundStyle(.secondary)
+                .accessibilityIdentifier(preview ? "closeTranslation" : "closeFullTranslation")
+            }
         }
         if let result {
-            if showOriginal == nil {
+            if closeInline != nil {
                 NoteText(text: result, preview: preview).font(.body)
                     .accessibilityIdentifier(preview ? "translationResult" : "fullTranslation")
                 if request.target == .english {

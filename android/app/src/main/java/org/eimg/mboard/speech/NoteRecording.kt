@@ -17,6 +17,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
     private val main = Handler(Looper.getMainLooper())
     private val stamp = System.currentTimeMillis()
     private val service get() = Intent(app, RecordingService::class.java).putExtra("stamp", stamp)
+    private val retention = RecordingRetention.selected(app)
     private var started = false
     @Volatile private var finishing = false
     @Volatile var paused = false
@@ -95,27 +96,41 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
     private fun process(db: Notebook): VoiceUpdate {
         val pending = db.pendingBlocks()
         if (!recovering && pending.isNotEmpty()) return VoiceUpdate.Problem("Recover the unfinished note first.", true)
+        var original: OriginalAudio? = null
+        try {
+            return captureNote(db, pending) { rate ->
+                if (retention != RecordingRetention.OFF) {
+                    original = try { OriginalAudio(app, rate, retention) } catch (_: Exception) { null }
+                }
+                original
+            }
+        } finally { original?.close() }
+    }
+
+    private fun captureNote(db: Notebook, pending: List<Long>, startAudio: (Int) -> OriginalAudio?): VoiceUpdate {
+        var original: OriginalAudio? = null
         var seconds = 0
         var interrupted = recovering
         var single: NoteBlock? = null
         NoteDecoder(app, db) { update(VoiceUpdate.Draft(it)) }.use { decoder ->
-            pending.forEach(decoder::submit)
+            pending.forEach { decoder.submit(it, 0) }
             if (!recovering && !finishing) {
                 var journal = continuous
                 var ending = false
                 Silero.open(app).use { vad ->
                     val mic = app.microphone()
                     try {
+                        original = startAudio(mic.sampleRate)
                         NoteWindows(mic.sampleRate, continuous, vad) { block ->
                             if (!journal && ending) single = block
                             else {
                                 journal = true
-                                try { decoder.submit(db.enqueue(block, stamp, continuous)) }
+                                try { decoder.submit(db.enqueue(block, stamp, continuous), block.startMs) }
                                 finally { block.pcm.fill(0) }
                             }
                         }.use { windows ->
                             try {
-                                listen(mic, windows, decoder)
+                                listen(mic, windows, decoder, original)
                             } catch (_: InputInterrupted) {
                                 interrupted = true
                             } finally {
@@ -131,15 +146,21 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
             update(VoiceUpdate.Reading)
             decoder.drain()
             val short = single
-            val note = if (short == null) db.commitRecording(seconds) else {
+            val audio = original?.finish(if (short == null) decoder.paragraphs else listOf(short.startMs))
+            val note = if (short == null) db.commitRecording(seconds, audio) else {
                 val text = try { decoder.decode(short) } finally { short.pcm.fill(0) }
                 if (text.isBlank()) null else {
-                    val id = try { db.save(null, text, stamp, seconds = seconds) }
-                    catch (_: Exception) { return VoiceUpdate.Result(text) }
-                    Note(id, stamp, text, null, seconds = seconds)
+                    val id = try { db.save(null, text, stamp, seconds = seconds, audio = audio) }
+                    catch (_: Exception) {
+                        // The activity can retry the text. The uncommitted audio is removed on close.
+                        return VoiceUpdate.Result(text, audioFailed = retention != RecordingRetention.OFF)
+                    }
+                    Note(id, stamp, text, null, seconds = seconds, audio = audio)
                 }
             }
-            return if (note != null) VoiceUpdate.Result(note.body, note, interrupted)
+            if (note != null && audio != null) original?.committed()
+            return if (note != null) VoiceUpdate.Result(note.body, note, interrupted,
+                !recovering && retention != RecordingRetention.OFF && audio == null)
                 else if (interrupted) VoiceUpdate.Problem("Recording interrupted. No speech recovered.")
                 else VoiceUpdate.Problem("စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။")
         }
@@ -147,7 +168,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
 
     private class InputInterrupted : Exception()
 
-    private fun listen(mic: AudioRecord, windows: NoteWindows, decoder: NoteDecoder) {
+    private fun listen(mic: AudioRecord, windows: NoteWindows, decoder: NoteDecoder, original: OriginalAudio?) {
         val data = ShortArray(mic.sampleRate / 40)
         var running = false
         var last = 0L
@@ -172,6 +193,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
                 val n = mic.read(data, 0, data.size)
                 if (n <= 0) throw InputInterrupted()
                 if (paused) continue
+                original?.append(data, n)
                 if (windows.push(data, n)) break
                 decoder.preview(windows)
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -197,7 +219,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
 
     companion object {
         private val capture = Executors.newSingleThreadExecutor()
-        var current: NoteRecording? = null
+        @Volatile var current: NoteRecording? = null
             private set
         private var lastResult: VoiceUpdate? = null
         fun takeResult() = lastResult.also { lastResult = null }
@@ -217,12 +239,16 @@ private class NoteDecoder(app: Context, private val db: Notebook, val show: (Str
         private set
     private val queued = java.util.concurrent.atomic.AtomicInteger()
 
-    fun submit(seq: Long) {
+    val paragraphs = mutableListOf<Int>()
+
+    fun submit(seq: Long, startMs: Int) {
         queued.incrementAndGet()
         worker.execute {
             try {
                 if (!failed) {
-                    text.append(db.decodeBlock(seq, ::decode))
+                    val addition = db.decodeBlock(seq, ::decode)
+                    if (addition.isNotBlank() && (text.isBlank() || addition.startsWith("\n\n"))) paragraphs.add(startMs)
+                    text.append(addition)
                     if (text.isNotBlank()) show(text.toString().trim())
                 }
             } catch (_: Throwable) { failed = true }

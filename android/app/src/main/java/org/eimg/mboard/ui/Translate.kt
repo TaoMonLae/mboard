@@ -81,6 +81,7 @@ internal class NoteReview(
     private val inlineSource: String? = null,
     private val playback: NotePlayback = NotePlayback(host),
     private val bottomClearance: Int = 0,
+    private val closeInline: (() -> Unit)? = null,
     private val onDisplay: ((Translation?, Direction) -> Unit)? = null,
     private val onSaved: () -> Unit = {}
 ) {
@@ -127,6 +128,8 @@ internal class NoteReview(
                         textSize = 15f
                     })
                     addView(resultActions)
+                    if (closeInline != null) addView(host.iconButton(R.drawable.ic_close, "Close translation",
+                        host.colors.muted, closeInline), host.dp(48), host.dp(48))
                 }, 4)
             } else {
                 item(language)

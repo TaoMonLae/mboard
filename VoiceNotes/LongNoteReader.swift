@@ -6,7 +6,7 @@ struct LongNoteReader: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var session: RecordingSession
     let id: UUID
-    @Binding var selection: TranslationTarget?
+    @State private var selection: TranslationTarget?
     @Binding var preferredTarget: TranslationTarget
     let defaultTarget: TranslationTarget
 
@@ -24,12 +24,19 @@ struct LongNoteReader: View {
         let id = UUID()
         let original: SavedTranscript
         let range: Range<String.Index>
+        let start: TimeInterval
     }
 
     var body: some View {
         NavigationStack {
             if let entry = session.entries.first(where: { $0.id == id }) {
                 document(entry)
+                    .onChange(of: entry.selectedModel) { _ in
+                        endSearch()
+                        selection = nil
+                        copied = false
+                        pending = nil
+                    }
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         SheetCloseItem(identifier: "closeTranscript") { dismiss() }
@@ -51,7 +58,7 @@ struct LongNoteReader: View {
                     }
             }
         }
-        .onAppear { lastTarget = selection }
+
         .onChange(of: selection) { target in
             if let target { lastTarget = target } else { pending = nil }
             endSearch()
@@ -61,19 +68,19 @@ struct LongNoteReader: View {
         .onDisappear { speech.stopNote(id) }
         .sheet(item: $editing) { edit in
             let original = edit.original.displayedText
-            TranscriptEditor(text: String(original[edit.range])) { replacement in
+            TranscriptEditor(text: String(original[edit.range]), entry: edit.original, session: session, start: edit.start) { replacement in
                 var updated = original
                 updated.replaceSubrange(edit.range, with: replacement)
                 try session.saveEdit(updated, for: edit.original)
                 lastTarget = nil
                 copied = false
-            }
+            }.environmentObject(speech)
         }
     }
 
-    private func edit(_ entry: SavedTranscript, range: Range<String.Index>) {
+    private func edit(_ entry: SavedTranscript, range: Range<String.Index>, start: TimeInterval = 0) {
         speech.stopNote(id)
-        editing = Editing(original: entry, range: range)
+        editing = Editing(original: entry, range: range, start: start)
     }
 
     private func displayed(_ entry: SavedTranscript) -> String? {
@@ -99,10 +106,13 @@ struct LongNoteReader: View {
                 }
                 .foregroundStyle(.secondary).padding(.horizontal)
             }
+            if selection == nil && !entry.alternatives.isEmpty {
+                TranscriptModelMenu(session: session, entry: entry, inReader: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+            }
             if selection != nil {
                 NoteTranslationResult(session: session, request: request, translations: entry.translations,
-                                  preview: false, active: true, transient: $transient,
-                                  showOriginal: { selection = nil }) { target in
+                                  preview: false, active: true, transient: $transient) { target in
                     pending = target
                     selection = target
                 }
@@ -127,11 +137,12 @@ struct LongNoteReader: View {
             } else {
                 HStack {
                     TranslationToggle(selection: $selection,
-                                      defaultTarget: lastTarget ?? defaultTarget, inReader: true)
+                                      defaultTarget: lastTarget ?? defaultTarget, inReader: true, longNote: true)
+                    Spacer()
                     if let text {
-                        Spacer()
                         if selection == nil || selection == .english {
-                            NoteSpeaker(source: source, text: text)
+                            if selection == nil { NoteListenButton(entry: entry, session: session, inReader: true) }
+                            else { NoteSpeaker(source: source, text: text) }
                             Spacer()
                         }
                         Button { searching = true } label: {
@@ -199,15 +210,33 @@ struct LongNoteReader: View {
     private func paragraphs(_ text: String, entry: SavedTranscript) -> some View {
         let lines = text.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }
         let matching = lines.indices.filter { query.isEmpty || lines[$0].localizedCaseInsensitiveContains(query) }
+        let offsets = selection == nil ? entry.recording?.paragraphs ?? [] : []
+        let timed = !offsets.isEmpty && offsets.count == lines.count
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if matching.isEmpty { Text("ရှာမတွေ့ပါ။").foregroundStyle(.secondary) }
                 ForEach(matching, id: \.self) { index in
                     let line = lines[index]
+                    let active = timed && speech.source == .note(id) && speech.paragraph == index
                     Text(verbatim: String(line))
                         .lineSpacing(leading)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            if active {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(Color.accentColor.opacity(0.14)).padding(-5)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            guard timed else { return }
+                            searchFocused = false
+                            speech.replay(entry, url: session.recordingURL(id), at: offsets[index])
+                        }
+                        .accessibilityAddTraits(timed ? .isButton : [])
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                        .accessibilityHint(timed ? "Play from this paragraph" : "")
                         .accessibilityLabel(Text(verbatim: String(line)))
                         .accessibilityIdentifier("longParagraph-\(index)")
                         .contextMenu {
@@ -215,7 +244,7 @@ struct LongNoteReader: View {
                                 Label("Copy paragraph", systemImage: "doc.on.doc")
                             }
                             if selection == nil {
-                                Button { edit(entry, range: line.startIndex..<line.endIndex) } label: {
+                                Button { edit(entry, range: line.startIndex..<line.endIndex, start: timed ? offsets[index] : 0) } label: {
                                     Label("Edit paragraph", systemImage: "pencil")
                                 }
                             }
@@ -224,5 +253,36 @@ struct LongNoteReader: View {
             }
             .padding(20).frame(maxWidth: 680)
         }
+    }
+}
+
+struct TranscriptModelMenu: View {
+    @EnvironmentObject private var speech: NoteSpeech
+    @ObservedObject var session: RecordingSession
+    let entry: SavedTranscript
+    var inReader = false
+
+    var body: some View {
+        let name = entry.selectedAlternative?.model.name ?? "Freococo"
+        Menu {
+            Picker("စာသား ရွေးရန်", selection: Binding(get: { entry.selectedAlternative?.model }, set: { choice in
+                speech.stopNote(entry.id)
+                session.selectModel(choice, for: entry.id)
+            })) {
+                Text("Freococo").tag(nil as SpeechModel?)
+                ForEach(entry.alternatives, id: \.model.repositoryID) { result in
+                    Text(verbatim: result.model.name).tag(Optional(result.model))
+                }
+            }.pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: name)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }.font(.footnote.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Speech recognition model")
+        .accessibilityValue(name)
+        .accessibilityIdentifier(inReader ? "readerModel" : "transcriptModel")
     }
 }

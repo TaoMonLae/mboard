@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 internal data class NoteBlock(val pcm: ByteArray, val seconds: Int, val paragraph: Boolean,
-                              val leading: Int, val trailing: Int) {
+                              val leading: Int, val trailing: Int, val startMs: Int = 0) {
     fun format(text: String): String = when {
         text.isBlank() -> ""
         paragraph -> "\n\n$text"
@@ -76,7 +76,8 @@ internal class NoteWindows(private val rate: Int, private val continuous: Boolea
             out.put(((samples[i].toInt() + samples[i + 1] + samples[i + 2]) / 3).toShort())
         }
         samples.fill(0)
-        return NoteBlock(bytes, seconds, paragraph || parts % 4 == 3, leading / stride, trailing / stride)
+        return NoteBlock(bytes, seconds, paragraph || parts % 4 == 3, leading / stride, trailing / stride,
+            ((total - phrase.samples + leading) * 1000 / rate).coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
     }
 
     override fun close() = phrase.close()

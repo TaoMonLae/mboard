@@ -43,7 +43,7 @@ Copy a message and choose Read in Burmese from the MBoard logo menu. Check the d
 Download the 424 MB model once in MBoard under Translation. Burmese and English translation then works offline. On iOS 18 or later, additional languages use Apple Translation through English and may need a separate language download.
 
 Keep voice notes
-Open the MSpeech tab to record a quick note or tap ∞ for continuous recording, even before installing the keyboard. Pause and resume, or keep recording with the screen locked. Browse transcripts by date, edit a saved note, listen to it or translate it. Notes stay on your device.
+Open the MSpeech tab to record a quick note or tap ∞ for continuous recording, even before installing the keyboard. Pause and resume, or keep recording with the screen locked. Browse transcripts by date, replay recordings, edit a saved note or translate it. Choose how long to keep original audio or turn it off. Notes stay on your device.
 
 Listen offline
 Tap the speaker on the keyboard to listen to a draft without changing it. In MSpeech, type or paste Burmese and English text to hear it aloud. Htet Myat is included. Preview three more voices offline and download the ones you want.
@@ -69,7 +69,7 @@ Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal 
 
 ## App Review notes for 0.5.0
 
-To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. The reader opens one saved transcript. Recognition runs locally. MBoard temporarily queues audio for recovery and removes it after processing. Delete the sample from its note menu.
+To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. Check the save confirmation in history and tap the waveform to hear the original. Open Details to inspect the transcript. Recognition runs locally. The MSpeech menu’s Original Recordings setting controls how long new notes keep audio on this device. The default is until deletion. Delete the sample from its note menu.
 
 To test quick dictation, tap the round microphone instead. A pause in speech, leaving MSpeech or locking the screen ends a quick note. Keyboard dictation and the shortcut below do not add to this history.
 

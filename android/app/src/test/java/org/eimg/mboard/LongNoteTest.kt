@@ -28,6 +28,8 @@ class LongNoteTest {
                 assertTrue(quiet in 68..69)
                 stream.flush()
                 assertTrue(blocks.size >= 4)
+                assertEquals(0, blocks.first().startMs)
+                assertEquals(15600, blocks[1].startMs)
                 assertEquals(16000 * 63 + 400 * quiet, blocks.sumOf { it.pcm.size / 2 - it.leading - it.trailing })
             }
         }
@@ -51,6 +53,8 @@ class LongNoteTest {
             stream.flush()
             assertEquals(2, blocks.size)
             assertTrue(blocks.last().paragraph)
+            assertTrue(blocks.first().startMs in 63000..64000)
+            assertTrue(blocks.last().startMs in 67000..68000)
         }
     }
 

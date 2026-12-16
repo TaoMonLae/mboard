@@ -303,7 +303,7 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(transcript.label, edited)
         toggle.tap()
         XCTAssertTrue(app.buttons["downloadTranslationModel"].waitForExistence(timeout: 4))
-        menu.tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["Freococo"].tap()
         XCTAssertEqual(transcript.label, original)
         XCTAssertEqual(translation.label, "How are you?")
@@ -326,7 +326,7 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
         let transcript = app.staticTexts["transcript"]
         XCTAssertEqual(transcript.label, edited)
-        menu.tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["old"].tap()
         XCTAssertEqual(transcript.label, source)
         app.buttons["toggleTranslation"].tap()
@@ -471,16 +471,15 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertFalse(app.segmentedControls.firstMatch.exists)
         captureNote(app, "Translated note")
         let language = app.buttons["fullTranslationLanguage"]
-        language.tap()
-        let original = app.buttons["မြန်မာ (Original)"]
-        XCTAssertTrue(original.waitForExistence(timeout: 3))
-        captureNote(app, "Note language menu")
+        XCTAssertEqual(translate.label, "Return to original transcript")
         if #available(iOS 18, *) {
+            language.tap()
+            XCTAssertFalse(app.buttons["မြန်မာ (Original)"].exists)
+            captureNote(app, "Note language menu")
             app.buttons["French · français"].tap()
             XCTAssertEqual(line.label, "Bibliothèque")
-            language.tap()
         }
-        original.tap()
+        translate.tap()
         XCTAssertTrue(language.waitForNonExistence(timeout: 3))
         XCTAssertEqual(line.label, "စာကြည့်တိုက်")
         translate.tap()
@@ -509,9 +508,9 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(open.frame.maxY, cardBottom, accuracy: 1)
         open.tap()
         XCTAssertTrue(line.waitForExistence(timeout: 4))
-        XCTAssertEqual(line.label, "Library")
-        translate.tap()
         XCTAssertEqual(line.label, "စာကြည့်တိုက်")
+        translate.tap()
+        XCTAssertEqual(line.label, "Library")
     }
 
     func testFocusedRecorderScrollBackAndReturnToLive() throws {
@@ -540,7 +539,8 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertTrue(jump.waitForNonExistence(timeout: 3))
         XCTAssertEqual(app.buttons["record"].frame.midY, app.buttons["pauseRecording"].frame.midY, accuracy: 2)
         app.buttons["record"].tap()
-        XCTAssertTrue(app.buttons["closeTranscript"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["expandTranscript"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closeTranscript"].exists)
     }
 
     func testContinuousRecorderAndUnifiedHistory() throws {
@@ -566,6 +566,10 @@ final class VoiceNotesTests: XCTestCase {
         captureNote(app, "Paused recording")
         pause.tap()
         app.buttons["record"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["noteSaved"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closeTranscript"].exists)
+        XCTAssertFalse(app.buttons["transcriptModel"].exists)
+        app.buttons["expandTranscript"].firstMatch.tap()
         let paragraph = app.staticTexts["longParagraph-1"]
         XCTAssertTrue(paragraph.waitForExistence(timeout: 5))
         XCTAssertEqual(paragraph.label, "ရန်ကုန်မှာ စနေနေ့ မနက် ကိုးနာရီ စပါမယ်။")
@@ -773,12 +777,12 @@ final class VoiceNotesTests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(result.waitForExistence(timeout: 3))
         XCTAssertEqual(result.label, expected)
-        app.buttons["transcriptActions"].tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["Freococo"].tap()
         XCTAssertTrue(app.buttons["downloadTranslationModel"].waitForExistence(timeout: 3))
         XCTAssertFalse(result.exists)
         XCTAssertEqual(app.staticTexts["transcript"].label, "Original")
-        app.buttons["transcriptActions"].tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["old"].tap()
         XCTAssertEqual(result.label, expected)
     }
@@ -849,6 +853,95 @@ final class VoiceNotesTests: XCTestCase {
         }
     }
 
+    private func recordedNote(continuous: Bool) throws -> XCUIApplication {
+        let sections: [[String: Any]] = [
+            ["start": 0, "end": 2, "paragraph": true],
+            ["start": 2, "end": 4.65, "paragraph": true]
+        ]
+        return try noteApp(["id": UUID().uuidString, "created": 1, "text": "First paragraph\n\nSecond paragraph",
+                            "duration": 4.65, "continuous": continuous, "recording": ["sections": sections]])
+    }
+
+    func testOriginalPlaybackFromHistoryCard() throws {
+        let app = try recordedNote(continuous: true)
+        app.buttons["playOriginal"].tap()
+        let pause = app.buttons["pauseOriginal"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        XCTAssertFalse(app.buttons["closeTranscript"].exists)
+        captureNote(app, "Continuous note playback in history")
+        app.buttons["stopOriginal"].tap()
+        XCTAssertFalse(pause.exists)
+    }
+
+    func testOriginalPlaybackSearchAndEdit() throws {
+        let app = try recordedNote(continuous: true)
+        app.buttons["expandTranscript"].tap()
+        XCTAssertTrue(app.buttons["editLongNote"].waitForExistence(timeout: 5))
+        captureNote(app, "Recorded note details")
+        XCTAssertFalse(app.buttons["readNote"].exists)
+        let waveform = app.buttons["playFullOriginal"]
+        XCTAssertTrue(waveform.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        waveform.tap()
+        XCTAssertTrue(app.buttons["stopOriginal"].waitForExistence(timeout: 3))
+        app.buttons["stopOriginal"].tap()
+        app.buttons["searchNote"].tap()
+        let field = app.textFields["noteSearchText"]
+        field.tap()
+        field.typeText("Second")
+        let line = app.descendants(matching: .any)["longParagraph-1"].firstMatch
+        line.tap()
+        let pause = app.buttons["pauseOriginal"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        XCTAssertTrue(line.isSelected)
+        captureNote(app, "Playback from search")
+        app.buttons["closeNoteSearch"].tap()
+        app.buttons["editLongNote"].tap()
+        let play = app.buttons["Play Original"]
+        XCTAssertTrue(play.waitForExistence(timeout: 4))
+        XCTAssertGreaterThanOrEqual(play.frame.height, 43.99)
+        XCTAssertTrue(play.isHittable)
+        captureNote(app, "Editor Play Original")
+        play.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        captureNote(app, "Editor playback")
+        app.buttons["stopOriginal"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(waveform.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["readNote"].exists)
+        waveform.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        app.buttons["stopOriginal"].tap()
+    }
+
+    func testOriginalRecordingSettingsAndDeletion() throws {
+        let app = try recordedNote(continuous: false)
+        app.buttons["voiceNotesSettings"].tap()
+        app.buttons["originalRecordings"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["7 days"].firstMatch.waitForExistence(timeout: 4))
+        app.descendants(matching: .any)["7 days"].firstMatch.tap()
+        captureNote(app, "Recording retention")
+        app.descendants(matching: .any)["Off"].firstMatch.tap()
+        app.buttons["closeRecordings"].tap()
+        app.buttons["playOriginal"].tap()
+        let pause = app.buttons["pauseOriginal"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        captureNote(app, "Original note")
+        app.buttons["transcriptActions"].tap()
+        XCTAssertTrue(app.buttons["Delete Recording…"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Read Aloud"].exists)
+        app.buttons["Delete Recording…"].tap()
+        app.alerts.buttons["Delete Recording"].tap()
+        XCTAssertTrue(app.buttons["readNote"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["playOriginal"].exists)
+        XCTAssertFalse(pause.exists)
+        XCTAssertTrue(app.staticTexts["transcript"].label.contains("First paragraph"))
+    }
+
     func testPreviousTranscriptChoiceRemainsReadable() {
         let app = XCUIApplication()
         app.launchArguments = ["-lastMBoardTab", "notes"]
@@ -859,7 +952,7 @@ final class VoiceNotesTests: XCTestCase {
         let transcript = app.staticTexts["transcript"].firstMatch
         XCTAssertTrue(transcript.waitForExistence(timeout: 5))
         XCTAssertEqual(transcript.label, "Saved choice")
-        app.buttons["transcriptActions"].tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["Freococo"].tap()
         XCTAssertEqual(transcript.label, "Original")
     }
@@ -892,7 +985,7 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(copy.label, "Copied")
         app.buttons["closeTranscript"].tap()
         XCTAssertTrue(expand.waitForExistence(timeout: 5))
-        app.buttons["transcriptActions"].tap()
+        app.buttons["transcriptModel"].tap()
         app.buttons["Freococo"].tap()
         XCTAssertTrue(expand.waitForNonExistence(timeout: 5))
         XCTAssertEqual(preview.label, "Original")

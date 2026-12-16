@@ -1,6 +1,9 @@
 package org.eimg.mboard
 
 import org.eimg.mboard.speech.Notebook
+import org.eimg.mboard.speech.NoteAudio
+import org.eimg.mboard.speech.RecordingRetention
+import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -9,6 +12,68 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class NotebookTest {
+    @Test fun recordingChoicesOnlyAffectNewNotes() {
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals(RecordingRetention.FOREVER, RecordingRetention.selected(app))
+        assertEquals(0L, RecordingRetention.FOREVER.expiry(100L))
+        assertEquals(604800100L, RecordingRetention.WEEK.expiry(100L))
+        assertEquals(2592000100L, RecordingRetention.MONTH.expiry(100L))
+        RecordingRetention.entries.forEach {
+            it.save(app)
+            assertEquals(it, RecordingRetention.selected(app))
+        }
+    }
+
+    @Test fun audioSurvivesEditsAndCanExpireOrBeDeletedWithoutLosingText() {
+        val app = RuntimeEnvironment.getApplication()
+        val dir = NoteAudio.directory(app).apply { mkdirs() }
+        val expiry = RecordingRetention.WEEK.expiry(System.currentTimeMillis())
+        fun clip(until: Long = 0) = NoteAudio(dir.resolve(UUID.randomUUID().toString() + ".m4a")
+            .apply { writeBytes(byteArrayOf(1)) }, until, listOf(0, 13000))
+        val first = clip(expiry)
+        val second = clip()
+        val missing = clip()
+        val orphan = clip()
+        Notebook(app).use { db ->
+            db.save(null, "One", continuous = true, audio = first)
+            db.save(null, "Two", audio = second)
+            db.save(null, "Three", audio = missing)
+        }
+        Notebook(app).use { db ->
+            val one = db.list().single { it.body == "One" }
+            assertEquals(first, one.audio)
+            db.save(one, "Edited")
+            assertFalse(db.delete(one))
+            val updated = db.find(one.id)!!
+            assertEquals(first, updated.audio)
+            assertTrue(db.attach(updated, "en", "Translation"))
+            missing.file.delete()
+            assertEquals(expiry, db.maintainAudio())
+            assertFalse(orphan.file.exists())
+            assertNull(db.list().single { it.body == "Three" }.audio)
+            assertNull(db.maintainAudio(expiry))
+            assertFalse(first.file.exists())
+            assertNull(db.find(one.id)!!.audio)
+            assertEquals("Translation", db.find(one.id)!!.translation)
+            val other = clip()
+            val id = db.save(null, "Four", audio = other)
+            db.deleteAudio(id)
+            assertFalse(other.file.exists())
+            assertTrue(second.file.exists())
+            db.deleteAudio()
+            assertFalse(second.file.exists())
+            assertTrue(db.list().all { it.audio == null })
+            assertEquals(4, db.list().size)
+            val last = clip()
+            assertTrue(db.delete(db.find(db.save(null, "Five", audio = last))!!))
+            assertFalse(last.file.exists())
+            val final = clip()
+            db.save(null, "Six", audio = final)
+            assertEquals(5, db.clear())
+            assertFalse(final.file.exists())
+        }
+    }
+
     @Test fun legacyResultSurvivesUpgradeAndEachLanguageIsKeptUntilTheSourceChanges() {
         val app = RuntimeEnvironment.getApplication()
         app.openOrCreateDatabase("voice-notes.db", 0, null).use { db ->

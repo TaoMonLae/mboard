@@ -192,7 +192,7 @@ class Help : MBoardActivity() {
                 "Delete entries in Keyboard Preferences → Saved Text. Copies already inserted in other apps remain there.")
         step("Dictation and voice notes",
             "MBoard converts speech to text on this device. Tap ∞ to keep recording through silence, screen lock and app switches. Use Pause or Stop to stop capture. " +
-                "MSpeech Lite saves notes automatically. Longer and continuous notes temporarily queue audio locally for recovery and remove processed audio. You can delete notes or clear history. " +
+                "MSpeech Lite saves notes and original audio on this device by default. In Original Recordings, change how long to keep new recordings, turn saving audio off or delete audio without losing text. Longer notes also use a temporary recovery queue. " +
                 "Keyboard dictation stays out of this history.")
         step("Read Aloud voices",
             "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")

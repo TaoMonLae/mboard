@@ -13,13 +13,20 @@ import java.util.concurrent.Executors
 
 internal data class Note(val id: Long, val created: Long, val body: String, val language: String?,
                          val translations: Map<String, String> = emptyMap(),
-                         val continuous: Boolean = false, val seconds: Int = 0) {
+                         val continuous: Boolean = false, val seconds: Int = 0, val audio: NoteAudio? = null) {
     val isLong get() = continuous || seconds > 20 || body.length > 2000
     val translation get() = translations[language]
 }
 
 /** MSpeech notes only. Use the original id and text for conflict detection. */
-internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", null, 3) {
+internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", null, 4) {
+    private val directory = NoteAudio.directory(app)
+    private fun createAudioColumns(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN audio TEXT")
+        db.execSQL("ALTER TABLE notes ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE notes ADD COLUMN offsets TEXT")
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE notes(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,6 +35,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
             language TEXT)""")
         createTranslations(db)
         createRecordingTables(db)
+        createAudioColumns(db)
     }
 
     private fun createRecordingTables(db: SQLiteDatabase) {
@@ -60,6 +68,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
             db.execSQL("UPDATE notes SET translated=NULL WHERE translated IS NOT NULL")
         }
         if (old < 3) createRecordingTables(db)
+        if (old < 4) createAudioColumns(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -68,13 +77,19 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
     }
 
     fun save(existing: Note?, text: String, created: Long = System.currentTimeMillis(),
-             continuous: Boolean = false, seconds: Int = 0): Long {
+             continuous: Boolean = false, seconds: Int = 0, audio: NoteAudio? = null): Long {
         require(text.isNotBlank() && text.length <= LIMIT)
         val values = ContentValues().apply { put("body", text) }
         if (existing == null) {
             values.put("stamp", created)
             values.put("continuous", continuous)
             values.put("seconds", seconds)
+            if (audio != null) {
+                require(audio.file.parentFile == directory && NoteAudio.validName.matches(audio.file.name))
+                values.put("audio", audio.file.name)
+                values.put("expires", audio.expires)
+                values.put("offsets", audio.paragraphs.joinToString(","))
+            }
             return writableDatabase.insertOrThrow("notes", null, values)
         }
         if (existing.body != text) values.putNull("language")
@@ -116,9 +131,9 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
     fun find(id: Long): Note? {
         if (id <= 0) return null
         val args = arrayOf(id.toString())
-        val note = readableDatabase.rawQuery("SELECT stamp, body, language, continuous, seconds FROM notes WHERE id=?", args).use {
+        val note = readableDatabase.rawQuery("SELECT stamp, body, language, continuous, seconds, audio, expires, offsets FROM notes WHERE id=?", args).use {
             if (!it.moveToFirst()) return null
-            Note(id, it.getLong(0), it.getString(1), it.getString(2), continuous = it.getInt(3) != 0, seconds = it.getInt(4))
+            Note(id, it.getLong(0), it.getString(1), it.getString(2), continuous = it.getInt(3) != 0, seconds = it.getInt(4), audio = it.audio(5))
         }
         val saved = readableDatabase.rawQuery("SELECT language, result FROM translations WHERE note=?", args).use {
             buildMap { while (it.moveToNext()) put(it.getString(0), it.getString(1)) }
@@ -130,7 +145,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
              continuousOnly: Boolean = false): List<Note> {
         val where = arrayOf(before.toString(), from.toString(), to.toString())
         return readableDatabase.rawQuery(
-            """SELECT n.id, n.stamp, n.body, n.language, t.result, n.continuous, n.seconds FROM notes n
+            """SELECT n.id, n.stamp, n.body, n.language, t.result, n.continuous, n.seconds, n.audio, n.expires, n.offsets FROM notes n
                 LEFT JOIN translations t ON t.note=n.id AND t.language=n.language
                 WHERE n.id<? AND n.stamp>=? AND n.stamp<? ${if (continuousOnly) "AND n.continuous=1" else ""} ORDER BY n.id DESC LIMIT 30""", where
         ).use { cursor ->
@@ -140,7 +155,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
                     val language = cursor.getString(3)
                     val saved = if (language == null) emptyMap() else mapOf(language to cursor.getString(4))
                     add(Note(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), language, saved,
-                        cursor.getInt(5) != 0, cursor.getInt(6)))
+                        cursor.getInt(5) != 0, cursor.getInt(6), cursor.audio(7)))
                 }
             }
         }
@@ -182,7 +197,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
 
     fun discardPending() = writableDatabase.delete("pending", null, null)
 
-    fun commitRecording(seconds: Int = 0): Note? {
+    fun commitRecording(seconds: Int = 0, audio: NoteAudio? = null): Note? {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -201,8 +216,8 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
                 }
             }.trim()
             val note = if (body.isBlank()) null else {
-                val id = save(null, body, stamp, continuous, duration)
-                Note(id, stamp, body, null, continuous = continuous, seconds = duration)
+                val id = save(null, body, stamp, continuous, duration, audio)
+                Note(id, stamp, body, null, continuous = continuous, seconds = duration, audio = audio)
             }
             discardPending()
             db.setTransactionSuccessful()
@@ -212,9 +227,69 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
         }
     }
 
-    fun delete(note: Note) = writableDatabase.delete("notes", "id=? AND body=?",
-        arrayOf(note.id.toString(), note.body)) == 1
-    fun clear() = writableDatabase.delete("notes", null, null)
+    private fun android.database.Cursor.audio(column: Int): NoteAudio? {
+        val name = getString(column) ?: return null
+        if (!NoteAudio.validName.matches(name)) return null
+        val file = java.io.File(directory, name)
+        val expiry = getLong(column + 1)
+        if (expiry > 0 && expiry <= System.currentTimeMillis() || !file.isFile) return null
+        val times = getString(column + 2).orEmpty().split(',').map { it.toIntOrNull() }
+        val offsets = if (times.any { it == null || it < 0 }) emptyList() else times.filterNotNull()
+        return NoteAudio(file, expiry, offsets)
+    }
+
+    private fun removeAudio(id: Long, name: String) {
+        if (NoteAudio.validName.matches(name)) {
+            val file = java.io.File(directory, name)
+            check(!file.exists() || file.delete())
+        }
+        writableDatabase.execSQL("UPDATE notes SET audio=NULL, expires=0, offsets=NULL WHERE id=? AND audio=?",
+            arrayOf(id, name))
+    }
+
+    fun deleteAudio(id: Long? = null) {
+        val records = readableDatabase.rawQuery("SELECT id, audio FROM notes WHERE audio IS NOT NULL" +
+            if (id == null) "" else " AND id=?", id?.let { arrayOf(it.toString()) }).use { rows ->
+            buildList { while (rows.moveToNext()) add(rows.getLong(0) to rows.getString(1)) }
+        }
+        records.forEach { (key, name) -> removeAudio(key, name) }
+    }
+
+    // Snapshot files before querying references. Never collect an encoder's live output.
+    fun maintainAudio(now: Long = System.currentTimeMillis()): Long? {
+        val files = directory.listFiles()?.filter { NoteAudio.validName.matches(it.name) }.orEmpty()
+        val orphans = files.toMutableSet()
+        val captureActive = NoteRecording.current != null
+        val missing = mutableListOf<Pair<Long, String>>()
+        var next: Long? = null
+        readableDatabase.rawQuery("SELECT id, audio, expires FROM notes WHERE audio IS NOT NULL", null).use {
+            while (it.moveToNext()) {
+                val name = it.getString(1)
+                val file = java.io.File(directory, name)
+                val expires = it.getLong(2)
+                orphans.remove(file)
+                if (!NoteAudio.validName.matches(name) || !file.isFile || expires in 1..now)
+                    missing.add(it.getLong(0) to name)
+                else if (expires > 0) next = minOf(next ?: Long.MAX_VALUE, expires)
+            }
+        }
+        if (!captureActive) orphans.forEach { it.delete() }
+        missing.forEach { (id, name) -> removeAudio(id, name) }
+        return next
+    }
+
+    fun delete(note: Note): Boolean {
+        val current = find(note.id) ?: return false
+        if (current.body != note.body) return false
+        deleteAudio(note.id)
+        return writableDatabase.delete("notes", "id=? AND body=?",
+            arrayOf(note.id.toString(), note.body)) == 1
+    }
+
+    fun clear(): Int {
+        deleteAudio()
+        return writableDatabase.delete("notes", null, null)
+    }
 
     companion object {
         const val LIMIT = 240000

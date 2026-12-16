@@ -43,7 +43,8 @@ internal sealed interface VoiceUpdate {
     class Meter(val seconds: Int, val level: Int) : VoiceUpdate
     class Draft(val text: String) : VoiceUpdate
     data object Reading : VoiceUpdate
-    class Result(val text: String, val saved: Note? = null, val interrupted: Boolean = false) : VoiceUpdate
+    class Result(val text: String, val saved: Note? = null, val interrupted: Boolean = false,
+                 val audioFailed: Boolean = false) : VoiceUpdate
     class Problem(val description: String, val pending: Boolean = false) : VoiceUpdate
 }
 

@@ -35,9 +35,29 @@ internal class LongNoteReader(
         visibility = View.GONE
         doAfterTextChanged { render() }
     }
+    private val visibleLines = mutableMapOf<Int, TextView>()
+    private var active = -1
+    private fun highlight(index: Int) {
+        if (active == index) return
+        visibleLines[active]?.background = null
+        active = index
+        visibleLines[active]?.background = host.tile(host.colors.soft, 8)
+    }
+
     private var displayed = note.body
     private var review: NoteReview? = null
     fun dismiss() = dialog.dismiss()
+
+    fun expireAudio() {
+        if (note.audio?.expired() != true) return
+        note = note.copy(audio = null)
+        if (review == null && dialog.isShowing) {
+            playback.stop(audio)
+            val position = scroll.scrollY
+            display(note.body, true)
+            scroll.post { scroll.scrollTo(0, position) }
+        }
+    }
 
     fun show(): Unit = with(host) {
         val content = column().apply {
@@ -86,22 +106,25 @@ internal class LongNoteReader(
         displayed = text
         actions.removeAllViews()
         with(actions) {
-            if (review != null) weighted(action("Original") { original() })
-            else {
+            if (review == null) {
+                addView(iconButton(R.drawable.ic_translate, "Translate", colors.muted) { translate() }, dp(48), dp(48))
                 addView(iconButton(R.drawable.ic_edit, "Edit note") {
                     dialog.dismiss()
                     edit(note, note.body)
                 }, dp(48), dp(48))
-                addView(iconButton(R.drawable.ic_translate, "Translate") { translate() }, dp(48), dp(48))
-                weighted(Space(host))
+            } else {
+                addView(iconButton(R.drawable.ic_original, "Return to original transcript") { original() }, dp(48), dp(48))
             }
-            if (speak) addView(playback.speaker(audio, displayed, "Read note aloud"), dp(48), dp(48))
+            weighted(Space(host))
+            if (review == null) addView(playback.listen(audio, note, ::highlight), dp(48), dp(48))
+            else if (speak) addView(playback.speaker(audio, displayed, "Read translation aloud"), dp(48), dp(48))
             addView(noteCopyButton("Copy note", displayed), dp(48), dp(48))
         }
         render()
     }
 
     private fun original() {
+        playback.stop()
         review?.stop()
         review = null
         languages.removeAllViews()
@@ -112,9 +135,9 @@ internal class LongNoteReader(
         playback.stop()
         review = NoteReview(host, note.id, languages, translator, inlineSource = note.body, playback = playback,
             onDisplay = { result, direction ->
-                display(result?.text ?: note.body, result == null || direction.incoming || direction.language == "en")
+                display(result?.text ?: note.body, result != null && (direction.incoming || direction.language == "en"))
             })
-        display(note.body, true)
+        display(note.body, false)
         review?.start()
     }
 
@@ -122,7 +145,10 @@ internal class LongNoteReader(
         paragraphs.removeAllViews()
         val query = search.text.toString().trim()
         val lines = Regex("[^\r\n]+").findAll(displayed)
-        for (line in lines) {
+        val parts = lines.filterNot { it.value.isBlank() }.toList()
+        val times = note.audio?.paragraphs?.takeIf { review == null && it.size == parts.size }
+        visibleLines.clear()
+        for ((index, line) in parts.withIndex()) {
             if (line.value.isBlank() || !line.value.contains(query, ignoreCase = true)) continue
             val text = SpannableString(line.value)
             if (query.isNotEmpty()) {
@@ -136,11 +162,16 @@ internal class LongNoteReader(
                 setText(text)
                 setLineSpacing(dp(6).toFloat(), 1f)
                 setPadding(dp(6), dp(4), dp(6), dp(4))
+                if (times != null) {
+                    visibleLines[index] = this
+                    if (index == active) background = host.tile(host.colors.soft, 8)
+                    setOnClickListener { playback.replay(audio, note, times[index], ::highlight) }
+                }
                 setOnLongClickListener {
                     val options = if (review == null) arrayOf("Copy paragraph", "Edit paragraph")
                         else arrayOf("Copy paragraph")
                     AlertDialog.Builder(host).setItems(options) { _, which ->
-                        if (which == 0) copyPrivate(line.value) else editParagraph(line)
+                        if (which == 0) copyPrivate(line.value) else editParagraph(line, times?.get(index) ?: 0)
                     }.show()
                     true
                 }
@@ -150,13 +181,21 @@ internal class LongNoteReader(
         scroll.scrollTo(0, 0)
     }
 
-    private fun editParagraph(line: MatchResult): Unit = with(host) {
+    private fun editParagraph(line: MatchResult, start: Int): Unit = with(host) {
         playback.stop()
         val field = reviewField("Edit paragraph", Notebook.LIMIT - note.body.length + line.value.length)
         field.setText(line.value)
-        val editor = AlertDialog.Builder(host).setView(field)
+        val player = column()
+        val editor = AlertDialog.Builder(host).setView(column().apply {
+            item(field, 0)
+            if (note.audio != null) {
+                playback.editor(player, note, start)
+                item(player)
+            }
+        })
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         editor.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        editor.setOnDismissListener { playback.stop(player) }
         editor.show()
         val save = editor.getButton(AlertDialog.BUTTON_POSITIVE)
         save.setOnClickListener {

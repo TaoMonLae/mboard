@@ -1,6 +1,9 @@
 package org.eimg.mboard
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.media.MediaPlayer
+import org.eimg.mboard.speech.OriginalAudio
+import org.eimg.mboard.speech.RecordingRetention
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
@@ -374,7 +377,7 @@ class Smoke : Instrumentation() {
         }
     }
 
-    private fun checkLiteReader() {
+    private fun checkLiteReader(recorded: Boolean = false) {
         val activity = startActivitySync(Intent(targetContext, org.eimg.mboard.ui.VoiceNotes::class.java)
             .putExtra(org.eimg.mboard.ui.SPEECH_TAB, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -399,6 +402,18 @@ class Smoke : Instrumentation() {
                     runOnMainSync { shown = visible(value) != null }
                     shown
                 }
+            }
+            if (recorded) {
+                waitFor("Play original recording")
+                runOnMainSync { check(visible("Read note aloud") == null) }
+                click("Play original recording")
+                waitFor("Pause")
+                click("Pause")
+                waitFor("Resume")
+                click("1.2×")
+                click("Resume")
+                click("Stop")
+                return
             }
             click("အသံထွက်ဖတ်ရန်")
             val sample = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
@@ -458,9 +473,45 @@ class Smoke : Instrumentation() {
         }
     }
 
+    // Exercise real hardware-rate encoding, playback and cleanup without opening the microphone.
+    private fun checkOriginalAudio() {
+        for (rate in listOf(16000, 48000)) {
+            val file = OriginalAudio(targetContext, rate, RecordingRetention.WEEK).use { recording ->
+                val samples = ShortArray(rate / 40) { (8000 * kotlin.math.sin(it * 880 * Math.PI / rate)).toInt().toShort() }
+                if (rate == 48000) samples.fill(0) // The history player uses the device volume.
+                repeat(80) { recording.append(samples, samples.size) }
+                val audio = checkNotNull(recording.finish(listOf(0, 1000)))
+                val player = MediaPlayer()
+                try {
+                    player.setVolume(0f, 0f)
+                    player.setDataSource(audio.file.path)
+                    player.prepare()
+                    check(player.duration in 1900..2200)
+                    player.seekTo(1000)
+                    player.start()
+                    awaitResult("Playback after seek") { player.currentPosition >= 1100 }
+                } finally { player.release() }
+                if (rate == 48000) {
+                    org.eimg.mboard.speech.Notebook(targetContext).use { db ->
+                        check(db.list().isEmpty()) { "Requires an empty test profile" }
+                        val id = db.save(null, "Playback test", audio = audio)
+                        try { checkLiteReader(recorded = true) }
+                        finally { db.delete(checkNotNull(db.find(id))) }
+                    }
+                }
+                audio.file
+            }
+            check(!file.exists())
+        }
+    }
+
     override fun onStart() {
         var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
+            if (suite == "recordings") {
+                checkOriginalAudio()
+                return@runCatching
+            }
             if (suite == "review" || suite == "japanese") {
                 val root = targetContext.noBackupFilesDir.resolve("translator")
                 check(!root.exists()) { "Requires a new disposable test profile" }

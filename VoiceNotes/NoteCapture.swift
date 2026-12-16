@@ -5,6 +5,8 @@ import AVFoundation
 final class NoteCapture: @unchecked Sendable {
     private let lock = NSLock()
     let rate: Double
+    let retention: RecordingRetention
+    let original: OriginalAudioStream?
     private var samples: [Float] = []
     private var voicedFrames = 0
     private var lastPreviewVoice = 0
@@ -36,7 +38,9 @@ final class NoteCapture: @unchecked Sendable {
     var completed: Int { lock.withLock { sectionCount } }
     var backedUp: Bool { lock.withLock { overloaded } }
 
-    init(rate: Double, continuous: Bool = false) {
+    init(rate: Double, continuous: Bool = false, retention: RecordingRetention = .selected()) {
+        self.retention = retention
+        original = retention == .off ? nil : OriginalAudioStream()
         self.continuous = continuous
         self.rate = rate
         samples.reserveCapacity(Int(rate * 20))
@@ -144,6 +148,7 @@ final class NoteCapture: @unchecked Sendable {
                 lastVoice = max(0, samples.count - quietFrames)
             }
         }
+        if offset > 0 { original?.append(input, count: offset, stride: stride) }
         return ended
     }
 
@@ -151,6 +156,7 @@ final class NoteCapture: @unchecked Sendable {
         lock.withLock {
             ended = true
             if !overloaded { flush(final: true) }
+            original?.finish()
             pipe.continuation.finish()
         }
     }

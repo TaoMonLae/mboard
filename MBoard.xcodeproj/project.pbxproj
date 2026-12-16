@@ -131,6 +131,7 @@
 		6E6EC5F0B97E3171C4068785 /* RecordingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80BA94C24886530BEDFA4468 /* RecordingSession.swift */; };
 		7F52BB6C4114DA63E3088C1D /* LongNoteReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B9962EC8102BF672078F82 /* LongNoteReader.swift */; };
 		D9D247E94369C848D250D75A /* NoteCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51E6B7D343E11DD8A5BBED5 /* NoteCapture.swift */; };
+		F8E247E94369C848D250D75A /* OriginalRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E16B7D343E11DD8A5BBED5 /* OriginalRecording.swift */; };
 		BAE8EBE1B04F35B21102B21B /* RecordingJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11B27238EF73AE475CA1347 /* RecordingJournal.swift */; };
 		FD13F2B59891ADD6EF1BE760 /* SpeechCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0737DD43FF4F67C22B2C68F0 /* SpeechCapture.swift */; };
 		D740297AB65634D6DE46FAB2 /* TranscriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E1DB92B52CCE795AB3F2CF /* TranscriptStore.swift */; };
@@ -314,6 +315,7 @@
 		80BA94C24886530BEDFA4468 /* RecordingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordingSession.swift"; sourceTree = "<group>"; };
 		42B9962EC8102BF672078F82 /* LongNoteReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LongNoteReader.swift"; sourceTree = "<group>"; };
 		D51E6B7D343E11DD8A5BBED5 /* NoteCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NoteCapture.swift"; sourceTree = "<group>"; };
+		F8E16B7D343E11DD8A5BBED5 /* OriginalRecording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OriginalRecording.swift"; sourceTree = "<group>"; };
 		F11B27238EF73AE475CA1347 /* RecordingJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordingJournal.swift"; sourceTree = "<group>"; };
 		0737DD43FF4F67C22B2C68F0 /* SpeechCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SpeechCapture.swift"; sourceTree = "<group>"; };
 		95E1DB92B52CCE795AB3F2CF /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TranscriptStore.swift"; sourceTree = "<group>"; };
@@ -591,6 +593,7 @@
 				80BA94C24886530BEDFA4468 /* RecordingSession.swift */,
 				42B9962EC8102BF672078F82 /* LongNoteReader.swift */,
 				D51E6B7D343E11DD8A5BBED5 /* NoteCapture.swift */,
+				F8E16B7D343E11DD8A5BBED5 /* OriginalRecording.swift */,
 				F11B27238EF73AE475CA1347 /* RecordingJournal.swift */,
 				0737DD43FF4F67C22B2C68F0 /* SpeechCapture.swift */,
 				95E1DB92B52CCE795AB3F2CF /* TranscriptStore.swift */,
@@ -890,6 +893,7 @@
 				6E6EC5F0B97E3171C4068785 /* RecordingSession.swift in Sources */,
 				7F52BB6C4114DA63E3088C1D /* LongNoteReader.swift in Sources */,
 				D9D247E94369C848D250D75A /* NoteCapture.swift in Sources */,
+				F8E247E94369C848D250D75A /* OriginalRecording.swift in Sources */,
 				BAE8EBE1B04F35B21102B21B /* RecordingJournal.swift in Sources */,
 				FD13F2B59891ADD6EF1BE760 /* SpeechCapture.swift in Sources */,
 				D740297AB65634D6DE46FAB2 /* TranscriptStore.swift in Sources */,
