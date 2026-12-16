@@ -64,6 +64,30 @@ internal object Passage {
         return indices
     }
 
+    /** Long saved notes only. Keep paragraph breaks and Myanmar stacks at section edges. */
+    fun sections(text: String): List<String> {
+        val ends = boundaries(text, text.length)
+        val sections = mutableListOf<String>()
+        var start = 0
+        while (start < ends.lastIndex) {
+            var end = start
+            var preferred = start
+            var breaks = 0
+            while (end < ends.lastIndex && end - start < 1000 && breaks < 48 &&
+                ends[end + 1] - ends[start] <= MAX_BYTES / 3) {
+                end++
+                val c = text[ends[end] - 1]
+                if (c in BREAKS) breaks++
+                if (c in BREAKS || c in END || c.isWhitespace()) preferred = end
+            }
+            if (end == start) fail()
+            if (end < ends.lastIndex && preferred > (start + end) / 2) end = preferred
+            sections.add(text.substring(ends[start], ends[end]))
+            start = end
+        }
+        return sections
+    }
+
     fun validate(text: String): Int {
         validateBytes(text)
         return boundaries(text).size - 1

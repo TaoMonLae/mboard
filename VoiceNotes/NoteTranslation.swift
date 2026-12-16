@@ -108,17 +108,51 @@ struct NoteTranslationResult: View {
     let preview: Bool
     let active: Bool
     @Binding var transient: NoteTranslationState
+    var showOriginal: (() -> Void)? = nil
     let select: (TranslationTarget) -> Void
     @ObservedObject private var download = TranslationDownload.shared
     @available(iOS 18, *)
     private static let catalog = Task { await TranslationLanguages.load() }
     @State private var languages = TranslationLanguages(supported: [])
 
-    private var availableLanguages: TranslationLanguages {
-        // A saved result stays reachable even if iOS no longer lists that pair.
-        let saved = translations.keys.compactMap(request.cachedLanguage)
-            + transient.unsaved.keys.compactMap(request.cachedLanguage)
-        return TranslationLanguages(supported: Set(languages.primary + languages.more + saved))
+    private var languageMenu: some View {
+        Menu {
+            if let showOriginal {
+                Button("မြန်မာ (Original)", action: showOriginal)
+                Divider()
+            }
+            if #available(iOS 18, *) {
+                let saved = Set(translations.keys.compactMap(request.cachedLanguage)
+                                + transient.unsaved.keys.compactMap(request.cachedLanguage))
+                let choices = TranslationLanguages(supported: Set(languages.primary + languages.more).union(saved))
+                    .choices(for: request.target)
+                let cached = showOriginal == nil ? [] : saved.filter { !$0.staysInMoreLanguages }.sorted { $0.name < $1.name }
+                let quick = choices.quick.filter { !cached.contains($0) }
+                let more = choices.more.filter { !cached.contains($0) }
+                if !cached.isEmpty {
+                    languageButtons(cached)
+                    if !quick.isEmpty { Divider() }
+                }
+                languageButtons(quick)
+                if !more.isEmpty {
+                    Divider()
+                    Menu("More Languages") { languageButtons(more) }
+                        .menuOrder(.fixed)
+                }
+            } else {
+                languageButtons([.english])
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(verbatim: request.target.name)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .menuOrder(.fixed)
+        .accessibilityIdentifier(preview ? "translationLanguage" : "fullTranslationLanguage")
     }
 
     private var modelDirectory: URL? {
@@ -134,31 +168,14 @@ struct NoteTranslationResult: View {
     var body: some View {
         HStack {
             if #available(iOS 18, *) {
-                Menu {
-                    let choices = availableLanguages.choices(for: request.target)
-                    languageButtons(choices.quick)
-                    if !choices.more.isEmpty {
-                        Divider()
-                        Menu("More Languages") { languageButtons(choices.more) }
-                            .menuOrder(.fixed)
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(verbatim: request.target.name)
-                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .menuOrder(.fixed)
-                .task { languages = await Self.catalog.value }
-                .accessibilityIdentifier(preview ? "translationLanguage" : "fullTranslationLanguage")
+                languageMenu.task { languages = await Self.catalog.value }
+            } else if showOriginal != nil {
+                languageMenu
             } else {
                 Text("English").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             }
             Spacer()
-            if let result {
+            if let result, showOriginal == nil {
                 if request.target == .english {
                     NoteSpeaker(source: .translation(request.id, request.cacheKey), text: result)
                 }
@@ -167,10 +184,12 @@ struct NoteTranslationResult: View {
             }
         }
         if let result {
-            NoteText(text: result, preview: preview).font(.body)
-                .accessibilityIdentifier(preview ? "translationResult" : "fullTranslation")
-            if request.target == .english {
-                NotePlayback(source: .translation(request.id, request.cacheKey))
+            if showOriginal == nil {
+                NoteText(text: result, preview: preview).font(.body)
+                    .accessibilityIdentifier(preview ? "translationResult" : "fullTranslation")
+                if request.target == .english {
+                    NotePlayback(source: .translation(request.id, request.cacheKey))
+                }
             }
             if transient.unsaved[request.cacheKey] != nil {
                 Text("This translation couldn’t be saved.").font(.footnote).foregroundStyle(.secondary)
@@ -224,7 +243,7 @@ struct NoteTranslationResult: View {
 
     @MainActor private func translateEnglish(_ directory: URL) async {
         do {
-            let english = try await OfflineTranslator.shared.translate(request.source, directory: directory)
+            let english = try await OfflineTranslator.shared.translate(request.source, directory: directory, savedNote: true)
             try Task.checkCancellation()
             if request.target == .english {
                 save(english)
@@ -269,7 +288,15 @@ struct NoteTranslationResult: View {
                 // request can present the download sheet again after dismissal.
                 guard transient.failures[request.cacheKey] == nil else { return }
                 let output = try await TranslationDraft.translateLines(english) { line in
-                    try await translator.translate(line).targetText
+                    let parts = try TranslationDraft.sections(line, limit: 1200)
+                    var output: [String] = []
+                    for part in parts {
+                        try Task.checkCancellation()
+                        let value = try await translator.translate(part).targetText
+                        guard !value.allSatisfy(\.isWhitespace) else { throw TranslationDraft.Failure.invalidInput }
+                        output.append(value)
+                    }
+                    return output.joined(separator: " ")
                 }
                 save(output)
             } catch {

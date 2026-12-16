@@ -331,6 +331,27 @@ class Smoke : Instrumentation() {
         check(text == "စစ်ကောင်စီအတွက်လေယာဉ်ဆီရောင်းချဖြန့်ဖြူးပေးနေတဲ့လူ") {
             "Public recording transcript differed from host reference"
         }
+        // Recover real audio after a partial checkpoint, without requesting the microphone.
+        org.eimg.mboard.speech.Notebook(targetContext).use { db ->
+            check(db.pendingBlocks().isEmpty() && db.list().isEmpty()) { "Requires a fresh disposable profile" }
+            val stamp = System.currentTimeMillis()
+            repeat(3) {
+                db.enqueue(org.eimg.mboard.speech.NoteBlock(bytes, (it + 1) * 10, it > 0, 0, 0), stamp, true)
+            }
+            db.decodeBlock(db.pendingBlocks().first()) { text }
+            val ready = java.util.concurrent.CountDownLatch(1)
+            runOnMainSync {
+                org.eimg.mboard.speech.NoteRecording(targetContext, false, recovering = true).apply {
+                    observer = { if (it is org.eimg.mboard.speech.VoiceUpdate.Result) ready.countDown() }
+                    start()
+                }
+            }
+            check(ready.await(45, java.util.concurrent.TimeUnit.SECONDS)) { "Recovery did not complete" }
+            val note = db.list().single()
+            check(note.body == listOf(text, text, text).joinToString("\n\n"))
+            check(note.continuous && note.seconds == 30 && db.pendingBlocks().isEmpty())
+            check(db.delete(note))
+        }
     }
 
     /** Use a fresh, separately verified model directory. No user notes or model files. */
@@ -396,10 +417,42 @@ class Smoke : Instrumentation() {
             click("Stop")
             click("Clear")
             click("Undo")
-            click("အသံမှတ်စုများ")
+            click("Back")
             click("အသံထွက်ဖတ်ရန်")
             waitFor(sample)
             runOnMainSync { check(visible("Stop") == null) }
+            click("Back")
+            uiAutomation.grantRuntimePermission(targetContext.packageName, android.Manifest.permission.RECORD_AUDIO)
+            click("Continuous recording")
+            waitFor("Pause")
+            awaitResult("Microphone did not start") {
+                org.eimg.mboard.speech.NoteRecording.current?.seconds?.let { it > 0 } == true
+            }
+            val live = checkNotNull(org.eimg.mboard.speech.NoteRecording.current)
+            val elapsed = live.seconds
+            runOnMainSync { activity.moveTaskToBack(true) }
+            awaitResult("Recording lost in background") {
+                !activity.hasWindowFocus() && live.seconds >= elapsed + 2
+            }
+            runOnMainSync {
+                activity.startActivity(Intent(activity, org.eimg.mboard.ui.VoiceNotes::class.java)
+                    .putExtra(org.eimg.mboard.ui.SPEECH_TAB, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            awaitResult("MSpeech did not return to foreground") { activity.hasWindowFocus() }
+            waitFor("Pause")
+            click("Pause")
+            waitFor("Resume")
+            SystemClock.sleep(150)
+            val paused = live.seconds
+            SystemClock.sleep(1200)
+            check(live.seconds == paused)
+            click("Resume")
+            waitFor("Pause")
+            awaitResult("Did not resume") { live.seconds > paused }
+            click("Stop")
+            waitFor("Record Burmese")
+            check(org.eimg.mboard.speech.NoteRecording.current == null)
         } finally {
             runOnMainSync { activity.finish() }
         }

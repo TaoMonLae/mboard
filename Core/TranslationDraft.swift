@@ -112,19 +112,19 @@ enum TranslationDraft {
         return result
     }
 
-    static func parts(_ source: String, fits: (String) -> Bool) throws -> [Part] {
-        guard !oversized(source) else { throw Failure.tooLong }
+    static func parts(_ source: String, savedNote: Bool = false, fits: (String) -> Bool) throws -> [Part] {
+        guard savedNote || !oversized(source) else { throw Failure.tooLong }
         guard !source.utf8.contains(0) else { throw Failure.invalidInput }
         let shortDraft = source.count <= TranslationBridge.selectionLimit
         var parts = [Part]()
         for line in try lines(source) {
             try Task.checkCancellation()
-            guard parts.count < 128 else { throw Failure.tooLong }
+            guard savedNote || parts.count < 128 else { throw Failure.tooLong }
             if shortDraft && fits(line.text) {
                 parts.append(line)
             } else {
                 let start = parts.count
-                try splitLine(line.text, into: &parts, fits: fits)
+                try splitLine(line.text, into: &parts, savedNote: savedNote, fits: fits)
                 parts[start].prefix = line.prefix
                 parts[parts.count - 1].separator = line.separator
             }
@@ -133,11 +133,11 @@ enum TranslationDraft {
     }
 
     // Retain the existing sentence and tokenizer boundaries for long drafts.
-    private static func splitLine(_ line: String, into parts: inout [Part], fits: (String) -> Bool) throws {
+    private static func splitLine(_ line: String, into parts: inout [Part], savedNote: Bool, fits: (String) -> Bool) throws {
         var remaining = line[...]
         while !remaining.isEmpty {
             try Task.checkCancellation()
-            guard parts.count < 128 else { throw Failure.tooLong }
+            guard savedNote || parts.count < 128 else { throw Failure.tooLong }
             var ends = [String.Index]()
             for unit in Units(remaining).prefix(180) {
                 let end = unit.endIndex
@@ -170,5 +170,34 @@ enum TranslationDraft {
             let separator = remaining.isEmpty ? "" : (gap.isEmpty ? " " : String(gap))
             parts.append(Part(text: text, separator: separator))
         }
+    }
+}
+
+extension TranslationDraft {
+    /// Prefer sentence/word boundaries. Never split a stacked Burmese spelling unit.
+    static func sections(_ text: String, limit: Int) throws -> [String] {
+        var result: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            var rest = line
+            while !rest.isEmpty {
+                var end = rest.startIndex
+                var preferred: String.Index?
+                var bytes = 0
+                for (index, unit) in Units(rest).enumerated() {
+                    bytes += unit.utf8.count
+                    if index == limit || bytes > 32 * 1024 { break }
+                    end = unit.endIndex
+                    if index >= limit / 2, let last = unit.last, last.isWhitespace || "။၊.!?".contains(last) {
+                        preferred = end
+                    }
+                }
+                guard end > rest.startIndex else { throw CocoaError(.fileReadTooLarge) }
+                if end < rest.endIndex, let preferred { end = preferred }
+                let part = rest[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+                if !part.isEmpty { result.append(part) }
+                rest = rest[end...]
+            }
+        }
+        return result
     }
 }

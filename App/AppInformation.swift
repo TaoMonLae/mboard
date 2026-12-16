@@ -6,7 +6,18 @@ enum AppBrand: String {
     case notes = "MSpeech Lite"
 }
 
-enum BrandHeader {
+struct BrandHeader: UIViewRepresentable {
+    let brand: AppBrand
+
+    func makeUIView(context: Context) -> UIStackView { Self.header(for: brand) }
+    func updateUIView(_ view: UIStackView, context: Context) {}
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIStackView, context: Context) -> CGSize? {
+        // A toolbar can propose zero width. Measure the whole heading like UIKit's custom bar item.
+        let ideal = uiView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        return CGSize(width: ideal.width, height: 36)
+    }
+
     private static let markSize: CGFloat = 28
     private static let markRadius: CGFloat = 7
     private static let spacing: CGFloat = 9
@@ -14,6 +25,12 @@ enum BrandHeader {
 
     // UIKit needs native image and label views to include a custom bar item in its scroll-edge effect.
     static func barItem(for brand: AppBrand) -> UIBarButtonItem {
+        let item = UIBarButtonItem(customView: header(for: brand))
+        if #available(iOS 26.0, *) { item.hidesSharedBackground = true }
+        return item
+    }
+
+    private static func header(for brand: AppBrand) -> UIStackView {
         let mark = UIImageView(image: UIImage(named: brand == .keyboard ? "MBoardMark" : "SpeechMark"))
         mark.layer.cornerRadius = markRadius
         mark.layer.cornerCurve = .continuous
@@ -32,9 +49,7 @@ enum BrandHeader {
         header.accessibilityTraits = .header
         header.accessibilityLabel = title.text
         header.accessibilityIdentifier = "mboardHeader"
-        let item = UIBarButtonItem(customView: header)
-        if #available(iOS 26.0, *) { item.hidesSharedBackground = true }
-        return item
+        return header
     }
 }
 

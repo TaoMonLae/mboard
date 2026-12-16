@@ -115,7 +115,7 @@ class PrivateDataTest {
             tap("Clear")
             assertTrue(field().text.isEmpty())
             tap("Undo")
-            tap("အသံမှတ်စုများ")
+            tap("Back")
             assertTrue(views().none { it is EditText })
             tap("အသံထွက်ဖတ်ရန်")
             assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
@@ -198,8 +198,10 @@ class PrivateDataTest {
             assertTrue(Prefs(app).flag(SPEECH_TAB))
             assertTrue(Prefs(app).keyboardDictation)
             assertTrue(root.descendants().any { v -> v.contentDescription == "Record Burmese" })
-            await("calendar") { root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown } }
+            await("History") { root.descendants().any { v -> v.contentDescription == "Note options" } }
+            assertFalse(root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown })
             root.openMenu("Note options").chooseMenu("Edit")
+            assertFalse(root.descendants().any { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" && v.isShown })
             val draft = root.descendants().filterIsInstance<EditText>().single()
             draft.setText("Keep this")
             root.clickMaterial("MBoard")
@@ -230,7 +232,7 @@ class PrivateDataTest {
                     shadowOf(activity).nextStartedActivity.component?.className)
             }
             manage()
-            root.descendants().filterIsInstance<TextView>().single { it.text == "အသံထွက်ဖတ်ရန်" }.performClick()
+            root.descendants().single { it.contentDescription == "အသံထွက်ဖတ်ရန်" && it.isShown }.performClick()
             val draft = root.descendants().filterIsInstance<EditText>().single()
             draft.setText("မင်္ဂလာပါ။")
             manage()
@@ -264,20 +266,49 @@ class PrivateDataTest {
         }
     }
 
+    @Test fun calendarStaysHiddenForManyNotesAcrossSixLocalDays() {
+        val zone = java.time.ZoneId.systemDefault()
+        val first = java.time.LocalDate.of(2026, 12, 3)
+        Notebook(app).use { notes ->
+            repeat(36) {
+                val day = first.plusDays((it % 6).toLong())
+                notes.save(null, "Note $it", day.atStartOfDay(zone).toInstant().toEpochMilli())
+            }
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
+            val root = it.get().window.decorView
+            await("Notes loaded") { root.descendants().any { v -> v.contentDescription == "Note options" } }
+            assertFalse(root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown })
+            assertTrue(root.descendants().any { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" && v.isShown })
+        }
+    }
+
     @Test fun calendarSelectsOnlySavedDaysAndRestoresFloatingMic() {
         val zone = java.time.ZoneId.systemDefault()
         val first = java.time.LocalDate.of(2026, 12, 3)
         val second = first.plusDays(9)
         Notebook(app).use { notes ->
+            for (offset in 1L..5L) {
+                notes.save(null, "Earlier", first.plusDays(offset).atStartOfDay(zone).toInstant().toEpochMilli())
+            }
             notes.save(null, "Older day", first.atStartOfDay(zone).toInstant().toEpochMilli())
             repeat(31) { notes.save(null, "Latest day", second.atStartOfDay(zone).toInstant().toEpochMilli()) }
-            assertEquals(setOf(first, second), notes.savedDays(zone))
+            assertEquals(7, notes.savedDays(zone).size)
         }
         Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
             val root = it.get().window.decorView
             fun micVisible() = root.descendants().any { v -> v.contentDescription == "Record Burmese" && v.isShown }
             await("Notes loaded") { root.descendants().any { v -> v.contentDescription == "Note options" } }
-            root.descendants().single { v -> v.contentDescription == "Choose date" }.performClick()
+            val calendar = root.descendants().single { v -> v.contentDescription == "Choose date" }
+            assertTrue(calendar.isShown)
+            val speaker = root.descendants().single { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" }
+            assertTrue(speaker.isShown)
+            speaker.performClick()
+            assertFalse(calendar.isShown)
+            assertFalse(speaker.isShown)
+            it.get().onBackPressedDispatcher.onBackPressed()
+            assertTrue(calendar.isShown)
+            calendar.performClick()
             await("Calendar window") {
                 shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
                 !micVisible() && WindowInspector.getGlobalWindowViews().any { v -> v !== root }
@@ -289,6 +320,47 @@ class PrivateDataTest {
             assertEquals(1, root.descendants().count { v -> v.contentDescription == "Note options" })
             root.descendants().filterIsInstance<TextView>().single { v -> v.text == "Show all" }.performClick()
             await("All notes") { root.descendants().count { v -> v.contentDescription == "Note options" } == 30 }
+        }
+    }
+
+    @Test fun continuousReaderSearchesDisplayedTextAndEditsOnlyOneParagraph() {
+        val original = "အပိုင်းတစ်\n\nအပိုင်းနှစ်"
+        val id = Notebook(app).use { db ->
+            db.save(null, original, continuous = true, seconds = 92).also {
+                assertTrue(db.attach(db.find(it)!!, "en", "First\n\nSecond"))
+            }
+        }
+        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use { screen ->
+            val root = screen.get().window.decorView
+            await("Details") { root.descendants().any { it is TextView && it.text == "Details" } }
+            root.descendants().filterIsInstance<TextView>().single { it.text == "Details" }.performClick()
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            val content = dialog.window!!.decorView
+            fun text(label: String) = content.descendants().filterIsInstance<TextView>()
+                .firstOrNull { it.text.toString() == label }
+            fun tap(label: String) = content.descendants().single { it.contentDescription == label }.performClick()
+            assertNotNull(text("01:32"))
+            tap("Translate")
+            await("Translation") { text("Second") != null }
+            assertNull(text("အပိုင်းနှစ်"))
+            tap("Search")
+            val search = content.descendants().filterIsInstance<EditText>().single()
+            search.setText("second")
+            assertNull(text("First"))
+            assertNotNull(text("Second"))
+            search.setText("")
+            text("Original")!!.performClick()
+            text("အပိုင်းနှစ်")!!.performLongClick()
+            val options = ShadowAlertDialog.getLatestAlertDialog()
+            shadowOf(options).clickOnItem(1)
+            val editor = ShadowAlertDialog.getLatestAlertDialog()
+            editor.window!!.decorView.descendants().filterIsInstance<EditText>().single().setText("Edited")
+            editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Edited paragraph") { text("Edited") != null }
+            val saved = Notebook(app).use { it.find(id)!! }
+            assertEquals("အပိုင်းတစ်\n\nEdited", saved.body)
+            assertTrue(saved.continuous && saved.seconds == 92 && saved.translations.isEmpty())
+            dialog.dismiss()
         }
     }
 

@@ -11,6 +11,9 @@ struct SpeechProblem: LocalizedError {
 struct Utterance {
     let mono: [Float]
     let sampleRate: Double
+    // At a forced cut, both windows include context around the same boundary.
+    var skipStart: Int = 0
+    var skipEnd: Int = 0
 
     func modelInput() throws -> Data {
         let duration = Double(mono.count) / sampleRate
@@ -72,10 +75,13 @@ actor Transcriber {
         let frames = try model.frameIDs(forSamples: samples)
         var previous = -1
         var syllables: [String] = []
-        for frame in frames {
+        let first = frames.count * utterance.skipStart / utterance.mono.count
+        let end = frames.count - frames.count * utterance.skipEnd / utterance.mono.count
+        for (index, frame) in frames.enumerated() {
+            if index >= end { break }
             let id = frame.intValue
             defer { previous = id }
-            if id != previous && id != 0 {
+            if index >= first && id != previous && id != 0 {
                 guard let token = vocabulary[id] else { throw SpeechProblem("အသံကို စာအဖြစ် ပြောင်း၍ မရပါ။") }
                 syllables.append(id == 1 ? "\u{FFFD}" : token)
             }

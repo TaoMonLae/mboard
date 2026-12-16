@@ -21,13 +21,24 @@ struct SavedTranscript: Identifiable, Codable, Equatable {
     var alternatives: [ModelTranscript] = []
     var selectedModel: SpeechModel?
     var translations: [String: String] = [:]
-    var displayedText: String { selectedAlternative?.text ?? text }
-    var selectedAlternative: ModelTranscript? {
-        alternatives.first { $0.model == selectedModel }
+    var duration: TimeInterval?
+    var continuous = false
+    var isLongNote: Bool { continuous || (duration ?? 0) > 20 }
+
+    static func elapsed(_ duration: TimeInterval) -> String {
+        guard duration >= 0, duration < Double(Int.max) else { return "–" }
+        let seconds = Int(duration)
+        if seconds >= 3600 { return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) }
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
 
+    var displayedText: String { selectedAlternative?.text ?? text }
     func containsVersion(_ source: String) -> Bool {
         text.utf8.elementsEqual(source.utf8) || alternatives.contains { $0.text.utf8.elementsEqual(source.utf8) }
+    }
+
+    var selectedAlternative: ModelTranscript? {
+        alternatives.first { $0.model == selectedModel }
     }
 }
 
@@ -54,15 +65,19 @@ extension SavedTranscript {
         self.init(id: try fields.decode(UUID.self, forKey: .id),
                   created: try fields.decode(Date.self, forKey: .created),
                   text: alternate ?? original, alternatives: alternatives, selectedModel: selection,
-                  translations: try fields.decodeIfPresent([String: String].self, forKey: .translations) ?? [:])
+                  translations: try fields.decodeIfPresent([String: String].self, forKey: .translations) ?? [:],
+                  duration: try fields.decodeIfPresent(Double.self, forKey: .duration),
+                  continuous: try fields.decodeIfPresent(Bool.self, forKey: .continuous) ?? false)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, created, text, alternatives, selectedModel, translations }
+    private enum CodingKeys: String, CodingKey { case id, created, text, alternatives, selectedModel, translations, duration, continuous }
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(id, forKey: .id)
         try fields.encode(created, forKey: .created)
         try fields.encode(text, forKey: .text)
+        try fields.encodeIfPresent(duration, forKey: .duration)
+        if continuous { try fields.encode(true, forKey: .continuous) }
         if !translations.isEmpty { try fields.encode(translations, forKey: .translations) }
         if !alternatives.isEmpty {
             try fields.encode(alternatives, forKey: .alternatives)

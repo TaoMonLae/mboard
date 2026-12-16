@@ -1,6 +1,7 @@
 package org.eimg.mboard.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.view.Gravity
@@ -76,18 +77,12 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, floatin
     setContentView(outer)
 }
 
-internal fun LinearLayout.brandHeader(speech: Boolean, actions: LinearLayout.() -> Unit) {
-    val ctx = context
-    with(ctx) {
-        item(row().apply {
-            addView(brandBadge(speech), dp(48), dp(48))
-            val size = when {
-                !speech -> 26f
-                resources.configuration.screenWidthDp < 340 -> 19f
-                else -> 23f
-            }
-            weighted(label(if (speech) "MSpeech Lite" else "MBoard", size, colors.ink, true), gap = 12)
-            actions()
-        }, 0)
+internal fun Context.brandHeading(speech: Boolean) = row().apply {
+    addView(brandBadge(speech), dp(48), dp(48))
+    val size = when {
+        !speech -> 26f
+        resources.configuration.screenWidthDp < 384 -> 19f
+        else -> 23f
     }
+    weighted(label(if (speech) "MSpeech Lite" else "MBoard", size, colors.ink, true), gap = 12)
 }

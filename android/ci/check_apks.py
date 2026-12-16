@@ -111,6 +111,8 @@ def main():
         product = path in (DEBUG, RELEASE)
         permissions = tool("aapt", "dump", "permissions", path).splitlines()[1:]
         expected = ["uses-permission: name='android.permission.RECORD_AUDIO'",
+                    "uses-permission: name='android.permission.FOREGROUND_SERVICE'",
+                    "uses-permission: name='android.permission.FOREGROUND_SERVICE_MICROPHONE'",
                     "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
                     "uses-permission: name='android.permission.INTERNET'",
                     "permission: org.eimg.mboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",

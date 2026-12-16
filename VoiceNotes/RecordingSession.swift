@@ -12,14 +12,26 @@ final class RecordingSession: ObservableObject {
     static let shared: RecordingSession = {
         #if DEBUG && targetEnvironment(simulator)
         if let fixture = ProcessInfo.processInfo.environment["MSPEECH_UI_TEST_TRANSCRIPTS"] {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MSpeechCalendarUITest")
+            let damaged = ProcessInfo.processInfo.environment["MBOARD_TEST_RECORDER_ERROR"] == "checkpoint"
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent(damaged ? "MSpeechRecoveryUITest" : "MSpeechCalendarUITest")
             let store = TranscriptStore(directory: directory)
             if fixture == "reload" { return RecordingSession(store: store) }
+            try? RecordingJournal(store: store).clear()
             do {
                 let entries = try JSONDecoder().decode([SavedTranscript].self, from: Data(fixture.utf8))
                 try store.save(entries)
+                if damaged {
+                    let note = SavedTranscript(id: UUID(), created: Date(), text: "")
+                    try RecordingJournal(store: store).start(.init(note: note, through: -1))
+                }
             } catch { preconditionFailure("Invalid UI test fixture: \(error)") }
-            return RecordingSession(store: store)
+            let session = RecordingSession(store: store)
+            if let draft = ProcessInfo.processInfo.environment["MSPEECH_UI_TEST_TRANSCRIBING"] {
+                session.draft = draft
+                session.phase = .transcribing
+            }
+            return session
         }
         #endif
         return RecordingSession()
@@ -45,29 +57,40 @@ final class RecordingSession: ObservableObject {
     private let store: TranscriptStore
     private var ownsAudioSession = false
     private var engine: AVAudioEngine?
-    private var capture: SpeechCapture?
-    private var deadline: Task<Void, Never>?
+    private var capture: NoteCapture?
+    @Published private(set) var continuous = false
+    @Published private(set) var paused = false
+    @Published private(set) var confirmed: [String] = []
+    @Published var openNote: SavedTranscript?
+    private var journal: RecordingJournal { RecordingJournal(store: store) }
+    private var storageError = false
+    private var needsRecovery = false
+    @Published private(set) var invalidCheckpoint = false
+    private var visible = true
+    private var interrupted = false
+    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    private var processed = 0
+    private var lastPreviewCount = 0
+    var elapsed: TimeInterval { capture?.elapsed ?? 0 }
     private var interruption: NSObjectProtocol?
     private var configurationChange: NSObjectProtocol?
     private var requestID: UUID?
 
     init(store: TranscriptStore = TranscriptStore()) {
         self.store = store
-        do { entries = try store.load() }
-        catch { notice = Notice(text: "သိမ်းထားသော စာများကို ဖွင့်၍ မရပါ။", kind: .history) }
+        loadHistory()
         // Remove a temporary recording left by an interrupted pre-release build.
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("microphone.caf"))
         interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance(), queue: .main) { [weak self] note in
             guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
-            Task { @MainActor in self?.stop() }
+            Task { @MainActor in self?.endInterruption() }
         }
     }
 
     deinit {
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         if let configurationChange { NotificationCenter.default.removeObserver(configurationChange) }
-        deadline?.cancel()
         previewTask?.cancel()
         revealTask?.cancel()
     }
@@ -78,6 +101,7 @@ final class RecordingSession: ObservableObject {
     }
 
     func refreshPermission() {
+        visible = true
         guard notice?.kind == .permission else { return }
         if AVAudioSession.sharedInstance().recordPermission == .granted { notice = nil }
     }
@@ -86,8 +110,12 @@ final class RecordingSession: ObservableObject {
         notice = Notice(text: "မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးပါ။", kind: .permission)
     }
 
-    func record() async {
+    func record(continuous: Bool = false) async {
         guard phase == .ready, unsaved == nil else { return }
+        // Never overwrite a queued note if the app could not read it at launch.
+        if needsRecovery { loadHistory() }
+        guard !needsRecovery, phase == .ready else { return }
+        guard microphoneAvailable() else { return }
         notice = nil
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["MSPEECH_UI_TEST_TRANSCRIPTS"] != nil {
@@ -101,29 +129,37 @@ final class RecordingSession: ObservableObject {
             default: break
             }
         }
+        #endif
+        let id = UUID()
+        requestID = id
+        phase = .requesting
+        #if DEBUG && targetEnvironment(simulator)
         if let text = ProcessInfo.processInfo.environment["MBOARD_TEST_LIVE_DRAFT"] {
-            // Exercise the recording UI and stop action without opening a real microphone.
-            listen(to: SpeechCapture(rate: 16_000))
-            showPreview([text], progressively: false)
+            requestID = nil
+            listen(to: NoteCapture(rate: 16_000, continuous: continuous))
+            // Simulate a saved section followed by a live draft for multi-paragraph fixtures.
+            if continuous, let split = text.range(of: "\n\n", options: .backwards) {
+                confirmed = [String(text[..<split.lowerBound])]
+                showPreview([String(text[split.upperBound...])], progressively: false)
+            } else {
+                showPreview([text], progressively: false)
+            }
             return
         }
         if ProcessInfo.processInfo.environment["MBOARD_TEST_NOTE"] == "1" {
+            requestID = nil
             do {
                 let file = try AVAudioFile(forReading: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("tmp/voice-note-test.mp3"))
                 let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
                 try file.read(into: buffer)
-                let sample = SpeechCapture(rate: file.processingFormat.sampleRate)
+                let sample = NoteCapture(rate: file.processingFormat.sampleRate)
                 listen(to: sample)
                 _ = sample.append(buffer)
                 stop()
-            } catch { notice = Notice(text: error.localizedDescription, kind: .microphone) }
+            } catch { phase = .ready; notice = Notice(text: error.localizedDescription, kind: .microphone) }
             return
         }
         #endif
-        guard microphoneAvailable() else { return }
-        let id = UUID()
-        requestID = id
-        phase = .requesting
         let audio = AVAudioSession.sharedInstance()
         let allowed = await withCheckedContinuation { continuation in
             audio.requestRecordPermission { continuation.resume(returning: $0) }
@@ -135,9 +171,8 @@ final class RecordingSession: ObservableObject {
             requestSettings()
             return
         }
-        // A shortcut or companion session can start while the permission prompt is open.
-        guard microphoneAvailable() else { phase = .ready; return }
         do {
+            guard microphoneAvailable() else { phase = .ready; return }
             try audio.setCategory(.record, mode: .measurement)
             try audio.setActive(true)
             ownsAudioSession = true
@@ -147,7 +182,7 @@ final class RecordingSession: ObservableObject {
             guard hardware.sampleRate > 0, hardware.channelCount > 0,
                   let format = AVAudioFormat(standardFormatWithSampleRate: hardware.sampleRate, channels: hardware.channelCount)
             else { throw SpeechProblem("မိုက်ခရိုဖုန်းကို ဖွင့်၍ မရပါ။") }
-            let capture = SpeechCapture(rate: format.sampleRate)
+            let capture = NoteCapture(rate: format.sampleRate, continuous: continuous)
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                 if capture.append(buffer) {
                     Task { @MainActor in
@@ -161,7 +196,7 @@ final class RecordingSession: ObservableObject {
             listen(to: capture)
             configurationChange = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
                 object: engine, queue: .main) { [weak self] _ in
-                Task { @MainActor in if self?.capture === capture { self?.stop() } }
+                Task { @MainActor in if self?.capture === capture { self?.endInterruption() } }
             }
         } catch {
             releaseMicrophone()
@@ -176,23 +211,59 @@ final class RecordingSession: ObservableObject {
         return false
     }
 
-    func listen(to capture: SpeechCapture) {
+    func listen(to capture: NoteCapture) {
         self.capture = capture
         visibleSyllableCount = 0
         draft = ""
         phase = .recording
-        deadline = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 20_000_000_000)
-            if !Task.isCancelled, self?.capture === capture { self?.stop() }
+        continuous = capture.continuous
+        paused = false
+        confirmed = []
+        storageError = false
+        interrupted = false
+        processed = 0
+        lastPreviewCount = 0
+        let note = SavedTranscript(id: UUID(), created: Date(), text: "", continuous: continuous)
+        let initial = RecordingJournal.Progress(note: note)
+        let items = AsyncStream<RecordingJournal.Item>.makeStream()
+        let journal = self.journal
+        // Buffer only the references when decoding falls behind. The serial
+        // writer consumes completed capture windows independently of ASR.
+        Task.detached(priority: .userInitiated) { [weak self] in
+            defer { items.continuation.finish() }
+            var number = 0
+            var failed = false
+            for await part in capture.sections {
+                number += 1
+                if !failed && (part.continuous || number > 1 || !part.final) {
+                    do {
+                        if number == 1 { try journal.start(initial) }
+                        items.continuation.yield(try journal.enqueue(part, number: number))
+                        continue
+                    } catch {
+                        failed = true
+                        await self?.storageFailed()
+                    }
+                }
+                items.continuation.yield(.init(number: number, file: nil, memory: part))
+            }
+        }
+        Task { [weak self] in
+            await self?.consume(items.stream, initial: initial, capture: capture)
         }
         previewTask = Task { [weak self, transcriber] in
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 700_000_000) }
                 catch { return }
-                guard let snapshot = capture.nextPreview() else { continue }
+                let generation = capture.completed
+                guard let self, self.visible, !self.paused, self.processed == generation,
+                      ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue,
+                      let snapshot = capture.nextPreview() else { continue }
                 guard let syllables = try? await transcriber.syllables(in: snapshot, keepLoaded: true) else { continue }
-                guard !Task.isCancelled, self?.capture === capture else { return }
-                self?.showPreview(syllables, progressively: !UIAccessibility.isReduceMotionEnabled && !UIAccessibility.isVoiceOverRunning)
+                guard !Task.isCancelled, self.capture === capture else { return }
+                guard generation == capture.completed, !self.paused else { continue }
+                self.lastPreviewCount = generation
+                self.showPreview(syllables, progressively: !UIAccessibility.isReduceMotionEnabled && !UIAccessibility.isVoiceOverRunning)
             }
         }
     }
@@ -222,29 +293,177 @@ final class RecordingSession: ObservableObject {
 
     func takeMeterLevel() -> CGFloat { capture?.takeMeterLevel() ?? 0 }
 
+    func togglePause() {
+        guard phase == .recording, continuous, let capture else { return }
+        if paused {
+            do {
+                try engine?.start()
+                capture.setPaused(false)
+                paused = false
+            } catch { endInterruption() }
+        } else {
+            capture.setPaused(true)
+            engine?.pause()
+            paused = true
+            if capture.backedUp { storageFailed() }
+        }
+    }
+
+    private func endInterruption() {
+        guard phase == .recording else { return }
+        interrupted = true
+        stop()
+    }
+
+    private func storageFailed() {
+        storageError = true
+        stop()
+    }
+
     func stop() {
         guard phase == .recording, let capture else { return }
         releaseMicrophone()
-        guard let utterance = capture.finish() else {
-            Task { await transcriber.unload() }
-            draft = ""
-            phase = .ready
+        capture.closeStream()
+        paused = false
+        if capture.completed == 0 {
+            #if DEBUG && targetEnvironment(simulator)
+            if continuous, ProcessInfo.processInfo.environment["MBOARD_TEST_LIVE_DRAFT"] != nil {
+                let text = (confirmed + [draft]).joined(separator: "\n\n")
+                unsaved = SavedTranscript(id: UUID(), created: Date(), text: text, duration: 1456, continuous: true)
+                saveResult()
+                resetCapture()
+                return
+            }
+            #endif
+            resetCapture()
             notice = Notice(text: "စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။", kind: .microphone)
             return
         }
         phase = .transcribing
-        Task { await recognize(utterance) }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish note") { [weak self] in
+            Task { @MainActor in self?.endBackgroundTask() }
+        }
     }
 
-    private func recognize(_ utterance: Utterance) async {
-        defer { draft = ""; phase = .ready }
+    private func endBackgroundTask() {
+        if backgroundTask != .invalid { UIApplication.shared.endBackgroundTask(backgroundTask) }
+        backgroundTask = .invalid
+    }
+
+    private func resetCapture() {
+        Task { await transcriber.unload() }
+        draft = ""
+        confirmed = []
+        continuous = false
+        phase = .ready
+        endBackgroundTask()
+    }
+
+    private func loadHistory() {
+        invalidCheckpoint = false
         do {
-            let text = try await transcriber.syllables(in: utterance).joined()
-            let entry = SavedTranscript(id: UUID(), created: Date(), text: text)
-            unsaved = entry
-            saveResult()
+            entries = try store.load()
+            try recoverRecording()
+            needsRecovery = false
         } catch {
-            notice = Notice(text: (error as? SpeechProblem)?.message ?? "အသံကို စာအဖြစ် ပြောင်း၍ မရပါ။ ပြန်ပြောကြည့်ပါ။", kind: .microphone)
+            needsRecovery = true
+            invalidCheckpoint = error is RecordingJournal.InvalidCheckpoint
+            let message = invalidCheckpoint
+                ? "An unfinished recording is damaged. Use Menu → Discard Unfinished Recording to record again."
+                : "သိမ်းထားသော စာများကို ဖွင့်၍ မရပါ။"
+            notice = Notice(text: message, kind: .history)
+        }
+    }
+
+    func discardUnfinishedRecording() {
+        guard invalidCheckpoint, phase == .ready, unsaved == nil else { return }
+        do {
+            try journal.clear()
+            invalidCheckpoint = false
+            needsRecovery = false
+            notice = nil
+        } catch {
+            notice = Notice(text: "ယာယီအသံဖိုင်များ ဖျက်၍မရပါ။", kind: .history)
+        }
+    }
+
+    private func recoverRecording() throws {
+        guard let (progress, pending) = try journal.restore() else { return }
+        if entries.contains(where: { $0.id == progress.note.id }) {
+            try journal.clear()
+            return
+        }
+        phase = .transcribing
+        confirmed = progress.note.text.split(whereSeparator: \.isNewline).map(String.init)
+        let stream = AsyncStream<RecordingJournal.Item> { continuation in
+            for item in pending { continuation.yield(item) }
+            continuation.finish()
+        }
+        Task { await consume(stream, initial: progress, capture: nil) }
+    }
+
+    private func consume(_ stream: AsyncStream<RecordingJournal.Item>, initial: RecordingJournal.Progress,
+                         capture: NoteCapture?) async {
+        var progress = initial
+        for await item in stream {
+            var paragraph = false
+            let addition: String
+            do {
+                let part = try await item.read()
+                progress.note.continuous = part.continuous
+                progress.note.duration = part.elapsed
+                var audio = part.audio
+                let minimum = Int(audio.sampleRate * 0.5)
+                if audio.mono.count < minimum {
+                    audio = Utterance(mono: audio.mono + Array(repeating: 0, count: minimum - audio.mono.count),
+                                      sampleRate: audio.sampleRate)
+                }
+                addition = try await transcriber.syllables(in: audio, keepLoaded: true).joined()
+                paragraph = part.paragraph || item.number.isMultiple(of: 4)
+            } catch {
+                progress.incomplete = true
+                addition = progress.note.text.isEmpty ? "" : " […] "
+            }
+            if paragraph && !progress.note.text.isEmpty { progress.note.text += "\n\n" }
+            progress.note.text += addition
+            progress.through = item.number
+            if item.file != nil {
+                do { try await journal.commit(progress, removing: item) }
+                catch { storageFailed() }
+            }
+            processed = item.number
+            if lastPreviewCount < processed {
+                revealTask?.cancel()
+                visibleSyllableCount = 0
+                draft = ""
+            }
+            if !addition.isEmpty {
+                if paragraph || confirmed.isEmpty { confirmed.append(addition) }
+                else { confirmed[confirmed.count - 1] += addition }
+            }
+        }
+        // An empty quick recording returns synchronously so it may already
+        // have been replaced by the time its producer wakes up.
+        if let capture, capture.completed == 0 { return }
+        defer { resetCapture() }
+        if let capture {
+            progress.note.duration = capture.elapsed
+            progress.note.continuous = continuous
+            storageError = storageError || capture.backedUp
+        }
+        guard !progress.note.text.isEmpty else {
+            try? journal.clear()
+            notice = Notice(text: "စကားသံ မကြားရပါ။ ပြန်ပြောကြည့်ပါ။", kind: .microphone)
+            return
+        }
+        unsaved = progress.note
+        saveResult()
+        if unsaved == nil {
+            if storageError {
+                notice = Notice(text: "သိမ်းရန် နေရာမလုံလောက်ပါ။ ရရှိထားသော စာကို သိမ်းထားပါသည်။", kind: .history)
+            } else if progress.incomplete || interrupted || capture == nil {
+                notice = Notice(text: "အသံမှတ်စု အပြည့်အစုံ မရပါ။ ရရှိထားသော စာကို သိမ်းထားပါသည်။", kind: .history)
+            }
         }
     }
 
@@ -309,8 +528,6 @@ final class RecordingSession: ObservableObject {
         previewTask = nil
         revealTask?.cancel()
         revealTask = nil
-        deadline?.cancel()
-        deadline = nil
         if let configurationChange { NotificationCenter.default.removeObserver(configurationChange) }
         configurationChange = nil
         engine?.stop()
@@ -323,9 +540,14 @@ final class RecordingSession: ObservableObject {
         }
     }
 
+    func leftTab() {
+        if !continuous { backgrounded() }
+    }
+
     func backgrounded() {
         if phase == .requesting { requestID = nil; phase = .ready }
-        stop()
+        visible = false
+        if !continuous { stop() }
     }
 
     func saveResult() {
@@ -337,16 +559,28 @@ final class RecordingSession: ObservableObject {
             entries = updated
             self.unsaved = nil
             notice = nil
+            if unsaved.continuous { openNote = unsaved }
+            do { try journal.clear() }
+            catch {
+                needsRecovery = true
+                notice = Notice(text: "ယာယီအသံဖိုင်များ ဖျက်၍မရပါ။", kind: .history)
+            }
         } catch { notice = Notice(text: "စာကို မသိမ်းနိုင်သေးပါ။", kind: .history) }
     }
 
     func clearHistory() throws {
+        guard phase == .ready else { throw TranscriptChanged() }
+        if unsaved == nil && !invalidCheckpoint {
+            try journal.clear()
+            needsRecovery = false
+        }
         try store.save([])
         entries = []
     }
 
     func delete(_ entry: SavedTranscript) {
         do {
+            if needsRecovery, !invalidCheckpoint, try journal.restore()?.0.note.id == entry.id { try journal.clear() }
             let updated = try store.load().filter { $0.id != entry.id }
             try store.save(updated)
             entries = updated

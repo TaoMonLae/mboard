@@ -298,7 +298,7 @@ class VisualTest {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
             val main = it.get().findViewById<View>(android.R.id.content)
-            main.descendants().filterIsInstance<TextView>().single { it.text == "အသံထွက်ဖတ်ရန်" }.performClick()
+            main.descendants().single { it.contentDescription == "အသံထွက်ဖတ်ရန်" && it.isShown }.performClick()
             val field = main.descendants().filterIsInstance<android.widget.EditText>().single()
             field.setText("မင်္ဂလာပါ။ Hello world. Please read this message aloud.")
             capture("LiteReader", main, 720, 1560)
@@ -311,6 +311,8 @@ class VisualTest {
             assertEquals(play.width / 2f, title.left + title.width / 2f, 1f)
             assertTrue(field.height > it.get().dp(180))
             capture("LiteReaderNarrow", main, 640, 1280)
+            val heading = main.descendants().filterIsInstance<TextView>().single { it.text == "အသံထွက်ဖတ်ရန်" }
+            assertEquals(1, heading.lineCount)
             assertTrue(field.height > it.get().dp(100))
             val notice = main.descendants().filterIsInstance<SpeechStatus>().single()
             play.performClick()
@@ -355,7 +357,7 @@ class VisualTest {
                 "Read translation aloud", "Copy translation").map(::action)
             val scroll = main.descendants().filterIsInstance<android.widget.ScrollView>().first()
             val mic = action("Record Burmese")
-            val rings = mic.parent.parent as View
+            val rings = mic.parent.parent.parent as View
             capture("NoteTranslation", main, 640, 1280)
             assertTrue(scroll.bottom > rings.top)
             assertNull(rings.background)
@@ -390,7 +392,11 @@ class VisualTest {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         org.eimg.mboard.speech.Notebook(app).use { notes ->
-            repeat(8) { notes.save(null, "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။") }
+            val today = java.time.LocalDate.now()
+            repeat(8) {
+                val date = today.minusDays(7L - it).atStartOfDay(java.time.ZoneId.systemDefault())
+                notes.save(null, "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။", date.toInstant().toEpochMilli())
+            }
         }
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
             val main = it.get().findViewById<View>(android.R.id.content)
@@ -401,6 +407,11 @@ class VisualTest {
                 Thread.sleep(10)
             }
             capture("SpeechHistory", main, 720, 1560)
+            val heading = main.descendants().filterIsInstance<TextView>().single { v -> v.text == "MSpeech Lite" }
+            assertEquals(1, heading.lineCount)
+            val calendar = main.descendants().single { v -> v.contentDescription == "Choose date" }
+            val reader = main.descendants().single { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" }
+            assertTrue(calendar.isShown && reader.isShown && reader.parent !== calendar.parent)
             val scroll = main.descendants().filterIsInstance<android.widget.ScrollView>().first()
             assertTrue(scroll.canScrollVertically(1))
             val mic = main.descendants().single { v -> v.contentDescription == "Record Burmese" }
@@ -409,14 +420,19 @@ class VisualTest {
             val rings = mic.parent as View
             assertEquals(it.get().dp(96), rings.width)
             assertEquals(null, (rings.parent as View).background)
-            assertTrue(scroll.bottom > rings.height + (rings.parent as View).top)
+            val dock = rings.parent.parent as View
+            val continuous = main.descendants().single { v -> v.contentDescription == "Continuous recording" }
+            assertSame(reader.parent, rings.parent)
+            assertSame(continuous.parent, rings.parent)
+            assertTrue(reader.right < rings.left && rings.right < continuous.left)
+            assertTrue(scroll.bottom > rings.height + dock.top)
             scroll.scrollTo(0, scroll.getChildAt(0).height)
             val lastCard = scroll.descendants().last { v -> v.contentDescription == "Note options" }
                 .parent.parent.parent as View
             val bounds = android.graphics.Rect()
             lastCard.getDrawingRect(bounds)
             scroll.offsetDescendantRectToMyCoords(lastCard, bounds)
-            assertTrue(bounds.bottom - scroll.scrollY <= (rings.parent as View).top)
+            assertTrue(bounds.bottom - scroll.scrollY <= dock.top)
             scroll.scrollTo(0, 0)
             org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
             it.get().createRecording = { _, report ->
@@ -431,6 +447,7 @@ class VisualTest {
             }
             mic.performClick()
             capture("NoteDraft", main, 720, 1560)
+            assertFalse(calendar.isShown || reader.isShown)
             fun checkDraft() {
                 val draft = main.descendants().filterIsInstance<TextView>()
                     .single { v -> v.isShown && v.text.startsWith("မင်္ဂလာပါ။") }

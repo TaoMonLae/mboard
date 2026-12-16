@@ -29,6 +29,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var setupObserver: Int32?
     func sceneDidBecomeActive(_ scene: UIScene) {
         VoiceDownloads.shared.refreshInstalled()
+        RecordingSession.shared.refreshPermission()
         (window?.rootViewController as? MBoardTabs)?.checkTranslationSetup()
     }
     func sceneDidDisconnect(_ scene: UIScene) {
@@ -58,9 +59,7 @@ final class MBoardTabs: UITabBarController, UITabBarControllerDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let recorder = UIHostingController(rootView: VoiceNotesView(session: .shared))
-        recorder.navigationItem.leftBarButtonItem = BrandHeader.barItem(for: .notes)
-        let notes = UINavigationController(rootViewController: recorder)
+        let notes = UIHostingController(rootView: VoiceNotesView(session: .shared))
         notes.tabBarItem = UITabBarItem(title: "MSpeech", image: UIImage(systemName: "waveform"), tag: 1)
         let keyboard = UINavigationController(rootViewController: SetupController())
         keyboard.tabBarItem = UITabBarItem(title: AppBrand.keyboard.rawValue, image: UIImage(systemName: "keyboard"), tag: 0)
@@ -80,7 +79,7 @@ final class MBoardTabs: UITabBarController, UITabBarControllerDelegate {
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         UserDefaults.standard.set(selectedIndex == 1 ? "notes" : "keyboard", forKey: lastTabKey)
-        if selectedIndex == 0 { RecordingSession.shared.backgrounded() }
+        if selectedIndex == 0 { RecordingSession.shared.leftTab() }
     }
 }
 

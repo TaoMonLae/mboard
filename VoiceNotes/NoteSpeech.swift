@@ -27,7 +27,7 @@ final class NoteSpeech: ObservableObject {
         }
         if self.source != source { close() }
         self.source = source
-        voice.start(text, current: { [weak self] in
+        voice.start(text, savedNote: source != .reader, current: { [weak self] in
             self?.source == source && RecordingSession.shared.phase == .ready
         }, prepare: {})
     }
@@ -36,6 +36,11 @@ final class NoteSpeech: ObservableObject {
         guard source != nil else { return }
         voice.close()
         source = nil
+    }
+
+    func stopNote(_ id: UUID) {
+        if source == .note(id) { close() }
+        else { stopTranslation(id) }
     }
 
     func stopTranslation(_ id: UUID) {
@@ -106,7 +111,7 @@ private struct NotePlaybackControls: View {
                 .background(Color.accentColor.opacity(0.10), in: Capsule())
                 .accessibilityIdentifier("noteSpeechStatus")
         } else if !voice.status.isEmpty {
-            Text(voice.status).font(.footnote).foregroundStyle(.secondary)
+            Text([voice.status, voice.sectionProgress].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
                 .padding(.vertical, 6)
                 .frame(minHeight: 40)
                 .accessibilityIdentifier("noteSpeechStatus")

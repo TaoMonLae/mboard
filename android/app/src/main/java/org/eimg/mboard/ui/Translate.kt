@@ -81,6 +81,7 @@ internal class NoteReview(
     private val inlineSource: String? = null,
     private val playback: NotePlayback = NotePlayback(host),
     private val bottomClearance: Int = 0,
+    private val onDisplay: ((Translation?, Direction) -> Unit)? = null,
     private val onSaved: () -> Unit = {}
 ) {
     private val audio = host.column()
@@ -271,6 +272,7 @@ internal class NoteReview(
         generation++
         request?.cancel()
         request = null
+        onDisplay?.invoke(null, direction)
         last = null
         lastSaved = false
         select(direction)
@@ -295,7 +297,7 @@ internal class NoteReview(
         if (!inline) host.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
             .hideSoftInputFromWindow(field.windowToken, 0)
         submit.text = host.getString(org.eimg.mboard.R.string.cancel)
-        request = translator.request(host, input, direction) receive@{ status ->
+        request = translator.savedNote(host, input, direction) receive@{ status ->
             if (version != generation || !active || host.isDestroyed || host.isFinishing) return@receive
             if (status !is Status.Reading) {
                 request = null
@@ -323,6 +325,7 @@ internal class NoteReview(
     }
 
     private fun show(review: Translation, saved: Boolean = false) {
+        onDisplay?.invoke(review, direction)
         last = review
         lastSaved = saved
         val note = sourceNote
@@ -333,7 +336,9 @@ internal class NoteReview(
             val speaker = if (direction.incoming || direction.language == "en") {
                 playback.speaker(audio, review.text, "Read translation aloud") { active && last === review }
             } else null
-            if (resultActions != null) {
+            if (onDisplay != null) {
+                submit.visibility = View.GONE
+            } else if (resultActions != null) {
                 submit.visibility = View.GONE
                 resultActions.removeAllViews()
                 if (speaker != null) resultActions.addView(speaker, host.dp(48), host.dp(48))
@@ -347,7 +352,7 @@ internal class NoteReview(
                     addView(speaker, host.dp(48), host.dp(48))
                 })
             } else title(heading)
-            item(host.privateLabel(review.text, if (inline) 18f else 19f).apply {
+            if (onDisplay == null) item(host.privateLabel(review.text, if (inline) 18f else 19f).apply {
                 isSaveEnabled = false
                 if (inline) {
                     setLineSpacing(host.dp(7).toFloat(), 1f)
@@ -424,4 +429,47 @@ internal class NoteReview(
             }
         }
     }
+}
+
+/** Serialize sections through one language route and only save a complete result. */
+internal fun Translator.savedNote(host: Context, text: String, route: Direction,
+                                  report: (Status) -> Unit): TranslationJob {
+    val pieces = try { Passage.sections(text) } catch (problem: Passage.Problem) {
+        report(Status.Failure(problem.explanation))
+        return TranslationJob()
+    }
+    if (pieces.size <= 1) return request(host, text, route, report)
+    val job = TranslationJob()
+    val output = StringBuilder()
+    var uncertain = false
+    var retried = false
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    fun next(index: Int) {
+        if (job.stopped.get()) return
+        if (index == pieces.size) {
+            report(Status.Result(Translation(output.toString(), uncertain, retried), route))
+            return
+        }
+        val part = pieces[index]
+        if (part.isBlank()) {
+            output.append(part)
+            main.post { next(index + 1) }
+            return
+        }
+        job.section = request(host, part.trim(), route) { result ->
+            if (!job.stopped.get()) when (result) {
+                is Status.Reading -> report(Status.Reading("${index + 1}/${pieces.size} · ${result.message}"))
+                is Status.Failure -> report(result)
+                is Status.Result -> {
+                    uncertain = uncertain || result.review.uncertain
+                    retried = retried || result.review.retried
+                    output.append(part.takeWhile { it.isWhitespace() }).append(result.review.text)
+                        .append(part.takeLastWhile { it.isWhitespace() })
+                    main.post { next(index + 1) }
+                }
+            }
+        }
+    }
+    next(0)
+    return job
 }

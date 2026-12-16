@@ -45,19 +45,27 @@ Open **Themes** to select Auto, Light or Dark for the app. On Android 12 and new
 
 For development, see the [specification](ANDROID_SPEC.md) and [device checklist](DEVICE_CHECKLIST.md). The debug APK is for testing. The submitted Play release uses a signed Android App Bundle.
 
+## Continuous notes
+
+Tap **∞** below the microphone on the empty screen or to its right in history for a continuous note. Recording continues through silence, screen lock and app switches. Pause and Resume exclude time and speech from the note. Scroll back to review the live transcript and tap the down arrow to follow new text. Tap the red stop button to finish. Recognition may take a moment to catch up.
+
+Continuous recording saves one note and opens the reader. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. Copy and Share use the displayed language. The menu can filter history to continuous notes.
+
+For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It removes processed audio and keeps a text checkpoint. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
+
 ## Listen in MSpeech Lite
 
-Open **MSpeech → အသံထွက်ဖတ်ရန်** (Read Aloud) to type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching back to **အသံမှတ်စုများ** (Voice Notes) stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
+On the **MSpeech** tab, tap the speaker above the microphone on the empty screen or to its left in history to open **အသံထွက်ဖတ်ရန်** (Read Aloud). Type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Tap **Back** to return to your notes. Playback stops and your draft stays in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
 
-Tap the speaker beside a saved note to read its full text. Opening the note keeps its playback controls. Burmese and English translation results have a separate speaker. The reader retains its draft across rotation in memory. Leaving MSpeech can discard the draft. Keep text within 2,000 written units and 32 KiB.
+Once you have notes on seven different days, tap the calendar in the toolbar to filter by date. Tap the speaker beside a saved note to read its full text. Opening the note keeps its playback controls. Burmese and English translation results have a separate speaker. The reader retains its draft across rotation in memory. Leaving MSpeech can discard the draft. Keep typed or pasted drafts within 2,000 written units and 32 KiB.
 
 ## Build
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
 
-Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and mode switching. With the three optional voice ZIPs available locally, run `bash ci/smoke.sh voices ../releases/voices-v1` to check offline samples, verified installation, synthesis, removal and fallback. Each run clears MBoard data on the emulator.
+Run `bash ci/smoke.sh reader` on a disposable emulator to check the MSpeech reader, mixed-script playback, speed, stop, Clear, Undo and Back navigation. With the three optional voice ZIPs available locally, run `bash ci/smoke.sh voices ../releases/voices-v1` to check offline samples, verified installation, synthesis, removal and fallback. Each run clears MBoard data on the emulator.
 
-Opening MSpeech history upgrades the local note database from schema 1 to 2 and preserves the existing result. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
+Opening MSpeech history upgrades the local note database from schema 1 or 2 to 3 and preserves existing translations. Older builds cannot open the upgraded database. Use a disposable profile for downgrade tests.
 
 Work from this directory in the repository or the top level of the standalone ZIP. Gradle reads the light and dark MBoard marks from `Shared/Brand.xcassets/MBoardMark.imageset` in the repository or `brand/` in a standalone export. Use an authorized SDK with Platform 36 (also install 35 for the pinned test environment), Build Tools 35.0.0 and Platform Tools, JDK 21, Bash and Python 3.11+. Set `JAVA_HOME` and `ANDROID_HOME` and add `$ANDROID_HOME/platform-tools` to PATH. Gradle 8.10.2, AGP 8.8.2 and Kotlin 2.1.10 and Compose Material 3 1.4.0 are pinned. The project disables automatic SDK installation and limits Gradle to four workers to bound memory use while packaging both offline speech models. The first build resolves the wrapper, Maven dependencies and Robolectric Android runtime. Add `--offline` to reuse a populated cache.
 

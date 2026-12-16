@@ -191,7 +191,7 @@ final class VoiceNotesTests: XCTestCase {
         }
         openAndCloseVoices()
         app.buttons["စာကို ကူးယူရန်"].tap()
-        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        app.buttons["openReadAloud"].tap()
         app.buttons["readerPaste"].tap()
         openAndCloseVoices()
         XCTAssertEqual(app.textViews["readerText"].value as? String, source)
@@ -200,7 +200,7 @@ final class VoiceNotesTests: XCTestCase {
     func testReaderPicksUpBackgroundVoiceDownload() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_DOWNLOAD"] == "1")
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
-        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        app.buttons["openReadAloud"].tap()
         let picker = app.buttons["readerVoice"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
         let before = try XCTUnwrap(picker.value as? String)
@@ -232,7 +232,7 @@ final class VoiceNotesTests: XCTestCase {
         let source = "မင်္ဂလာပါ။"
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
         app.buttons["စာကို ကူးယူရန်"].tap()
-        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        app.buttons["openReadAloud"].tap()
         app.buttons["readerPaste"].tap()
         app.buttons["readerVoice"].tap()
         app.buttons["Manage Voices"].tap()
@@ -245,7 +245,7 @@ final class VoiceNotesTests: XCTestCase {
 
     func testReaderDismissesKeyboardWithoutDone() throws {
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": "မင်္ဂလာပါ။"])
-        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        app.buttons["openReadAloud"].tap()
         let editor = app.textViews["readerText"]
         // MBoard exposes its own toolbar instead of an XCUIElementTypeKeyboard.
         let keyboard = app.descendants(matching: .any).matching(NSPredicate(
@@ -347,11 +347,272 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["transcript"].label, "1")
     }
 
+    func testRecorderDiscardRequiresConfirmationAndKeepsSavedNotes() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 1, liveDraft: "မင်္ဂလာပါ။", recorderError: "checkpoint")
+        let menu = app.buttons["voiceNotesSettings"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        let damaged = app.buttons["Discard Unfinished Recording…"]
+        for action in ["Cancel", "Discard"] {
+            menu.tap()
+            XCTAssertTrue(damaged.waitForExistence(timeout: 3))
+            damaged.tap()
+            let button = app.alerts.buttons[action]
+            XCTAssertTrue(button.waitForExistence(timeout: 3))
+            button.tap()
+        }
+        XCTAssertEqual(app.staticTexts["transcript"].firstMatch.label, "မှတ်တမ်း 0 · 0")
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.staticTexts["liveTranscript"].waitForExistence(timeout: 4))
+        app.buttons["record"].tap()
+    }
+
+    func testEmptyRecorderAndLandscapeStop() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 0, liveDraft: "မင်္ဂလာပါ")
+        let record = app.buttons["record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 8))
+        XCTAssertEqual(record.frame.width, 132, accuracy: 1)
+        let continuous = app.buttons["continuousRecord"]
+        let reader = app.buttons["openReadAloud"]
+        XCTAssertEqual(continuous.frame.width, 52, accuracy: 1)
+        XCTAssertEqual(reader.frame.width, continuous.frame.width, accuracy: 1)
+        XCTAssertEqual(reader.frame.height, continuous.frame.height, accuracy: 1)
+        XCTAssertEqual(reader.frame.midX, record.frame.midX, accuracy: 1)
+        XCTAssertLessThan(reader.frame.maxY, record.frame.minY)
+        XCTAssertEqual(continuous.frame.midX, record.frame.midX, accuracy: 1)
+        XCTAssertLessThan(record.frame.maxY, continuous.frame.minY)
+        XCTAssertEqual(record.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 2)
+        XCTAssertEqual(record.frame.midY, reader.frame.union(continuous.frame).midY, accuracy: 1)
+        XCTAssertFalse(app.staticTexts["တို့ပြီး ပြောပါ"].exists)
+        XCTAssertFalse(app.segmentedControls.firstMatch.exists)
+        XCTAssertTrue(app.buttons["openReadAloud"].isHittable)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Empty recorder"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        record.tap()
+        XCTAssertTrue(app.staticTexts["liveTranscript"].waitForExistence(timeout: 5))
+        let original = XCUIDevice.shared.orientation
+        addTeardownBlock { XCUIDevice.shared.orientation = original }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
+        expectation(for: landscape, evaluatedWith: app)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(record.isHittable)
+        XCTAssertEqual(record.frame.width, 96, accuracy: 1)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(record.frame))
+        let landscapeShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        landscapeShot.name = "Landscape stop"
+        landscapeShot.lifetime = .keepAlways
+        add(landscapeShot)
+        record.tap()
+        XCTAssertTrue(app.staticTexts["liveTranscript"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(record.label, "တို့ပြီး ပြောပါ")
+    }
+    private func captureNote(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testLongNoteEditingAndPlayback() throws {
+        let text = "Opening paragraph.\n\n  \n" + String(repeating: "မင်္ဂလာပါ။ ", count: 550)
+        let app = try noteApp(["id": UUID().uuidString, "text": text, "created": 90000, "duration": 210, "continuous": true])
+        let expand = app.buttons["expandTranscript"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["transcript"].label.hasPrefix("Opening paragraph.\nမင်္ဂလာပါ။"))
+        captureNote(app, "Long note excerpt")
+        expand.tap()
+        let line = app.staticTexts["longParagraph-0"]
+        XCTAssertTrue(line.waitForExistence(timeout: 4))
+        line.press(forDuration: 1)
+        let edit = app.buttons["Edit paragraph"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3))
+        edit.tap()
+        let editor = app.textViews["editTranscript"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 4))
+        XCTAssertEqual(editor.value as? String, "Opening paragraph.")
+        editor.typeText("1")
+        let edited = try XCTUnwrap(editor.value as? String)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(line.label, edited)
+        app.buttons["readNote"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["pauseNote"].firstMatch.waitForExistence(timeout: 6))
+        app.buttons["stopNote"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["pauseNote"].firstMatch.waitForNonExistence(timeout: 3))
+    }
+
+    func testLongNoteLanguageSwitchAndSearch() throws {
+        let text = "မင်္ဂလာပါ။\n\nစာကြည့်တိုက်"
+        let digest = Data(SHA256.hash(data: Data(text.utf8))).base64EncodedString()
+        let suffix = digest
+        let app = try noteApp(["id": UUID().uuidString, "text": text, "created": 90000,
+                              "duration": 91, "continuous": true,
+                              "translations": ["en/\(suffix)": "Hello.\n\nLibrary",
+                                               "fr/\(suffix)": "Bonjour.\n\nBibliothèque"]])
+        let open = app.buttons["expandTranscript"]
+        XCTAssertTrue(open.waitForExistence(timeout: 6))
+        XCTAssertTrue(open.label.contains("Details"))
+        XCTAssertFalse(app.buttons["toggleTranslation"].exists)
+        XCTAssertFalse(app.buttons["readNote"].exists)
+        let cardBottom = open.frame.maxY
+        open.tap()
+        let translate = app.buttons["toggleFullTranslation"]
+        XCTAssertTrue(translate.waitForExistence(timeout: 5))
+        captureNote(app, "Note details")
+        translate.tap()
+        let line = app.staticTexts["longParagraph-1"]
+        XCTAssertTrue(app.buttons["readTranslation"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(line.label, "Library")
+        XCTAssertFalse(app.segmentedControls.firstMatch.exists)
+        captureNote(app, "Translated note")
+        let language = app.buttons["fullTranslationLanguage"]
+        language.tap()
+        let original = app.buttons["မြန်မာ (Original)"]
+        XCTAssertTrue(original.waitForExistence(timeout: 3))
+        captureNote(app, "Note language menu")
+        if #available(iOS 18, *) {
+            app.buttons["French · français"].tap()
+            XCTAssertEqual(line.label, "Bibliothèque")
+            language.tap()
+        }
+        original.tap()
+        XCTAssertTrue(language.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(line.label, "စာကြည့်တိုက်")
+        translate.tap()
+        if #available(iOS 18, *) {
+            XCTAssertEqual(line.label, "Bibliothèque")
+            language.tap()
+            app.buttons["English"].tap()
+        }
+        XCTAssertEqual(line.label, "Library")
+        let search = app.textFields["noteSearchText"]
+        XCTAssertFalse(search.exists)
+        app.buttons["searchNote"].tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.typeText("Library")
+        XCTAssertFalse(app.staticTexts["longParagraph-0"].exists)
+        XCTAssertTrue(line.exists)
+        captureNote(app, "Note search")
+        app.buttons["closeNoteSearch"].tap()
+        XCTAssertFalse(search.exists)
+        XCTAssertTrue(app.staticTexts["longParagraph-0"].waitForExistence(timeout: 3))
+        XCTAssertEqual(line.label, "Library")
+        app.buttons["closeTranscript"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["translationResult"].exists)
+        XCTAssertFalse(app.buttons["readTranslation"].exists)
+        XCTAssertEqual(open.frame.maxY, cardBottom, accuracy: 1)
+        open.tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 4))
+        XCTAssertEqual(line.label, "Library")
+        translate.tap()
+        XCTAssertEqual(line.label, "စာကြည့်တိုက်")
+    }
+
+    func testFocusedRecorderScrollBackAndReturnToLive() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 7, liveDraft: String(repeating: "မနက်ဖြန် မနက် ကိုးနာရီမှာ တွေ့ကြမယ်။\n", count: 70))
+        let continuous = app.buttons["continuousRecord"]
+        XCTAssertTrue(continuous.waitForExistence(timeout: 8))
+        continuous.tap()
+        let scroll = app.scrollViews["liveScroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["voiceNotesSettings"].exists)
+        XCTAssertFalse(app.buttons["openReadAloud"].exists)
+        XCTAssertFalse(app.buttons["historyCalendar"].exists)
+        XCTAssertFalse(app.segmentedControls.firstMatch.exists)
+        XCTAssertFalse(app.buttons["transcriptActions"].firstMatch.exists)
+        let jump = app.buttons["returnToLive"]
+        XCTAssertFalse(jump.exists)
+        scroll.swipeDown()
+        XCTAssertTrue(jump.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["pauseRecording"].isHittable)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Review during continuous recording"
+        shot.lifetime = .keepAlways
+        add(shot)
+        jump.tap()
+        XCTAssertTrue(jump.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["record"].frame.midY, app.buttons["pauseRecording"].frame.midY, accuracy: 2)
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.buttons["closeTranscript"].waitForExistence(timeout: 5))
+    }
+
+    func testContinuousRecorderAndUnifiedHistory() throws {
+        continueAfterFailure = false
+        let text = "လာမယ့်လမှာ သင်တန်းဖွင့်ပါမယ်။\n\nရန်ကုန်မှာ စနေနေ့ မနက် ကိုးနာရီ စပါမယ်။"
+        let app = try launchCalendarHistory(days: 1, liveDraft: text)
+        let continuous = app.buttons["continuousRecord"]
+        XCTAssertTrue(continuous.waitForExistence(timeout: 6))
+        continuous.tap()
+        let pause = app.buttons["pauseRecording"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["elapsedTime"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["mboardHeader"].firstMatch.exists)
+        let stop = app.buttons["record"]
+        XCTAssertEqual(pause.frame.size, stop.frame.size)
+        let checkpoint = app.staticTexts["checkpointStatus"]
+        XCTAssertTrue(checkpoint.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(checkpoint.frame.minY, stop.frame.maxY + 10)
+        captureNote(app, "Continuous recording")
+        pause.tap()
+        XCTAssertEqual(pause.label, "ဆက်မှတ်ရန်")
+        XCTAssertEqual(pause.frame.size, stop.frame.size)
+        captureNote(app, "Paused recording")
+        pause.tap()
+        app.buttons["record"].tap()
+        let paragraph = app.staticTexts["longParagraph-1"]
+        XCTAssertTrue(paragraph.waitForExistence(timeout: 5))
+        XCTAssertEqual(paragraph.label, "ရန်ကုန်မှာ စနေနေ့ မနက် ကိုးနာရီ စပါမယ်။")
+        XCTAssertTrue(app.buttons["readNote"].firstMatch.isHittable)
+        captureNote(app, "Long note reader")
+        app.buttons["copyFullTranscript"].tap()
+        XCTAssertEqual(app.buttons["copyFullTranscript"].label, "Copied")
+        app.buttons["closeTranscript"].tap()
+        XCTAssertTrue(app.buttons["expandTranscript"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts["transcript"].firstMatch.label, text.replacingOccurrences(of: "\n\n", with: "\n"))
+        captureNote(app, "Long note history")
+        app.buttons["voiceNotesSettings"].tap()
+        let filter = app.descendants(matching: .any)["filterContinuous"].firstMatch
+        XCTAssertEqual(filter.label, "Continuous Notes Only")
+        filter.tap()
+        XCTAssertTrue(app.buttons["showAllNotes"].waitForExistence(timeout: 3))
+        app.buttons["showAllNotes"].tap()
+        app.buttons["expandTranscript"].firstMatch.tap()
+        XCTAssertTrue(paragraph.waitForExistence(timeout: 3))
+        app.buttons["closeTranscript"].tap()
+        XCTAssertTrue(continuous.waitForExistence(timeout: 4))
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.staticTexts["liveTranscript"].waitForExistence(timeout: 4))
+        XCTAssertFalse(continuous.exists)
+        XCTAssertFalse(pause.exists)
+        app.buttons["record"].tap()
+        XCTAssertTrue(continuous.waitForExistence(timeout: 4))
+    }
+
+    func testReaderSwipeBackToEmptyRecorder() throws {
+        let app = try launchCalendarHistory(days: 0)
+        let speaker = app.buttons["openReadAloud"]
+        XCTAssertTrue(speaker.waitForExistence(timeout: 8))
+        speaker.tap()
+        XCTAssertTrue(app.textViews["readerText"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["record"].exists)
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 4))
+        XCTAssertTrue(speaker.isHittable)
+    }
+
     func testReaderPlayAtLargeTextSize() {
         let app = XCUIApplication()
         app.launchArguments = ["-lastMBoardTab", "notes", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
-        app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"].tap()
+        app.buttons["openReadAloud"].tap()
         let play = app.buttons["readerPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 4))
         for _ in 0..<3 where !play.isHittable { app.swipeUp() }
@@ -367,8 +628,9 @@ final class VoiceNotesTests: XCTestCase {
         let source = "မင်္ဂလာပါ။ Hello world. Please read this message aloud."
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
         app.buttons["စာကို ကူးယူရန်"].tap()
-        let reader = app.segmentedControls.buttons["အသံထွက်ဖတ်ရန်"]
-        XCTAssertGreaterThanOrEqual(reader.frame.height, 40)
+        let reader = app.buttons["openReadAloud"]
+        XCTAssertTrue(reader.isHittable)
+        XCTAssertEqual(reader.label, "အသံထွက်ဖတ်ရန်")
         reader.tap()
         let play = app.buttons["readerPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 4))
@@ -378,8 +640,9 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.buttons["readerPaste"].tap()
         let field = app.textViews["readerText"]
-        XCTAssertTrue(field.waitForExistence(timeout: 4))
-        XCTAssertEqual(field.value as? String, source)
+        // The editor already exists while the system Paste button loads its text.
+        let pasted = expectation(for: NSPredicate(format: "value == %@", source), evaluatedWith: field)
+        wait(for: [pasted], timeout: 5)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "MSpeech Lite reader"
         shot.lifetime = .keepAlways
@@ -401,9 +664,11 @@ final class VoiceNotesTests: XCTestCase {
         clear.tap()
         XCTAssertEqual(field.value as? String, source)
         play.tap()
-        app.segmentedControls.buttons["အသံမှတ်စုများ"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(reader.waitForExistence(timeout: 4))
         XCTAssertEqual(app.staticTexts["transcript"].label, source)
         reader.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["readerStop"].exists)
         XCTAssertEqual(field.value as? String, source)
     }
@@ -667,6 +932,7 @@ final class VoiceNotesTests: XCTestCase {
             let header = bar.descendants(matching: .any)["mboardHeader"].firstMatch
             XCTAssertTrue(header.waitForExistence(timeout: 5))
             let initial = header.frame
+            XCTAssertGreaterThan(initial.width, 100, "The brand name must fit beside its mark.")
             app.swipeUp()
             XCTAssertEqual(header.frame, initial)
             let shot = XCTAttachment(screenshot: app.screenshot())
@@ -798,8 +1064,9 @@ final class VoiceNotesTests: XCTestCase {
         let draft = app.staticTexts["liveTranscript"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         XCTAssertEqual(draft.label, text)
+        XCTAssertFalse(app.buttons["openReadAloud"].exists)
         XCTAssertEqual(record.label, "အသံသွင်းခြင်း ရပ်ရန်")
-        XCTAssertEqual(record.frame, idle)
+        XCTAssertEqual(record.frame.size, idle.size)
         XCTAssertGreaterThanOrEqual(draft.frame.minY - app.navigationBars.firstMatch.frame.maxY, 20)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Live draft and waveform"
@@ -841,6 +1108,12 @@ final class VoiceNotesTests: XCTestCase {
         let bar = app.navigationBars.firstMatch
         let header = bar.descendants(matching: .any)["mboardHeader"].firstMatch
         XCTAssertLessThan(header.frame.maxX, bar.buttons["historyCalendar"].frame.minX)
+        XCTAssertFalse(bar.buttons["openReadAloud"].exists)
+        let reader = app.buttons["openReadAloud"]
+        let continuous = app.buttons["continuousRecord"]
+        XCTAssertLessThan(reader.frame.maxX, record.frame.minX)
+        XCTAssertLessThan(record.frame.maxX, continuous.frame.minX)
+        XCTAssertEqual(reader.frame.midY, record.frame.midY, accuracy: 1)
         let history = XCTAttachment(screenshot: app.screenshot())
         history.name = "Recording above tabs"
         history.lifetime = .keepAlways

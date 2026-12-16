@@ -161,7 +161,7 @@ class Help : MBoardActivity() {
         step("အသံ ရွေးရန်",
             "MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။")
         step("MSpeech Lite တွင် နားထောင်ရန်",
-            "“အသံထွက်ဖတ်ရန်” ကို ရွေးပါ။ စာရိုက်ပါ သို့မဟုတ် ကူးထည့်ပါ။ ပြီးလျှင် “အသံထွက်ဖတ်ပါ” ကို နှိပ်ပါ။ သိမ်းထားသော မှတ်စုကို နားထောင်ရန် မှတ်စုဘေးရှိ စပီကာပုံကို နှိပ်ပါ။")
+            "မိုက်ခရိုဖုန်းပုံ၏ အပေါ်ဘက် သို့မဟုတ် ဘယ်ဘက်ရှိ စပီကာပုံကို နှိပ်ပါ။ စာရိုက်ပါ သို့မဟုတ် ကူးထည့်ပါ။ ပြီးလျှင် “အသံထွက်ဖတ်ပါ” ကို နှိပ်ပါ။ သိမ်းထားသော မှတ်စုကို နားထောင်ရန် မှတ်စုဘေးရှိ စပီကာပုံကို နှိပ်ပါ။")
         step("အင်တာနက်မလိုဘဲ ဖတ်ရန်",
             "မြန်မာစာ၊ အင်္ဂလိပ်စာနှင့် နှစ်ဘာသာရောထားသောစာကို မူရင်းအတိုင်း ဖတ်ပေးပါသည်။ ဘာသာပြန်မော်ဒယ် မလိုပါ။ ကီးဘုတ်တွင် စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ကျော်လျှင် အပိုင်းခွဲပြီး ကူးထည့်ပါ။")
     }
@@ -191,8 +191,8 @@ class Help : MBoardActivity() {
                 "MBoard checks nearby text and temporarily remembers replaced text for Undo while the panel is open. " +
                 "Delete entries in Keyboard Preferences → Saved Text. Copies already inserted in other apps remain there.")
         step("Dictation and voice notes",
-            "MBoard converts speech to text on this device and does not save audio files. " +
-                "MSpeech Lite automatically saves the text when you pause or stop. You can delete individual notes or clear your history. " +
+            "MBoard converts speech to text on this device. Tap ∞ to keep recording through silence, screen lock and app switches. Use Pause or Stop to stop capture. " +
+                "MSpeech Lite saves notes automatically. Longer and continuous notes temporarily queue audio locally for recovery and remove processed audio. You can delete notes or clear history. " +
                 "Keyboard dictation stays out of this history.")
         step("Read Aloud voices",
             "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")

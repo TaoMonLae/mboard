@@ -16,6 +16,26 @@ import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal val occupied = AtomicBoolean()
+
+@SuppressLint("MissingPermission")
+internal fun Context.microphone(): AudioRecord {
+    check(canRecord())
+    val channel = AudioFormat.CHANNEL_IN_MONO
+    val encoding = AudioFormat.ENCODING_PCM_16BIT
+    for (rate in listOf(Phrase.HZ, 3 * Phrase.HZ)) {
+        val minimum = AudioRecord.getMinBufferSize(rate, channel, encoding)
+        if (minimum <= 0) continue
+        val recorder = try {
+            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, channel,
+                encoding, maxOf(minimum * 2, rate / 4))
+        } catch (_: IllegalArgumentException) { continue }
+        if (recorder.state == AudioRecord.STATE_INITIALIZED) return recorder
+        recorder.release()
+    }
+    error("No supported input")
+}
+
 internal fun Context.canRecord() =
     checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -23,8 +43,8 @@ internal sealed interface VoiceUpdate {
     class Meter(val seconds: Int, val level: Int) : VoiceUpdate
     class Draft(val text: String) : VoiceUpdate
     data object Reading : VoiceUpdate
-    class Result(val text: String) : VoiceUpdate
-    class Problem(val description: String) : VoiceUpdate
+    class Result(val text: String, val saved: Note? = null, val interrupted: Boolean = false) : VoiceUpdate
+    class Problem(val description: String, val pending: Boolean = false) : VoiceUpdate
 }
 
 /** One foreground owner across the launcher and IME. Never queue a future recording. */
@@ -66,24 +86,6 @@ internal class Listening(context: Context, private val limit: Int, private val r
         if (!stop.cancelled) main.post { if (!stop.cancelled) report(value) }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun microphone(): AudioRecord {
-        check(app.canRecord())
-        val channel = AudioFormat.CHANNEL_IN_MONO
-        val encoding = AudioFormat.ENCODING_PCM_16BIT
-        for (rate in listOf(Phrase.HZ, 3 * Phrase.HZ)) {
-            val minimum = AudioRecord.getMinBufferSize(rate, channel, encoding)
-            if (minimum <= 0) continue
-            val recorder = try {
-                AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, channel,
-                    encoding, maxOf(minimum * 2, rate / 4))
-            } catch (_: IllegalArgumentException) { continue }
-            if (recorder.state == AudioRecord.STATE_INITIALIZED) return recorder
-            recorder.release()
-        }
-        error("No supported input")
-    }
-
     private fun lowMemory(): Boolean {
         val memory = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
@@ -96,7 +98,7 @@ internal class Listening(context: Context, private val limit: Int, private val r
         try {
             val phrase = Silero.open(app).use { vad ->
                 stop.checkActive()
-                val mic = microphone()
+                val mic = app.microphone()
                 var scratch: ShortArray? = null
                 val phrase: Phrase
                 try {
@@ -147,7 +149,6 @@ internal class Listening(context: Context, private val limit: Int, private val r
     companion object {
         private val main = Handler(Looper.getMainLooper())
         private val worker = Executors.newSingleThreadExecutor()
-        private val occupied = AtomicBoolean()
     }
 }
 

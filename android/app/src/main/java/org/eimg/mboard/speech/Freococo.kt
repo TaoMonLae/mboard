@@ -36,7 +36,7 @@ internal class Freococo(context: Context) : AutoCloseable {
         environment.createSession(graph, settings)
     }
 
-    fun decode(audio: FloatBuffer, stop: SpeechStop): String {
+    fun decode(audio: FloatBuffer, stop: SpeechStop, leading: Int = 0, trailing: Int = 0): String {
         require(audio.isDirect && audio.remaining() in 7200..(Phrase.HZ * Phrase.SECONDS))
         stop.checkActive()
         val shape = longArrayOf(1, audio.remaining().toLong())
@@ -46,7 +46,10 @@ internal class Freococo(context: Context) : AutoCloseable {
                 try {
                     session.run(mapOf("audio" to input), setOf("ids"), request).use { results ->
                         stop.checkActive()
-                        return Transcript.decode((results[0] as OnnxTensor).longBuffer, vocabulary)
+                        val frames = (results[0] as OnnxTensor).longBuffer
+                        val count = frames.remaining().toLong()
+                        return Transcript.decode(frames, vocabulary, (count * leading / shape[1]).toInt(),
+                            (count * trailing / shape[1]).toInt())
                     }
                 } finally {
                     stop.detach()

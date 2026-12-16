@@ -33,9 +33,9 @@ actor OfflineTranslator {
 
     enum Target { case english, burmese }
 
-    func translate(_ source: String, directory: URL, target: Target = .english, progress: Progress? = nil) throws -> String {
+    func translate(_ source: String, directory: URL, target: Target = .english, progress: Progress? = nil, savedNote: Bool = false) throws -> String {
         try Task.checkCancellation()
-        guard !TranslationDraft.oversized(source) else { throw TranslationDraft.Failure.tooLong }
+        guard savedNote || !TranslationDraft.oversized(source) else { throw TranslationDraft.Failure.tooLong }
         guard TranslationModel.complete(directory) else { throw Failure.missingModel }
         guard canFit(14 * 1024 * 1024, stage: "load") else { throw Failure.memory }
         // Drain native objects first, then return freed pages before SwiftUI
@@ -44,7 +44,7 @@ actor OfflineTranslator {
         return try autoreleasepool {
             let translator = try EnglishTranslator(directory: directory.path)
             translator.translatesToBurmese = target == .burmese
-            let parts = try TranslationDraft.parts(source, fits: translator.fitsInput)
+            let parts = try TranslationDraft.parts(source, savedNote: savedNote, fits: translator.fitsInput)
             progress?.completedUnitCount = 0
             progress?.totalUnitCount = Int64(parts.count)
             var result = ""

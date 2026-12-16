@@ -45,11 +45,11 @@ class Practice : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         tabPage(false, ::openSpeechTab) {
-            brandHeader(false) {
+            item(brandHeading(false).apply {
                 addView(iconButton(R.drawable.ic_gear, "Keyboard preferences") {
                     open(Preferences::class.java)
                 }.apply { background = ripple(colors.card, 24) }, dp(48), dp(48))
-            }
+            }, 0)
             item(material {
                 KeyboardSetup(setup.intValue, enable = {
                     runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.onFailure {

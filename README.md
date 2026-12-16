@@ -25,7 +25,7 @@ Version 0.5.0 also adds a [floating keyboard and optional clipboard history](and
 
 MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhone and iPad. You can switch languages without leaving the keyboard, complete a Burmese word in the middle of an unspaced sentence, and search emoji in either language.
 
-The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a short voice note on the **MSpeech** tab. Tap **Translate Draft** beside the microphone to translate Burmese offline after a one-time model download. MBoard includes shortcuts for continuous dictation and translation.
+The keyboard and **MSpeech Lite** share one offline Burmese speech model. Dictate into a text field or record a voice note on the **MSpeech** tab. Tap **Translate Draft** beside the microphone to translate Burmese offline after a one-time model download. MBoard includes shortcuts for continuous dictation and translation.
 
 Requires iOS or iPadOS 16 or later.
 
@@ -60,21 +60,27 @@ The [0.4.2 App Store submission](APP_STORE.md) (build 28) added Read in Burmese 
 
 ## MSpeech Lite voice notes
 
-Open the **MSpeech** tab in MBoard and tap the microphone to dictate in Burmese. You can do this before installing the keyboard or granting Full Access. The app opens on the **MBoard** tab at first launch and remembers your last tab after that. Leaving the MSpeech tab or backgrounding the app ends a standalone recording. A pause or a tap stops the recording, with a 20-second limit per note.
+Open the **MSpeech** tab in MBoard and tap the microphone to dictate in Burmese. You can do this before installing the keyboard or granting Full Access. The app opens on the **MBoard** tab at first launch and remembers your last tab after that. Quick dictation continues past 20 seconds while you speak. Pause for about two seconds, tap the waveform or leave the tab or app to finish.
 
-Freococo works offline immediately. History cards show up to five lines. Tap **Expand** on a longer note to read and copy the full text. Copy and Share always use the complete selected version. Open a note’s menu to share or delete it. The calendar appears after you have notes on seven distinct days. **MSpeech → More (…) → Clear History** asks for confirmation. Keyboard dictation stays out of this history. Standalone MSpeech keeps its own notes, speech downloads and preferences. Both apps can use the same downloaded English translation model.
+Tap **∞** below the microphone on the empty screen or to its right in history for a continuous note. Recording continues through silence, screen lock and app switches. Pause and Resume exclude time and speech from the note. Scroll back to review the live transcript and tap the down arrow to follow new text. Tap the red stop button to finish. Recognition may take a moment to catch up.
+
+Continuous recording saves one note and opens the reader. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. Copy and Share use the displayed language. The menu can filter history to continuous notes.
+
+For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It removes processed audio and keeps a text checkpoint. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
+
+Freococo works offline immediately. Short notes show up to five lines. Long notes show up to seven lines and a duration. Tap **Expand** on a truncated short note to read and copy the full text. Copy and Share always use the complete selected version. Open a note’s menu to share or delete it. The calendar appears after you have notes on seven distinct days. **MSpeech → More (…) → Clear History** asks for confirmation. Keyboard dictation stays out of this history. Standalone MSpeech keeps its own notes, speech downloads and preferences. Both apps can use the same downloaded English translation model.
 
 MSpeech Lite and the keyboard use the same bundled quantized Freococo model and minimal ONNX Runtime. The app keeps the transcript and discards the audio after recognition. If a dictation shortcut is starting or active, finish that session before recording a note. Previously saved transcript versions remain readable and selectable. **More (…) → About MSpeech** explains the difference in Burmese and links to the standalone app for additional models and retranscription.
 
 ### Listen in MSpeech Lite
 
-Open **MSpeech → အသံထွက်ဖတ်ရန်** (Read Aloud) to type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Switching back to **အသံမှတ်စုများ** (Voice Notes) stops playback and keeps your draft in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
+On the **MSpeech** tab, tap the speaker above the microphone on the empty screen or to its left in history to open **အသံထွက်ဖတ်ရန်** (Read Aloud). Type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Tap **Back** to return to your notes. Playback stops and your draft stays in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
 
-Tap the speaker on a saved note or in its expanded reader to read the entire selected transcript, including lines hidden in the preview. English translations have a separate speaker. Opening the expanded note keeps the same playback controls. Changing transcript version or deleting a note stops playback. Keep text within 2,000 written units and 32 KiB.
+Tap the speaker on a saved note or in its expanded reader to read the entire selected transcript, including lines hidden in the preview. English translations have a separate speaker. Opening the expanded note keeps the same playback controls. Changing transcript version or deleting a note stops playback. Keep typed or pasted drafts within 2,000 written units and 32 KiB.
 
 ### Translate a saved note
 
-Tap **Translate** beside Copy on a saved note or in the expanded reader. The translation appears below the Burmese transcript. Tap again to hide it. Each text has a five-line preview. If either is longer, **Expand** shows both in full. The translation has its own Copy button. The note’s Copy and Share actions still use the complete selected transcript.
+Tap **Translate** beside Copy on a short saved note or in the expanded reader. The translation appears below the Burmese transcript. Tap again to hide it. Each text has a five-line preview. If either is longer, **Expand** shows both in full. The translation has its own Copy button. The note’s Copy and Share actions still use the complete selected transcript.
 
 Lite reuses the keyboard’s English model. If it’s missing, tap **Download Model (424 MB)** on the note or in **MBoard → Translation**. On iOS 18 or later, tap the language above the result to choose another target. Apple Translation uses the English result and may ask to download a language pack. If you dismiss the prompt, tap **ပြန်လုပ်ကြည့်မည်** on the note to try again. After setup, translation works offline without installing the keyboard or enabling Full Access.
 

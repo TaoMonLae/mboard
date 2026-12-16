@@ -32,6 +32,7 @@
     <string name="mic_allow">မိုက်ခရိုဖုန်း အသုံးပြုခွင့် ပေးရန်</string>
     <string name="mic_stop">Stop</string>
     <string name="mic_reading">စာပြောင်းနေသည်…</string>
+    <string name="note_recovering">Recovering unfinished note…</string>
     <string name="mic_recording">နားထောင်နေသည်…</string>
     <string name="mic_review">Review dictation</string>
     <string name="mic_insert">စာထည့်ရန်</string>

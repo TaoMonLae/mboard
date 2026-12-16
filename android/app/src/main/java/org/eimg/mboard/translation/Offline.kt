@@ -28,10 +28,12 @@ internal sealed interface Status {
 }
 
 internal class TranslationJob {
+    var section: TranslationJob? = null
     val stopped = AtomicBoolean()
     @Volatile private var checking: ModelPack.Work? = null
     fun cancel() {
         stopped.set(true)
+        section?.cancel()
         checking?.cancelled = true
     }
     fun check(work: ModelPack.Work) {

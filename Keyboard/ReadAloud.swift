@@ -245,6 +245,7 @@ private struct SpeechReserve {
     @Published private(set) var status = ""
     @Published private(set) var active = false
     @Published private(set) var paused = false
+    @Published private(set) var sectionProgress: String?
     @Published var rate: Float = 1 {
         didSet { output?.rate = rate }
     }
@@ -318,11 +319,16 @@ private struct SpeechReserve {
         }
     }
 
-    func start(_ text: String, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
+    func start(_ text: String, savedNote: Bool = false, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
         guard current(), !active else { return }
         let choice = ReadingVoice.selected
         if choice != selected { close(); selected = choice }
-        guard !TranslationDraft.oversized(text) else { status = Self.limitMessage; return }
+        let parts: [String]
+        if TranslationDraft.oversized(text) {
+            guard savedNote, let sections = try? TranslationDraft.sections(text, limit: 1500),
+                  !sections.isEmpty else { status = Self.limitMessage; return }
+            parts = sections
+        } else { parts = [text] }
         idle?.cancel()
         active = true
         status = Self.preparing
@@ -333,13 +339,17 @@ private struct SpeechReserve {
             guard let self, !Task.isCancelled else { return }
             guard current(), let renderer else { close(); return }
             do {
-                var input: String? = text
+                var index = 0
+                var input: String? = parts[0]
                 var reserve = SpeechReserve()
                 while true {
                     while paused {
                         try await Task.sleep(nanoseconds: 20_000_000)
                     }
                     guard try await makeRoom(for: SpeechMemory.window) else { return }
+                    if parts.count > 1 && input != nil {
+                        sectionProgress = "\(index + 1) / \(parts.count)"
+                    }
                     let window = try await renderer.next(input)
                     try Task.checkCancellation()
                     guard current() else { close(); return }
@@ -348,6 +358,10 @@ private struct SpeechReserve {
                         let playing = (output?.queued ?? 0) > 0
                         if !playing && !paused { status = Self.preparing }
                         guard reserve.append(window, rate: rate, playing: playing) else { continue }
+                    } else if index + 1 < parts.count {
+                        index += 1
+                        input = parts[index]
+                        continue
                     } else if reserve.isEmpty {
                         if input != nil { stop("Enter Burmese or English text."); return }
                         break
@@ -427,6 +441,7 @@ private struct SpeechReserve {
     }
 
     func stop(_ message: String = "") {
+        sectionProgress = nil
         task?.cancel()
         task = nil
         renderer?.discardText()

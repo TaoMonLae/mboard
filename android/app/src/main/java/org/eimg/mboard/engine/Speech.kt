@@ -35,9 +35,30 @@ internal class Phrase(
     val elapsed get() = count / rate
     private var previewVoice = 0
     private var previewAt = 0
-    private val hasSpeech get() = voiced >= rate * 12 / 100
+    val hasSpeech get() = voiced >= rate * 12 / 100
     val finished get() = count == pcm.size ||
         (if (hasSpeech) run == 0 && analyzed - lastVoice >= rate * 17 / 10 else count >= rate * 6)
+    val samples get() = count
+    val silence get() = if (run > 0) 0 else analyzed - lastVoice
+    fun tail(length: Int) = pcm.copyOfRange(count - length, count)
+    fun trimSilence(keep: Int) {
+        check(!hasSpeech && keep <= silence)
+        val removed = analyzed - keep
+        pcm.copyInto(pcm, 0, removed, count)
+        pcm.fill(0, count - removed, count)
+        count -= removed
+        analyzed = keep
+        lastVoice = 0
+        voiced = 0
+    }
+
+    // These frames have already advanced the recurrent voice detector.
+    fun seedContext(samples: ShortArray) {
+        check(count == 0)
+        samples.copyInto(pcm)
+        count = samples.size
+        analyzed = count
+    }
     val ready get() = count >= rate * 45 / 100 && hasSpeech
 
     // Only snapshot new speech. A slow decoder skips frames instead of queuing them.
@@ -130,14 +151,15 @@ internal class Phrase(
 
 /** CTC greedy collapse. Blank resets the repeat gate. */
 internal object Transcript {
-    fun decode(frames: LongBuffer, vocabulary: List<String>): String {
+    fun decode(frames: LongBuffer, vocabulary: List<String>, leading: Int = 0, trailing: Int = 0): String {
         var previous = -1
+        var skip = leading
         return buildString {
-            while (frames.hasRemaining()) {
+            while (frames.remaining() > trailing) {
                 val id = frames.get()
                 require(id in 0L until vocabulary.size.toLong())
                 val token = id.toInt()
-                if (token != previous && token != 0) {
+                if (skip-- <= 0 && token != previous && token != 0) {
                     append(if (token == 1) "\uFFFD" else vocabulary[token])
                 }
                 previous = token

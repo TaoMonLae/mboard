@@ -224,3 +224,231 @@ final class ShortcutTests: XCTestCase {
     }
     #endif
 }
+
+private extension NoteCapture {
+    /// Feed mono fixtures through the same PCM buffer entry point as the microphone taps.
+    func append(_ samples: UnsafePointer<Float>, count: Int) -> Bool {
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
+        buffer.frameLength = buffer.frameCapacity
+        buffer.floatChannelData![0].update(from: samples, count: count)
+        return append(buffer)
+    }
+}
+
+final class LongNoteTests: XCTestCase {
+    func testUninterruptedSpeechRollsAcrossBoundariesWithoutLosingSamples() async throws {
+        let capture = NoteCapture(rate: 16_000)
+        let samples = (0..<(16_000 * 47 + 123)).map { Float($0 % 101) / 110 }
+        XCTAssertFalse(capture.append(samples, count: samples.count))
+        let silence = [Float](repeating: 0, count: 16_000 * 2)
+        XCTAssertTrue(capture.append(silence, count: silence.count))
+        capture.closeStream()
+        var recovered = [Float]()
+        for await section in capture.sections {
+            let u = section.audio
+            XCTAssertLessThanOrEqual(u.mono.count, 16_000 * 16)
+            recovered += u.mono.dropFirst(u.skipStart).dropLast(u.skipEnd)
+        }
+        XCTAssertTrue(recovered == samples + silence)
+        XCTAssertGreaterThan(capture.completed, 2)
+    }
+
+    func testHourOfSilenceDoesNotEndContinuousCapture() {
+        let capture = NoteCapture(rate: 16_000, continuous: true)
+        let quiet = [Float](repeating: 0, count: 16_000)
+        for _ in 0..<3600 { XCTAssertFalse(capture.append(quiet, count: quiet.count)) }
+        XCTAssertEqual(capture.elapsed, 3600)
+        XCTAssertEqual(capture.completed, 0)
+        XCTAssertNil(capture.nextPreview())
+        XCTAssertEqual(SavedTranscript.elapsed(3663), "1:01:03")
+        capture.closeStream()
+    }
+
+    func testLongReadingAndTranslationSectionsKeepBurmeseStacks() throws {
+        let line = String(repeating: "ကြည့်", count: 3500)
+        for limit in [100, 1500] {
+            let parts = try TranslationDraft.sections(line + "\n\n" + line, limit: limit)
+            XCTAssertGreaterThan(parts.count, 2)
+            XCTAssertEqual(parts.joined(), line + line)
+            for part in parts {
+                XCTAssertFalse(TranslationDraft.oversized(part))
+                XCTAssertTrue(part.hasPrefix("ကြည့်") && part.hasSuffix("ကြည့်"))
+            }
+        }
+    }
+
+    private func exampleSpeech() throws -> Utterance {
+        guard let path = ProcessInfo.processInfo.environment["MBOARD_SHORTCUT_AUDIO"] else {
+            throw XCTSkip("Supply the Freococo example audio path for offline inference.")
+        }
+        let audio = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: UInt32(audio.length)))
+        try audio.read(into: buffer)
+        let mono = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        return Utterance(mono: mono, sampleRate: audio.processingFormat.sampleRate)
+    }
+
+    @MainActor private func waitForNote(_ session: RecordingSession) async throws -> SavedTranscript {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+        while session.phase != .ready && ContinuousClock.now < deadline {
+            try await Task.sleep(nanoseconds: 30_000_000)
+        }
+        XCTAssertEqual(session.phase, .ready)
+        return try XCTUnwrap(session.entries.first)
+    }
+
+    @MainActor func testContinuousPauseBackgroundAndSingleSavedReader() async throws {
+        let store = TranscriptStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.file.deletingLastPathComponent()) }
+        let sample = try exampleSpeech()
+        let capture = NoteCapture(rate: sample.sampleRate, continuous: true)
+        let session = RecordingSession(store: store)
+        session.listen(to: capture)
+        var liveParagraphs: [String] = []
+        let observation = session.$confirmed.sink { if !$0.isEmpty { liveParagraphs = $0 } }
+        defer { observation.cancel() }
+        XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
+        session.backgrounded()
+        XCTAssertEqual(session.phase, .recording)
+        session.togglePause()
+        XCTAssertTrue(session.paused)
+        let start = capture.elapsed
+        XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
+        XCTAssertEqual(capture.elapsed, start)
+        session.togglePause()
+        let quiet = [Float](repeating: 0, count: Int(sample.sampleRate * 4))
+        for _ in 0..<4 {
+            XCTAssertFalse(capture.append(quiet, count: quiet.count))
+            XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
+        }
+        session.stop()
+        let note = try await waitForNote(session)
+        XCTAssertTrue(note.continuous)
+        XCTAssertGreaterThan(note.duration ?? 0, 20)
+        XCTAssertEqual(note.text.components(separatedBy: "စစ်ကောင်စီ").count, 6, note.text)
+        XCTAssertEqual(note.text.components(separatedBy: "\n\n").count, 5)
+        XCTAssertEqual(liveParagraphs.joined(separator: "\n\n"), note.text)
+        XCTAssertTrue(session.confirmed.isEmpty)
+        XCTAssertEqual(session.openNote, note)
+        XCTAssertEqual(try store.load(), [note])
+        XCTAssertNil(try RecordingJournal(store: store).restore())
+        try session.saveEdit("အမှန်ပြင်ပြီး", for: note)
+        XCTAssertEqual(try store.load().first?.duration, note.duration)
+        XCTAssertEqual(try store.load().first?.continuous, true)
+    }
+
+    @MainActor func testJournalReplaySkipsCommittedAudioAndRemovesTemporaryFiles() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TranscriptStore(directory: directory)
+        let journal = RecordingJournal(store: store)
+        let sample = try exampleSpeech()
+        let note = SavedTranscript(id: UUID(), created: Date(), text: "ပထမပိုင်း", continuous: true)
+        let initial = RecordingJournal.Progress(note: note, through: 1)
+        try journal.start(initial)
+        let part = NoteCapture.Section(audio: sample, elapsed: 44, paragraph: true, continuous: true)
+        _ = try journal.enqueue(part, number: 1)
+        _ = try journal.enqueue(part, number: 2)
+        let session = RecordingSession(store: store)
+        let result = try await waitForNote(session)
+        XCTAssertTrue(result.text.hasPrefix("ပထမပိုင်း\n\nစစ်ကောင်စီ"))
+        XCTAssertEqual(result.text.components(separatedBy: "စစ်ကောင်စီ").count, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.directory.path))
+        try journal.start(initial)
+        XCTAssertEqual(RecordingSession(store: store).entries, [result])
+        XCTAssertNil(try journal.restore())
+    }
+
+    @MainActor func testDamagedCheckpointRequiresExplicitDiscardAndPreservesHistory() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TranscriptStore(directory: directory)
+        let journal = RecordingJournal(store: store)
+        let saved = SavedTranscript(id: UUID(), created: Date(), text: "Saved")
+        try store.save([saved])
+        for missing in [false, true] {
+            try journal.start(.init(note: SavedTranscript(id: UUID(), created: Date(), text: "")))
+            let part = NoteCapture.Section(audio: try exampleSpeech(), elapsed: 4, paragraph: false, continuous: true)
+            let item = try journal.enqueue(part, number: 1)
+            let checkpoint = journal.directory.appendingPathComponent("progress.json")
+            if missing { try FileManager.default.removeItem(at: checkpoint) }
+            else { try Data("broken".utf8).write(to: checkpoint) }
+            let session = RecordingSession(store: store)
+            XCTAssertTrue(session.invalidCheckpoint)
+            await session.record(continuous: true)
+            XCTAssertEqual(session.phase, .ready)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(item.file).path))
+            session.discardUnfinishedRecording()
+            XCTAssertFalse(session.invalidCheckpoint)
+            XCTAssertNil(try journal.restore())
+            XCTAssertEqual(try store.load(), [saved])
+        }
+    }
+
+    @MainActor func testCorruptAudioMetadataKeepsCheckpointAndLaterSpeech() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TranscriptStore(directory: directory)
+        let journal = RecordingJournal(store: store)
+        let saved = SavedTranscript(id: UUID(), created: Date(), text: "First", continuous: true)
+        try journal.start(.init(note: saved))
+        let sample = try exampleSpeech()
+        var bad = sample
+        bad.skipStart = Int.max
+        bad.skipEnd = 1
+        _ = try journal.enqueue(.init(audio: bad, elapsed: 5, paragraph: false, continuous: true), number: 1)
+        _ = try journal.enqueue(.init(audio: sample, elapsed: 10, paragraph: true, continuous: true), number: 2)
+        let session = RecordingSession(store: store)
+        let result = try await waitForNote(session)
+        XCTAssertTrue(result.text.hasPrefix("First […] \n\nစစ်ကောင်စီ"))
+        XCTAssertEqual(result.duration, 10)
+        XCTAssertNil(try journal.restore())
+        XCTAssertEqual(SavedTranscript.elapsed(.greatestFiniteMagnitude), "–")
+    }
+}
+
+extension LongNoteTests {
+    @MainActor func testSustainedQuickDictationBeyondOneMinuteStopsOnSilence() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TranscriptStore(directory: directory)
+        let session = RecordingSession(store: store)
+        let sample = try exampleSpeech()
+        let capture = NoteCapture(rate: sample.sampleRate)
+        session.listen(to: capture)
+        while capture.elapsed < 62 {
+            XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
+            if capture.backedUp { return XCTFail("Audio writer stalled") }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        let silence = [Float](repeating: 0, count: Int(sample.sampleRate * 2))
+        XCTAssertTrue(capture.append(silence, count: silence.count))
+        session.stop()
+        let saved = try await waitForNote(session)
+        XCTAssertFalse(saved.continuous)
+        XCTAssertTrue(saved.isLongNote)
+        XCTAssertNil(session.openNote)
+        XCTAssertGreaterThan(saved.duration ?? 0, 60)
+        XCTAssertGreaterThan(saved.text.components(separatedBy: "စစ်ကောင်စီ").count, 5)
+        XCTAssertEqual(try store.load(), [saved])
+        XCTAssertNil(try RecordingJournal(store: store).restore())
+    }
+
+    @MainActor func testInterruptionSavesCompletedContinuousSpeech() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let session = RecordingSession(store: TranscriptStore(directory: directory))
+        let sample = try exampleSpeech()
+        let capture = NoteCapture(rate: sample.sampleRate, continuous: true)
+        session.listen(to: capture)
+        XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        let result = try await waitForNote(session)
+        XCTAssertTrue(result.text.hasPrefix("စစ်ကောင်စီ"))
+        XCTAssertTrue(result.continuous)
+        XCTAssertEqual(session.notice?.kind, .history)
+    }
+}

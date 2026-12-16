@@ -66,7 +66,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         focus = null
     }
 
-    fun play(target: View, text: String, report: (String, Boolean, Boolean) -> Unit) {
+    fun play(target: View, text: String, report: (String, Boolean, Boolean) -> Unit, savedNote: Boolean = false) {
         if (target === owner && engine != null) {
             engine?.toggle()
             return
@@ -74,12 +74,15 @@ internal class NotePlayback(private val host: MBoardActivity) {
         stop()
         owner = target
         listener = report
-        try {
-            Passage.validate(text)
+        val sections = try {
+            if (savedNote) Passage.sections(text).filter { it.isNotBlank() }
+            else listOf(text.also { Passage.validate(it) })
         } catch (e: Passage.Problem) {
             report(if (e.oversized) BurmeseVoice.LIMIT_MESSAGE else e.explanation, false, false)
             return
         }
+        if (sections.isEmpty()) return report("No readable text", false, false)
+        var index = 0
         lateinit var request: AudioFocusRequest
         request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -95,13 +98,17 @@ internal class NotePlayback(private val host: MBoardActivity) {
         lateinit var voice: BurmeseVoice
         voice = BurmeseVoice(host) { status, active ->
             if (engine === voice) {
-                report(status, active, voice.paused)
-                if (!active) release()
+                if (!active && status.isEmpty() && index < sections.lastIndex) {
+                    voice.play(sections[++index])
+                } else {
+                    report(status, active, voice.paused)
+                    if (!active) release()
+                }
             }
         }
         engine = voice
         voice.speed = speed
-        voice.play(text)
+        voice.play(sections.first())
     }
 
     fun speeds() = host.row().apply {
@@ -148,7 +155,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
             addView(toggle, host.dp(48), host.dp(48))
             addView(host.iconButton(R.drawable.ic_speech_stop, "Stop") { stop() }, host.dp(48), host.dp(48))
         }
-        play(slot, text) { status, active, paused ->
+        play(slot, text, { status, active, paused ->
             if (!active && status.isEmpty()) {
                 slot.removeAllViews()
             } else {
@@ -162,7 +169,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
                 toggle.contentDescription = if (paused) "Resume" else "Pause"
                 toggle.setImageResource(if (paused) R.drawable.ic_speech_play else R.drawable.ic_speech_pause)
             }
-        }
+        }, savedNote = true)
     }
 }
 

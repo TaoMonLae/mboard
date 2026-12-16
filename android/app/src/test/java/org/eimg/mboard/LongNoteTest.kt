@@ -1,0 +1,99 @@
+package org.eimg.mboard
+
+import org.eimg.mboard.engine.Transcript
+import org.eimg.mboard.speech.*
+import org.eimg.mboard.translation.*
+import org.eimg.mboard.ui.Translator
+import org.eimg.mboard.ui.savedNote
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.nio.LongBuffer
+
+@RunWith(RobolectricTestRunner::class)
+class LongNoteTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    @Test fun rollingQuickNoteKeepsAllSamplesThroughForcedCutsAndStopsOnSilence() {
+        for (rate in listOf(16000, 48000)) {
+            val data = ShortArray(rate / 40) { 2500 }
+            val blocks = mutableListOf<NoteBlock>()
+            NoteWindows(rate, false, null, blocks::add).use { stream ->
+                repeat(40 * 63) { assertFalse(stream.push(data, data.size)) }
+                data.fill(0)
+                var quiet = 0
+                do { quiet++ } while (!stream.push(data, data.size) && quiet < 100)
+                assertTrue(quiet in 68..69)
+                stream.flush()
+                assertTrue(blocks.size >= 4)
+                assertEquals(16000 * 63 + 400 * quiet, blocks.sumOf { it.pcm.size / 2 - it.leading - it.trailing })
+            }
+        }
+        assertEquals("b", Transcript.decode(LongBuffer.wrap(longArrayOf(1, 2, 2, 0, 3, 2)),
+            listOf("", "?", "a", "b"), 2, 1))
+    }
+
+    @Test fun continuousSilenceHasNoTimeoutOrEmptyBlocks() {
+        val data = ShortArray(400)
+        val blocks = mutableListOf<NoteBlock>()
+        NoteWindows(16000, true, null, blocks::add).use { stream ->
+            repeat(40 * 64) { assertFalse(stream.push(data, data.size)) }
+            assertEquals(64, stream.seconds)
+            assertTrue(blocks.isEmpty())
+            repeat(2) {
+                data.fill(3000)
+                repeat(40) { assertFalse(stream.push(data, data.size)) }
+                data.fill(0)
+                repeat(120) { assertFalse(stream.push(data, data.size)) }
+            }
+            stream.flush()
+            assertEquals(2, blocks.size)
+            assertTrue(blocks.last().paragraph)
+        }
+    }
+
+    @Test fun replaySkipsCompletedBlocksAndCommitIsAtomic() {
+        Notebook(app).use { db ->
+            db.save(null, "short")
+            repeat(2) { db.enqueue(NoteBlock(byteArrayOf(0, 1), 12, it > 0, 0, 0), 12345L, true) }
+            db.decodeBlock(1) { "First" }
+            assertTrue(runCatching { db.commitRecording() }.isFailure)
+        }
+        Notebook(app).use { db ->
+            assertEquals(2, db.pendingBlocks().size)
+            assertEquals(" First", db.decodeBlock(1) { error("Already decoded") })
+            db.decodeBlock(2) { "Second" }
+            val note = db.commitRecording(42)!!
+            assertEquals("First\n\nSecond", note.body)
+            assertEquals(42, note.seconds)
+            assertEquals(note, db.list(continuousOnly = true).single())
+            assertTrue(db.pendingBlocks().isEmpty())
+            assertNull(db.commitRecording())
+            assertEquals(2, db.list().size)
+            db.save(note, "Edited")
+            assertTrue(db.find(note.id)!!.continuous)
+        }
+    }
+
+    @Test fun longTranslationKeepsStacksAndNewlinesAndReportsOnlyOneResult() {
+        val stack = "က္က"
+        val text = (stack.repeat(1090) + "။\n\n").repeat(4)
+        val sections = Passage.sections(text)
+        assertTrue(sections.size > 4)
+        assertEquals(text, sections.joinToString(""))
+        sections.forEach { part ->
+            Passage.validate(part)
+            assertFalse(part.endsWith("္"))
+        }
+        val results = mutableListOf<Status>()
+        val translator = Translator { _, value, _, report ->
+            report(Status.Result(Translation(value, false, false)))
+            TranslationJob()
+        }
+        translator.savedNote(app, text, Direction(false), results::add)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(text, (results.single() as Status.Result).review.text)
+    }
+}
