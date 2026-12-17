@@ -3,6 +3,7 @@ package org.eimg.mboard.ui
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
+import android.icu.text.BreakIterator
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.TextUtils
@@ -18,13 +19,22 @@ import org.eimg.mboard.engine.VerifiedEdits
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.util.UUID
+
+private fun String.previewPrefix(limit: Int): String {
+    if (length <= limit) return this
+    val boundaries = BreakIterator.getCharacterInstance(Locale.ROOT)
+    boundaries.setText(this)
+    val end = boundaries.preceding(limit + 1)
+    return if (end > 0) substring(0, end) else "…"
+}
 
 internal data class Snippet(val text: String, val title: String = "", val pinned: Boolean = false,
     val id: String = UUID.randomUUID().toString()) {
     val valid get() = text.isNotBlank() && text.length <= 4096 && title.length <= 80 &&
         '\u0000' !in text && '\u0000' !in title
-    val caption get() = (if (pinned) "★ " else "") + title.ifBlank { text.take(96) }
+    val caption get() = (if (pinned) "★ " else "") + title.ifBlank { text.previewPrefix(96) }
 }
 
 // Both clients run in the app process. Reject stale edits instead of overwriting newer entries.
@@ -108,7 +118,7 @@ internal class SavedTextTray(context: Context, private val edits: VerifiedEdits,
 private fun Context.snippetRow(text: String, title: String = "", pinned: Boolean = false,
     insert: () -> Unit, preview: () -> Unit) = column().apply {
     val heading = title.trim()
-    val body = text.trim().take(160)
+    val body = text.trim().previewPrefix(160)
     minimumHeight = dp(48)
     gravity = android.view.Gravity.CENTER_VERTICAL
     setPadding(dp(12), dp(7), dp(12), dp(7))
@@ -142,7 +152,16 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
     val store = SavedText(this)
     fun error(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     var action: View? = null
+    // A clipboard event or Back can replace the controls while a click is queued.
+    var generation = 0
+    fun onPage(tap: () -> Unit): () -> Unit {
+        val expected = generation
+        return { if (expected == generation && live()) tap() }
+    }
+    fun button(title: String, primary: Boolean = false, tap: () -> Unit) =
+        tray.button(title, primary, onPage(tap))
     fun page(review: Boolean, scrollY: Int = 0) {
+        generation++
         tray.historyChanged = null
         tray.refreshTitle(review)
         tray.body.removeAllViews()
@@ -154,7 +173,7 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
         tray.scroll.scrollTo(0, scrollY)
     }
     fun headerAction(icon: Int, title: String, tap: () -> Unit) {
-        action = iconButton(icon, title) { if (live()) tap() }.also {
+        action = iconButton(icon, title, tap = onPage(tap)).also {
             tray.header.addView(it, tray.header.childCount - 1, LinearLayout.LayoutParams(dp(48), -1))
         }
     }
@@ -175,15 +194,15 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
             val previous = tray.scroll.scrollY
             page(true)
             tray.message(item.text)
-            tray.button("Back") { show(previous) }
+            button("Back") { show(previous) }
             if (adding) {
                 if (recent != null) {
                     tray.historyChanged = { if (recent !in history.snapshot()) show() }
-                    tray.button("Delete") {
-                        if (live() && recent in history.snapshot()) history.remove(recent.text)
+                    button("Delete") {
+                        if (recent in history.snapshot()) history.remove(recent.text)
                     }
                 }
-                tray.button("Save", true) {
+                button("Save", true) {
                     if (recent == null || recent in history.snapshot()) save(items + item, item.text)
                     else show()
                 }
@@ -191,11 +210,11 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
                 headerAction(R.drawable.ic_trash, "Delete saved text") {
                     page(true)
                     tray.message("Delete saved text?")
-                    tray.button("Cancel") { show(previous) }
-                    tray.button("Delete", true) { save(items - item) }
+                    button("Cancel") { show(previous) }
+                    button("Delete", true) { save(items - item) }
                 }
-                tray.button("Edit") { if (live()) manage(item.id) }
-                tray.button(if (item.pinned) "Unpin" else "Pin", true) {
+                button("Edit") { manage(item.id) }
+                button(if (item.pinned) "Unpin" else "Pin", true) {
                     save(items.map { if (it == item) item.copy(pinned = !item.pinned) else it })
                 }
             }
@@ -214,10 +233,10 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
         if (recent.isNotEmpty()) {
             section("Recently copied")
             for (clip in recent) {
-                tray.gridItem(snippetRow(clip.text, insert = {
-                    if (live() && clip in history.snapshot() && !tray.insert(clip.text))
+                tray.gridItem(snippetRow(clip.text, insert = onPage {
+                    if (clip in history.snapshot() && !tray.insert(clip.text))
                         error("Couldn’t confirm insertion. Check your text.")
-                }, preview = { preview(Snippet(clip.text), true, clip) }), 5, minCellHeight = 72)
+                }, preview = onPage { preview(Snippet(clip.text), true, clip) }), 5, minCellHeight = 72)
             }
             if (items.isNotEmpty()) section("Saved")
         } else if (items.isEmpty()) {
@@ -235,12 +254,12 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
             } else tray.message("$pasteHint $manageHint")
         }
         for (item in items) {
-            tray.gridItem(snippetRow(item.text, item.title, item.pinned, insert = {
-                if (live() && (store.load()?.contains(item) != true || !tray.insert(item.text)))
+            tray.gridItem(snippetRow(item.text, item.title, item.pinned, insert = onPage {
+                if (store.load()?.contains(item) != true || !tray.insert(item.text))
                     error("Couldn’t insert. Reopen Saved Text.")
-            }, preview = { preview(item, false) }), 5, minCellHeight = 72)
+            }, preview = onPage { preview(item, false) }), 5, minCellHeight = 72)
         }
-        tray.button("Manage") { if (live()) manage(null) }
+        button("Manage") { manage(null) }
     }
     show()
 }
@@ -254,7 +273,8 @@ class SavedTextActivity : MBoardActivity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         page("Saved Text") {
-            note("သိမ်းထားသောစာများ · On this device only. Avoid passwords or codes. Tap an item to edit. Hold a card on the keyboard to preview.")
+            note("သိမ်းထားသောစာများ · On this device only. Avoid passwords or codes. Tap an item to edit. " +
+                "For Recently copied, tap the bookmark on the keyboard. Hold a copy and tap Save to keep it here.")
             item(action("Add text", true) { edit(null) })
             entries = column()
             item(entries)
@@ -273,7 +293,7 @@ class SavedTextActivity : MBoardActivity() {
         entries.removeAllViews()
         items = store.load() ?: return entries.note("Couldn’t open Saved Text.")
         items.forEach { item ->
-            entries.item(settingRow(item.caption, if (item.title.isEmpty()) null else item.text.take(96),
+            entries.item(settingRow(item.caption, if (item.title.isEmpty()) null else item.text.previewPrefix(96),
                 kind = RowKind.PAGE) { edit(item) }.apply {
                 maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END

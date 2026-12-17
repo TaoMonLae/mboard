@@ -1151,14 +1151,14 @@ class KeyboardTest {
     }
 
     // Robolectric stamps with uptime. Repair the timestamp before the IME's live listeners run.
-    private fun historyClipboard(): ClipboardManager {
+    private fun historyClipboard(repeatTimestamp: () -> Long? = { null }): ClipboardManager {
         val clipboard = activity.getSystemService(ClipboardManager::class.java)
         clipboard.addPrimaryClipChangedListener {
             val description = clipboard.primaryClipDescription ?: return@addPrimaryClipChangedListener
             Thread.sleep(2) // Give successive copies distinct wall-clock milliseconds.
             org.robolectric.util.ReflectionHelpers.callInstanceMethod<Void>(description, "setTimestamp",
                 org.robolectric.util.ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType!!,
-                    System.currentTimeMillis()))
+                    repeatTimestamp() ?: System.currentTimeMillis()))
         }
         return clipboard
     }
@@ -1168,6 +1168,78 @@ class KeyboardTest {
 
     private fun pressPanel(text: String) {
         assertTrue(view.descendants().filterIsInstance<android.widget.Button>().single { it.text == text }.performClick())
+    }
+
+    @Test fun delayedClipboardNotificationCannotImportALockedCopyOrRestoreADeletedCopy() {
+        var repeated: Long? = null
+        val clipboard = historyClipboard { repeated }
+        val lock = shadowOf(activity.getSystemService(android.app.KeyguardManager::class.java))
+        prefs.set("quickPaste", false)
+        start()
+        tap("Saved Text")
+        fun copy(text: String) = clipboard.setPrimaryClip(ClipData.newPlainText("test", text))
+        lock.setIsDeviceLocked(true)
+        copy("locked")
+        repeated = clipboard.primaryClipDescription!!.timestamp
+        lock.setIsDeviceLocked(false)
+        copy("locked")
+        assertTrue(historyRows().isEmpty())
+        repeated = null
+        copy("public")
+        repeated = clipboard.primaryClipDescription!!.timestamp
+        view.descendants().single { it.contentDescription == "public" }.performLongClick()
+        pressPanel("Delete")
+        copy("public")
+        assertTrue(historyRows().isEmpty())
+    }
+
+    @Test fun dismissedRecentReviewCannotSaveOrDelete() {
+        historyClipboard()
+        prefs.set("quickPaste", false)
+        start()
+        copyText("temporary")
+        tap("Saved Text")
+        view.descendants().single { it.contentDescription == "temporary" }.performLongClick()
+        fun button(label: String) = view.descendants().filterIsInstance<android.widget.Button>()
+            .single { it.text == label }
+        val save = button("Save")
+        val delete = button("Delete")
+        pressPanel("Back")
+        save.performClick()
+        assertTrue(SavedText(activity).load()!!.isEmpty())
+        delete.performClick()
+        assertEquals(listOf("temporary"), historyRows())
+    }
+
+    @Test fun replacedHistoryRowCannotInsertOrOpenAPreview() {
+        historyClipboard()
+        prefs.set("quickPaste", false)
+        val field = start()
+        copyText("first")
+        tap("Saved Text")
+        val old = view.descendants().single { it.contentDescription == "first" }
+        copyText("second")
+        old.performClick()
+        old.performLongClick()
+        assertEquals("", field.text.toString())
+        assertEquals(listOf("second", "first"), historyRows())
+        tap("first")
+        assertEquals("first", field.text.toString())
+    }
+
+    @Test fun recentCopyPreviewPreservesWholeEmojiAndInsertsOriginal() {
+        historyClipboard()
+        prefs.set("quickPaste", false)
+        val field = start()
+        val prefix = "a".repeat(159)
+        val text = prefix + "👩‍💻 ကခ"
+        copyText(text)
+        tap("Saved Text")
+        assertEquals(listOf(prefix), historyRows())
+        tap(prefix)
+        assertEquals(text, field.text.toString())
+        val caption = "b".repeat(95)
+        assertEquals(caption, Snippet(caption + "👍🏽").caption)
     }
 
     @Test fun recentCopiesDefaultOnBoundedNewestFirstAndClearedOnDisable() {

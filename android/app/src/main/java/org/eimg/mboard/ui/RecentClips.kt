@@ -67,7 +67,11 @@ internal class RecentClips(private val context: Context, private val main: Handl
     private fun capture() {
         if (!listening || !prefs.clipboardHistory) return
         val clip = runCatching {
-            if (keyguard.isDeviceLocked) return
+            if (keyguard.isDeviceLocked) {
+                // Ignore a repeat notification after unlock without reading the locked clipboard.
+                lastCopy = System.currentTimeMillis()
+                return
+            }
             val stamp = QuickPaste.recentText(clipboard.primaryClipDescription, lifetime = LIFETIME) ?: return
             // Android may notify again after classifying the same copy, even after Delete.
             if (stamp <= lastCopy) return
