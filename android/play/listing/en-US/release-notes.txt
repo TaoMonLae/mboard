@@ -1,3 +1,3 @@
-Tap ∞ in MSpeech Lite to record one continuous note, even with the screen locked. Pause and resume, then search or edit individual paragraphs. Quick notes can now run past 20 seconds.
+Tap ∞ in MSpeech Lite to keep recording through pauses, app switches and screen lock. Stop saves one note in history. Replay the original or choose how long to keep recordings. Search long notes, tap a paragraph to play it and edit in a taller window.
 
-Listen to Burmese and English offline. One voice is included and three more are available to download. Float or resize your keyboard, adjust letter sizes, save replies in Saved Text and use Quick Paste. Hold Burmese keys for more Burmese and Pali combinations.
+Listen to Burmese and English offline. Float or resize the keyboard, adjust letter sizes, save replies, use Quick Paste and hold Burmese keys for more Burmese and Pali combinations.

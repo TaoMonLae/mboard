@@ -47,17 +47,16 @@ struct TranslationToggle: View {
             if !visible { TranslationDownload.shared.refresh() }
             selection = visible ? nil : target
         } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 17))
-                .frame(width: 44, height: 44)
-                .overlay(alignment: .leading) {
-                    if returnToOriginal {
-                        Image(systemName: "chevron.backward")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
+            HStack(spacing: 6) {
+                if returnToOriginal {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 11, weight: .semibold))
                 }
-                .foregroundStyle(visible ? Color.accentColor : Color.secondary)
-                .contentShape(Rectangle())
+                Image(systemName: symbol).font(.system(size: 17))
+            }
+            .frame(width: 44, height: 44)
+            .foregroundStyle(visible ? Color.accentColor : Color.secondary)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(returnToOriginal ? "Return to original transcript" :

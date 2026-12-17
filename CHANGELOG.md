@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 · Unreleased
+## 0.5.1 · Unreleased
 
 ### Both platforms
 
@@ -19,8 +19,11 @@
 - **Quick Paste** offers a temporary Paste button when the toolbar is idle. Tap to insert copied text and use Undo when available. Turn it off from the logo menu. Themes remains available there too.
 - Search emoji with more Burmese expressions, choose mixed skin tones for 👯 and 🤼, and use Emoji 18 where supported.
 
-### Android · Build 14
+### Android · Build 15
 
+The direct APK will go from 0.4.3 (13) to 0.5.1 (15). Version 0.5.0 (14) was a local candidate. This update includes the changes from that candidate.
+
+- Edit whole notes and individual paragraphs in a taller editor. Back returns to the reader or history and asks before discarding changes. Copy and Save stay above the text, with playback below.
 - Float the keyboard over an app, move it by the bottom bar and resize it from a corner. Tap the dock icon to return to the full-width keyboard.
 - Optionally enable **Clipboard history** in Keyboard Preferences to see up to ten recent copies in Saved Text. Copies stay in memory for up to an hour. Turning history off clears them.
 - Use **Show English** on an MSpeech note when an additional language pack fails. Save that preview only if you choose to.
@@ -29,7 +32,7 @@
 - Keep suggestions steady during rapid or held Delete and refresh them when deletion pauses. Restore double-tap alternates for မ (၎င်း), ပ (၌) and င (၍).
 - Use regular-weight key labels and a smaller globe to leave more room for Space. Translation panels now put Close on the right, next to Copy when a result is ready.
 
-### iOS and iPadOS · Build 30
+### iOS and iPadOS · Build 31
 
 - Use **Dictate with MBoard** and **Translate with MBoard** directly from MBoard. If you used the MSpeech actions, [update your saved shortcuts](README.md#update-an-existing-shortcut) and check Back Tap. Help & Info includes Burmese instructions.
 - Edit a saved MSpeech Lite transcript. MBoard keeps its date and removes obsolete translations while preserving results still used by another version.
@@ -164,7 +167,7 @@
 
 - Tall Burmese Shift characters and compounds now fit within short landscape keys while preserving a shared natural baseline.
 
-## 0.1.2 (build 14)
+## 0.1.2 (build 15)
 
 - Enable **Key Alternatives** to display each key’s default hold result in a small corner hint. The optional setting starts off, works in both languages and preserves existing tap and hold behavior.
 

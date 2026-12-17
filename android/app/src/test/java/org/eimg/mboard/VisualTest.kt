@@ -294,6 +294,38 @@ class VisualTest {
         }
     }
 
+    @Test fun liteEditorUsesAvailableHeightAndSeparatesPlaybackFromSave() {
+        Robolectric.buildActivity(VoiceNotes::class.java).setup().use { screen ->
+            val host = screen.get()
+            val sample = "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။ ".repeat(50)
+            val audio = org.eimg.mboard.speech.NoteAudio(File(host.cacheDir, "sample.m4a"), 0L, listOf(0))
+            val note = org.eimg.mboard.speech.Note(1, 1, sample, null, continuous = true, audio = audio)
+            val editor = NoteEditor(host, NoteEdit(note), NotePlayback(host), sample, {}, {})
+            editor.show()
+            val main = org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)
+            val field = editor.field
+            for ((name, size) in listOf("NoteEditor" to (360 to 740), "NoteEditorShort" to (320 to 360))) {
+                capture(name, main, host.dp(size.first), host.dp(size.second))
+                val save = main.descendants().filterIsInstance<TextView>().single { it.text == "Save" }
+                val copy = main.descendants().single { it.contentDescription == "Copy draft" }
+                val back = main.descendants().single { it.contentDescription == "Back" }
+                val play = main.descendants().filterIsInstance<TextView>().single { it.text == "Play Original" }
+                assertTrue(field.height >= host.dp(size.second - 175))
+                assertTrue(copy.left > back.right && save.left - copy.right >= host.dp(10))
+                // Measure against the simulated content viewport, independent of the dialog's decor insets.
+                val viewport = android.graphics.Rect(0, 0, main.width, main.height)
+                for (view in listOf(save, copy, back, field, play)) {
+                    val bounds = android.graphics.Rect()
+                    view.getDrawingRect(bounds)
+                    (main as android.view.ViewGroup).offsetDescendantRectToMyCoords(view, bounds)
+                    assertTrue(bounds.toString(), viewport.contains(bounds))
+                    assertTrue(bounds.height() >= host.dp(48))
+                }
+            }
+            editor.dismiss()
+        }
+    }
+
     @Test fun liteReaderFitsACompactPhone() {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {

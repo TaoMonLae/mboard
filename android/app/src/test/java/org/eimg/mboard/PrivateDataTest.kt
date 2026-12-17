@@ -49,6 +49,11 @@ class PrivateDataTest {
         error(description)
     }
 
+    private fun editorDialog() = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog
+    private fun editorRoot() = editorDialog().window!!.decorView
+    private fun editorField() = editorRoot().descendants().filterIsInstance<EditText>().single()
+    private fun saveEditor() = editorRoot().descendants().filterIsInstance<TextView>().single { it.text == "Save" }.performClick()
+
     private fun View.openMenu(name: String): View {
         // Compose polls its anchor once per frame while a popup is visible.
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
@@ -192,9 +197,10 @@ class PrivateDataTest {
                 controller.recreate()
             } finally { release.countDown() }
             val root = controller.get().window.decorView
-            await("Retry note") { root.descendants().any { it is EditText && it.text.toString() == "မင်္ဂလာပါ" } }
+            await("Retry note") { org.robolectric.shadows.ShadowDialog.getLatestDialog() is androidx.activity.ComponentDialog }
+            assertEquals("မင်္ဂလာပါ", editorField().text.toString())
             Notebook(app).use { it.writableDatabase.execSQL("DROP TRIGGER blocked") }
-            root.descendants().filterIsInstance<TextView>().single { it.text == "Save" }.performClick()
+            saveEditor()
             await("Saved on retry") { root.descendants().any { it.contentDescription == "Note options" } }
             Notebook(app).use { assertEquals("မင်္ဂလာပါ", it.list().single().body) }
         }
@@ -220,16 +226,20 @@ class PrivateDataTest {
             assertFalse(root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown })
             root.openMenu("Note options").chooseMenu("Edit")
             assertFalse(root.descendants().any { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" && v.isShown })
-            val draft = root.descendants().filterIsInstance<EditText>().single()
+            val modal = editorDialog()
+            val draft = editorField()
             draft.setText("Keep this")
-            root.clickMaterial("MBoard")
+            modal.onBackPressedDispatcher.onBackPressed()
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(screen.isFinishing)
             assertEquals("Keep this", draft.text.toString())
-            root.clickMaterial("MBoard")
+            assertTrue(modal.isShowing)
+            modal.onBackPressedDispatcher.onBackPressed()
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(modal.isShowing)
+            root.clickMaterial("MBoard")
             assertTrue(screen.isFinishing)
             assertFalse(Prefs(app).flag(SPEECH_TAB))
         }
@@ -371,13 +381,22 @@ class PrivateDataTest {
             text("အပိုင်းနှစ်")!!.performLongClick()
             val options = ShadowAlertDialog.getLatestAlertDialog()
             shadowOf(options).clickOnItem(1)
-            val editor = ShadowAlertDialog.getLatestAlertDialog()
-            editor.window!!.decorView.descendants().filterIsInstance<EditText>().single().setText("Edited")
-            editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            assertEquals("အပိုင်းနှစ်", editorField().text.toString())
+            editorField().setText("Edited")
+            saveEditor()
             await("Edited paragraph") { text("Edited") != null }
             val saved = Notebook(app).use { it.find(id)!! }
             assertEquals("အပိုင်းတစ်\n\nEdited", saved.body)
             assertTrue(saved.continuous && saved.seconds == 92 && saved.translations.isEmpty())
+            tap("Edit note")
+            assertTrue(dialog.isShowing)
+            assertEquals(saved.body, editorField().text.toString())
+            editorRoot().descendants().single { it.contentDescription == "Back" }.performClick()
+            assertTrue(dialog.isShowing)
+            tap("Edit note")
+            editorField().setText("All updated")
+            saveEditor()
+            await("Back to details") { dialog.isShowing && text("All updated") != null }
             dialog.dismiss()
         }
     }
@@ -607,32 +626,35 @@ class PrivateDataTest {
         Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->
             val activity = controller.get()
             val root = activity.window.decorView
-            fun action(text: String) = root.descendants().filterIsInstance<TextView>().firstOrNull {
-                it.isClickable && it.text.toString() == text
-            }
             fun edit(): EditText {
                 await("Saved card") { root.descendants().any { it.contentDescription == "Note options" } }
                 root.openMenu("Note options").chooseMenu("Edit")
-                return root.descendants().filterIsInstance<EditText>().single()
+                return editorField()
             }
             val draft = edit()
+            val modal = editorDialog()
+            val header = editorRoot()
+            assertTrue(modal.window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             assertFalse(draft.isSaveEnabled)
             draft.setText("Unsaved")
-            root.descendants().first { it.contentDescription == "Back" }.performClick()
+            header.descendants().first { it.contentDescription == "Back" }.performClick()
             val confirm = ShadowAlertDialog.getLatestAlertDialog()
             assertTrue(confirm.isShowing)
             confirm.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("Unsaved", draft.text.toString())
             assertFalse(activity.isFinishing)
-            action("Cancel")!!.performClick()
+            modal.onBackPressedDispatcher.onBackPressed()
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            assertTrue(root.descendants().none { it is EditText })
+            assertFalse(modal.isShowing)
             val second = edit()
             assertEquals("Original", second.text.toString())
             second.setText("Saved version")
-            action("Save")!!.performClick()
+            editorRoot().descendants().single { it.contentDescription == "Copy draft" }.performClick()
+            assertEquals("Saved version", app.getSystemService(android.content.ClipboardManager::class.java)
+                .primaryClip!!.getItemAt(0).text.toString())
+            saveEditor()
             await("Saved edit") {
                 root.descendants().filterIsInstance<TextView>().any { it !is EditText && it.text.toString() == "Saved version" }
             }
@@ -662,13 +684,13 @@ class PrivateDataTest {
             assertTrue(reader.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
             reader.dismiss()
             root().openMenu("Note options").chooseMenu("Edit")
-            fun field() = root().descendants().filterIsInstance<EditText>().singleOrNull()
+            fun field() = editorRoot().descendants().filterIsInstance<EditText>().singleOrNull()
             field()!!.setText("Unsaved edit")
             Notebook(app).use { it.save(it.list().single(), "Other edit") }
             val release = java.util.concurrent.CountDownLatch(1)
             Notebook.run(app, { release.await(15, TimeUnit.SECONDS) }) {}
             try {
-                action("Save")!!.performClick()
+                saveEditor()
                 controller.recreate()
             } finally { release.countDown() }
             await("Retry field") { field()?.isEnabled == true }

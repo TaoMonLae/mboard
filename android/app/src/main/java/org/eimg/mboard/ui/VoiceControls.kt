@@ -31,7 +31,9 @@ internal fun Context.copyPrivate(text: String): Boolean {
     return success
 }
 
-internal fun Context.noteCopyButton(label: String, value: String) =
+internal fun Context.noteCopyButton(label: String, value: String) = noteCopyButton(label) { value }
+
+internal fun Context.noteCopyButton(label: String, value: () -> String) =
     iconButton(R.drawable.ic_copy, label) {}.apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         val restore = Runnable {
@@ -40,7 +42,7 @@ internal fun Context.noteCopyButton(label: String, value: String) =
         }
         setOnClickListener {
             removeCallbacks(restore)
-            if (copyPrivate(value)) {
+            if (copyPrivate(value())) {
                 setImageResource(R.drawable.ic_check)
                 contentDescription = "Copied"
                 postDelayed(restore, COPY_CONFIRMATION_MS)

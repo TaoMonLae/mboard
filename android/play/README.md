@@ -1,12 +1,16 @@
 # MBoard for Android · Google Play
 
-The [0.5.0 candidate](../README.md) uses version code 14. The English and Burmese listing text, reviewer instructions and web sources in this directory target that build. The screenshots are from 0.4.2. Check them against the new toolbar and MSpeech Lite controls before submission.
+The [0.5.1 candidate](../README.md) uses version code 15. The English and Burmese listing text, reviewer instructions and web sources in this directory target that build. The screenshots are from 0.4.2. Check them against the new toolbar and MSpeech Lite controls before submission.
 
-The 0.5.0 release bundle is unsigned and unsubmitted. Prepare the [microphone foreground service declaration and demonstration](DATA-SAFETY.md#foreground-service-declaration) for continuous notes. Check the updated recovery and deletion wording in Help, the [privacy page](web/privacy.html) and the [reviewer steps](REVIEW.md).
+The 0.5.1 candidate has not been uploaded to Play. Keep its local build outputs private. Prepare the [microphone foreground service declaration and demonstration](DATA-SAFETY.md#foreground-service-declaration) for continuous notes. Check the updated recovery and deletion wording in Help, the [privacy page](web/privacy.html) and the [reviewer steps](REVIEW.md).
 
-Before rollout, test a Play-signed upgrade from the direct 0.4.3 APK (13). Verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
+The [direct APK](DIRECT-APK.md) skips 0.5.0 (14). Its previous public version was 0.4.3 (13). Before rollout, test a Play-signed upgrade from the direct 0.4.3 APK (13). Verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
 
-### Local verification · December 16, 2026
+### Local candidate · December 17, 2026
+
+Build 15 passed 262 host tests, app and probe lint, debug and release APK checks and bundletool validation. The unsigned APK and bundle have identical content for all 40 app assets, 12 native libraries and both baseline profile files. Both localized listings and 18 existing screenshots passed the format checks. See `releases/Android-0.5.1-15/` for the private packages and checksums. Signing and the upgrade test on a device remain pending.
+
+### Earlier candidate · December 16, 2026
 
 Build 14 passed 257 host tests, app and probe lint, and debug and release APK checks. Bundletool validated the unsigned bundle. Its manifest declares a private microphone service, and its app assets and native libraries match the release APK. The English and Burmese listing files and 18 existing screenshots passed the local format checks. These checks do not cover Play signing, store review or physical-device recording.
 

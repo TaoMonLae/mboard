@@ -4,13 +4,13 @@ These answers were submitted to Google Play for org.eimg.mboard 0.4.2 (11). The 
 
 ## Candidate review
 
-In 0.5.0 (14), Read Aloud runs locally. Optional voice downloads add GitHub and its delivery service to the providers to review. Requests include the voice file name, IP address and any resume position. Check the downloads separately from offline playback. Reassess the disclosures below before submission.
+In 0.5.1 (15), Read Aloud runs locally. Optional voice downloads add GitHub and its delivery service to the providers to review. Requests include the voice file name, IP address and any resume position. Check the downloads separately from offline playback. Reassess the disclosures below before submission.
 
 Saved Text persists only entries the user saves. Optional Clipboard history is off by default. While enabled, it can read new plain text copies even when the keyboard is hidden. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
 
 ### Voice notes and recovery
 
-The version 14 bundle adds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` alongside `RECORD_AUDIO`. The private microphone service is limited to explicit ∞ recording in MSpeech Lite. Keyboard dictation and quick notes do not use it. Check the [foreground service declaration](#foreground-service-declaration) separately from Data safety.
+The version 15 bundle adds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` alongside `RECORD_AUDIO`. The private microphone service is limited to explicit ∞ recording in MSpeech Lite. Keyboard dictation and quick notes do not use it. Check the [foreground service declaration](#foreground-service-declaration) separately from Data safety.
 
 Continuous and longer notes may temporarily store queued PCM in the private, backup-excluded notes database. Recognition replaces each processed block with text. Committing the note removes the queue. An interrupted recording can retain unprocessed blocks until recovery or explicit discard. Recovery never restarts the microphone. Completed notes include text, date, duration, continuous mode and optional original audio with paragraph timing. By default, MSpeech Lite keeps the original audio of new quick and continuous notes in private storage on this device, outside backups. This includes silence and background sounds while recording. Paused time is excluded. In the MSpeech menu, open Original Recordings to choose Off, 7 days, 30 days or Until I delete them for future notes. Existing recordings keep their original expiry dates. Lite removes expired audio when active or next opened. Delete one recording from the note menu or all recordings from Original Recordings to keep the text and translations. Deleting a note also deletes its recording. Test deletion of both a note and an unfinished recording. Keep the distinction between local processing and sending data off the device in the [Play Data safety review](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en).
 

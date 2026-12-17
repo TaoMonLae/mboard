@@ -4,7 +4,7 @@ MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-The source tree is at **0.5.0 (build 14)**. This guide covers the release candidate. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
+The source tree is at **0.5.1 (build 15)**. This guide covers the release candidate. The next direct APK skips the internal 0.5.0 (14) build and includes its changes. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
 
 ## Keyboard tools
 
@@ -49,7 +49,7 @@ For development, see the [specification](ANDROID_SPEC.md) and [device checklist]
 
 Tap **∞** below the microphone on the empty screen or to its right in history for a continuous note. Recording continues through silence, screen lock and app switches. Pause and Resume exclude time and speech from the note. Scroll back to review the live transcript and tap the down arrow to follow new text. Tap the red stop button to finish. Recognition may take a moment to catch up.
 
-Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. Copy and Share use the displayed language. The menu can filter history to continuous notes.
+Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. In the editor, use the top bar to copy your draft or save. Back returns to the reader and asks before discarding changes. Copy and Share use the displayed language. The menu can filter history to continuous notes.
 
 New quick and continuous notes keep their original audio on this device by default. In **MSpeech → More (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
 
@@ -170,6 +170,6 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 ## Verification and provenance
 
 - To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The guide uses Android 15 Robolectric renders. Use the device checklist for interaction testing.
-- To save a reproducible Android build, run `bash ci/export.sh 0.5.0-14 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
+- To save a reproducible Android build, run `bash ci/export.sh 0.5.1-15 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
 - Use `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` with a new scratch directory and the same debug key. This checks hashes, compares the standalone source ZIP to the Git bundle, rebuilds and compares the four APKs. To restore the repository, run `git clone -b main /path/to/mboard.bundle /new/path/mboard`.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Help & Info**.

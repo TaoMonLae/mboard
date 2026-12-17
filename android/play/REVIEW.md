@@ -1,4 +1,4 @@
-# MBoard 0.5.0 (14) · review notes
+# MBoard 0.5.1 (15) · review notes
 
 No sign-in is required. Enable and select MBoard in Android keyboard settings. Microphone permission is optional. Download the translation model in MBoard → Translation.
 

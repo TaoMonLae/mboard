@@ -11,7 +11,6 @@ import android.widget.*
 import androidx.core.widget.doAfterTextChanged
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Note
-import org.eimg.mboard.speech.Notebook
 import java.util.Locale
 
 internal fun durationLabel(seconds: Int): String = if (seconds >= 3600)
@@ -21,7 +20,7 @@ else String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
 /** One displayed text drives search, speech, sharing and copy. Only the original can be edited. */
 internal class LongNoteReader(
     private val host: VoiceNotes, private var note: Note, private val playback: NotePlayback,
-    private val translator: Translator, private val edit: (Note, String) -> Unit, private val changed: () -> Unit
+    private val translator: Translator, private val edit: (NoteEdit) -> Unit, private val changed: () -> Unit
 ) {
     private val dialog = Dialog(host)
     private val paragraphs = host.column()
@@ -109,11 +108,13 @@ internal class LongNoteReader(
             if (review == null) {
                 addView(iconButton(R.drawable.ic_translate, "Translate", colors.muted) { translate() }, dp(48), dp(48))
                 addView(iconButton(R.drawable.ic_edit, "Edit note") {
-                    dialog.dismiss()
-                    edit(note, note.body)
+                    playback.stop()
+                    edit(NoteEdit(note))
                 }, dp(48), dp(48))
             } else {
-                addView(iconButton(R.drawable.ic_original, "Return to original transcript") { original() }, dp(48), dp(48))
+                addView(iconButton(R.drawable.ic_original, "Return to original transcript") { original() }.apply {
+                    setPadding(dp(4), dp(9), dp(4), dp(9))
+                }, dp(48), dp(48))
             }
             weighted(Space(host))
             if (review == null) addView(playback.listen(audio, note, ::highlight), dp(48), dp(48))
@@ -171,7 +172,10 @@ internal class LongNoteReader(
                     val options = if (review == null) arrayOf("Copy paragraph", "Edit paragraph")
                         else arrayOf("Copy paragraph")
                     AlertDialog.Builder(host).setItems(options) { _, which ->
-                        if (which == 0) copyPrivate(line.value) else editParagraph(line, times?.get(index) ?: 0)
+                        if (which == 0) copyPrivate(line.value) else {
+                            playback.stop()
+                            edit(NoteEdit(note, line.range, times?.get(index) ?: 0))
+                        }
                     }.show()
                     true
                 }
@@ -181,39 +185,11 @@ internal class LongNoteReader(
         scroll.scrollTo(0, 0)
     }
 
-    private fun editParagraph(line: MatchResult, start: Int): Unit = with(host) {
-        playback.stop()
-        val field = reviewField("Edit paragraph", Notebook.LIMIT - note.body.length + line.value.length)
-        field.setText(line.value)
-        val player = column()
-        val editor = AlertDialog.Builder(host).setView(column().apply {
-            item(field, 0)
-            if (note.audio != null) {
-                playback.editor(player, note, start)
-                item(player)
-            }
-        })
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        editor.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        editor.setOnDismissListener { playback.stop(player) }
-        editor.show()
-        val save = editor.getButton(AlertDialog.BUTTON_POSITIVE)
-        save.setOnClickListener {
-            val text = note.body.replaceRange(line.range, field.text.toString())
-            if (text.isBlank()) return@setOnClickListener
-            save.isEnabled = false
-            val previous = note
-            Notebook.run(host, { save(previous, text) }) {
-                if (!dialog.isShowing) return@run
-                if (it.isSuccess) {
-                    note = previous.copy(body = text, translations = emptyMap(), language = null)
-                    editor.dismiss()
-                    display(text, true)
-                } else {
-                    save.isEnabled = true
-                    field.error = "Could not save. Copy your changes and reopen the note."
-                }
-            }
-        }
+    fun saved(body: String) {
+        if (note.body == body) return
+        val position = scroll.scrollY
+        note = note.copy(body = body, translations = emptyMap(), language = null)
+        display(body, true)
+        scroll.post { scroll.scrollTo(0, position) }
     }
 }

@@ -7,13 +7,21 @@
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
 | Previous release | 0.4.1 (27) |
-| Release candidate | 0.5.0 (30), app, keyboard and Live Activity extensions · unreleased |
+| Release candidate | 0.5.1 (31), app, keyboard and Live Activity extensions · unreleased |
 | Submitted version | 0.4.2 (28), app and keyboard extension |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
 | Privacy answers | Data Not Collected, no tracking |
 
-## Local verification · December 16, 2026
+## Local candidate · December 17, 2026
+
+Build 31 includes the original recording controls, revised translation navigation and the saved transcript selector. Keep the archive and symbols in `releases/MBoard-0.5.1-31.xcarchive`. No 0.5.1 upload, submission or release has been made. Check the previous 0.5.0 (30) upload in App Store Connect before choosing a version for review.
+
+The local App Store distribution export is `releases/MBoard-0.5.1-31.ipa` (SHA-256 `d275f67875113ef7bf0ba96f543581bf1a82b6fd01346d19507e12a0f812605b`). The signatures, versions, app groups and matching debug symbols were checked for the app and both extensions. All 229 core tests and 19 selected simulator tests passed. Complete the device review and Apple validation before upload.
+
+Check the current screenshots, microphone behavior, keyboard handoff, privacy answers and distribution validation before submission. Coordinate MBoard availability with MSpeech so users can migrate their shortcuts.
+
+## Previous candidate · December 16, 2026
 
 The 0.5.0 archive contains the app, keyboard and Live Activity extension at build 30. Local signature and debug symbol checks passed. All 229 Swift package tests and 44 selected simulator tests passed, including offline recognition, interrupted notes, shortcuts, keyboard dictation, clipboard translation and reader accessibility. The translation test used a verified local English model. The [physical device checks](#physical-device-checks) and App Store distribution steps remain separate.
 
@@ -21,7 +29,7 @@ The 0.5.0 archive contains the app, keyboard and Live Activity extension at buil
 
 Apple received 0.4.2 (28) with five screenshots each for iPhone and iPad. At submission, App Store Connect showed Waiting for Review, automatic release after approval, no phased rollout and all 175 storefronts enabled. Check [App Store Connect](https://appstoreconnect.apple.com/apps/6839504034/distribution) for live status.
 
-The submitted build passed 207 Swift package tests. The delayed Paste fix and new keyboard tools are included in the [0.5.0 release candidate](CHANGELOG.md). Keep signed archives and debug symbols outside Git.
+The submitted build passed 207 Swift package tests. The delayed Paste fix and new keyboard tools are included in the [0.5.1 release candidate](CHANGELOG.md). Keep signed archives and debug symbols outside Git.
 
 ## Promotional text
 
@@ -51,9 +59,9 @@ Tap the speaker on the keyboard to listen to a draft without changing it. In MSp
 Make the keyboard yours
 Type the Burmese e vowel before or after the consonant. Hold keys for stacked consonants or English accents. Adjust keyboard height and letter sizes, save reusable replies in Saved Text, search emoji in either language, turn on the number row or choose a color or photo theme. Typing, suggestions, emoji and draft translation work with Full Access off.
 
-## What’s New in 0.5.0
+## What’s New in 0.5.1
 
-Record a whole conversation as one Burmese note. Tap ∞ in MSpeech Lite to keep recording through pauses, while using another app or with your screen locked. Pause and resume, then search the transcript, edit a paragraph or listen to the note offline. Quick notes now continue past 20 seconds while you speak.
+Record a whole conversation as one Burmese note. Tap ∞ in MSpeech Lite to keep recording through pauses, while using another app or with your screen locked. Pause and resume, then search the transcript, edit a paragraph or listen to the note offline. Quick notes now continue past 20 seconds while you speak. Replay original audio from history or while editing. Choose how long to keep it, turn recording storage off or delete just the audio.
 
 Dictate with MBoard and Translate with MBoard are now available directly in MBoard on iOS and iPadOS 18 or later. If you use the MSpeech actions, open Help & Info to update your saved shortcuts and check Back Tap.
 
@@ -67,7 +75,7 @@ Copy a message, open the MBoard logo menu and tap Read in Burmese. Check the det
 
 Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal in Keyboard Preferences under Haptic Strength for the previous feel.
 
-## App Review notes for 0.5.0
+## App Review notes for 0.5.1
 
 To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. Check the save confirmation in history and tap the waveform to hear the original. Open Details to inspect the transcript. Recognition runs locally. The MSpeech menu’s Original Recordings setting controls how long new notes keep audio on this device. The default is until deletion. Delete the sample from its note menu.
 

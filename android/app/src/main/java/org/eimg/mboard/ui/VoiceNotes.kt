@@ -36,7 +36,6 @@ class VoiceNotes : MBoardActivity() {
     private var reader: TextReader? = null
     private var longReader: LongNoteReader? = null
     private var firstVisibleExpiry: Long? = null
-    private var editorPlayer: LinearLayout? = null
     private var readerDraft = TextReader.Draft()
     private lateinit var paste: View
     private lateinit var notesHeading: View
@@ -73,8 +72,7 @@ class VoiceNotes : MBoardActivity() {
     private var startOnResume = false
     private val waveform by lazy { Levels(this, colors.onAccent) }
     private val live by lazy { privateLabel("", 21f).apply { gravity = Gravity.CENTER } }
-    private var review by mutableStateOf<EditText?>(null)
-    private var current: Note? = null
+    private var editor by mutableStateOf<NoteEditor?>(null)
     private var before = Long.MAX_VALUE
     private var from = 0L
     private var to = Long.MAX_VALUE
@@ -106,7 +104,8 @@ class VoiceNotes : MBoardActivity() {
     }
     private val day = DateFormat.getDateInstance(DateFormat.LONG)
     private val clock = DateFormat.getTimeInstance(DateFormat.SHORT)
-    private class Draft(val note: Note?, val text: String, val save: Save?)
+    private class Draft(val edit: NoteEdit, val text: String, val save: Save?, val fromReader: Boolean,
+                        val selectionStart: Int, val selectionEnd: Int)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -168,13 +167,18 @@ class VoiceNotes : MBoardActivity() {
         }
         val draft = retained?.note
         if (draft == null) idle() else {
-            if (draft.save?.automatic == null) review(draft.note, draft.text)
+            if (draft.fromReader) draft.edit.note?.let(::openLongNote)
+            if (draft.save?.automatic == null) {
+                review(draft.edit, draft.text)
+                if (draft.selectionStart >= 0 && draft.selectionEnd >= 0)
+                    editor?.field?.setSelection(draft.selectionStart, draft.selectionEnd)
+            }
             draft.save?.let { observeSave(it) }
         }
         if (retained?.reading == true) switchReader(true)
     }
 
-    private val canModify get() = review == null && recorder == null && !saving
+    private val canModify get() = editor == null && recorder == null && !saving
 
     internal fun manageVoices() {
         if (!canModify) return
@@ -230,9 +234,11 @@ class VoiceNotes : MBoardActivity() {
 
     @Deprecated("Keep a draft in RAM only")
     override fun onRetainCustomNonConfigurationInstance(): Any {
-        val draft = (pending?.automatic ?: review?.text?.toString())?.let {
+        val field = editor?.field
+        val draft = (pending?.automatic ?: field?.text?.toString())?.let {
             pending?.observer = null
-            Draft(current, it, pending)
+            Draft(editor?.edit ?: NoteEdit(null), it, pending, longReader != null,
+                field?.selectionStart ?: -1, field?.selectionEnd ?: -1)
         }
         return Retained(draft, reader?.snapshot() ?: readerDraft, reader != null)
     }
@@ -240,6 +246,7 @@ class VoiceNotes : MBoardActivity() {
     override fun onDestroy() {
         pending?.observer = null
         notice.removeCallbacks(expireAudio)
+        editor?.dismiss()
         longReader?.dismiss()
         notice.removeCallbacks(clearNotice)
         val session = recorder
@@ -253,21 +260,22 @@ class VoiceNotes : MBoardActivity() {
             live.text = save.automatic
             renderRecorder()
         }
-        review?.isEnabled = false
+        editor?.saving(true)
         save.observer = {
             val ok = save.complete
             if (ok != null && !isDestroyed && !isFinishing && pending === save) {
                 save.observer = null
                 pending = null
-                review?.isEnabled = true
+                editor?.saving(false)
                 if (ok) {
+                    editor?.let { longReader?.saved(it.edit.body(it.field.text.toString())) }
                     idle()
                     resetFilter()
                     history.post { (history.parent?.parent as? ScrollView)?.scrollTo(0, 0) }
                     message(if (save.audioFailed) audioFailureMessage else "Note saved", temporary = true)
                 } else {
-                    save.automatic?.let { review(null, it) }
-                    message("စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။")
+                    save.automatic?.let { review(NoteEdit(null), it) }
+                    editor?.field?.error = "စာကို မသိမ်းနိုင်သေးပါ။ ကူးယူထားပါ သို့မဟုတ် ပြန်သိမ်းပါ။"
                 }
             }
         }
@@ -366,9 +374,8 @@ class VoiceNotes : MBoardActivity() {
         previous?.cancel()
         processing = false
         live.text = ""
-        review = null
-        editorPlayer = null
-        current = null
+        editor?.dismiss()
+        editor = null
         renderRecorder()
     }
 
@@ -394,13 +401,13 @@ class VoiceNotes : MBoardActivity() {
         calendar.visibility = if (canModify && hasCalendar) View.VISIBLE else View.GONE
         history.visibility = if (canModify && hasHistory) View.VISIBLE else View.GONE
         dock.visibility = when {
-            review != null || !compact -> View.GONE
+            editor != null || !compact -> View.GONE
             calendarHost.childCount > 0 -> View.INVISIBLE
             else -> View.VISIBLE
         }
-        bottomSpace.visibility = if (review == null && compact) View.VISIBLE else View.GONE
-        controls.visibility = if (review == null && compact && !active) View.GONE else View.VISIBLE
-        if (review != null) return
+        bottomSpace.visibility = if (editor == null && compact) View.VISIBLE else View.GONE
+        controls.visibility = if (editor != null || (compact && !active)) View.GONE else View.VISIBLE
+        if (editor != null) return
         controls.removeAllViews()
         dock.removeAllViews()
         (waveform.parent as? android.view.ViewGroup)?.removeView(waveform)
@@ -544,7 +551,7 @@ class VoiceNotes : MBoardActivity() {
             reader != null -> switchReader(false)
             inlineReview != null -> collapse()
             saving -> message("Saving note…")
-            review != null -> discard()
+            editor != null -> discard()
             recorder is NoteRecording -> stopRecording()
             recorder != null -> idle()
             else -> home()
@@ -553,7 +560,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun home() {
         if (saving) return message("Saving note…")
-        if (review != null) return discard(::home)
+        if (editor != null) return discard(::home)
         val session = recorder
         if (session is NoteRecording) {
             session.observer = null
@@ -566,14 +573,14 @@ class VoiceNotes : MBoardActivity() {
 
     private fun discard(after: () -> Unit = {}) {
         if (saving) return
-        val field = review ?: return
+        val active = editor ?: return
         fun confirmed() {
-            if (field !== review || saving) return
+            if (active !== editor || saving) return
             idle()
             refreshExpiredCards()
             after()
         }
-        if (field.text.toString() == current?.body.orEmpty()) return confirmed()
+        if (active.field.text.toString() == active.edit.original) return confirmed()
         AlertDialog.Builder(this).setTitle("Discard unsaved changes?")
             .setMessage("နောက်ဆုံးသိမ်းထားသော စာသာ ကျန်ပါမည်။")
             .setNegativeButton("Keep editing", null)
@@ -594,7 +601,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun record() {
         playback.stop()
-        if (recorder != null || review != null || saving || isFinishing) return
+        if (recorder != null || editor != null || saving || isFinishing) return
         collapse()
         message("")
         waveform.reset()
@@ -694,46 +701,18 @@ class VoiceNotes : MBoardActivity() {
         session.stop()
     }
 
-    private fun review(note: Note?, text: String) {
+    private fun review(edit: NoteEdit, draft: String = edit.original) {
         playback.stop()
         collapse()
-        recorder?.cancel()
-        recorder = null
-        current = note
         message("")
-        controls.removeAllViews()
-        controls.setPadding(0, 0, 0, 0)
-        controls.background = null
-        val field = reviewField("ဒီနေရာမှာ စာကို စစ်ဆေးပြင်ဆင်ပါ။", Notebook.LIMIT).apply {
-            setText(text)
-            setSelection(text.length)
-        }
-        review = field
-        renderRecorder()
-        with(controls) {
-            item(label(if (note == null) "မသိမ်းရသေးသော စာ" else "သိမ်းထားသောစာကို ပြင်ရန်", 18f,
-                colors.ink, true), 0)
-            item(field)
-            if (note?.audio != null && !note.audio.expired()) {
-                item(column().also {
-                    editorPlayer = it
-                    playback.editor(it, note)
-                }, 8)
+        editor = NoteEditor(this, edit, playback, draft, { discard() }) { body ->
+            if (!saving) {
+                val operation = Save()
+                observeSave(operation)
+                Notebook.run(this, { save(edit.note, body) }) { operation.finish(it.isSuccess) }
             }
-            item(row().apply {
-                weighted(action("Cancel") { discard() })
-                weighted(action("Copy") { copyPrivate(field.text.toString()) }, gap = 8)
-                weighted(action("Save", true) {
-                    val body = field.text.toString()
-                    if (body.isBlank()) return@action message("စာအရင်ရေးပါ။")
-                    if (saving) return@action
-                    val operation = Save()
-                    observeSave(operation)
-                    Notebook.run(context, { save(note, body) }) { operation.finish(it.isSuccess) }
-                }, gap = 8)
-            })
-        }
-        controls.post { controls.requestRectangleOnScreen(android.graphics.Rect(0, 0, controls.width, controls.height)) }
+        }.also { it.show() }
+        renderRecorder()
     }
 
     private fun resetFilter() {
@@ -745,7 +724,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun dismissCalendar() {
         calendarHost.removeAllViews()
-        if (tab && hasHistory && review == null) dock.visibility = View.VISIBLE
+        if (tab && hasHistory && editor == null) dock.visibility = View.VISIBLE
     }
 
     private fun chooseDay() {
@@ -909,7 +888,7 @@ class VoiceNotes : MBoardActivity() {
         playback.stop()
         collapse()
         longReader?.dismiss()
-        longReader = LongNoteReader(this, note, playback, createTranslator(), ::review) {
+        longReader = LongNoteReader(this, note, playback, createTranslator(), { review(it) }) {
             longReader = null
             if (!isFinishing && !isDestroyed) listNotes()
         }.also { it.show() }
@@ -956,7 +935,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun noteActions(record: Note) = listOfNotNull(
         SpeechAction("Edit", R.drawable.ic_edit, enabled = canModify) {
-            if (canModify) review(record, record.body)
+            if (canModify) review(NoteEdit(record))
         },
         SpeechAction("Share text", R.drawable.ic_share) {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
@@ -986,13 +965,7 @@ class VoiceNotes : MBoardActivity() {
 
     private fun maintainAudio() {
         longReader?.expireAudio()
-        if (current?.audio?.expired() == true) {
-            editorPlayer?.let {
-                playback.stop(it)
-                it.visibility = View.GONE
-            }
-            current = current?.copy(audio = null)
-        }
+        editor?.expireAudio()
         Notebook.run(this, { maintainAudio(System.currentTimeMillis()) }) { result ->
             if (isDestroyed || isFinishing || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
                 return@run
