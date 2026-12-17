@@ -4,7 +4,7 @@ MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-The source tree is at **0.5.1 (build 15)**. This guide covers the release candidate. The next direct APK skips the internal 0.5.0 (14) build and includes its changes. The direct APK is 0.4.3 (build 13). Install it over 0.4.2 to keep your local notes and preferences. It works without the Play Store. After installing build 13, wait for a higher build number to update through Play.
+The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep your local notes and preferences. This download includes the changes from the internal 0.5.0 (build 14) candidate. It works without the Play Store. Google Play can update this copy when a build higher than 15 is available.
 
 ## Keyboard tools
 

@@ -1,6 +1,6 @@
 # MBoard Android product specification
 
-Version 0.5.1 (release candidate, build 15) · org.eimg.mboard · Android 8+ (API 26) · target 36 · arm64-v8a and x86_64
+Version 0.5.1 (direct APK, build 15) · org.eimg.mboard · Android 8+ (API 26) · target 36 · arm64-v8a and x86_64
 
 The launcher works independently of IME activation. Android controls enablement and selection. The IME service requires BIND_INPUT_METHOD. The only runtime permission is RECORD_AUDIO. AndroidX Core also declares a local signature permission for private broadcast receivers. INTERNET and ACCESS_NETWORK_STATE support model downloads and ML Kit. ML Kit may contact Google for SDK updates, usage and diagnostics. No account, input logs or microphone service. Clipboard history requires opt-in. Typing and dictation work offline. Only initialize ML Kit for translation features. A document provider, browser or share recipient can handle data only through the corresponding user action. Use synthetic data for tests.
 

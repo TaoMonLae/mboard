@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 · Unreleased
+## 0.5.1 · Android APK released December 17, 2026 · iOS release candidate
 
 ### Both platforms
 
@@ -21,7 +21,7 @@
 
 ### Android · Build 15
 
-The direct APK will go from 0.4.3 (13) to 0.5.1 (15). Version 0.5.0 (14) was a local candidate. This update includes the changes from that candidate.
+The [GitHub APK](https://github.com/eimg/mboard/releases/tag/v0.5.1) updates 0.4.3 (13) directly to 0.5.1 (15). Version 0.5.0 (14) was a local candidate. This update includes the changes from that candidate.
 
 - Edit whole notes and individual paragraphs in a taller editor. Back returns to the reader or history and asks before discarding changes. Copy and Save stay above the text, with playback below.
 - Float the keyboard over an app, move it by the bottom bar and resize it from a corner. Tap the dock icon to return to the full-width keyboard.

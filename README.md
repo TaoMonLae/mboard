@@ -11,13 +11,13 @@
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
-MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model. The 0.5.1 candidate adds [continuous voice notes](#mspeech-lite-voice-notes), offline [Read Aloud](#read-aloud) in Burmese and English, Saved Text and Quick Paste.
+MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model. Version 0.5.1 adds [continuous voice notes](#mspeech-lite-voice-notes), offline [Read Aloud](#read-aloud) in Burmese and English, Saved Text and Quick Paste.
 
-The source tree is at **0.5.1** for iOS and iPadOS (build 31) and Android (build 15). This guide covers the release candidate. See the [changelog](CHANGELOG.md) for earlier releases.
+**0.5.1** is available as a direct Android download (build 15). The iOS and iPadOS version (build 31) remains a release candidate. See the [changelog](CHANGELOG.md) for earlier releases.
 
 ## Android
 
-Version 0.5.1 also adds a [floating keyboard and optional clipboard history](android/README.md#keyboard-tools) on Android. The current direct APK is 0.4.3 (build 13). Use Google Play for automatic updates. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
+Version 0.5.1 also adds a [floating keyboard and optional clipboard history](android/README.md#keyboard-tools) on Android. The [0.5.1 APK](https://github.com/eimg/mboard/releases/tag/v0.5.1) updates 0.4.3 directly. Google Play can update this copy when a higher build is available. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
 
 [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 
