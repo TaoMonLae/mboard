@@ -2007,8 +2007,9 @@ final class TypingTests: XCTestCase {
         let row = app.cells["openSavedAudio"]
         for _ in 0..<5 where !row.isHittable { app.tables.firstMatch.swipeUp() }
         row.tap()
-        XCTAssertTrue(app.buttons[text].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["savedAudioMenu"].firstMatch.tap()
+        let card = app.otherElements.matching(identifier: "savedAudioCard").containing(.button, identifier: text).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.buttons["savedAudioMenu"].tap()
         app.buttons["Delete"].firstMatch.tap()
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons[text].firstMatch.waitForNonExistence(timeout: 4))

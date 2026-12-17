@@ -196,7 +196,7 @@ struct VoiceNotesView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes every saved transcript, translation and recording on this device.")
+            Text("This permanently deletes all voice notes, their translations and original recordings. Saved Audio will stay.")
         }
         .sheet(isPresented: $showingSavedAudio) { SavedAudioView() }
         .sheet(isPresented: $showingRecordings) { RecordingPreferences(session: session) }

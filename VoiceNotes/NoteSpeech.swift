@@ -54,7 +54,8 @@ final class NoteSpeech: ObservableObject {
         original?.stop()
         original = nil
         paragraph = nil
-        playbackError = "Couldn’t play the recording."
+        if case .savedAudio = source { playbackError = "Couldn’t play saved audio." }
+        else { playbackError = "Couldn’t play the recording." }
     }
 
     private var listening: AnyCancellable?
@@ -251,6 +252,11 @@ struct OriginalPlaybackControls: View {
     @ObservedObject var playback: OriginalPlayback
     @State private var scrubbing: TimeInterval?
 
+    private var positionLabel: String {
+        if case .savedAudio = speech.source { return "Saved audio position" }
+        return "Original recording position"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -259,7 +265,7 @@ struct OriginalPlaybackControls: View {
                        in: 0...playback.duration, onEditingChanged: { editing in
                     if !editing, let value = scrubbing { playback.seek(value); scrubbing = nil }
                 })
-                .accessibilityLabel("Original recording position")
+                .accessibilityLabel(positionLabel)
                 .accessibilityValue(SavedTranscript.elapsed(playback.position))
                 .accessibilityAdjustableAction { direction in
                     playback.seek(playback.position + (direction == .increment ? 10 : -10))

@@ -18,6 +18,44 @@ private extension SpeechCapture {
 
 #if targetEnvironment(simulator)
 final class SpeechPreviewTests: XCTestCase {
+    @MainActor func testSavedAudioRebuildsDamagedOutputAndDropsMissingFile() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = SavedAudioStore(root: root)
+        let item = SavedAudio(text: "Hello world.", voice: .htetMyat, speed: 1)
+        try store.save(item)
+        let host = UIView()
+        let library = SavedAudioLibrary(store: store)
+        defer {
+            library.deactivate()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let url = try store.folder(item.id).appendingPathComponent(SavedAudioStore.audioName)
+        try Data("incomplete".utf8).write(to: url)
+        library.setListening(true)
+        library.activate(in: host)
+        for _ in 0..<100 where library.items.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(library.items, [item])
+        XCTAssertNil(library.files[item.id])
+        XCTAssertNil(library.rendering)
+        library.prepare(item.id)
+        library.setListening(false)
+        for _ in 0..<800 where library.files[item.id] == nil && library.failures.isEmpty {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let file = try XCTUnwrap(library.files[item.id])
+        XCTAssertEqual(file.url, url)
+        XCTAssertGreaterThan(file.duration, 0)
+        XCTAssertGreaterThan(try AVAudioPlayer(contentsOf: url).duration, 0)
+        library.setListening(true)
+        try FileManager.default.removeItem(at: url)
+        library.refresh()
+        for _ in 0..<100 where library.files[item.id] != nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNil(library.files[item.id])
+        XCTAssertEqual(library.items, [item])
+        library.delete([item])
+        XCTAssertTrue(try store.load().isEmpty)
+    }
+
     @MainActor func testInterruptedSavedAudioKeepsOnlyTheRequest() async throws {
         let host = UIView()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -50,7 +88,7 @@ final class SpeechPreviewTests: XCTestCase {
             try store.save(item)
             let folder = try store.folder(item.id)
             let file = try await SavedAudioRender.generate(item, folder: folder, voice: nil, host: host)
-            let player = try AVAudioPlayer(contentsOf: file)
+            let player = try AVAudioPlayer(contentsOf: file.url)
             XCTAssertGreaterThan(player.duration, 0.5)
             durations.append(player.duration)
             XCTAssertTrue(host.subviews.isEmpty)

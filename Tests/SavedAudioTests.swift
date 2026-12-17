@@ -17,11 +17,15 @@ final class SavedAudioTests: XCTestCase {
         XCTAssertTrue(items.contains(first))
         XCTAssertTrue(items.contains(second))
         XCTAssertEqual(items.map(\.created), [first.created, second.created].sorted(by: >))
-        let audio = try store.folder(first.id).appendingPathComponent("Audio.m4a")
+        let audio = try store.folder(first.id).appendingPathComponent(SavedAudioStore.audioName)
         try Data([1, 2]).write(to: audio)
         try store.delete(first.id)
         XCTAssertFalse(FileManager.default.fileExists(atPath: audio.path))
         XCTAssertEqual(try store.load(), [second])
+        let third = SavedAudio(text: "New", voice: .thazin, speed: 1)
+        try store.save(third)
+        let cached = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        XCTAssertEqual(try store.load(reusing: cached), try store.load())
     }
 
     func testRejectInvalidAndIncompleteItems() throws {

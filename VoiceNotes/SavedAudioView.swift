@@ -10,8 +10,8 @@ struct SavedAudioView: View {
     @State private var calendarStart: HistoryDatePicker.Start?
     @State private var deleting: [SavedAudio] = []
     @State private var managingVoices = false
-    @State private var requested: UUID?
-    @State private var shareWhenReady = false
+    private enum Action { case play, share }
+    @State private var request: (id: UUID, action: Action)?
     @State private var sharing: SavedAudio?
 
     var body: some View {
@@ -64,22 +64,29 @@ struct SavedAudioView: View {
             }
         }
         .onAppear { library.refresh() }
-        .onDisappear { speech.close() }
-        .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in speech.close() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            requested = nil
-            speech.close()
-        }
-        .onChange(of: library.files) { files in
-            if let requested, files[requested] != nil, let item = library.items.first(where: { $0.id == requested }) {
-                perform(item, share: shareWhenReady)
+        .onDisappear(perform: interrupt)
+        .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in interrupt() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in interrupt() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { note in
+            if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                interrupt()
             }
         }
-        .onChange(of: library.failures) { errors in
-            if let requested, errors[requested] != nil { self.requested = nil }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { note in
+            if note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                interrupt()
+            }
+        }
+        .onChange(of: request.flatMap { library.files[$0.id] }) { file in
+            if let request, file != nil, let item = library.items.first(where: { $0.id == request.id }) {
+                perform(item, action: request.action)
+            }
+        }
+        .onChange(of: request.flatMap { library.failures[$0.id] }) { failure in
+            if failure != nil { cancelRequest() }
         }
         .sheet(item: $sharing) { item in
-            if let url = library.files[item.id] { AudioShareSheet(file: url) }
+            if let file = library.files[item.id] { AudioShareSheet(file: file.url) }
         }
         .sheet(isPresented: $managingVoices) {
             NavigationStack {
@@ -88,13 +95,16 @@ struct SavedAudioView: View {
                 }
             }
         }
-        .onChange(of: managingVoices) { if $0 { requested = nil; speech.close() } }
+        .onChange(of: managingVoices) { if $0 { interrupt() } }
+        .onChange(of: calendarStart?.day) { if $0 != nil { cancelRequest() } }
+        .onChange(of: deleting.isEmpty) { if !$0 { cancelRequest() } }
         .alert(deleting.count == 1 ? "Delete saved audio?" : "Clear saved audio?",
                isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } }),
                presenting: deleting) { entries in
             Button("Delete", role: .destructive) {
-                requested = nil
-                speech.close()
+                if case let .savedAudio(id) = speech.source, entries.contains(where: { $0.id == id }) {
+                    speech.close()
+                }
                 library.delete(entries)
             }
             Button("Cancel", role: .cancel) {}
@@ -117,26 +127,40 @@ struct SavedAudioView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func perform(_ item: SavedAudio, share: Bool) {
-        requested = nil
+    private func cancelRequest() {
+        if let request { library.cancelPriority(request.id) }
+        request = nil
+    }
+
+    private func interrupt() {
+        cancelRequest()
         speech.close()
-        guard let url = library.files[item.id] else {
-            shareWhenReady = share
-            requested = item.id
+    }
+
+    private func perform(_ item: SavedAudio, action: Action) {
+        interrupt()
+        guard let file = library.files[item.id] else {
+            if case .missingVoice = library.failures[item.id] {
+                managingVoices = true
+                return
+            }
+            request = (item.id, action)
             library.prepare(item.id)
             return
         }
-        if share { sharing = item }
-        else { speech.playFile(url, source: .savedAudio(item.id)) }
+        switch action {
+        case .share: sharing = item
+        case .play: speech.playFile(file.url, source: .savedAudio(item.id))
+        }
     }
 
     @ViewBuilder private func status(_ item: SavedAudio) -> some View {
         if library.failures[item.id] == nil {
             HStack(spacing: 6) {
-                if let url = library.files[item.id] {
+                if let file = library.files[item.id] {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
                     Text("Ready").accessibilityIdentifier("savedAudioReady")
-                    SavedDuration(url: url).foregroundStyle(.secondary)
+                    Text("· " + SavedTranscript.elapsed(file.duration)).monospacedDigit().foregroundStyle(.secondary)
                 } else if library.rendering == item.id {
                     ProgressView().controlSize(.small).tint(.accentColor).accessibilityHidden(true)
                     Text("Preparing…").accessibilityIdentifier("savedAudioPreparing")
@@ -152,7 +176,7 @@ struct SavedAudioView: View {
 
     private func card(_ item: SavedAudio) -> some View {
         let active = speech.source == .savedAudio(item.id)
-        let waiting = requested == item.id
+        let waiting = request?.id == item.id
         return VStack(alignment: .leading, spacing: 6) {
             SavedReadingText(text: item.text)
             HStack(spacing: 4) {
@@ -165,12 +189,12 @@ struct SavedAudioView: View {
                 if !active || speech.original == nil {
                     TranscriptActionButton(symbol: waiting ? "xmark.circle" : "waveform.circle.fill",
                                            label: waiting ? "Cancel request" : "Play saved audio", highlighted: true) {
-                        if waiting { requested = nil } else { perform(item, share: false) }
+                        if waiting { cancelRequest() } else { perform(item, action: .play) }
                     }.frame(width: 44, height: 44).accessibilityIdentifier("playSavedAudio")
                 }
                 CopyTranscriptButton(text: item.text, inReader: false)
                 Menu {
-                    Button { perform(item, share: true) } label: {
+                    Button { perform(item, action: .share) } label: {
                         Label("Share Audio", systemImage: "square.and.arrow.up")
                     }
                     ShareLink(item: item.text) { Label("Share Text", systemImage: "text.quote") }
@@ -188,29 +212,22 @@ struct SavedAudioView: View {
             } else if active, let error = speech.playbackError {
                 Text(error).font(.footnote)
             } else if let error = library.failures[item.id] {
-                Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
-                if item.voice != .htetMyat && item.voice.folder == nil {
+                switch error {
+                case .missingVoice(let voice):
+                    Label("Download \(voice.name) in Manage Voices to prepare this audio.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Button("Manage Voices") { managingVoices = true }
-                } else {
-                    Button("Retry") { library.prepare(item.id) }
+                case .generation:
+                    Label("Couldn’t prepare audio.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Retry") { cancelRequest(); library.prepare(item.id) }
                 }
             }
         }
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-    }
-}
-
-private struct SavedDuration: View {
-    let url: URL
-    @State private var value: String?
-
-    var body: some View {
-        Text(value ?? "").monospacedDigit().task(id: url) {
-            if let duration = try? await AVURLAsset(url: url).load(.duration), !Task.isCancelled {
-                value = "· " + SavedTranscript.elapsed(duration.seconds)
-            }
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("savedAudioCard")
     }
 }
 

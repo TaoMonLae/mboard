@@ -25,6 +25,8 @@ struct SavedAudio: Codable, Identifiable, Equatable {
 /// Each save has its own folder. Atomic publication avoids a cross-process
 /// read/modify/write of the library and keeps keyboard work independent of its size.
 struct SavedAudioStore {
+    static let changes = "com.eimg.mboard.savedAudio.v1"
+    static let audioName = "Reading.m4a"
     enum Failure: Error { case unavailable, invalid }
     var root = KeyboardPreferences.sharedContainer?.appendingPathComponent("SavedAudio", isDirectory: true)
 
@@ -62,21 +64,28 @@ struct SavedAudioStore {
         }
     }
 
-    func load() throws -> [SavedAudio] {
+    func load(reusing previous: [UUID: SavedAudio] = [:]) throws -> [SavedAudio] {
         guard let root else { throw Failure.unavailable }
         let folders: [URL]
         do {
             folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         } catch CocoaError.fileReadNoSuchFile { return [] }
         return try folders.compactMap { folder -> SavedAudio? in
-            guard let id = UUID(uuidString: folder.lastPathComponent) else { return nil }
+            try Task.checkCancellation()
+            guard let id = UUID(uuidString: folder.lastPathComponent),
+                  id.uuidString == folder.lastPathComponent else { return nil }
+            // Reading requests are immutable. Editing or resaving creates a new ID.
+            if let existing = previous[id] { return existing }
             let data: Data
             do { data = try Data(contentsOf: folder.appendingPathComponent("reading.json")) }
             catch CocoaError.fileReadNoSuchFile { return nil } // Still being written or just deleted.
             guard let item = try? JSONDecoder().decode(SavedAudio.self, from: data),
                   item.id == id, item.valid else { return nil }
             return item
-        }.sorted { $0.created > $1.created }
+        }.sorted {
+            if $0.created == $1.created { return $0.id.uuidString < $1.id.uuidString }
+            return $0.created > $1.created
+        }
     }
 
     func delete(_ id: UUID) throws {

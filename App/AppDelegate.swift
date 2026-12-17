@@ -27,6 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var setupObserver: Int32?
+    private var readingObserver: Int32?
     func sceneDidBecomeActive(_ scene: UIScene) {
         SavedAudioLibrary.shared.activate(in: window?.rootViewController?.view)
         VoiceDownloads.shared.refreshInstalled()
@@ -39,6 +40,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         if let setupObserver { notify_cancel(setupObserver) }
         setupObserver = nil
+        if let readingObserver { notify_cancel(readingObserver) }
+        readingObserver = nil
     }
     func sceneDidEnterBackground(_ scene: UIScene) {
         RecordingSession.shared.backgrounded()
@@ -51,6 +54,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         var token: Int32 = 0
+        // A keyboard in a different iPad window can save while the library is visible.
+        if notify_register_dispatch(SavedAudioStore.changes, &token, .main, { [weak self] _ in
+            guard self?.window?.windowScene?.activationState == .foregroundActive else { return }
+            SavedAudioLibrary.shared.refresh()
+        }) == NOTIFY_STATUS_OK { readingObserver = token }
         if notify_register_dispatch(TranslationSetupRequest.notification, &token, .main, { [weak self] _ in
             guard let window = self?.window, window.windowScene?.activationState == .foregroundActive else { return }
             (window.rootViewController as? MBoardTabs)?.checkTranslationSetup()

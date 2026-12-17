@@ -5,6 +5,7 @@ import SwiftUI
 
 import UniformTypeIdentifiers
 import WebKit
+import notify
 
 /// Keep scripts bundled. Only allow verified voice data from the shared folder. Stream weights to WebContent
 /// without building a model-sized Data object in the extension.
@@ -133,6 +134,7 @@ import WebKit
     }
 
     func close() {
+        guard page.navigationDelegate != nil else { return }
         page.navigationDelegate = nil
         page.stopLoading()
         page.loadHTMLString("", baseURL: nil)
@@ -599,6 +601,8 @@ struct SaveAudioButton: View {
                 UIAccessibility.post(notification: .announcement, argument: "Saved to Saved Audio")
                 #if MSPEECH_LITE
                 SavedAudioLibrary.shared.refresh()
+                #else
+                notify_post(SavedAudioStore.changes)
                 #endif
             } catch {
                 self.error = "Couldn’t save audio. Try again."
