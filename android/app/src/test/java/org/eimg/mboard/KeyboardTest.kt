@@ -1250,10 +1250,16 @@ class KeyboardTest {
         input.bindInput(InputBinding(fallback, null, 0, 0))
         input.startInput(null, EditorInfo())
         copyText("Copied while browsing")
+        // Chrome sets both presentation flags even on a page with no active text editor.
+        val pageFlags = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        input.startInput(null, EditorInfo().apply { imeOptions = pageFlags })
         clipboard.setPrimaryClip(ClipData.newHtmlText("page", "Article", "<b>Article</b>"))
-        input.startInput(android.view.inputmethod.BaseInputConnection(View(activity), false), EditorInfo())
+        input.startInput(android.view.inputmethod.BaseInputConnection(View(activity), false),
+            EditorInfo().apply { imeOptions = pageFlags })
         copyText("Unknown editor")
-        input.startInput(null, EditorInfo().apply { imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING })
+        input.startInput(null, EditorInfo().apply {
+            imeOptions = pageFlags or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        })
         copyText("Private")
         start()
         tap("Saved Text")

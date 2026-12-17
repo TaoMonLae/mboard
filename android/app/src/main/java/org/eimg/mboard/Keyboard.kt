@@ -146,9 +146,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.toolbar(emptyList())
         session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
-        // Android also starts input for windows without an editor. Only the binding's
-        // fallback connection is present there. A real TYPE_NULL editor stays restricted.
-        val noEditor = info.inputType == InputType.TYPE_NULL && info.imeOptions == 0 &&
+        // Chrome sets these display flags on ordinary pages with no focused editor.
+        // Keep privacy flags and real TYPE_NULL input connections restricted.
+        val displayFlags = IME_FLAG_NO_FULLSCREEN or IME_FLAG_NO_EXTRACT_UI
+        val noEditor = info.inputType == InputType.TYPE_NULL && (info.imeOptions and displayFlags.inv()) == 0 &&
             currentInputConnection === currentInputBinding?.connection
         recentClips.restrict(!noEditor && !rules.canInsertText)
         editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
