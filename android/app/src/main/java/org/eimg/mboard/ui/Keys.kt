@@ -35,12 +35,22 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
             val limit = context.dp(Dimensions.MAX_TABLET_WIDTH)
+            // Resolve before measuring the toolbar so a narrower IME never
+            // draws a frame with the wide set of actions.
+            val wide = tablet && width >= context.dp(Dimensions.WIDE_PANEL_WIDTH) && floating == null
+            if (wideToolbar != wide) {
+                wideToolbar = wide
+                toolbarWidthChanged?.invoke()
+            }
             val spec = if (width > limit && tablet)
                 MeasureSpec.makeMeasureSpec(limit, MeasureSpec.EXACTLY) else widthMeasureSpec
             super.onMeasure(spec, heightMeasureSpec)
         }
     }
-    private val tablet = with(resources.configuration) { Dimensions.tablet(screenWidthDp, screenHeightDp) }
+    private val tablet = context.tabletWindow
+    var wideToolbar = false
+        private set
+    var toolbarWidthChanged: (() -> Unit)? = null
     private val bar = context.row()
     private val popup = KeyPopup(context)
     private val rows = context.column()
@@ -107,6 +117,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
     fun retire() {
+        toolbarWidthChanged = null
         caps.forEach { it.retire() }
         toolbar(emptyList())
     }
@@ -283,7 +294,11 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                     })
                     setOnClickListener { invoke() }
                 } else context.iconButton(tool.icon, tool.name, palette.ink, invoke).apply {
-                    if (tablet) scaleType = ImageView.ScaleType.FIT_CENTER
+                    if (tablet) {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        val inset = context.dp(if (floating == null) 8 else 9)
+                        setPadding(inset, inset, inset, inset)
+                    }
                 }
                 button.isEnabled = tool.enabled
                 button.bindHold()

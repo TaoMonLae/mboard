@@ -2,11 +2,59 @@ package org.eimg.mboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.ImageView
 import org.eimg.mboard.R
+import org.eimg.mboard.engine.Dimensions
+
+// A section owns its rows. Changing the viewport only remeasures the same
+// controls, preserving focus, click handlers and the order seen by TalkBack.
+@SuppressLint("ViewConstructor") // Programmatic only, like the parent tray.
+private class PanelGrid(context: Context, private val spacing: Int, private val minCellHeight: Int) : ViewGroup(context) {
+    private var columns = 1
+    private val gutter = context.dp(10)
+    private var gap = 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val threshold = context.dp(Dimensions.WIDE_PANEL_WIDTH) - 2 * context.dp(12)
+        columns = if (width >= threshold && resources.configuration.fontScale < 1.5f) 2 else 1
+        gap = context.dp(if (columns == 2) 8 else spacing)
+        val cellWidth = (width - gutter * (columns - 1)) / columns
+        val exactWidth = MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY)
+        var height = 0
+        for (start in 0 until childCount step columns) {
+            val end = minOf(start + columns, childCount)
+            var tallest = if (columns == 2) context.dp(minCellHeight) else 0
+            for (i in start until end) {
+                val cell = getChildAt(i)
+                cell.measure(exactWidth, MeasureSpec.UNSPECIFIED)
+                tallest = maxOf(tallest, cell.measuredHeight)
+            }
+            for (i in start until end) {
+                val cell = getChildAt(i)
+                if (cell.measuredHeight != tallest)
+                    cell.measure(exactWidth, MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.EXACTLY))
+            }
+            height += gap + tallest
+        }
+        setMeasuredDimension(width, height)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        var y = gap
+        for (i in 0 until childCount) {
+            val cell = getChildAt(i)
+            val x = (i % columns) * (cell.measuredWidth + gutter)
+            cell.layout(x, y, x + cell.measuredWidth, y + cell.measuredHeight)
+            if (i % columns == columns - 1) y += cell.measuredHeight + gap
+        }
+    }
+}
 
 /** Keep the exit and actions reachable while long previews scroll independently. */
 @SuppressLint("ViewConstructor")
@@ -45,6 +93,34 @@ internal open class Tray(context: Context, title: String, private val close: () 
         item(buttons, 4)
     }
 
+    protected open val actionWidth: Int
+        get() = when (buttons.childCount) {
+            1 -> 220
+            2 -> 480
+            else -> 640
+        }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (context.tabletWindow) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val grid = (0 until body.childCount).any { body.getChildAt(it) is PanelGrid }
+            val inset = maxOf(context.dp(12), (width - context.dp(if (grid) 920 else 720)) / 2)
+            setPadding(inset, paddingTop, inset, paddingBottom)
+            val params = buttons.layoutParams as LayoutParams
+            params.gravity = Gravity.CENTER_HORIZONTAL
+            params.width = if (width >= context.dp(Dimensions.WIDE_PANEL_WIDTH))
+                minOf(width - 2 * inset, context.dp(actionWidth)) else -1
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    fun gridItem(view: View, spacing: Int, minCellHeight: Int = 0) {
+        if (!context.tabletWindow) return body.item(view, spacing)
+        val last = body.getChildAt(body.childCount - 1) as? PanelGrid
+        val grid = last ?: PanelGrid(context, spacing, minCellHeight).also { body.item(it, 0) }
+        grid.addView(view)
+    }
+
     fun message(text: String) {
         body.removeAllViews()
         body.item(context.label(text, 18f).apply {
@@ -70,12 +146,12 @@ internal open class Tray(context: Context, title: String, private val close: () 
             })
             setOnClickListener { if (live) action() }
         }
-        body.item(button, 3)
+        gridItem(button, 3)
     }
 
     fun paletteOption(id: Int, selected: Boolean, choose: () -> Unit) {
         val palette = BoardStyle.palette(id, context)
-        body.item(context.row().apply {
+        gridItem(context.row().apply {
             background = context.ripple(if (selected) context.colors.soft else 0)
             minimumHeight = context.dp(48)
             setPadding(context.dp(12), 0, context.dp(12), 0)
@@ -91,7 +167,7 @@ internal open class Tray(context: Context, title: String, private val close: () 
     }
 
     fun toggle(title: String, checked: Boolean, update: (Boolean) -> Unit) {
-        body.item(context.settingSwitch(title, checked) { if (live) update(it) }.apply {
+        gridItem(context.settingSwitch(title, checked) { if (live) update(it) }.apply {
             minimumHeight = context.dp(48)
         }, 0)
     }

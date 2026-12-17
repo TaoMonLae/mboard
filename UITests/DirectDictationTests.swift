@@ -408,6 +408,29 @@ final class DirectTranslationTests: XCTestCase {
         XCTAssertEqual(inserted, original)
     }
 
+    @MainActor func testTabletSavedTextReflowsOnWindowResize() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedTextStore(root: root)
+        let items = [SavedText(title: "Home address", text: "Yangon, Myanmar", pinned: true),
+                     SavedText(text: "မနက်ဖြန် တွေ့ကြမယ်နော်။ ကျေးဇူးတင်ပါတယ်။"),
+                     SavedText(title: "Website", text: "https://example.com")]
+        try store.save(items, replacing: [])
+        let panel = SavedTextPanel(store: store, writable: true, current: { true }, insert: { _ in }, close: {})
+        for width in [956, 460, 680, 390] {
+            panel.frame = CGRect(x: 0, y: 0, width: width, height: 385)
+            panel.layoutIfNeeded()
+            let table = try XCTUnwrap(descendants(panel).compactMap { $0 as? UITableView }.first)
+            table.layoutIfNeeded()
+            let columns = width >= 680 ? 2 : 1
+            XCTAssertEqual(table.numberOfRows(inSection: 0), columns == 2 ? 3 : 4)
+            let last = try XCTUnwrap(descendants(table).first { $0.accessibilityLabel == "Website, https://example.com" })
+            XCTAssertEqual(last.bounds.width, (table.bounds.width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 1)
+            captureSavedText(panel, name: "Saved Text at \(width)")
+        }
+    }
+
     @MainActor func testSavedTextCardsAllowTwoFullBurmeseLines() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -514,7 +537,9 @@ final class DirectTranslationTests: XCTestCase {
             panel.preview.result = [paragraph, paragraph].joined(separator: "\n")
             panel.layoutIfNeeded()
             let footer = try XCTUnwrap(panel.arrangedSubviews.last as? UIStackView)
-            let actions = try XCTUnwrap(footer.arrangedSubviews.last as? UIStackView)
+            let actions = try XCTUnwrap(descendants(footer).compactMap { $0 as? UIStackView }.first {
+                $0.arrangedSubviews.first?.accessibilityIdentifier == "replaceTranslation"
+            })
             let replace = try XCTUnwrap(actions.arrangedSubviews.first as? UIButton)
             let append = try XCTUnwrap(actions.arrangedSubviews[1] as? UIButton)
             let copy = try XCTUnwrap(panel.header.subviews.first { $0.accessibilityIdentifier == "copyTranslation" } as? UIButton)
@@ -578,6 +603,14 @@ final class DirectTranslationTests: XCTestCase {
             XCTAssertEqual(preview.contentOffset.y, -preview.contentInset.top, accuracy: 1)
             XCTAssertEqual(label.convert(label.bounds, to: panel).midY,
                            (TranslationButton.contentTop + footer.frame.minY - panel.spacing) / 2, accuracy: 1)
+
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                panel.frame.size.width = 760
+                panel.layoutIfNeeded()
+                XCTAssertEqual(actions.bounds.width, 480, accuracy: 1)
+                XCTAssertEqual(actions.convert(actions.bounds, to: panel).midX, panel.bounds.midX, accuracy: 1)
+                XCTAssertLessThanOrEqual(label.frame.width, 704)
+            }
 
             // Exercise the largest supported titles without relying on a
             // detached view inheriting the simulator's content size category.

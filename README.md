@@ -176,7 +176,7 @@ The shortcut uses the same language and preview as **Translate Draft**. Tap the 
 
 ## Typing with MBoard
 
-The idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Read Aloud**, **Translate Draft** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. When suggestions or calculations appear, tap the left chevron beside the microphone to show the full toolbar. The next edit brings suggestions back. Dictation and Undo also use the middle space. You can always find **Themes** and **Hide Keyboard** in the logo menu.
+The idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Read Aloud**, **Translate Draft** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. Wide iPad keyboards keep these actions beside suggestions and calculations. On smaller keyboards, tap the left chevron beside the microphone to reveal the actions. The next edit brings suggestions back. Dictation and Undo also use the middle space. You can always find **Themes** and **Hide Keyboard** in the logo menu.
 
 **Quick Paste** is on by default. With **Allow Full Access**, it can show a Paste button in the center for one minute after the keyboard first detects copied text. Tap it to insert one text item. iOS may ask permission. Typing dismisses the button. To turn it off, tap **MBoard → Keyboard Options → Quick Paste**.
 

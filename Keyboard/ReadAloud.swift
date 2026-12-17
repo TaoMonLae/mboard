@@ -626,6 +626,7 @@ struct SpeechControls: View {
         }
         .buttonBorderShape(.capsule).controlSize(.large).font(.subheadline)
         .padding(.horizontal, 16)
+        .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 512 : .infinity)
         .onDisappear { voice.close() }
     }
 

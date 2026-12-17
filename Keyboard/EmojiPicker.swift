@@ -14,7 +14,11 @@ private final class EmojiGrid: UICollectionView {
     required init?(coder: NSCoder) { fatalError("Programmatic grid") }
 
     override func layoutSubviews() {
-        let size = CGSize(width: max(1, floor(bounds.width / CGFloat(EmojiRecents.capacity))), height: 40)
+        // Recents remain a single section of eight. Use the extra columns for
+        // the catalog and search without changing the phone layout.
+        let columns = traitCollection.userInterfaceIdiom == .pad && bounds.width >= 600
+            ? min(24, Int(bounds.width / 52)) : EmojiRecents.capacity
+        let size = CGSize(width: max(1, floor(bounds.width / CGFloat(columns))), height: 40)
         if flow.itemSize != size { flow.itemSize = size }
         super.layoutSubviews()
     }

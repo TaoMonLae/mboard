@@ -191,6 +191,38 @@ struct TranslationButton: UIViewRepresentable {
 
 enum TranslationAction { case replace, append }
 
+enum KeyboardPanelLayout {
+    static let wideWidth: CGFloat = 680
+    static let readingWidth: CGFloat = 760
+    static let libraryWidth: CGFloat = 956 // 920 points of cards plus the two 18-point margins.
+
+    static func center(_ view: UIView, in guide: UILayoutGuide, maximum: CGFloat) {
+        let fill = view.widthAnchor.constraint(equalTo: guide.widthAnchor)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            fill.priority = UILayoutPriority(999)
+            view.widthAnchor.constraint(lessThanOrEqualToConstant: maximum).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            view.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            view.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor), fill
+        ])
+    }
+
+    /// Keep the row's full height and use spare tablet width as symmetric margins.
+    static func actionRow(_ actions: UIStackView, maximum: CGFloat) -> UIView {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return actions }
+        let container = UIView()
+        actions.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(actions)
+        center(actions, in: container.safeAreaLayoutGuide, maximum: maximum)
+        NSLayoutConstraint.activate([
+            actions.topAnchor.constraint(equalTo: container.topAnchor),
+            actions.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+        return container
+    }
+}
+
 /// The toolbar and translation shortcuts present this native review panel.
 final class TranslationReviewPanel: UIStackView {
     let preview = TranslationResultScroll()
@@ -240,7 +272,7 @@ final class TranslationReviewPanel: UIStackView {
         copyNotice.font = .preferredFont(forTextStyle: .footnote)
         copyNotice.textAlignment = .center
         copyNotice.numberOfLines = 0
-        let footer = UIStackView(arrangedSubviews: [copyNotice, actions])
+        let footer = UIStackView(arrangedSubviews: [copyNotice, KeyboardPanelLayout.actionRow(actions, maximum: 480)])
         footer.axis = .vertical
         footer.spacing = spacing
         // Keep the keyboard backdrop continuous through the system globe row.
@@ -350,7 +382,8 @@ final class TranslationResultScroll: UIScrollView {
         super.layoutSubviews()
         let category = traitCollection.preferredContentSizeCategory
         // Keep instructions in a centered column even on wide keyboards.
-        let horizontalPadding: CGFloat = isCenteredMessage ? max(16, (bounds.width - 340) / 2) : 8
+        let readingInset = UIDevice.current.userInterfaceIdiom == .pad ? max(8, (bounds.width - 704) / 2) : 8
+        let horizontalPadding: CGFloat = isCenteredMessage ? max(16, (bounds.width - 340) / 2) : readingInset
         guard bounds.width > 2 * horizontalPadding, bounds.height > 0,
               measuredSize != bounds.size || measuredCategory != category else { return }
         // Growing the viewport doesn't change line wrapping. Reuse the smaller
@@ -614,6 +647,7 @@ struct DirectTranslationView: View {
                             }
                             primaryAction.id(primaryAction.identifier)
                         }
+                        .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 480 : .infinity)
                     }
                 }
                 .padding(.horizontal, 18)

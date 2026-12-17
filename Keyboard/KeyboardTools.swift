@@ -186,7 +186,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     private var snapshot: SavedTextStore.Snapshot?
     private var items: [SavedText] { snapshot?.items ?? [] }
     private let content = UIStackView()
-    private let columns = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 1
+    private var columns = 1
     private let table = UITableView(frame: .zero, style: .plain)
     private let notice = UILabel()
     private var pasteButton: UIPasteControl?
@@ -323,6 +323,21 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         }
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !reviewing, bounds.width > 0 else { return }
+        let next = UIDevice.current.userInterfaceIdiom == .pad && bounds.width >= KeyboardPanelLayout.wideWidth
+            && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
+        guard columns != next else { return }
+        let first = table.indexPathsForVisibleRows?.min().map { $0.row * columns }
+        columns = next
+        table.reloadData()
+        if let first, first > 0, !items.isEmpty {
+            table.scrollToRow(at: IndexPath(row: min(first, items.count - 1) / columns, section: 0),
+                              at: .top, animated: false)
+        }
+    }
+
     private var rowCount: Int { (items.count + columns - 1) / columns }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -335,7 +350,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         }
         let start = indexPath.row * columns
         let count = min(columns, items.count - start)
-        let identifier = count == 1 ? "single" : "pair"
+        let identifier = "saved.\(columns).\(count)"
         let row = tableView.dequeueReusableCell(withIdentifier: identifier) as? Row
             ?? Row(identifier: identifier, count: count, columns: columns)
         for (offset, card) in row.cards.enumerated() {
@@ -517,7 +532,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         let actions = UIStackView()
         actions.spacing = 12
         actions.distribution = .fillEqually
-        content.addArrangedSubview(actions)
+        content.addArrangedSubview(KeyboardPanelLayout.actionRow(actions, maximum: adding ? 240 : 480))
         func action(_ title: String, destructive: Bool = false, perform: @escaping () -> Void) -> UIButton {
             let button = TranslationButton.make(title, identifier: title, style: .action(destructive: destructive))
             button.addAction(UIAction { _ in perform() }, for: .touchUpInside)

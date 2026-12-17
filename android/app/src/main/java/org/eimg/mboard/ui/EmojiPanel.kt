@@ -175,10 +175,10 @@ internal class EmojiPanel(
             recentRow = context.row().also { item(it, 0, height = context.dp(44)) }
             updateRecents()
         }
-        val columns = (resources.displayMetrics.widthPixels / context.dp(46)).coerceIn(6, 12)
+        var columns = (resources.displayMetrics.widthPixels / context.dp(46)).coerceIn(6, 12)
         val starts = mutableMapOf<String, Int>()
         // Keep category jumps on row boundaries without inflating offscreen buttons.
-        val items = when {
+        fun cells(): List<Emoji?> = when {
             variantsOpen -> variants
             !browsing -> allMatches
             else -> buildList<Emoji?> {
@@ -189,7 +189,22 @@ internal class EmojiPanel(
                 }
             }
         }
-        val grid = GridView(context).apply {
+        var items = cells()
+        val grid = object : GridView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                if (context.tabletWindow || prefs.floating) {
+                    val available = MeasureSpec.getSize(widthMeasureSpec)
+                    val next = (available / context.dp(48)).coerceIn(6, 24)
+                    if (next != columns) {
+                        columns = next
+                        numColumns = next
+                        items = cells()
+                        (adapter as BaseAdapter).notifyDataSetChanged()
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        }.apply {
             numColumns = columns
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             adapter = object : BaseAdapter() {

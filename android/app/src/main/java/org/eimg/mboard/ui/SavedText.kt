@@ -146,6 +146,8 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
         tray.historyChanged = null
         tray.refreshTitle(review)
         tray.body.removeAllViews()
+        tray.scroll.isFillViewport = false
+        tray.body.gravity = android.view.Gravity.TOP
         tray.buttons.removeAllViews()
         action?.let { tray.header.removeView(it) }
         action = null
@@ -212,20 +214,31 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
         if (recent.isNotEmpty()) {
             section("Recently copied")
             for (clip in recent) {
-                tray.body.item(snippetRow(clip.text, insert = {
+                tray.gridItem(snippetRow(clip.text, insert = {
                     if (live() && clip in history.snapshot() && !tray.insert(clip.text))
                         error("Couldn’t confirm insertion. Check your text.")
-                }, preview = { preview(Snippet(clip.text), true, clip) }), 5)
+                }, preview = { preview(Snippet(clip.text), true, clip) }), 5, minCellHeight = 72)
             }
             if (items.isNotEmpty()) section("Saved")
         } else if (items.isEmpty()) {
-            tray.message("ကူးထားသောစာကို သိမ်းရန် အပေါ်က ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ စာအသစ်ရေးရန် Manage ကို နှိပ်ပါ။")
+            val pasteHint = "ကူးထားသောစာကို သိမ်းရန် အပေါ်က ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။"
+            val manageHint = "စာအသစ်ရေးရန် Manage ကို နှိပ်ပါ။"
+            if (tabletWindow) {
+                tray.scroll.isFillViewport = true
+                tray.body.gravity = android.view.Gravity.CENTER
+                tray.body.item(label("$pasteHint\n$manageHint", 16f).apply {
+                    gravity = android.view.Gravity.CENTER
+                    maxWidth = dp(480)
+                    setLineSpacing(dp(6).toFloat(), 1f)
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }, 0, width = -2)
+            } else tray.message("$pasteHint $manageHint")
         }
         for (item in items) {
-            tray.body.item(snippetRow(item.text, item.title, item.pinned, insert = {
+            tray.gridItem(snippetRow(item.text, item.title, item.pinned, insert = {
                 if (live() && (store.load()?.contains(item) != true || !tray.insert(item.text)))
                     error("Couldn’t insert. Reopen Saved Text.")
-            }, preview = { preview(item, false) }), 5)
+            }, preview = { preview(item, false) }), 5, minCellHeight = 72)
         }
         tray.button("Manage") { if (live()) manage(null) }
     }

@@ -14,6 +14,9 @@ import android.view.WindowInsetsController
 import android.widget.*
 import org.eimg.mboard.R
 
+internal val Context.tabletWindow: Boolean
+    get() = with(resources.configuration) { org.eimg.mboard.engine.Dimensions.tablet(screenWidthDp, screenHeightDp) }
+
 internal fun Context.dp(n: Int) = (resources.displayMetrics.density * n + 0.5f).toInt()
 internal fun Context.tile(color: Int, radius: Int = 20) = GradientDrawable().apply {
     setColor(color)

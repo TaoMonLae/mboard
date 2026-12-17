@@ -139,7 +139,7 @@ final class KeyboardViewController: UIInputViewController {
     private var readAloud: ReadAloud?
     private let hideButton = UIButton(type: .system)
     private let suggestionSlot = UIView()
-    private lazy var idleMenuWidth = menuButton.widthAnchor.constraint(equalTo: suggestionSlot.widthAnchor)
+    private var wideToolbar = false
     private lazy var compactMenuWidth = menuButton.widthAnchor.constraint(equalToConstant: 36)
     private let speechButton = UIButton(type: .system)
     private let speechPreview = SuggestionButton(type: .system)
@@ -498,9 +498,8 @@ final class KeyboardViewController: UIInputViewController {
         hideButton.accessibilityIdentifier = "hideKeyboard"
         hideButton.accessibilityLabel = "Hide Keyboard"
         hideButton.addAction(UIAction { [weak self] _ in self?.hideKeyboard() }, for: .touchUpInside)
-        savedTextButton.frame = suggestionSlot.bounds
-        savedTextButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        suggestionSlot.addSubview(savedTextButton)
+        toolbar.addArrangedSubview(savedTextButton)
+        suggestionSlot.isHidden = true
         speechPreview.translatesAutoresizingMaskIntoConstraints = false
         suggestionSlot.addSubview(speechPreview)
         speechPreview.isHidden = true
@@ -567,7 +566,7 @@ final class KeyboardViewController: UIInputViewController {
         translateButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(readCopiedText(_:))))
         toolbar.addArrangedSubview(translateButton)
         toolbar.addArrangedSubview(expandToolbarButton)
-        for button in [hideButton, aloudButton, translateButton, expandToolbarButton] {
+        for button in [savedTextButton, hideButton, aloudButton, translateButton, expandToolbarButton] {
             let width = button.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
             width.priority = UILayoutPriority(999) // Let hidden stack items collapse.
             width.isActive = true
@@ -582,7 +581,6 @@ final class KeyboardViewController: UIInputViewController {
             candidates.trailingAnchor.constraint(equalTo: suggestionSlot.trailingAnchor),
             candidates.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: -contentTopInset),
             candidates.bottomAnchor.constraint(equalTo: typingRows.topAnchor),
-            idleMenuWidth,
             mark.centerXAnchor.constraint(equalTo: menuButton.centerXAnchor, constant: -4.5),
             mark.centerYAnchor.constraint(equalTo: menuButton.centerYAnchor),
             mark.widthAnchor.constraint(equalToConstant: 25),
@@ -713,6 +711,17 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let wide = traitCollection.userInterfaceIdiom == .pad
+            && board.safeAreaLayoutGuide.layoutFrame.width >= KeyboardPanelLayout.wideWidth
+        if wide != wideToolbar {
+            wideToolbar = wide
+            for (button, size) in [(savedTextButton, 17), (hideButton, 15), (aloudButton, 17),
+                                   (translateButton, 18), (speechButton, 18)] {
+                button.setPreferredSymbolConfiguration(.init(pointSize: CGFloat(size + (wide ? 2 : 0)),
+                                                              weight: .regular), forImageIn: .normal)
+            }
+            updateToolbarLayout()
+        }
         if let panel = toolPanel as? SizePanel { layoutSizePreview(panel) }
         guard let start = reviewStartHeight, let top = reviewTop,
               reviewGrowth > 0, board.bounds.height > start else { return }
@@ -963,12 +972,9 @@ final class KeyboardViewController: UIInputViewController {
         let guide = board.safeAreaLayoutGuide
         let top = panel.topAnchor.constraint(equalTo: board.topAnchor)
         reviewTop = top
-        NSLayoutConstraint.activate([
-            top,
-            panel.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
-            panel.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            panel.trailingAnchor.constraint(equalTo: guide.trailingAnchor)
-        ])
+        let limit = panel is SavedTextPanel ? KeyboardPanelLayout.libraryWidth : KeyboardPanelLayout.readingWidth
+        KeyboardPanelLayout.center(panel, in: guide, maximum: limit)
+        NSLayoutConstraint.activate([top, panel.bottomAnchor.constraint(equalTo: guide.bottomAnchor)])
     }
 
     private func presentTool(_ panel: KeyboardToolPanel, document: UUID) {
@@ -2571,20 +2577,23 @@ final class KeyboardViewController: UIInputViewController {
         if empty && lookup != nil { return }
         // Paste replaces Saved Text, leaving Hide Keyboard beside it. Omit
         // inter-button gaps so the Paste icon and label fit at 320 points.
-        compactMenuWidth.constant = showingPaste ? 44 : 36
-        let showsHideButton = empty || showingPaste
+        let suggesting = !candidates.isHidden
+        let wideSuggestions = suggesting && wideToolbar
+        compactMenuWidth.constant = wideSuggestions ? 48 : (showingPaste ? 44 : 36)
+        let showsHideButton = empty || showingPaste || wideSuggestions
         toolbar.spacing = showsHideButton ? 0 : 3
         if !showsHideButton && hideButton.isTracking { hideButton.cancelTracking(with: nil) }
         hideButton.isHidden = !showsHideButton
-        let suggesting = !candidates.isHidden
-        expandToolbarButton.isHidden = !suggesting
-        aloudButton.isHidden = suggesting
-        translateButton.isHidden = suggesting
-        guard savedTextButton.isHidden == empty else { return }
-        if savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
-        savedTextButton.isHidden = !empty
-        (empty ? compactMenuWidth : idleMenuWidth).isActive = false
-        (empty ? idleMenuWidth : compactMenuWidth).isActive = true
+        let collapsed = suggesting && !wideSuggestions
+        expandToolbarButton.isHidden = !collapsed
+        aloudButton.isHidden = collapsed
+        translateButton.isHidden = collapsed
+        let showSaved = empty || wideSuggestions
+        if !showSaved && savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
+        savedTextButton.isHidden = !showSaved
+        guard suggestionSlot.isHidden != empty else { return }
+        compactMenuWidth.isActive = !empty
+        suggestionSlot.isHidden = empty
         toolbar.directionalLayoutMargins = empty ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
         if empty && !UIAccessibility.isReduceMotionEnabled {
             savedTextButton.alpha = 0

@@ -27,6 +27,7 @@ internal fun Context.speechProgress() = ProgressBar(this, null, android.R.attr.p
 /** A reading surface with fixed transport controls. Only the passage scrolls. */
 @SuppressLint("ViewConstructor")
 internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, "Read Aloud", close) {
+    override val actionWidth = 480
     private val voices = ReadingVoices(context)
     private val palette = context.colors
     private val prefs = Prefs(context)

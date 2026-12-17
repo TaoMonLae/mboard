@@ -99,6 +99,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         closePanel()
         surface?.retire()
         surface = it
+        it.toolbarWidthChanged = ::toolbar
         it.setFloating(prefs.floating) { if (surface === it) setFloating(false) }
         // Android 15 draws the IME behind system navigation. Inset the outer board
         // once for all panels. The IME caption bar can be taller than the gesture bar.
@@ -807,6 +808,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             !edits.dictationUndo && !edits.explicitTextUndo
         val compact = voice != null || pending != null || notice != null ||
             (!expandedToolbar && (busy || paste != null))
+        val wideSuggestions = compact && suggesting && surface?.wideToolbar == true
         val width = if (compact) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (voice != null) {
@@ -824,6 +826,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 tools += Tool("", "Saved Text", weight = 0f, icon = R.drawable.ic_saved_text) { savedText() }
             tools += Tool("Paste", "Quick Paste", copyTime = paste) { pasteCopiedText(paste, epoch) }
         } else if (compact) {
+            if (wideSuggestions && rules.canInsertText)
+                tools += Tool("", "Saved Text", 0f, icon = R.drawable.ic_saved_text) { savedText() }
             val dictation = edits.dictationUndo
             if (edits.canUndo) {
                 val label = when {
@@ -858,7 +862,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         } else if (rules.canInsertText) {
             tools += Tool("", "Saved Text", icon = R.drawable.ic_saved_text) { savedText() }
         }
-        if (suggesting && compact) {
+        if (suggesting && compact && !wideSuggestions) {
             tools += Tool("", "Show toolbar", width, icon = R.drawable.ic_show_toolbar) {
                 feedback(false)
                 expandedToolbar = true

@@ -602,6 +602,10 @@ class VisualTest {
             Thread.sleep(10)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         }
+        measure()
+        val grid = panel.descendants().filterIsInstance<android.widget.GridView>().single()
+        assertEquals(24, grid.numColumns)
+        capture("TabletEmoji", board, 1280, board.height)
         panel.descendants().single { it.contentDescription == "Search emoji" }.performClick()
         measure()
         assertEquals(board.boardHeight + 48, board.height)
@@ -611,6 +615,102 @@ class VisualTest {
         measure()
         assertEquals(board.boardHeight, board.height)
         robot.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletPanelsCenterContentAndReflowAtMeasuredWidth() {
+        val robot = Robolectric.buildService(Keyboard::class.java).create()
+        val service = robot.get()
+        val keys = service.onCreateInputView() as Keys
+        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        val items = listOf(Snippet("Yangon, Myanmar", "Home address", pinned = true),
+            Snippet("မနက်ဖြန် တွေ့ကြမယ်နော်။ ကျေးဇူးတင်ပါတယ်။"), Snippet("https://example.com", "Website"),
+            Snippet("I’ll call you when I get there.", "Quick reply"), Snippet("မင်္ဂလာပါ။"),
+            Snippet("Mon – Fri, 9 am to 5 pm", "Opening hours"))
+        fun press(label: String) = keys.descendants().first { it.contentDescription == label && it.isClickable }.performClick()
+        fun panel() = keys.descendants().filterIsInstance<Tray>().single()
+        press("Saved Text")
+        capture("TabletEmptySavedText", keys, 1280, keys.boardHeight)
+        val help = panel().body.getChildAt(0) as TextView
+        assertEquals(2, help.lineCount)
+        assertTrue(help.width <= 480)
+        assertTrue(kotlin.math.abs(panel().body.width - help.left - help.right) <= 1)
+        press("Close panel")
+        assertTrue(SavedText(service).save(emptyList(), items))
+        press("Saved Text")
+        for (width in listOf(1280, 679, 680)) {
+            capture("TabletSavedText$width", keys, width, keys.boardHeight)
+            val tray = panel()
+            val rows = tray.body.descendants().filter { it.isLongClickable }.toList()
+            assertEquals(items.size, rows.size)
+            assertEquals(width >= 680, rows[0].top == rows[1].top)
+            assertTrue(rows[2].top > rows[0].bottom)
+            assertTrue(rows.all { it.height >= 48 && it.right <= tray.body.width })
+            assertEquals(minOf(920, width - 24), tray.header.width)
+            assertEquals(width, tray.header.left + tray.header.right)
+            if (width >= 680) assertEquals(220, tray.buttons.width)
+        }
+        press("Close panel")
+        press("Keyboard tools")
+        capture("TabletTools", keys, 1280, keys.boardHeight)
+        assertEquals(920, panel().body.width)
+        press("Keyboard themes")
+        capture("TabletThemes", keys, 1280, keys.boardHeight)
+        assertEquals(920, panel().body.width)
+        press("Close panel")
+        press("Keyboard tools")
+        press("Text editing")
+        capture("TabletEditing", keys, 1280, keys.boardHeight)
+        assertEquals(720, panel().body.width)
+        val review = TranslationPanel(service, "English") {}
+        review.result(Translation("How are you doing?", false, false), false, null, false) { true }
+        review.draftActions(true, {}, {})
+        capture("TabletTranslation", review, 1280, keys.boardHeight)
+        assertEquals(480, review.buttons.width)
+        assertEquals(720, review.header.width)
+        val speech = SpeechPanel(service) {}
+        speech.show("မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။ ".repeat(5), 130)
+        capture("TabletReadAloud", speech, 1280, keys.boardHeight)
+        assertEquals(720, speech.header.width)
+        assertEquals(480, speech.buttons.width)
+        val controls = Resize(service, Adjustment.HEIGHT, 100, 150, {}) {}
+        capture("TabletResize", controls, 1280, 84)
+        assertEquals(720, controls.getChildAt(0).width)
+        val captions = controls.descendants().filterIsInstance<android.widget.Button>().toList()
+        assertEquals(listOf("Cancel", "Reset", "Done"), captions.map { it.text.toString() })
+        for (button in captions) {
+            val pixels = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+            button.draw(Canvas(pixels))
+            val center = button.width / 2
+            val fill = pixels.getPixel(center, 4)
+            assertTrue("Missing caption: ${button.text}", (10 until button.height - 10).any { y ->
+                (center - 30..center + 30).any { x -> pixels.getPixel(x, y) != fill }
+            })
+            pixels.recycle()
+        }
+        robot.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-mdpi")
+    fun tabletMenuUsesOneColumnForLargeTextAndFloatingWidths() {
+        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
+            val ctx = screen.get()
+            val large = ctx.createConfigurationContext(android.content.res.Configuration().apply { fontScale = 1.6f })
+            for ((context, width) in listOf(large to 800, ctx to 360)) {
+                val menu = Tray(context, "MBoard") {}
+                menu.option(android.R.drawable.ic_menu_edit, "Text editing") {}
+                menu.option(android.R.drawable.ic_menu_save, "Saved Text") {}
+                capture("TabletMenu$width", menu, width, 320)
+                val rows = menu.body.descendants().filter { it.isClickable }.toList()
+                assertEquals(2, rows.size)
+                assertTrue(rows[0].bottom < rows[1].top)
+                assertEquals(menu.body.width, rows[0].width)
+            }
+        }
     }
 
     @Test fun savedTextUsesFullWidthRowsAndShowsTheBodyBelowTheTitle() {

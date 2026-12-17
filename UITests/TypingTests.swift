@@ -2174,20 +2174,28 @@ final class TypingTests: XCTestCase {
         letter.tap()
         let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
         XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
-        XCTAssertFalse(hide.exists)
-        XCTAssertFalse(app.buttons["toolbarSavedText"].exists)
-        XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
-        XCTAssertFalse(app.buttons["toolbarReadAloud"].exists)
-        XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
+        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
         let expand = app.buttons["expandToolbar"]
-        XCTAssertLessThan(expand.frame.midX, app.buttons["speechMic"].frame.midX)
+        XCTAssertEqual(app.buttons["speechMic"].frame.width, wide ? 48 : 36, accuracy: 1)
+        for id in ["hideKeyboard", "toolbarSavedText", "toolbarReadAloud", "toolbarTranslate"] {
+            XCTAssertEqual(app.buttons[id].exists, wide)
+        }
         captureComposition(app, "Suggestion tools")
-        expand.tap()
+        if wide {
+            XCTAssertFalse(expand.exists)
+            XCTAssertTrue(suggestion.isHittable)
+            XCTAssertGreaterThanOrEqual(suggestion.frame.minX, app.buttons["toolbarSavedText"].frame.maxX)
+            XCTAssertLessThanOrEqual(suggestion.frame.maxX, hide.frame.minX)
+            XCTAssertEqual(space, app.buttons["Space"].frame)
+        } else {
+            XCTAssertLessThan(expand.frame.midX, app.buttons["speechMic"].frame.midX)
+            expand.tap()
+        }
         XCTAssertTrue(app.buttons["toolbarReadAloud"].waitForExistence(timeout: 3))
         XCTAssertTrue(hide.isHittable)
         XCTAssertEqual((field.value as? String)?.lowercased(), "h", "Toolbar must not edit the draft")
         app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.tap()
-        XCTAssertTrue(expand.waitForExistence(timeout: 4))
+        XCTAssertTrue((wide ? suggestion : expand).waitForExistence(timeout: 4))
         app.buttons["Delete"].firstMatch.tap()
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(hide.waitForExistence(timeout: 3))
@@ -5768,7 +5776,11 @@ final class TypingTests: XCTestCase {
         XCTAssertGreaterThan(copy.midX, append.midX)
         XCTAssertEqual(copy.midY, cancel.midY, accuracy: 1)
         XCTAssertEqual(app.frame.maxX - copy.maxX, cancel.minX, accuracy: 1)
-        XCTAssertGreaterThan(append.width + replace.width, app.frame.width * 0.8)
+        if UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680 {
+            XCTAssertEqual(append.maxX - replace.minX, 480, accuracy: 1)
+        } else {
+            XCTAssertGreaterThan(append.width + replace.width, app.frame.width * 0.8)
+        }
         XCTAssertGreaterThanOrEqual(cancel.width, 44)
         XCTAssertLessThan(cancel.maxY, preview.frame.minY)
         XCTAssertLessThan(cancel.midX, replace.midX)

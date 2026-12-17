@@ -24,6 +24,7 @@ internal data class Dimensions(val row: Int, val toolbar: Int, val font: Int, va
     companion object {
         private const val MIN_TABLET_SIZE = 600
         const val MAX_TABLET_WIDTH = 1000
+        const val WIDE_PANEL_WIDTH = 680
         const val SEARCH_RESULTS = 48
 
         fun tablet(width: Int, height: Int) = minOf(width, height) >= MIN_TABLET_SIZE

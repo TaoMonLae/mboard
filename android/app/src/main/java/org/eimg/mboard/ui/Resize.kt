@@ -52,7 +52,10 @@ internal class Resize(context: Context, val setting: Adjustment, initial: Int, l
         setPadding(0, 0, 0, 0)
         minHeight = 0
         minimumHeight = 0
-        setSingleLine()
+        // Single-line scrolling can center the caption outside a newly
+        // measured button. Keep it within the actual track width instead.
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
         textSize = 14f
     }
 
@@ -86,6 +89,14 @@ internal class Resize(context: Context, val setting: Adjustment, initial: Int, l
                 refresh()
             }
         })
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (context.tabletWindow) {
+            val inset = maxOf(context.dp(8), (MeasureSpec.getSize(widthMeasureSpec) - context.dp(720)) / 2)
+            setPadding(inset, paddingTop, inset, paddingBottom)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun updateLimit(limit: Int) {

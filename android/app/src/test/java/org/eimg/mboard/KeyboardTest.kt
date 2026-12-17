@@ -1193,6 +1193,31 @@ class KeyboardTest {
         assertEquals("sample 5", clipboard.primaryClip!!.getItemAt(0).text)
     }
 
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w800dp-h1280dp-mdpi")
+    fun tabletClipboardHistoryKeepsSeparateRowsAndSupportsUndo() {
+        historyClipboard()
+        prefs.set(Prefs.HISTORY, true)
+        prefs.set("quickPaste", false)
+        assertTrue(SavedText(activity).save(emptyList(), listOf(Snippet("Saved one"), Snippet("Saved two"))))
+        val field = start()
+        copyText("Recent")
+        tap("Saved Text")
+        layoutKeyboard(800, 1280)
+        fun card(text: String) = view.descendants().single { it.contentDescription == text }
+        val recent = card("Recent")
+        val first = card("Saved one")
+        val second = card("Saved two")
+        assertNotSame(first.parent, recent.parent)
+        assertEquals(first.top, second.top)
+        assertEquals(first.width, recent.width)
+        assertTrue(first.right < second.left)
+        tap("Saved two")
+        assertEquals("Saved two", field.text.toString())
+        tap("Undo saved text", "Recent")
+        assertEquals("Recent", field.text.toString())
+    }
+
     @Test fun recentCopiesRejectPrivateSensitiveAndNonPlainItems() {
         val clipboard = historyClipboard()
         prefs.set(Prefs.HISTORY, true)
@@ -1318,6 +1343,27 @@ class KeyboardTest {
         assertEquals("a.com", field.text.toString())
         tap("Undo paste")
         assertEquals("", field.text.toString())
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletSuggestionsShareTheToolbarAndSurviveNarrowing() {
+        prefs.myanmar = false
+        val field = start()
+        layoutKeyboard(1280, 800)
+        tap("H", "e", "l")
+        awaitSuggestion("Hello")
+        fun has(name: String) = view.descendants().any { it.contentDescription == name }
+        for (width in listOf(1280, 679, 680)) {
+            layoutKeyboard(width, 800)
+            assertEquals(width < 680, has("Show toolbar"))
+            for (name in listOf("Saved Text", "Read Aloud", "Translate Draft"))
+                assertEquals(name, width >= 680, has(name))
+            assertTrue(has("Hello"))
+            assertEquals("Hel", field.text.toString())
+        }
+        tap("Hello")
+        assertEquals("Hello", field.text.toString())
     }
 
     @Test fun showToolbarTemporarilyReplacesSuggestionsWithoutChangingTheDraft() {
