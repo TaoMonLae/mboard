@@ -39,6 +39,7 @@ struct HandwritingSetup: View {
                 }
             }
         }
+        .setupColumn()
         .navigationTitle(InkModel.title)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("မြန်မာလက်ရေးမော်ဒယ်ကို ဖျက်မလား။", isPresented: $confirm, titleVisibility: .visible) {

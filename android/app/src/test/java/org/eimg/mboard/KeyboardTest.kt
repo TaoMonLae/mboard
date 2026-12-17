@@ -116,7 +116,7 @@ class KeyboardTest {
         override fun close() { closed++ }
     }
 
-    private fun stroke(cancel: Boolean = false) {
+    private fun stroke(cancel: Boolean = false, afterEvent: () -> Unit = {}) {
         layoutKeyboard()
         val pad = view.descendants().filterIsInstance<InkPad>().single()
         val now = android.os.SystemClock.uptimeMillis()
@@ -124,6 +124,7 @@ class KeyboardTest {
         for ((i, action) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, end).withIndex()) {
             val event = MotionEvent.obtain(now, now + i, action, 28f + i * 4, 36f, 0)
             try { assertTrue(pad.onTouchEvent(event)) } finally { event.recycle() }
+            afterEvent()
         }
     }
 
@@ -311,6 +312,28 @@ class KeyboardTest {
         download.performClick()
         assertEquals(0, ink.downloads)
         assertEquals("draft", field.text.toString())
+    }
+
+    @Test fun handwritingTitleStaysSteadyUntilSuggestionsArrive() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        start()
+        tap("Keyboard tools", "လက်ရေး")
+        val panel = view.descendants().filterIsInstance<InkPanel>().single()
+        val tools = panel.tools
+        fun checkTitle() = assertEquals("မြန်မာလက်ရေး", (panel.tools.last().content as TextView).text.toString())
+        repeat(3) {
+            stroke {
+                assertSame(tools, panel.tools)
+                checkTitle()
+            }
+        }
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(listOf(3), ink.requests)
+        checkTitle()
+        ink.results.removeFirst()(listOf("က"))
+        assertEquals("က", panel.tools.last().caption)
+        stroke { checkTitle() }
     }
 
     @Test fun handwritingStatusUsesTheToolbarPalette() {
@@ -1861,6 +1884,32 @@ class KeyboardTest {
         tap("Back to letters", "Open Emoji")
         assertTrue(view.descendants().any { it is EmojiPanel })
         assertEquals("ကခ", field.text.toString())
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletQuickPasteKeepsEquallySpacedShortcuts() {
+        service.handwritingModel = TestInk()
+        copyText("example")
+        val field = start()
+        fun item(name: String) = view.descendants().first { it.contentDescription == name }
+        for (width in listOf(1280, 679, 680)) {
+            layoutKeyboard(width, 800)
+            assertTrue(item("Quick Paste").width > 0)
+            if (width < 680) {
+                assertFalse(view.descendants().any { it.contentDescription == "လက်ရေး" })
+                continue
+            }
+            val bar = item("Keyboard tools").parent as ViewGroup
+            assertEquals(9, bar.childCount)
+            val slot = bar.getChildAt(0).width
+            for (i in 1 until bar.childCount) assertTrue(kotlin.math.abs(bar.getChildAt(i).width - slot) <= 1)
+            assertTrue(item("Saved Text").left < item("Quick Paste").left)
+            assertTrue(item("Quick Paste").left < item("Open Emoji").left)
+        }
+        tap("လက်ရေး")
+        assertTrue(view.descendants().any { it is InkPad })
+        assertEquals("", field.text.toString())
     }
 
     @Test

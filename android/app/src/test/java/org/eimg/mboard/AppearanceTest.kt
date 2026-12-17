@@ -56,14 +56,26 @@ class AppearanceTest {
         }
     }
 
-    @Test fun contentFitsBetweenSideInsetsAndStaysBoundedOnTablets() {
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            val screen = it.get()
-            val scroll = screen.window.decorView.descendants().filterIsInstance<ScrollView>().first()
-            for (width in listOf(280, 840)) {
-                scroll.measure(View.MeasureSpec.makeMeasureSpec(screen.dp(width), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(screen.dp(360), View.MeasureSpec.EXACTLY))
-                assertEquals(screen.dp(minOf(width, 640)), scroll.getChildAt(0).measuredWidth)
+    @Test fun homeAndDetailPagesKeepTheSameCenteredColumnAfterResize() {
+        val pages = listOf(Practice::class.java, Preferences::class.java, ReadingVoicesActivity::class.java,
+            Models::class.java, HandwritingSettings::class.java, Themes::class.java, Help::class.java,
+            SavedTextActivity::class.java)
+        for (page in pages) {
+            val controller = Robolectric.buildActivity(page)
+            // Handwriting builds its column before onStart queries the device-only ML Kit runtime.
+            if (page == HandwritingSettings::class.java) controller.create() else controller.setup()
+            controller.use {
+                val screen = it.get()
+                val scroll = screen.window.decorView.descendants().filterIsInstance<ScrollView>().first()
+                val column = scroll.getChildAt(0)
+                for (width in listOf(840, 1280, 280)) {
+                    scroll.measure(View.MeasureSpec.makeMeasureSpec(screen.dp(width), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(screen.dp(360), View.MeasureSpec.EXACTLY))
+                    scroll.layout(0, 0, scroll.measuredWidth, scroll.measuredHeight)
+                    val label = "${page.simpleName} at $width dp"
+                    assertEquals(label, screen.dp(minOf(width, 640)), column.width)
+                    assertEquals(label, (scroll.width - column.width) / 2, column.left)
+                }
             }
         }
     }

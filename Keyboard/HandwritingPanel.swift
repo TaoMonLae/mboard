@@ -193,11 +193,9 @@ final class HandwritingPanel: KeyboardToolPanel {
         debounce?.cancel()
         queued = false
         choices.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        if heading.text != InkModel.name { heading.text = InkModel.name }
         heading.isHidden = false
-        heading.text = pad.drawing ? "ရေးနေသည်…" : InkModel.name
-        guard !pad.drawing, !pad.lines.isEmpty else { return }
-        guard reader != nil else { heading.text = "Recognition requires a device"; return }
-        heading.text = "ဖတ်နေသည်…"
+        guard !pad.drawing, !pad.lines.isEmpty, reader != nil else { return }
         debounce = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return }
             self?.recognize()

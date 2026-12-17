@@ -45,6 +45,7 @@ struct ReadingVoicesView: View {
                 Text("Previews and reading work offline. Optional voices download from GitHub.")
             }
         }
+        .setupColumn()
         .navigationTitle(Self.title).navigationBarTitleDisplayMode(.inline)
         .onAppear { selected = .selected }
         .onDisappear { sample.stop() }

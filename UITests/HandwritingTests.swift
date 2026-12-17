@@ -82,6 +82,31 @@ final class HandwritingTests: XCTestCase {
         XCTAssertTrue(closed)
     }
 
+    func testTitleStaysSteadyAcrossStrokesUntilSuggestionsArrive() async throws {
+        let reader = Reader()
+        let panel = HandwritingPanel(globe: nil, current: { true }, edit: { _ in XCTFail() }, close: {})
+        defer { panel.retire() }
+        panel.start(reader)
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        let title = try XCTUnwrap(panel.heading.text)
+        for i in 0..<3 {
+            pad.begin(InkSample(point: CGPoint(x: 10 + i * 5, y: 15), milliseconds: i * 100))
+            XCTAssertEqual(panel.heading.text, title)
+            pad.end()
+            XCTAssertEqual(panel.heading.text, title)
+        }
+        try await Task.sleep(nanoseconds: 480_000_000)
+        XCTAssertEqual(reader.counts, [3])
+        XCTAssertEqual(panel.heading.text, title)
+        XCTAssertFalse(panel.heading.isHidden)
+        try XCTUnwrap(reader.pending.first)(["က"])
+        XCTAssertTrue(panel.heading.isHidden)
+        pad.begin(InkSample(point: CGPoint(x: 30, y: 15), milliseconds: 800))
+        XCTAssertFalse(panel.heading.isHidden)
+        XCTAssertEqual(panel.heading.text, title)
+        XCTAssertFalse(buttons(panel).contains { $0.currentTitle == "က" })
+    }
+
     func testOnlyLatestDrawingCanCommitOnce() async throws {
         let reader = Reader()
         var edits = [String?]()

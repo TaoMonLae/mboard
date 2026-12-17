@@ -374,7 +374,9 @@ struct CreditsView: View {
                 license("Unicode Emoji and CLDR", "Unicode-LICENSE")
                 Link("Tatoeba · English Sentences (CC0)", destination: URL(string: "https://downloads.tatoeba.org/exports/per_language/eng/")!)
             }
-        }.navigationTitle("Credits and Licenses").navigationBarTitleDisplayMode(.inline)
+        }
+        .setupColumn()
+        .navigationTitle("Credits and Licenses").navigationBarTitleDisplayMode(.inline)
     }
 
     private func license(_ title: String, _ name: String) -> some View {
@@ -390,6 +392,7 @@ private struct BundledDocument: View {
 
     var body: some View {
         DocumentText(name: name, fontSize: fontSize)
+            .setupColumn(document: true)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }

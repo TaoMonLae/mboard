@@ -107,6 +107,8 @@ Run `testHapticModesPersistAcrossLanguagesAndRelaunch` on an English-language iP
 
 With the MBoard shortcut configured, compare ordinary keypresses before opening a microphone session, while listening, between phrases and after ending the session. Check that Start, Stop and explicit Insert each tick once in Every Keypress and that automatic insertion is silent. Repeat with Alternates Only and Off. Check the recorded phrase for audible tap noise.
 
+Run `TypingTests/testSetupDetailColumnsFollowPracticeWidth` on iPhone and iPad. Check that Read Aloud, Translation and လက်ရေး line up with the practice page and that the handwriting settings stay centered after rotating the iPad.
+
 For practice guide changes, run `testSetupLinksFollowInstructionsAndPolicyOpensLocally` and `testPracticeGuideFitsAtAccessibilityTextSize` on iPhone and iPad. Inspect the complete language-switch instruction, including its final Burmese sentence ending, at ordinary and accessibility text sizes.
 
 For Typing Tips or keyboard menu changes, run `testTypingTipsShowsSharedShortcutsInBurmese` and `testLogoMenuAndKeyboardOptions`. Inspect the screenshots on iPhone and iPad for Burmese wrapping and the readable column width.

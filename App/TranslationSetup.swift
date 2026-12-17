@@ -141,6 +141,7 @@ struct TranslationSetup: View {
             }
             if #available(iOS 18, *) { AppleLanguageSetup() }
         }
+        .setupColumn()
         .navigationTitle("Translation")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { download.refresh() }

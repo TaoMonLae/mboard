@@ -140,7 +140,8 @@ internal class InkPanel(
     }
 
     private fun message(text: String) {
-        status.text = text
+        if (status.text != text) status.text = text
+        if (tools.lastOrNull()?.content === status) return
         tools = listOf(back, Tool("", content = status))
         refresh()
     }
@@ -150,11 +151,7 @@ internal class InkPanel(
         main.removeCallbacks(read)
         queued = false
         if (disposed || reader == null) return
-        message(when {
-            pad.drawing -> "ရေးနေသည်…"
-            pad.strokes.isEmpty() -> context.getString(R.string.burmese_handwriting)
-            else -> "ဖတ်နေသည်…"
-        })
+        message(context.getString(R.string.burmese_handwriting))
         if (!pad.drawing && pad.strokes.isNotEmpty()) main.postDelayed(read, 350)
     }
 

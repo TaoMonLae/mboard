@@ -2085,6 +2085,10 @@ final class TypingTests: XCTestCase {
         app.buttons["Delete"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 5), app.debugDescription)
         let space = app.buttons["Space"].frame
+        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
+        let shortcuts = ["toolbarEmoji", "toolbarNumpad", "toolbarHandwriting"]
+        let trailing = ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
+        let idle = wide ? (["MBoard Menu", "toolbarSavedText"] + shortcuts + trailing).map { app.buttons[$0].frame } : []
         captureComposition(app, "iPhone-Idle")
         // Use the real edit menu so this test also works on simulator runtimes
         // that cannot display a cross-app paste authorization sheet.
@@ -2106,10 +2110,21 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(saved.exists)
         XCTAssertEqual(space, app.buttons["Space"].frame)
         XCTAssertFalse(app.buttons["expandToolbar"].exists)
-        for id in ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"] {
-            let action = app.buttons[id]
-            XCTAssertTrue(action.isHittable)
-            XCTAssertEqual(action.frame.width, 44, accuracy: 1)
+        if wide {
+            let actions = ["MBoard Menu", "quickPaste"] + shortcuts + trailing
+            for (id, frame) in zip(actions, idle) {
+                let action = app.buttons[id]
+                XCTAssertTrue(action.isHittable, id)
+                XCTAssertEqual(action.frame.midX, frame.midX, accuracy: 1, id)
+                XCTAssertEqual(action.frame.width, idle[0].width, accuracy: 1, id)
+            }
+        } else {
+            XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
+            for id in trailing {
+                let action = app.buttons[id]
+                XCTAssertTrue(action.isHittable)
+                XCTAssertEqual(action.frame.width, 44, accuracy: 1)
+            }
         }
         let hide = app.buttons["hideKeyboard"]
         XCTAssertLessThanOrEqual(paste.frame.maxX, hide.frame.minX)
@@ -2495,6 +2510,44 @@ final class TypingTests: XCTestCase {
         }
         app.buttons["key.က"].tap()
         XCTAssertEqual(field.value as? String, "က")
+    }
+
+    func testSetupDetailColumnsFollowPracticeWidth() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let table = app.tables.firstMatch
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        let practice = table.frame
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        defer { if pad { XCUIDevice.shared.orientation = .portrait } }
+        for (name, title) in [("openReadingVoices", "Nara Mini v1"), ("openTranslation", "Burmese ↔ English"),
+                              ("openHandwriting", "မြန်မာလက်ရေး")] {
+            let link = table.cells[name]
+            for _ in 0..<4 where !link.isHittable { table.swipeUp() }
+            link.tap()
+            let heading = app.staticTexts[title].firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 5))
+            let list = app.collectionViews.firstMatch
+            XCTAssertTrue(list.waitForExistence(timeout: 3))
+            captureComposition(app, name + " column")
+            XCTAssertEqual(list.frame.width, practice.width, accuracy: 1)
+            XCTAssertEqual(list.frame.midX, practice.midX, accuracy: 1)
+            if pad && name == "openHandwriting" {
+                XCUIDevice.shared.orientation = .landscapeLeft
+                let window = app.windows.firstMatch.frame
+                XCTAssertTrue(heading.isHittable)
+                XCTAssertEqual(list.frame.width, min(760, window.width), accuracy: 1)
+                XCTAssertEqual(list.frame.midX, window.midX, accuracy: 1)
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "Handwriting setup landscape"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+            app.navigationBars.firstMatch.buttons.firstMatch.tap()
+            XCTAssertTrue(table.waitForExistence(timeout: 4))
+        }
     }
 
     func testHandwritingSetup() {

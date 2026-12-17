@@ -864,8 +864,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val compact = voice != null || pending != null || notice != null ||
             (!expandedToolbar && (busy || paste != null))
         val wideSuggestions = compact && suggesting && surface?.wideToolbar == true
-        val shortcuts = !compact && rules.assist && surface?.wideToolbar == true
-        val width = if (compact && !wideSuggestions) 0f else 1f
+        val shortcuts = (!compact || paste != null) && rules.assist && surface?.wideToolbar == true
+        val width = if (compact && !wideSuggestions && !shortcuts) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (voice != null) {
             tools += Tool("", content = voice.preview)
@@ -879,7 +879,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             // Keep older copies one tap away while the latest one is offered.
             if (prefs.clipboardHistory && (surface?.floating?.content?.width
                     ?: dp(resources.configuration.screenWidthDp)) >= dp(304))
-                tools += Tool("", "Saved Text", weight = 0f, icon = R.drawable.ic_saved_text) { savedText() }
+                tools += Tool("", "Saved Text", width, icon = R.drawable.ic_saved_text) { savedText() }
             tools += Tool("Paste", "Quick Paste", copyTime = paste) { pasteCopiedText(paste, epoch) }
         } else if (compact) {
             if (wideSuggestions && rules.canInsertText)

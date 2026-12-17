@@ -61,6 +61,9 @@ final class QuickPasteTarget: UIButton {
         style.baseForegroundColor = .label
         style.contentInsets = .zero
         configuration = style
+        titleLabel?.numberOfLines = 1
+        titleLabel?.adjustsFontSizeToFitWidth = true
+        titleLabel?.minimumScaleFactor = 0.7
         accessibilityIdentifier = "quickPaste"
         addAction(UIAction { [weak self] _ in
             self?.requestPaste(UIPasteboard.general.itemProviders)

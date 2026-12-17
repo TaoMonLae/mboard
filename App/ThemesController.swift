@@ -29,7 +29,7 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
         let width = table.widthAnchor.constraint(equalTo: safe.widthAnchor)
         width.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            width, table.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
+            width, table.widthAnchor.constraint(lessThanOrEqualToConstant: SetupLayout.maximumWidth),
             table.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             table.topAnchor.constraint(equalTo: view.topAnchor),
             table.bottomAnchor.constraint(equalTo: view.bottomAnchor)

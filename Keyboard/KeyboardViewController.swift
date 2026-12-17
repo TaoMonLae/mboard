@@ -146,6 +146,7 @@ final class KeyboardViewController: UIInputViewController {
     private var wideToolbar = false
     // Six persistent tools and three slots shared by shortcuts and suggestions.
     private lazy var tabletMenuWidth = menuButton.widthAnchor.constraint(equalTo: toolbar.widthAnchor, multiplier: 1.0 / 9)
+    private lazy var tabletPasteWidth = suggestionSlot.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
     private lazy var compactMenuWidth = menuButton.widthAnchor.constraint(equalToConstant: 36)
     private let speechButton = UIButton(type: .system)
     private let speechPreview = SuggestionButton(type: .system)
@@ -512,7 +513,6 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.addArrangedSubview(savedTextButton)
         tabletShortcuts.distribution = .fillEqually
         tabletShortcuts.isHidden = true
-        toolbar.addArrangedSubview(tabletShortcuts)
         emojiButton.setImage(UIImage(systemName: "face.smiling"), for: .normal)
         emojiButton.accessibilityIdentifier = "toolbarEmoji"
         emojiButton.accessibilityLabel = "Open Emoji"
@@ -569,6 +569,7 @@ final class KeyboardViewController: UIInputViewController {
         speechPreview.accessibilityIdentifier = "speechPreview"
         speechButton.addAction(UIAction { [weak self] _ in self?.tapDictation() }, for: .touchUpInside)
         toolbar.addArrangedSubview(suggestionSlot)
+        toolbar.addArrangedSubview(tabletShortcuts)
         toolbar.addArrangedSubview(hideButton)
         aloudButton.setImage(UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)), for: .normal)
         aloudButton.accessibilityLabel = "Read Aloud"
@@ -2790,11 +2791,12 @@ final class KeyboardViewController: UIInputViewController {
         let empty = !showingPaste && free
         // Keep the current widths while a replacement set of suggestions is loading.
         if empty && lookup != nil && !widthChanged { return }
-        // Paste replaces Saved Text, leaving Hide Keyboard beside it. Omit
-        // inter-button gaps so the Paste icon and label fit at 320 points.
+        // On wide keyboards Paste takes only the Saved Text slot. On phones
+        // it uses the space between the menu and Hide Keyboard.
         let suggesting = !candidates.isHidden
         let wideSuggestions = suggesting && wideToolbar
-        let shortcuts = empty && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
+        let shortcuts = (empty || showingPaste) && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
+        let widePaste = showingPaste && shortcuts
         let equalSlots = shortcuts || wideSuggestions
         compactMenuWidth.constant = showingPaste ? 44 : 36
         let showsHideButton = empty || showingPaste || wideSuggestions
@@ -2814,13 +2816,15 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         tabletShortcuts.isHidden = !shortcuts
+        if !widePaste { tabletPasteWidth.isActive = false }
         if !equalSlots { tabletMenuWidth.isActive = false }
         compactMenuWidth.isActive = !empty && !equalSlots
         tabletMenuWidth.isActive = equalSlots
         toolbar.directionalLayoutMargins = empty || equalSlots ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
-        guard suggestionSlot.isHidden != empty else { return }
+        let wasVisible = !suggestionSlot.isHidden
         suggestionSlot.isHidden = empty
-        if empty && !UIAccessibility.isReduceMotionEnabled {
+        if widePaste { tabletPasteWidth.isActive = true }
+        if empty && wasVisible && !UIAccessibility.isReduceMotionEnabled {
             savedTextButton.alpha = 0
             UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
                 self.savedTextButton.alpha = 1

@@ -93,6 +93,31 @@ private final class CompositionTestTextView: UITextView {
 }
 #endif
 
+enum SetupLayout {
+    static let maximumWidth: CGFloat = 760
+    static let sideInset: CGFloat = 20
+}
+
+extension View {
+    /// Match the inset-grouped setup table, including its native side margins.
+    @ViewBuilder func setupColumn(document: Bool = false) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            Group {
+                if #available(iOS 17.0, *), !document {
+                    self.contentMargins(.horizontal, SetupLayout.sideInset, for: .scrollContent)
+                } else {
+                    self
+                }
+            }
+            .frame(maxWidth: SetupLayout.maximumWidth)
+            .frame(maxWidth: .infinity)
+            .background(Color(uiColor: document ? .systemBackground : .systemGroupedBackground).ignoresSafeArea())
+        } else {
+            self
+        }
+    }
+}
+
 final class SetupController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextViewDelegate, UIGestureRecognizerDelegate {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private var practiceHeight: NSLayoutConstraint?
@@ -144,7 +169,8 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         view.backgroundColor = .systemGroupedBackground
         tableView.backgroundColor = .clear
         tableView.contentInset.top = 12
-        tableView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        tableView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: SetupLayout.sideInset,
+                                                                    bottom: 0, trailing: SetupLayout.sideInset)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
@@ -160,7 +186,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         NSLayoutConstraint.activate([
             tableView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             fullWidth,
-            tableView.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
+            tableView.widthAnchor.constraint(lessThanOrEqualToConstant: SetupLayout.maximumWidth),
             tableView.topAnchor.constraint(equalTo: view.topAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         ])
@@ -263,7 +289,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
     }
 
     private var preferredPracticeHeight: CGFloat {
-        let width = min(760, view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right)
+        let width = min(SetupLayout.maximumWidth, view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right)
         return traitCollection.userInterfaceIdiom == .pad && width >= 600 && view.bounds.height >= 600 ? 192 : 128
     }
 

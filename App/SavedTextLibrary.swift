@@ -52,6 +52,7 @@ struct SavedTextLibrary: View {
             }
         }
         .lineSpacing(5)
+        .setupColumn()
         .onAppear(perform: load)
         .onChange(of: phase) { if $0 == .active && draft == nil { load() } }
         .alert("Couldn’t update Saved Text. Reopen the list and try again.", isPresented: $failed) {
