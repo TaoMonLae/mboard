@@ -55,7 +55,7 @@ internal object Languages {
     private var initialized = false
 
     // Avoid SDK initialization on unrelated keyboard, speech and launcher starts.
-    @Synchronized private fun initialize(context: Context) {
+    @Synchronized internal fun initialize(context: Context) {
         if (!initialized) {
             MlKit.initialize(context.applicationContext)
             initialized = true
