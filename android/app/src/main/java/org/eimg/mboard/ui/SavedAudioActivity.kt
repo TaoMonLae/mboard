@@ -39,7 +39,7 @@ class SavedAudioActivity : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val root = column()
+        val root = column().apply { setBackgroundColor(colors.base) }
         edgeInsets(root)
         root.item(row().apply {
             setPadding(dp(6), dp(8), dp(6), dp(8))

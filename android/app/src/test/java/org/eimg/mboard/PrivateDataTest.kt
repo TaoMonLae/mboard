@@ -88,6 +88,31 @@ class PrivateDataTest {
         return send
     }
 
+    @Test fun savedAudioOpensFromBothTabsAndPreservesTheReaderDraft() {
+        val target = org.eimg.mboard.ui.SavedAudioActivity::class.java.name
+        Robolectric.buildActivity(Practice::class.java).setup().use { controller ->
+            val activity = controller.get()
+            activity.window.decorView.descendants().filterIsInstance<TextView>()
+                .single { it.text.toString() == org.eimg.mboard.ui.SavedAudioActivity.TITLE }.performClick()
+            assertEquals(target, shadowOf(activity).nextStartedActivity.component?.className)
+        }
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val activity = controller.get()
+            val root = activity.window.decorView
+            fun open() {
+                root.openMenu("MSpeech options").chooseMenu("Saved Audio")
+                assertEquals(target, shadowOf(activity).nextStartedActivity.component?.className)
+            }
+            open()
+            root.descendants().single { it.contentDescription == "အသံထွက်ဖတ်ရန်" && it.isShown }.performClick()
+            val draft = root.descendants().filterIsInstance<EditText>().single()
+            draft.setText("မင်္ဂလာပါ။")
+            open()
+            assertEquals("မင်္ဂလာပါ။", draft.text.toString())
+        }
+    }
+
     @Test fun textReaderStaysPrivateAcrossModesAndRotationAndRejectsOversizedPaste() {
         val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
         val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
