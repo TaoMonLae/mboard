@@ -206,31 +206,26 @@ class Smoke : Instrumentation() {
         } finally {
             check(store.save(sample, emptyList()))
         }
-        val prefs = Prefs(targetContext)
-        runOnMainSync { prefs.set(Prefs.HISTORY, true) }
-        try {
-            check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-            awaitResult("Hide keyboard before copying") {
-                uiAutomation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-            }
-            clipboard.setPrimaryClip(ClipData.newPlainText("Test", "Recent ကခ"))
-            field("prose", "Quick Paste")
-            tap("Saved Text")
-            tap("Recent ကခ")
-            checkText("prose", "Recent ကခ")
-            tap("Undo saved text")
-            awaitResult("Undo recent") { editor("prose")?.isShowingHintText == true }
-            tap("Recent ကခ", longPress = true)
-            tap("Save")
-            awaitResult("Saved recent") { store.load()?.singleOrNull()?.text == "Recent ကခ" }
-            tap("Recent ကခ", longPress = true)
-            tap("Delete saved text")
-            tap("Delete")
-            awaitResult("Deleted saved text") { store.load()?.isEmpty() == true }
-            tap("Close panel")
-        } finally {
-            runOnMainSync { prefs.set(Prefs.HISTORY, false) }
+        check(Prefs(targetContext).clipboardHistory) { "Clipboard history should start enabled" }
+        check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+        awaitResult("Hide keyboard before copying") {
+            uiAutomation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         }
+        clipboard.setPrimaryClip(ClipData.newHtmlText("Test", "Recent ကခ", "<b>Recent</b> ကခ"))
+        field("prose", "Quick Paste")
+        tap("Saved Text")
+        tap("Recent ကခ")
+        checkText("prose", "Recent ကခ")
+        tap("Undo saved text")
+        awaitResult("Undo recent") { editor("prose")?.isShowingHintText == true }
+        tap("Recent ကခ", longPress = true)
+        tap("Save")
+        awaitResult("Saved recent") { store.load()?.singleOrNull()?.text == "Recent ကခ" }
+        tap("Recent ကခ", longPress = true)
+        tap("Delete saved text")
+        tap("Delete")
+        awaitResult("Deleted saved text") { store.load()?.isEmpty() == true }
+        tap("Close panel")
         checkFloatingKeyboard()
         tap("ေ")
         tap("က")

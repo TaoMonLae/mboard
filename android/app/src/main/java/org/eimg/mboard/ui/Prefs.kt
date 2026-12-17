@@ -63,7 +63,7 @@ internal class Prefs(context: Context) {
         set(value) = set("voice", value)
     val sound get() = flag("sound")
     val quickPaste get() = flag("quickPaste", true)
-    val clipboardHistory get() = flag(HISTORY)
+    val clipboardHistory get() = flag(HISTORY, true)
     val suggest get() = flag("suggest", true)
     val autoReplace get() = flag("autoReplace")
     val learn get() = suggest && flag("learn")

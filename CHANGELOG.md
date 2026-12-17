@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Android
+
+- Clipboard history is now on by default, including after an update if you never changed the setting. If you turned it off, it stays off. Tap the keyboard bookmark to see recent copies. Turn history off in Keyboard Preferences to clear them.
+- Quick Paste and Clipboard history now accept formatted text from web pages and other apps. Pasting keeps line breaks and drops formatting. Clipboard history also catches copies made before you tap a text field in another app.
+
 ## 0.5.1 · Android APK released December 17, 2026 · iOS release candidate
 
 ### Both platforms

@@ -70,7 +70,10 @@ internal class QuickPaste(private val context: Context, private val main: Handle
 
         fun recentText(description: ClipDescription?, now: Long = System.currentTimeMillis(),
             lifetime: Long = LIFETIME): Long? {
-            if (description == null || !description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+            // HTML and other formatted copies can supply Item.text without advertising text/plain.
+            if (description == null || !description.hasMimeType("text/*") ||
+                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST) ||
+                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_INTENT) ||
                 description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
             return description.timestamp.takeIf { it > 0 && now - it in 0 until lifetime }
         }

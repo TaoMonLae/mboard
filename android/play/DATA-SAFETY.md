@@ -6,7 +6,7 @@ These answers were submitted to Google Play for org.eimg.mboard 0.4.2 (11). The 
 
 In 0.5.1 (15), Read Aloud runs locally. Optional voice downloads add GitHub and its delivery service to the providers to review. Requests include the voice file name, IP address and any resume position. Check the downloads separately from offline playback. Reassess the disclosures below before submission.
 
-Saved Text persists only entries the user saves. Optional Clipboard history is off by default. While enabled, it can read new plain text copies even when the keyboard is hidden. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
+Saved Text persists only entries the user saves. Clipboard history is on by default. Users can turn it off in Keyboard Preferences. While enabled, it can read newly copied text even when the keyboard is hidden. Formatted copies contribute only their text. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
 
 ### Voice notes and recovery
 

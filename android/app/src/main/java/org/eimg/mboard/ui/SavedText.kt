@@ -205,7 +205,7 @@ internal fun Context.savedTextPanel(tray: SavedTextTray, history: RecentClips, l
             if (items.size >= SavedText.LIMIT) error("Remove an item first (128 limit).")
             else {
                 val text = explicitPaste(4096)
-                if (text.isNullOrBlank()) error("Copy one plain text item up to 4096 characters.")
+                if (text.isNullOrBlank()) error("Copy one text item up to 4096 characters.")
                 else preview(Snippet(text), true)
             }
         }

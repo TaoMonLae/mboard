@@ -137,6 +137,7 @@ class KeyboardTest {
     }
 
     @Test fun explicitPasteRequiresReviewAndDoesNotChangeTheHost() {
+        prefs.set(Prefs.HISTORY, false)
         val field = start(text = "sample")
         val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "hello"))
@@ -1169,15 +1170,15 @@ class KeyboardTest {
         assertTrue(view.descendants().filterIsInstance<android.widget.Button>().single { it.text == text }.performClick())
     }
 
-    @Test fun recentCopiesOptInBoundedNewestFirstAndClearedOnDisable() {
+    @Test fun recentCopiesDefaultOnBoundedNewestFirstAndClearedOnDisable() {
         val clipboard = historyClipboard()
+        fun copy(value: String) = clipboard.setPrimaryClip(ClipData.newPlainText("test", value))
+        copy("before startup")
+        assertFalse(prefs.data.contains(Prefs.HISTORY))
+        assertTrue(prefs.clipboardHistory)
         prefs.set("quickPaste", false)
         start()
         tap("Saved Text")
-        fun copy(value: String) = clipboard.setPrimaryClip(ClipData.newPlainText("test", value))
-        copy("before")
-        assertFalse(prefs.clipboardHistory)
-        prefs.set(Prefs.HISTORY, true)
         assertTrue(historyRows().isEmpty())
         for (i in 0..10) copy("sample $i")
         copy("sample 5")
@@ -1186,11 +1187,15 @@ class KeyboardTest {
         val stale = view.descendants().single { it.contentDescription == "sample 5" }
         stale.performLongClick()
         prefs.set(Prefs.HISTORY, false)
+        assertFalse(Prefs(activity).clipboardHistory)
         assertTrue(historyRows().isEmpty())
         assertFalse(view.descendants().any { it is TextView && it.text == "sample 5" })
+        assertEquals("sample 5", clipboard.primaryClip!!.getItemAt(0).text)
+        copy("while disabled")
         prefs.set(Prefs.HISTORY, true)
         assertTrue(historyRows().isEmpty())
-        assertEquals("sample 5", clipboard.primaryClip!!.getItemAt(0).text)
+        copy("after enabling")
+        assertEquals(listOf("after enabling"), historyRows())
     }
 
     @Test
@@ -1218,7 +1223,44 @@ class KeyboardTest {
         assertEquals("Recent", field.text.toString())
     }
 
-    @Test fun recentCopiesRejectPrivateSensitiveAndNonPlainItems() {
+    @Test fun formattedCopiesUseOriginalTextForQuickPasteAndHistory() {
+        val clipboard = historyClipboard()
+        prefs.set(Prefs.HISTORY, true)
+        val field = start()
+        val text = "  ကခ & link\nSecond line  "
+        val html = "<b>ကခ</b> &amp; <a href='https://example.org'>link</a><br>Second line"
+        clipboard.setPrimaryClip(ClipData.newHtmlText("page", text, html))
+        tap("Quick Paste")
+        assertEquals(text, field.text.toString())
+        tap("Undo paste", "Saved Text")
+        assertEquals(listOf(text.trim()), historyRows())
+        clipboard.setPrimaryClip(ClipData("note", arrayOf("text/markdown"), ClipData.Item("Note")))
+        clipboard.setPrimaryClip(ClipData("page", arrayOf("text/plain", "text/html"), ClipData.Item(text, html)))
+        assertEquals(listOf(text.trim(), "Note"), historyRows())
+        tap(text.trim())
+        assertEquals(text, field.text.toString())
+        assertEquals(html, clipboard.primaryClip!!.getItemAt(0).htmlText)
+        assertTrue(SavedText(activity).load()!!.isEmpty())
+    }
+
+    @Test fun historyCapturesCopiesBeforeFieldFocusButSkipsRestrictedEditors() {
+        val clipboard = historyClipboard()
+        prefs.set("quickPaste", false)
+        val fallback = android.view.inputmethod.BaseInputConnection(View(activity), false)
+        input.bindInput(InputBinding(fallback, null, 0, 0))
+        input.startInput(null, EditorInfo())
+        copyText("Copied while browsing")
+        clipboard.setPrimaryClip(ClipData.newHtmlText("page", "Article", "<b>Article</b>"))
+        input.startInput(android.view.inputmethod.BaseInputConnection(View(activity), false), EditorInfo())
+        copyText("Unknown editor")
+        input.startInput(null, EditorInfo().apply { imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING })
+        copyText("Private")
+        start()
+        tap("Saved Text")
+        assertEquals(listOf("Article", "Copied while browsing"), historyRows())
+    }
+
+    @Test fun recentCopiesRejectPrivateSensitiveAndUnsupportedItems() {
         val clipboard = historyClipboard()
         prefs.set(Prefs.HISTORY, true)
         prefs.set("quickPaste", false)
@@ -1232,7 +1274,16 @@ class KeyboardTest {
         copyText(" ")
         copyText("a\u0000b")
         copyText("a".repeat(4097))
-        clipboard.setPrimaryClip(ClipData.newHtmlText("rich", "text", "<b>text</b>"))
+        clipboard.setPrimaryClip(ClipData.newHtmlText("rich", "secret", "<b>secret</b>").apply {
+            description.extras = android.os.PersistableBundle().apply {
+                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        })
+        clipboard.setPrimaryClip(ClipData.newHtmlText("blank", " ", "<b>hidden</b>"))
+        clipboard.setPrimaryClip(ClipData("mixed", arrayOf("text/html"),
+            ClipData.Item("label", "<b>label</b>", null, android.net.Uri.parse("content://test/clip"))))
+        clipboard.setPrimaryClip(ClipData("intent", arrayOf("text/plain"),
+            ClipData.Item("label", android.content.Intent(), null)))
         clipboard.setPrimaryClip(ClipData.newPlainText("two", "a").apply { addItem(ClipData.Item("b")) })
         clipboard.setPrimaryClip(ClipData.newRawUri("uri", android.net.Uri.parse("content://test/clip")))
         assertTrue(historyRows().isEmpty())
@@ -1285,6 +1336,7 @@ class KeyboardTest {
     }
 
     @Test fun quickPasteIsExplicitVerbatimAndUndoableEvenWithoutSuggestions() {
+        prefs.set(Prefs.HISTORY, false)
         prefs.set("suggest", false)
         copyText("မင်္ဂလာပါ\nHello")
         val field = start(text = "ab")

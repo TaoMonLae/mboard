@@ -122,7 +122,7 @@ class Help : MBoardActivity() {
         step("သိမ်းထားသောစာများ",
             "MBoard → Keyboard Preferences → Saved Text တွင် စာများကို သိမ်းထားနိုင်ပါသည်။ ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်ပြီး ထည့်လိုသောစာကို တို့ပါ။ စာအပြည့်အစုံကို ကြည့်ရန် ဖိထားပါ။")
         step("မကြာသေးမီက ကူးထားသောစာများ",
-            "Keyboard Preferences တွင် Clipboard history ကို ဖွင့်ပါ။ ကူးထားသောစာ ၁၀ ခုအထိ တစ်နာရီကြာ မှတ်ထားပေးပါမည်။ ဆက်သိမ်းထားလိုသည့်စာကို ဖိထားပြီး Save ကို နှိပ်ပါ။ Clipboard history ကို ပိတ်လျှင် ယာယီမှတ်ထားသောစာများ ပျက်သွားပါမည်။")
+            "Clipboard history ကို မူလအတိုင်း ဖွင့်ထားပါသည်။ စာကူးပြီး ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်လျှင် Recently copied တွင် တွေ့ရပါမည်။ ကူးထားသောစာ ၁၀ ခုအထိ တစ်နာရီကြာ မှတ်ထားပေးပါမည်။ ဆက်သိမ်းထားလိုသည့်စာကို ဖိထားပြီး Save ကို နှိပ်ပါ။ Keyboard Preferences တွင် Clipboard history ကို ပိတ်လျှင် ယာယီမှတ်ထားသောစာများ ပျက်သွားပါမည်။")
         step("ကီးဘုတ်ကို ရွှေ့ရန်",
             "MBoard လိုဂိုမှ Floating keyboard ကို ရွေးပါ။ အောက်ဘက်ရှိ ဘားကို ဆွဲပြီး နေရာရွှေ့ပါ။ ဘားကို တစ်ချက်တို့ပြီး ထောင့်တစ်ခုကို ဆွဲလျှင် အရွယ်အစား ပြောင်းနိုင်ပါသည်။ ၃ စက္ကန့်ကြာ မသုံးလျှင် ကီးဘုတ် မှိန်သွားပါမည်။ စာဆက်ရိုက်နိုင်ပါသည်။ မူလပုံစံသို့ ပြန်ရန် ဘားဘေးရှိ ကီးဘုတ်ပုံကို တို့ပါ။")
         step("Emoji နှင့် Themes",
@@ -182,10 +182,11 @@ class Help : MBoardActivity() {
                 "Tap Paste to insert copied text. MBoard temporarily keeps edit context for Undo while you edit. " +
                 "Turn off Quick Paste in the logo menu or Keyboard Preferences.")
         step("Clipboard history",
-            "Off by default. If enabled in Keyboard Preferences, MBoard automatically reads new plain text copies " +
-                "while the keyboard service runs, even when hidden. It skips restricted fields and copies marked sensitive. " +
+            "On by default. While enabled, MBoard automatically reads newly copied text " +
+                "while the keyboard service runs, even when hidden. It keeps only the text of formatted copies. " +
+                "It skips restricted fields and copies marked sensitive. " +
                 "Other apps may leave secrets unmarked. Up to 10 distinct copies stay in memory for up to an hour. " +
-                "Turn it off to clear them. Hold a recent copy to delete it or save it permanently on this device.")
+                "Turn it off in Keyboard Preferences to clear them. Hold a recent copy to delete it or save it permanently on this device.")
         step("Saved Text",
             "MBoard saves only the items you choose to keep on this device. Paste to save lets you review copied text first. " +
                 "MBoard checks nearby text and temporarily remembers replaced text for Undo while the panel is open. " +

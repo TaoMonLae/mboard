@@ -7,7 +7,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.SystemClock
 
-/** Owned by the IME on its main thread. No clipboard contents are read at opt-in or on field entry. */
+/** Owned by the IME on its main thread. Never import the clipboard on startup, enable or field entry. */
 internal class RecentClips(private val context: Context, private val main: Handler,
     private val prefs: Prefs, private val changed: () -> Unit) {
     class Clip(val text: String, val expires: Long)
@@ -54,7 +54,7 @@ internal class RecentClips(private val context: Context, private val main: Handl
         listening = false
         try {
             if (enable) {
-                // Ignore delayed notifications for copies made before consent or in a private field.
+                // Ignore delayed notifications for copies made before listening or in a private field.
                 lastCopy = System.currentTimeMillis()
                 clipboard.addPrimaryClipChangedListener(listener)
                 listening = true
@@ -75,7 +75,8 @@ internal class RecentClips(private val context: Context, private val main: Handl
             val data = clipboard.primaryClip ?: return
             if (QuickPaste.recentText(data.description, lifetime = LIFETIME) != stamp || data.itemCount != 1) return
             val item = data.getItemAt(0)
-            if (item.uri != null || item.intent != null || item.htmlText != null) return
+            if (item.uri != null || item.intent != null) return
+            // Keep only the source app's text. Never parse HTML or resolve external content.
             val raw = item.text ?: return
             if (raw.length !in 1..4096) return
             val text = raw.toString()

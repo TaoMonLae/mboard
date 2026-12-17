@@ -4,6 +4,7 @@ import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.SystemClock
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -145,7 +146,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         surface?.toolbar(emptyList())
         session.finish()
         rules = fieldRules(info.inputType, info.imeOptions)
-        recentClips.restrict(!rules.canInsertText)
+        // Android also starts input for windows without an editor. Only the binding's
+        // fallback connection is present there. A real TYPE_NULL editor stays restricted.
+        val noEditor = info.inputType == InputType.TYPE_NULL && info.imeOptions == 0 &&
+            currentInputConnection === currentInputBinding?.connection
+        recentClips.restrict(!noEditor && !rules.canInsertText)
         editor.restart(rules.prose, allowExplicitEdits = rules.canDictate)
         if (restarting || !editor.usable) editor.finish()
         selectionStart = info.initialSelStart
@@ -781,7 +786,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val text = quickPaste.take(timestamp)
         if (!current()) return
         if (text == null) {
-            android.widget.Toast.makeText(this, "Copy one plain text item up to 4096 characters.",
+            android.widget.Toast.makeText(this, "Copy one text item up to 4096 characters.",
                 android.widget.Toast.LENGTH_SHORT).show()
             toolbar()
             return

@@ -8,6 +8,6 @@ For quick notes, tap the round microphone. A pause in speech ends the note. Keyb
 
 Tap the speaker above the keys to hear a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and press Play. Htet Myat and the four samples work offline without microphone permission. The other three voices are optional downloads from GitHub.
 
-Tap the bookmark for Saved Text. Clipboard history starts off. If enabled under Keyboard Preferences it reads new plain text copies while the keyboard service runs, including when hidden. Use invented text. Turn it off to clear recent copies.
+Tap the bookmark for Saved Text. Clipboard history starts on. While enabled, it reads newly copied text from plain and formatted copies while the keyboard service runs, even when hidden. Use invented text. Turn it off in Keyboard Preferences to clear recent copies.
 
 Choose Floating keyboard from the logo menu. Drag the bottom bar to move it or tap the dock icon to return.

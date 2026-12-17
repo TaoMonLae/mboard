@@ -5,7 +5,7 @@ Type and edit
 • Use word suggestions, add your own shortcuts or turn on local word learning. Learning and automatic replacements start off.
 • Hold Space and drag to move the cursor. Open Text editing from the MBoard logo to select text or move by word.
 • Search emoji in Burmese or English. Choose a number row, a light or dark keyboard, a color or a photo.
-• Save replies in Saved Text or tap Quick Paste to insert a recent copy. Clipboard history is optional and starts off.
+• Save replies in Saved Text or tap Quick Paste to insert a recent copy. Clipboard history starts on. Turn it off in Keyboard Preferences.
 • Float the keyboard, resize it and adjust Burmese and English letter sizes separately.
 
 Listen offline
