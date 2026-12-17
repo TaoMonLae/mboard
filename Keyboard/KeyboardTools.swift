@@ -53,17 +53,8 @@ final class QuickPasteTarget: UIButton {
         self.document = document
         self.begin = begin
         super.init(frame: .zero)
-        var style = UIButton.Configuration.plain()
-        style.title = "Paste"
-        style.image = UIImage(systemName: "doc.on.clipboard")
-        style.imagePadding = 6
-        style.preferredSymbolConfigurationForImage = .init(pointSize: 15)
-        style.baseForegroundColor = .label
-        style.contentInsets = .zero
-        configuration = style
-        titleLabel?.numberOfLines = 1
-        titleLabel?.adjustsFontSizeToFitWidth = true
-        titleLabel?.minimumScaleFactor = 0.7
+        setImage(UIImage(systemName: "doc.on.clipboard"), for: .normal)
+        accessibilityLabel = "Paste"
         accessibilityIdentifier = "quickPaste"
         addAction(UIAction { [weak self] _ in
             self?.requestPaste(UIPasteboard.general.itemProviders)
@@ -195,7 +186,7 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
     private var pasteButton: UIPasteControl?
     private var reviewing = false
     private let pasteRequest = PreviewPaste()
-    private let undoButton = TranslationButton.make("Undo", identifier: "savedTextUndo", style: .action(destructive: false))
+    private let undoButton = UIButton(type: .system)
     var undoInsertion: ((UUID) -> Void)?
     var undoID: UUID? { didSet { updateHeader() } }
 
@@ -213,9 +204,10 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         self.insert = insert
         self.close = close
         super.init(title: "Saved Text", closeLabel: "Close panel", close: close)
+        undoButton.accessibilityIdentifier = "savedTextUndo"
         undoButton.accessibilityLabel = "Undo saved text"
         undoButton.setImage(UIImage(systemName: "arrow.uturn.backward"), for: .normal)
-        undoButton.configuration?.imagePadding = 6
+        undoButton.setPreferredSymbolConfiguration(.init(pointSize: 15), forImageIn: .normal)
         undoButton.addAction(UIAction { [weak self] _ in
             guard let self, let undoID, current(), !reviewing else { return }
             pasteRequest.cancel()
@@ -226,8 +218,8 @@ final class SavedTextPanel: KeyboardToolPanel, UITableViewDataSource {
         NSLayoutConstraint.activate([
             undoButton.centerXAnchor.constraint(equalTo: heading.centerXAnchor),
             undoButton.centerYAnchor.constraint(equalTo: leading.centerYAnchor),
-            undoButton.widthAnchor.constraint(lessThanOrEqualTo: heading.widthAnchor),
-            undoButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 100)
+            undoButton.widthAnchor.constraint(equalToConstant: 100),
+            undoButton.heightAnchor.constraint(equalTo: leading.heightAnchor)
         ])
         content.axis = .vertical
         content.spacing = 6

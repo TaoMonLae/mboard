@@ -183,8 +183,22 @@ class Smoke : Instrumentation() {
         clipboard.setPrimaryClip(ClipData.newPlainText("Test", "မင်္ဂလာပါ 👋"))
         field("prose", "က")
         checkBottomRow()
+        fun onToolbar(name: String) = uiAutomation.windows.firstOrNull {
+            it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        }?.root?.findAccessibilityNodeInfosByText(name)?.any { it.contentDescription == name } == true
+        val hideAvailable = onToolbar("Hide keyboard")
+        if (targetContext.resources.configuration.smallestScreenWidthDp < 600) {
+            check(onToolbar("Saved Text"))
+            if (hideAvailable) tap("Hide keyboard")
+            else check(uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+            awaitResult("Hide during Quick Paste") {
+                uiAutomation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            }
+            field("prose", "Quick Paste")
+        }
         tap("Quick Paste")
         checkText("prose", "မင်္ဂလာပါ 👋")
+        awaitResult("Bookmark during Undo") { onToolbar("Saved Text") && onToolbar("Hide keyboard") == hideAvailable }
         tap("Undo paste")
         awaitResult("Paste cleared") { editor("prose")?.isShowingHintText == true }
         val store = SavedText(targetContext)

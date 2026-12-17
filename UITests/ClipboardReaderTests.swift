@@ -20,6 +20,49 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
+    @MainActor func testPasteAndUndoAtCompactWidths() {
+        let menu = UIButton(type: .system)
+        let action = UIView()
+        let icons = (0..<4).map { _ in UIButton(type: .system) }
+        let saved = UIButton(type: .system)
+        let chevron = UIButton(type: .system)
+        let toolbar = UIStackView(arrangedSubviews: [menu, saved, action] + icons + [chevron])
+        toolbar.isLayoutMarginsRelativeArrangement = true
+        toolbar.directionalLayoutMargins = .zero
+        saved.isHidden = true
+        chevron.isHidden = true
+        let paste = QuickPasteTarget(count: 1, document: UUID()) { nil }
+        XCTAssertEqual(paste.accessibilityLabel, "Paste")
+        XCTAssertNil(paste.currentTitle)
+        XCTAssertNotNil(paste.currentImage)
+        let undo = SuggestionButton(type: .system)
+        undo.setTitle("Previous draft", for: .normal)
+        undo.showUndo(label: "Undo dictation")
+        XCTAssertEqual(undo.accessibilityLabel, "Undo dictation")
+        XCTAssertNil(undo.currentTitle)
+        XCTAssertNotNil(undo.currentImage)
+        for button in icons + [saved, chevron] {
+            let match = button.widthAnchor.constraint(equalTo: menu.widthAnchor)
+            match.priority = UILayoutPriority(999)
+            match.isActive = true
+        }
+        action.widthAnchor.constraint(equalTo: menu.widthAnchor).isActive = true
+        for width: CGFloat in [320, 375, 390, 430] {
+            toolbar.frame = CGRect(x: 0, y: 0, width: width - 8, height: 33)
+            toolbar.layoutIfNeeded()
+            XCTAssertEqual(action.bounds.width, (width - 8) / 6, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(menu.bounds.width, 44)
+            for icon in icons { XCTAssertEqual(icon.bounds.width, menu.bounds.width, accuracy: 1) }
+            for button: UIButton in [paste, undo] {
+                action.addSubview(button)
+                button.frame = action.bounds
+                button.layoutIfNeeded()
+                XCTAssertLessThanOrEqual(button.intrinsicContentSize.width, action.bounds.width)
+                button.removeFromSuperview()
+            }
+        }
+    }
+
     @MainActor func testSpeechControlsAtCompactWidths() {
         let host = UIView()
         let voice = ReadAloud(host: host)

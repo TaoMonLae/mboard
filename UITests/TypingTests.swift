@@ -750,10 +750,10 @@ final class TypingTests: XCTestCase {
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
-            // The host's Cut/Copy menu can coexist with the keyboard menu.
-            // Its collection uses menu items; our settings list contains buttons.
+            // On small phones the host's single-row edit menu can also
+            // expose buttons. Scroll the keyboard's multi-row menu only.
             guard let menu = app.collectionViews.allElementsBoundByIndex.first(where: {
-                $0.buttons.firstMatch.exists
+                $0.frame.height > 64 && $0.buttons.firstMatch.exists
             }) else { break }
             // Native menu AX bounds include content clipped by the keyboard.
             // Start well inside the visible area instead of the usual bottom edge.
@@ -1547,6 +1547,8 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
         field.tap()
+        // Restoring Full Access after a clipboard test can switch to a system keyboard.
+        selectKeyboard("Burmese", in: app)
         let space = app.buttons["Space"]
         XCTAssertTrue(space.waitForExistence(timeout: 5))
         let jadeFrame = space.frame
@@ -2134,7 +2136,8 @@ final class TypingTests: XCTestCase {
         let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
         let shortcuts = ["toolbarEmoji", "toolbarNumpad", "toolbarHandwriting"]
         let trailing = ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
-        let idle = wide ? (["MBoard Menu", "toolbarSavedText"] + shortcuts + trailing).map { app.buttons[$0].frame } : []
+        let tools = (wide ? shortcuts : []) + trailing
+        let idle = (["MBoard Menu", "toolbarSavedText"] + tools).map { app.buttons[$0].frame }
         captureComposition(app, "iPhone-Idle")
         // Use the real edit menu so this test also works on simulator runtimes
         // that cannot display a cross-app paste authorization sheet.
@@ -2156,21 +2159,14 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(saved.exists)
         XCTAssertEqual(space, app.buttons["Space"].frame)
         XCTAssertFalse(app.buttons["expandToolbar"].exists)
-        if wide {
-            let actions = ["MBoard Menu", "quickPaste"] + shortcuts + trailing
-            for (id, frame) in zip(actions, idle) {
-                let action = app.buttons[id]
-                XCTAssertTrue(action.isHittable, id)
-                XCTAssertEqual(action.frame.midX, frame.midX, accuracy: 1, id)
-                XCTAssertEqual(action.frame.width, idle[0].width, accuracy: 1, id)
-            }
-        } else {
-            XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
-            for id in trailing {
-                let action = app.buttons[id]
-                XCTAssertTrue(action.isHittable)
-                XCTAssertEqual(action.frame.width, 44, accuracy: 1)
-            }
+        XCTAssertEqual(paste.label, "Paste")
+        XCTAssertGreaterThanOrEqual(paste.frame.width, 44)
+        XCTAssertEqual(app.buttons["toolbarHandwriting"].exists, wide)
+        for (id, frame) in zip(["MBoard Menu", "quickPaste"] + tools, idle) {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.isHittable, id)
+            XCTAssertEqual(action.frame, frame, id)
+            XCTAssertEqual(action.frame.width, idle[0].width, accuracy: 1, id)
         }
         let hide = app.buttons["hideKeyboard"]
         XCTAssertLessThanOrEqual(paste.frame.maxX, hide.frame.minX)
@@ -2181,13 +2177,19 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "")
         field.tap()
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        let pasteFrame = paste.frame
+        let neighbors = ["MBoard Menu"] + tools
+        let beforePaste = neighbors.map { app.buttons[$0].frame }
         paste.tap()
         let undo = app.buttons["speechPreview"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(undo.label, "Undo paste")
         XCTAssertEqual(field.value as? String, sample)
-        XCTAssertFalse(hide.exists)
-        XCTAssertEqual(app.buttons["speechMic"].frame.width, 36, accuracy: 1)
+        XCTAssertEqual(undo.frame, pasteFrame)
+        for (id, frame) in zip(neighbors, beforePaste) {
+            XCTAssertTrue(app.buttons[id].isHittable, id)
+            XCTAssertEqual(app.buttons[id].frame, frame, id)
+        }
         captureComposition(app, "iPhone-Pasted")
         undo.tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
@@ -2460,6 +2462,7 @@ final class TypingTests: XCTestCase {
         card.tap()
         let undo = app.buttons["savedTextUndo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        XCTAssertEqual(undo.label, "Undo saved text")
         XCTAssertEqual(app.textViews["practice"].value as? String, "ကခကခ")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.exists)
         captureComposition(app, "Saved Text Undo")
@@ -2672,6 +2675,9 @@ final class TypingTests: XCTestCase {
         app.buttons["closeInformation"].tap()
         XCTAssertEqual(field.value as? String, "က")
 
+        // Bring the field back onscreen before tapping. XCTest's automatic
+        // scroll can leave the keyboard dismissed on the mini.
+        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
         field.tap()
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 8))
@@ -2865,7 +2871,9 @@ final class TypingTests: XCTestCase {
         // Remote keyboard buttons can appear after the practice field receives focus.
         let switches = app.buttons.matching(NSPredicate(format: "label IN %@", ["Switch to English", "Switch to Burmese"]))
         let globe = app.buttons["Next keyboard"].firstMatch
-        if !switches.firstMatch.waitForExistence(timeout: 3), globe.exists {
+        // iPadOS can expose the system globe several seconds after the keys.
+        if !switches.firstMatch.waitForExistence(timeout: 3),
+           globe.waitForExistence(timeout: 6), !switches.firstMatch.exists {
             if (globe.value as? String)?.hasPrefix("MBoard") == true {
                 globe.tap()
             } else {
@@ -3314,6 +3322,22 @@ final class TypingTests: XCTestCase {
         waitForMic("Finish dictation") // Exercises real WebKit getUserMedia before substituting inference audio.
         XCTAssertFalse(app.buttons["hideKeyboard"].exists)
         XCTAssertEqual(mic.frame.width, 36, accuracy: 1)
+        let chevron = app.buttons["expandToolbar"]
+        let preview = app.buttons["speechPreview"]
+        XCTAssertEqual(chevron.label, "Show toolbar")
+        XCTAssertFalse(app.buttons["toolbarReadAloud"].exists)
+        XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
+        XCTAssertLessThanOrEqual(preview.frame.maxX, chevron.frame.minX)
+        XCTAssertLessThanOrEqual(chevron.frame.maxX, mic.frame.minX)
+        captureComposition(app, "Voice collapsed")
+        chevron.tap()
+        XCTAssertTrue(app.buttons["hideKeyboard"].isHittable)
+        XCTAssertTrue(app.buttons["toolbarTranslate"].exists)
+        XCTAssertEqual(chevron.label, "Show dictation")
+        XCTAssertEqual(mic.label, "Finish dictation")
+        chevron.tap()
+        XCTAssertTrue(preview.isHittable)
+        XCTAssertEqual(mic.label, "Finish dictation")
         app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.a", "key.A"])).firstMatch.tap()
         let typed = field.value as? String ?? ""
         XCTAssertFalse(typed.isEmpty)
@@ -3322,6 +3346,8 @@ final class TypingTests: XCTestCase {
         let insert = app.buttons["speechPreview"]
         expectation(for: NSPredicate(format: "label == %@", "Insert dictation"), evaluatedWith: insert)
         waitForExpectations(timeout: 10)
+        XCTAssertTrue(chevron.isHittable)
+        XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
         XCTAssertEqual(field.value as? String, typed, "Changed-caret completion must not insert automatically.")
         menuChoice("Hide Keyboard", in: app).tap()
         field.tap()
@@ -3334,7 +3360,7 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(recovered.contains(typed), "Explicit insertion preserves the existing text at the current caret.")
         XCTAssertGreaterThan(recovered.count, typed.count)
         XCTAssertEqual(insert.label, "Undo dictation", "The consumed phrase offers Undo instead of another insertion.")
-        XCTAssertFalse(app.buttons["hideKeyboard"].exists)
+        XCTAssertTrue(app.buttons["hideKeyboard"].isHittable)
         waitForMic("Dictate with MBoard")
         mic.tap()
         waitForMic("Finish dictation")

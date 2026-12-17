@@ -82,14 +82,12 @@ internal class SavedText(context: Context) {
 internal class SavedTextTray(context: Context, private val edits: VerifiedEdits, private val current: () -> Boolean,
     close: () -> Unit) : Tray(context, "Saved Text", close) {
     var historyChanged: (() -> Unit)? = null
-    private val undo = context.action("Undo") {
+    private val undo = context.iconButton(R.drawable.ic_undo, "Undo saved text") {
         if (current() && edits.canUndo) {
             edits.undo()
             refreshTitle()
         }
     }.apply {
-        contentDescription = "Undo saved text"
-        setPadding(context.dp(14), 0, context.dp(14), 0)
         visibility = View.GONE
     }
 

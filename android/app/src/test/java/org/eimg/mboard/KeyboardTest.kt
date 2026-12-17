@@ -455,7 +455,8 @@ class KeyboardTest {
         card.performClick()
         card.performClick()
         assertEquals("a" + item.text.repeat(2) + "b", field.text.toString())
-        val undo = view.descendants().single { it.contentDescription == "Undo saved text" }
+        val undo = view.descendants().single { it.contentDescription == "Undo saved text" } as ImageView
+        assertNotNull(undo.drawable)
         assertEquals(View.VISIBLE, undo.visibility)
         tap("Undo saved text")
         assertEquals("a" + item.text + "b", field.text.toString())
@@ -668,12 +669,15 @@ class KeyboardTest {
         assertEquals("က", field.text.toString())
     }
 
-    private fun checkUndoLabel(name: String) {
-        val undo = view.descendants().single { it.contentDescription == name } as TextView
-        assertEquals((view as Keys).palette.ink, undo.currentTextColor)
-        assertEquals(android.graphics.Typeface.DEFAULT, undo.typeface)
-        assertEquals(14 * service.resources.displayMetrics.density, undo.autoSizeMaxTextSize.toFloat(), 1f)
-        val background = undo.background as android.graphics.drawable.RippleDrawable
+    private fun checkAccentIcon(name: String) {
+        val icon = view.descendants().single { it.contentDescription == name } as ImageView
+        val toolbar = icon.parent as ViewGroup
+        assertSame(icon, toolbar.getChildAt(0))
+        assertEquals("Keyboard tools", toolbar.getChildAt(1).contentDescription)
+        assertNotNull(icon.drawable)
+        val accent = android.graphics.PorterDuffColorFilter((view as Keys).palette.accent, android.graphics.PorterDuff.Mode.SRC_ATOP)
+        assertEquals(accent, icon.colorFilter)
+        val background = icon.background as android.graphics.drawable.RippleDrawable
         assertEquals(1, background.numberOfLayers)
         assertNotNull(background.findDrawableByLayerId(android.R.id.mask))
     }
@@ -726,11 +730,11 @@ class KeyboardTest {
         checkLayout(0, 0, 0)
     }
 
-    @Test fun toolbarOffersSavedTextAndLeavesSystemNavigationToAndroid() {
+    @Test fun toolbarOffersSavedTextAndHideKeyboard() {
         val field = start(text = "sample")
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         assertFalse(has("Emoji"))
-        assertFalse(has("Hide keyboard"))
+        assertTrue(has("Hide keyboard"))
         assertTrue(has("Saved Text"))
         assertFalse(has("Keyboard themes"))
         tap("Keyboard tools", "Keyboard themes", "Lilac")
@@ -738,7 +742,7 @@ class KeyboardTest {
         assertEquals("sample", field.text.toString())
         tap("Keyboard tools")
         assertFalse(has("Select keyboard"))
-        assertFalse(has("Hide keyboard"))
+        assertFalse(view.descendants().any { it.contentDescription == "Hide keyboard" && it.isShown })
         assertFalse(has("Emoji"))
         assertTrue(has("Text editing"))
         tap("Close panel")
@@ -1014,19 +1018,30 @@ class KeyboardTest {
         val field = start()
         val board = view as Keys
         val height = board.boardHeight
+        activity.addContentView(board, ViewGroup.LayoutParams(-1, -2))
         tap("Burmese dictation")
         assertFalse(board.showingPanel)
-        val tools = view.descendants().single { it.contentDescription == "Keyboard tools" }
-        val translate = view.descendants().single { it.contentDescription == "Translate Draft" }
-        assertFalse(translate.isEnabled)
-        assertSame(tools.parent, translate.parent)
+        fun item(name: String) = view.descendants().single { it.contentDescription == name }
+        val toolbar = item("Keyboard tools").parent as ViewGroup
+        assertSame(item("Show toolbar"), toolbar.getChildAt(toolbar.childCount - 2))
+        assertFalse(view.descendants().any { it.contentDescription in listOf("Translate Draft", "Read Aloud") })
         callbacks.last()(VoiceUpdate.Draft("မင်္ဂလာ"))
         val draft = view.descendants().filterIsInstance<android.widget.TextView>().single { it.text == "မင်္ဂလာ" }
-        assertSame(tools.parent, draft.parent)
+        assertSame(toolbar, draft.parent)
+        val microphone = toolbar.getChildAt(toolbar.childCount - 1)
+        assertTrue(microphone.isAttachedToWindow)
+        tap("Show toolbar")
+        assertFalse(item("Translate Draft").isEnabled)
+        assertNull(draft.parent)
+        assertSame(microphone, toolbar.getChildAt(toolbar.childCount - 1))
+        tap("Show dictation")
+        assertSame(toolbar, draft.parent)
+        assertSame(microphone, toolbar.getChildAt(toolbar.childCount - 1))
         assertEquals(android.view.Gravity.CENTER, draft.gravity)
         assertNull(draft.background)
         assertEquals("", field.text.toString())
         callbacks.last()(VoiceUpdate.Reading)
+        item("Show toolbar")
         callbacks.last()(VoiceUpdate.Draft("late"))
         assertEquals("မင်္ဂလာ", draft.text.toString())
         assertTrue(view.descendants().any { it.contentDescription == "Transcribing" })
@@ -1035,7 +1050,7 @@ class KeyboardTest {
         assertEquals("ခ", field.text.toString())
         assertFalse(board.showingPanel)
         assertEquals(height, board.boardHeight)
-        checkUndoLabel("Undo dictation")
+        checkAccentIcon("Undo dictation")
         tap("Undo dictation")
         assertEquals("", field.text.toString())
         tap("Burmese dictation", "Finish dictation")
@@ -1059,6 +1074,9 @@ class KeyboardTest {
         hide()
         reopen()
         assertEquals("က", field.text.toString())
+        tap("Show toolbar")
+        assertFalse(view.descendants().any { it.contentDescription == "Insert dictation" })
+        tap("Show dictation")
         insert().performClick()
         assertEquals("ကခ", field.text.toString())
         hide()
@@ -1771,13 +1789,50 @@ class KeyboardTest {
         assertTrue(SavedText(activity).load()!!.isEmpty())
     }
 
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun pasteAndUndoKeepPhoneControlsInPlaceAcrossResizes() {
+        prefs.set(Prefs.HISTORY, true)
+        copyText("example")
+        val field = start()
+        fun item(name: String) = view.descendants().first { it.contentDescription == name }
+        fun frames(label: String, width: Int): List<Pair<Int, Int>> {
+            layoutKeyboard(width, 640)
+            val bar = item("Keyboard tools").parent as ViewGroup
+            assertEquals(0, item(label).left)
+            assertEquals(item(label).right, item("Keyboard tools").left)
+            assertEquals(item("Keyboard tools").right, item("Saved Text").left)
+            assertEquals(width >= 336, view.descendants().any { it.contentDescription == "Hide keyboard" })
+            assertEquals(if (width >= 336) 7 else 6, bar.childCount)
+            assertEquals(item(if (width >= 336) "Hide keyboard" else "Saved Text").right, item("Read Aloud").left)
+            return (0 until bar.childCount).map { index ->
+                val tool = bar.getChildAt(index)
+                assertTrue(tool.width >= 46)
+                assertTrue(kotlin.math.abs(tool.width - item("Keyboard tools").width) <= 1)
+                tool.left to tool.width
+            }
+        }
+        val widths = listOf(280, 320, 335, 336, 360, 412)
+        val positions = widths.associateWith { frames("Quick Paste", it) }
+        checkAccentIcon("Quick Paste")
+        tap("Quick Paste")
+        checkAccentIcon("Undo paste")
+        assertEquals("example", field.text.toString())
+        for (width in widths) assertEquals(positions[width], frames("Undo paste", width))
+        tap("Undo paste")
+        assertEquals("", field.text.toString())
+        tap("Hide keyboard")
+        assertEquals("", field.text.toString())
+    }
+
     @Test fun quickPasteIsExplicitVerbatimAndUndoableEvenWithoutSuggestions() {
         prefs.set(Prefs.HISTORY, false)
         prefs.set("suggest", false)
         copyText("မင်္ဂလာပါ\nHello")
         val field = start(text = "ab")
         assertEquals("ab", field.text.toString())
-        assertFalse(view.descendants().any { it.contentDescription == "Saved Text" || it is TextView && it.text.contains("Hello") })
+        assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
+        assertFalse(view.descendants().any { it is TextView && it.text.contains("Hello") })
         field.setSelection(1, 2)
         tap("Quick Paste")
         assertEquals("aမင်္ဂလာပါ\nHello", field.text.toString())
@@ -1904,8 +1959,9 @@ class KeyboardTest {
             assertEquals(9, bar.childCount)
             val slot = bar.getChildAt(0).width
             for (i in 1 until bar.childCount) assertTrue(kotlin.math.abs(bar.getChildAt(i).width - slot) <= 1)
-            assertTrue(item("Saved Text").left < item("Quick Paste").left)
-            assertTrue(item("Quick Paste").left < item("Open Emoji").left)
+            assertEquals(0, item("Quick Paste").left)
+            assertEquals(item("Quick Paste").right, item("Keyboard tools").left)
+            assertEquals(item("Keyboard tools").right, item("Saved Text").left)
         }
         tap("လက်ရေး")
         assertTrue(view.descendants().any { it is InkPad })
@@ -1955,7 +2011,7 @@ class KeyboardTest {
         assertFalse(has("Read Aloud"))
         tap("Show toolbar")
         assertEquals("Hel", field.text.toString())
-        assertTrue(has("Saved Text") && has("Read Aloud") && has("Translate Draft"))
+        assertTrue(has("Saved Text") && has("Hide keyboard") && has("Read Aloud") && has("Translate Draft"))
         assertFalse(has("Show toolbar") || has("Hello"))
         tap("l")
         awaitSuggestion("Hello")
@@ -2192,7 +2248,7 @@ class KeyboardTest {
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         tap("H", "i", "Space", "Space")
         assertEquals("Hi. ", field.text.toString())
-        checkUndoLabel("Undo edit")
+        checkAccentIcon("Undo edit")
         tap("Undo edit")
         assertEquals("Hi ", field.text.toString())
     }

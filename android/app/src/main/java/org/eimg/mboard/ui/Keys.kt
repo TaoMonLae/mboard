@@ -2,7 +2,6 @@ package org.eimg.mboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -20,7 +19,7 @@ import org.eimg.mboard.engine.Layout
 import kotlin.math.roundToInt
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
-    val undo: Boolean = false, val icon: Int = 0, val content: View? = null,
+    val accent: Boolean = false, val icon: Int = 0, val content: View? = null,
     val enabled: Boolean = true, val hold: Hold? = null, val calculation: Boolean = false,
     val copyTime: Long? = null,
     val tap: () -> Unit = {}) {
@@ -39,8 +38,10 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             // Resolve before measuring the toolbar so a narrower IME never
             // draws a frame with the wide set of actions.
             val wide = tablet && width >= context.dp(Dimensions.WIDE_PANEL_WIDTH) && floating == null
-            if (wideToolbar != wide) {
+            val sevenTools = width >= context.dp(7 * 48)
+            if (wideToolbar != wide || fitsSevenTools != sevenTools) {
                 wideToolbar = wide
+                fitsSevenTools = sevenTools
                 toolbarWidthChanged?.invoke()
             }
             val spec = if (width > limit && tablet)
@@ -49,6 +50,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         }
     }
     private val tablet = context.tabletWindow
+    var fitsSevenTools = true
+        private set
     var wideToolbar = false
         private set
     var toolbarWidthChanged: (() -> Unit)? = null
@@ -259,17 +262,22 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
             val a = this.tools[i]
             val b = tools[i]
             a.caption == b.caption && a.name == b.name && a.icon == b.icon &&
-                a.weight == b.weight && a.undo == b.undo && a.copyTime == b.copyTime && a.content === b.content &&
+                a.weight == b.weight && a.accent == b.accent && a.copyTime == b.copyTime && a.content === b.content &&
                 a.enabled == b.enabled && a.hold?.name == b.hold?.name && a.calculation == b.calculation
         }
         this.tools = tools
         if (same) return
         toolColors = palette
         val token = ++toolbarVersion
-        bar.removeAllViews()
+        // Detaching the live microphone disposes its recording. Keep it
+        // mounted while the controls to its left are replaced.
+        val microphone = tools.lastOrNull()?.takeIf { it.weight == 0f }?.content
+            ?.takeIf { it.parent === bar && it === bar.getChildAt(bar.childCount - 1) }
+        if (microphone != null) bar.removeViews(0, bar.childCount - 1) else bar.removeAllViews()
         for ((index, tool) in tools.withIndex()) {
             if (tool.content != null) {
-                if (tool.weight == 0f) bar.addView(tool.content, context.dp(46), -1)
+                if (tool.content === microphone) bar.bringChildToFront(tool.content)
+                else if (tool.weight == 0f) bar.addView(tool.content, context.dp(46), -1)
                 else bar.weighted(tool.content, tool.weight, height = -1)
                 continue
             }
@@ -309,7 +317,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                         marginStart = -context.dp(5)
                     })
                     setOnClickListener { invoke() }
-                } else context.iconButton(tool.icon, tool.name, palette.ink, invoke).apply {
+                } else context.iconButton(tool.icon, tool.name,
+                    if (tool.accent) palette.accent else palette.ink, invoke).apply {
                     if (tablet) {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         val inset = context.dp(if (floating == null) 8 else 9)
@@ -321,29 +330,6 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                 if (!tool.enabled) button.alpha = .38f
                 if (tool.weight == 0f) bar.addView(button, context.dp(46), -1)
                 else bar.weighted(button, tool.weight, height = -1)
-                continue
-            }
-            if (tool.copyTime != null) {
-                val paste = context.row().apply {
-                    gravity = Gravity.CENTER
-                    contentDescription = tool.name
-                    background = context.ripple(0, 20)
-                    isSoundEffectsEnabled = false
-                    isFocusable = true
-                    addView(ImageView(context).apply {
-                        setImageResource(R.drawable.ic_clipboard)
-                        setColorFilter(palette.ink)
-                    }, context.dp(18), context.dp(18))
-                    addView(android.widget.TextView(context).apply {
-                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                        text = tool.caption
-                        setTextColor(palette.ink)
-                        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-                        setPadding(context.dp(6), 0, 0, 0)
-                    })
-                    setOnClickListener { invoke() }
-                }
-                bar.weighted(paste, tool.weight, height = -1)
                 continue
             }
             val button = Button(context).apply {
@@ -359,8 +345,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
                     }
                 }
                 setTextColor(palette.ink)
-                if (tool.undo) typeface = Typeface.DEFAULT
-                setAutoSizeTextTypeUniformWithConfiguration(12, if (tool.undo) 14 else 18, 1, TypedValue.COMPLEX_UNIT_DIP)
+                setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
                 minWidth = 0
                 minHeight = 0
                 maxLines = 1

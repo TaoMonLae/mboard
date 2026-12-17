@@ -47,7 +47,8 @@ final class ThemePreviewView: UIView {
         isAccessibilityElement = true
 
         let mark = UIImageView(image: UIImage(named: "MBoardMark"))
-        mark.layer.cornerRadius = 5
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        mark.layer.cornerRadius = tablet ? 7 : 5
         mark.layer.cornerCurve = .continuous
         mark.clipsToBounds = true
         let savedText = UIImageView(image: UIImage(systemName: "bookmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)))
@@ -56,7 +57,7 @@ final class ThemePreviewView: UIView {
         let translate = UIImageView(image: UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"))
         toolbar.distribution = .fillEqually
         var icons = [mark, savedText, hide, aloud, translate, microphone]
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        if tablet {
             let shortcuts = ["face.smiling", "square.grid.3x3.fill", "pencil.tip"]
             icons.insert(contentsOf: shortcuts.map { UIImageView(image: UIImage(systemName: $0)) }, at: 2)
         }
@@ -71,7 +72,7 @@ final class ThemePreviewView: UIView {
                 icon.centerYAnchor.constraint(equalTo: slot.centerYAnchor)
             ])
         }
-        mark.widthAnchor.constraint(equalToConstant: 23).isActive = true
+        mark.widthAnchor.constraint(equalToConstant: tablet ? 30 : 23).isActive = true
         mark.heightAnchor.constraint(equalTo: mark.widthAnchor).isActive = true
         microphone.preferredSymbolConfiguration = .init(pointSize: 18)
         toolbar.heightAnchor.constraint(equalToConstant: 39).isActive = true

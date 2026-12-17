@@ -138,6 +138,15 @@ final class KeyboardViewController: UIInputViewController {
     private let aloudButton = UIButton(type: .system)
     private let expandToolbarButton = UIButton(type: .system)
     private var expandedToolbar = false
+    // Dictation can refresh many times without an edit. Keep its disclosure
+    // separate from completion lookups so a new audio level cannot close it.
+    private var speechToolsExpanded = false {
+        didSet {
+            guard oldValue != speechToolsExpanded else { return }
+            expandToolbarButton.setImage(UIImage(systemName: speechToolsExpanded ? "chevron.right" : "chevron.left"), for: .normal)
+            expandToolbarButton.accessibilityLabel = speechToolsExpanded ? "Show dictation" : "Show toolbar"
+        }
+    }
     private let translateButton = UIButton(type: .system)
     private var clipboardRead: ClipboardRead?
     private var readAloud: ReadAloud?
@@ -146,7 +155,7 @@ final class KeyboardViewController: UIInputViewController {
     private var wideToolbar = false
     // Six persistent tools and three slots shared by shortcuts and suggestions.
     private lazy var tabletMenuWidth = menuButton.widthAnchor.constraint(equalTo: toolbar.widthAnchor, multiplier: 1.0 / 9)
-    private lazy var tabletPasteWidth = suggestionSlot.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
+    private lazy var actionWidth = suggestionSlot.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
     private lazy var compactMenuWidth = menuButton.widthAnchor.constraint(equalToConstant: 36)
     private let speechButton = UIButton(type: .system)
     private let speechPreview = SuggestionButton(type: .system)
@@ -246,6 +255,9 @@ final class KeyboardViewController: UIInputViewController {
     private weak var highlightedSuggestion: UIButton?
     private var theme = KeyboardTheme.current
     private let typingBackdrop = ThemePhotoBackdrop()
+    private let menuMark = UIImageView(image: UIImage(named: "MBoardMark"))
+    private lazy var markWidth = menuMark.widthAnchor.constraint(equalToConstant: 25)
+    private lazy var chevronEdge = menuChevron.trailingAnchor.constraint(equalTo: menuButton.centerXAnchor, constant: 18)
     private let menuChevron = UIImageView(image: UIImage(systemName: "chevron.down",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
     private var themeBehindToolbar = false
@@ -487,7 +499,7 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.directionalLayoutMargins = .zero
         candidates.distribution = .fillEqually
         for _ in 0..<3 { candidates.addArrangedSubview(UIView()) }
-        let mark = UIImageView(image: UIImage(named: "MBoardMark"))
+        let mark = menuMark
         mark.translatesAutoresizingMaskIntoConstraints = false
         mark.layer.cornerRadius = 6
         mark.layer.cornerCurve = .continuous
@@ -542,6 +554,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         suggestionSlot.isHidden = true
         speechPreview.translatesAutoresizingMaskIntoConstraints = false
+        speechPreview.setPreferredSymbolConfiguration(.init(pointSize: 15, weight: .regular), forImageIn: .normal)
         suggestionSlot.addSubview(speechPreview)
         speechPreview.isHidden = true
         speechPreview.titleLabel?.lineBreakMode = .byTruncatingHead
@@ -584,6 +597,11 @@ final class KeyboardViewController: UIInputViewController {
         expandToolbarButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             playKeyFeedback()
+            if showsSpeechStrip {
+                speechToolsExpanded.toggle()
+                updateToolbarLayout()
+                return
+            }
             // Ignore duplicate callbacks for this exact edit, including an in-flight lookup.
             let request = suggestionRequest
             clearSuggestions()
@@ -625,9 +643,9 @@ final class KeyboardViewController: UIInputViewController {
             candidates.bottomAnchor.constraint(equalTo: typingRows.topAnchor),
             mark.centerXAnchor.constraint(equalTo: menuButton.centerXAnchor, constant: -4.5),
             mark.centerYAnchor.constraint(equalTo: menuButton.centerYAnchor),
-            mark.widthAnchor.constraint(equalToConstant: 25),
+            markWidth,
             mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
-            menuChevron.trailingAnchor.constraint(equalTo: menuButton.centerXAnchor, constant: 18),
+            chevronEdge,
             menuChevron.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
             speechButton.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
         ])
@@ -760,11 +778,15 @@ final class KeyboardViewController: UIInputViewController {
             && board.safeAreaLayoutGuide.layoutFrame.width >= KeyboardPanelLayout.wideWidth
         if wide != wideToolbar {
             wideToolbar = wide
-            for (button, size) in [(savedTextButton, 17), (emojiButton, 17), (numpadButton, 16), (handwritingButton, 17), (hideButton, 15), (aloudButton, 17),
+            markWidth.constant = wide ? 30 : 25
+            menuMark.layer.cornerRadius = wide ? 7 : 6
+            chevronEdge.constant = wide ? 21 : 18
+            for (button, size) in [(savedTextButton, 17), (speechPreview, 15), (emojiButton, 17), (numpadButton, 16), (handwritingButton, 17), (hideButton, 15), (aloudButton, 17),
                                    (translateButton, 18), (speechButton, 18)] {
                 button.setPreferredSymbolConfiguration(.init(pointSize: CGFloat(size + (wide ? 2 : 0)),
                                                               weight: .regular), forImageIn: .normal)
             }
+            quickPaste?.setPreferredSymbolConfiguration(savedTextButton.preferredSymbolConfigurationForImage(in: .normal), forImageIn: .normal)
             updateToolbarLayout(widthChanged: true)
             rebuild()
         }
@@ -1889,6 +1911,7 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.overrideUserInterfaceStyle = toolbarTheme.toolbarStyle
         let ink = toolbarTheme.toolbarInk
         speechButton.tintColor = toolbarTheme.microphoneTint
+        quickPaste?.tintColor = speechButton.tintColor
         savedTextButton.tintColor = ink
         tabletShortcuts.tintColor = ink
         hideButton.tintColor = ink
@@ -1896,7 +1919,8 @@ final class KeyboardViewController: UIInputViewController {
         expandToolbarButton.tintColor = ink
         translateButton.tintColor = ink
         speechProgress.color = ink
-        speechPreview.setTitleColor(displayedUndoID == nil ? ink : speechButton.tintColor, for: .normal)
+        speechPreview.tintColor = speechButton.tintColor
+        speechPreview.setTitleColor(ink, for: .normal)
         speechPreview.setTitleColor(ink, for: .disabled)
         candidates.tintColor = ink
         menuChevron.tintColor = extendsToToolbar ? ink : .secondaryLabel
@@ -2723,6 +2747,8 @@ final class KeyboardViewController: UIInputViewController {
         let button = QuickPasteTarget(count: count, document: document) { [weak self] in
             self?.beginQuickPaste(count: count, document: document)
         }
+        button.tintColor = speechButton.tintColor
+        button.setPreferredSymbolConfiguration(savedTextButton.preferredSymbolConfigurationForImage(in: .normal), forImageIn: .normal)
         button.frame = suggestionSlot.bounds
         button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         suggestionSlot.addSubview(button)
@@ -2785,29 +2811,34 @@ final class KeyboardViewController: UIInputViewController {
             && toolPanel == nil && translationPanel == nil && !isMovingCursor
     }
 
+    private var showsSpeechStrip: Bool {
+        displayedUndoID == nil && translationStatus == nil && (!speechPreview.isHidden || pendingSpeechStart != nil)
+    }
+
     private func updateToolbarLayout(widthChanged: Bool = false) {
+        let speech = showsSpeechStrip
+        if !speech { speechToolsExpanded = false }
         let free = candidates.isHidden && speechPreview.isHidden && pendingSpeechStart == nil
         let showingPaste = updateQuickPaste(available: free && !expandedToolbar && (lookup == nil || quickPaste != nil))
         let empty = !showingPaste && free
         // Keep the current widths while a replacement set of suggestions is loading.
         if empty && lookup != nil && !widthChanged { return }
-        // On wide keyboards Paste takes only the Saved Text slot. On phones
-        // it uses the space between the menu and Hide Keyboard.
+        // Paste and Undo share a slot so the surrounding buttons stay put.
+        let action = showingPaste || (!speechPreview.isHidden && displayedUndoID != nil)
         let suggesting = !candidates.isHidden
         let wideSuggestions = suggesting && wideToolbar
-        let shortcuts = (empty || showingPaste) && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
-        let widePaste = showingPaste && shortcuts
+        let shortcuts = (empty || action) && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
         let equalSlots = shortcuts || wideSuggestions
-        compactMenuWidth.constant = showingPaste ? 44 : 36
-        let showsHideButton = empty || showingPaste || wideSuggestions
+        let showsHideButton = empty || action || wideSuggestions || speechToolsExpanded
         toolbar.spacing = showsHideButton ? 0 : 3
         if !showsHideButton && hideButton.isTracking { hideButton.cancelTracking(with: nil) }
         hideButton.isHidden = !showsHideButton
-        let collapsed = suggesting && !wideSuggestions
-        expandToolbarButton.isHidden = !collapsed
+        let collapsed = (suggesting && !wideSuggestions) || (speech && !speechToolsExpanded)
+        expandToolbarButton.isHidden = !collapsed && !speechToolsExpanded
         aloudButton.isHidden = collapsed
         translateButton.isHidden = collapsed
-        let showSaved = empty || wideSuggestions
+        let showSaved = empty || wideSuggestions || speechToolsExpanded
+        savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput && (!speechToolsExpanded || localVoice.phase == .idle)
         if !showSaved && savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
         savedTextButton.isHidden = !showSaved
         if !shortcuts {
@@ -2816,14 +2847,14 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         tabletShortcuts.isHidden = !shortcuts
-        if !widePaste { tabletPasteWidth.isActive = false }
+        if !action { actionWidth.isActive = false }
         if !equalSlots { tabletMenuWidth.isActive = false }
-        compactMenuWidth.isActive = !empty && !equalSlots
+        compactMenuWidth.isActive = !showsHideButton
         tabletMenuWidth.isActive = equalSlots
-        toolbar.directionalLayoutMargins = empty || equalSlots ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
+        toolbar.directionalLayoutMargins = showsHideButton ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
         let wasVisible = !suggestionSlot.isHidden
-        suggestionSlot.isHidden = empty
-        if widePaste { tabletPasteWidth.isActive = true }
+        suggestionSlot.isHidden = empty || speechToolsExpanded
+        if action { actionWidth.isActive = true }
         if empty && wasVisible && !UIAccessibility.isReduceMotionEnabled {
             savedTextButton.alpha = 0
             UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
@@ -3549,6 +3580,10 @@ private extension KeyboardViewController {
     }
 
     func trackSpeechContext(_ context: HostContext) {
+        if speechToolsExpanded && visibleSpeechContext != context {
+            speechToolsExpanded = false
+            updateToolbarLayout()
+        }
         if let panel = toolPanel as? SavedTextPanel, savedTextUndo.observe(context, eligible: hostIsActive) {
             panel.undoID = nil
         }
@@ -3628,6 +3663,7 @@ private extension KeyboardViewController {
     }
 
     func stopObservingDictation() {
+        speechToolsExpanded = false
         editUndo.clear()
         displayedUndoID = nil
         releaseShortcutReservation()
@@ -3694,18 +3730,20 @@ private extension KeyboardViewController {
                let id = editUndo.available(at: HostContext(textDocumentProxy), eligible: canUndoEdit) {
                 undoID = id
                 clearSuggestions()
-                speechPreview.setTitle("Undo", for: .normal)
-                speechPreview.accessibilityLabel = editUndo.accessibilityLabel
+                speechPreview.showUndo(label: editUndo.accessibilityLabel)
                 speechPreview.isEnabled = true
                 speechPreview.isHidden = false
+            } else if speechPreview.currentImage != nil {
+                speechPreview.setImage(nil, for: .normal)
             }
             if displayedUndoID != undoID {
                 if speechPreview.isTracking { speechPreview.cancelTracking(with: nil) }
                 displayedUndoID = undoID
             }
             let ink = themeBehindToolbar && theme != .system ? theme.toolbarInk : KeyColors.ink
-            speechPreview.setTitleColor(undoID == nil ? ink : speechButton.tintColor, for: .normal)
+            speechPreview.setTitleColor(ink, for: .normal)
             if displayedPendingPhrase != pendingPhrase {
+                speechToolsExpanded = false
                 if speechPreview.isTracking { speechPreview.cancelTracking(with: nil) }
                 displayedPendingPhrase = pendingPhrase
             }
@@ -4016,11 +4054,13 @@ private extension KeyboardViewController {
     }
 
     func showDictationNotice(_ message: String) {
+        speechToolsExpanded = false
         dictationNotice = message
         refreshDictation()
     }
 
     func tapDictation() {
+        speechToolsExpanded = false
         guard translationCaretTask == nil else { return }
         clearTranslation()
         guard observingSpeech, emojiPicker == nil, textDocumentProxy.permitsDictationInput else { return }

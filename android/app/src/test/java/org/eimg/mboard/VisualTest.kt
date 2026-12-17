@@ -222,9 +222,9 @@ class VisualTest {
             snapshot("Review")
             action("Insert dictation").performClick()
             snapshot("DictationUndo")
-            val undo = action("Undo dictation") as TextView
-            assertTrue(undo.textSize <= ctx.dp(14))
-            assertFalse(undo.typeface.isBold)
+            val undo = action("Undo dictation") as android.widget.ImageButton
+            assertNotNull(undo.drawable)
+            assertTrue(undo.width >= ctx.dp(48))
             assertEquals(stop.height, undo.height)
             undo.performClick()
             service.onFinishInputView(true)
