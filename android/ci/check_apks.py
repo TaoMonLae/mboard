@@ -53,13 +53,22 @@ def check_product(path):
         require(value in desc, f"{path} missing {value}")
     require(("application-debuggable" in desc) == (path == DEBUG), f"Debug flag on {path}")
     manifest = tool("aapt", "dump", "xmltree", path, "AndroidManifest.xml")
-    require("android.permission.BIND_INPUT_METHOD" in manifest and
-            "org.eimg.mboard.Keyboard" in manifest and
-            "android:allowBackup(0x01010280)=(type 0x12)0x0" in manifest and
-            manifest.count("android:exported(0x01010010)=(type 0x12)0xffffffff") == 2,
+    exported = "android:exported(0x01010010)=(type 0x12)0xffffffff"
+    services = re.findall(r'E: service [^\n]*(?:\n +A: [^\n]*)*', manifest)
+    require("android:allowBackup(0x01010280)=(type 0x12)0x0" in manifest and
+            "androidx.work.WorkManagerInitializer" not in manifest and
+            "com.google.mlkit.common.internal.MlKitInitProvider" not in manifest and
+            manifest.count(exported) == 3 and
+            any('"org.eimg.mboard.Practice"' in entry and exported in entry
+                for entry in re.findall(r'E: activity [^\n]*(?:\n +A: [^\n]*)*', manifest)),
             f"Backup or component policy for {path}")
+    for name, permission in (("org.eimg.mboard.Keyboard", "BIND_INPUT_METHOD"),
+                             ("androidx.work.impl.background.systemjob.SystemJobService", "BIND_JOB_SERVICE")):
+        require(any(f'"{name}"' in entry and exported in entry and
+                    f'"android.permission.{permission}"' in entry for entry in services),
+                f"Missing or unprotected {name} in {path}")
     # Keep the user-started continuous recorder private and microphone-only.
-    recorder = [service for service in re.findall(r'E: service [^\n]*(?:\n +A: [^\n]*)*', manifest)
+    recorder = [service for service in services
                 if '"org.eimg.mboard.speech.RecordingService"' in service]
     require(len(recorder) == 1 and
             "android:exported(0x01010010)=(type 0x12)0x0" in recorder[0] and
@@ -73,7 +82,7 @@ def check_product(path):
         require(apk.testzip() is None, f"ZIP integrity for {path}")
         native = {f"lib/{abi}/lib{lib}.so": machine
                   for abi, machine in (("arm64-v8a", 183), ("x86_64", 62))
-                  for lib in ("mbtranslate", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
+                  for lib in ("mbtranslate", "digitalink", "language_id_l2c_jni", "translate_jni", "onnxruntime", "onnxruntime4j_jni", "androidx.graphics.path")}
         require(set(n for n in apk.namelist() if n.startswith("lib/")) == native.keys(),
                 f"Unexpected native code in {path}")
         for name, machine in native.items():

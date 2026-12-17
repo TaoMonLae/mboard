@@ -54,6 +54,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private val bar = context.row()
     private val popup = KeyPopup(context)
     private val rows = context.column()
+    private val stack = context.column()
+    private var inputPanel: View? = null
     private val caps = mutableListOf<KeyCap>()
     private var tools: List<Tool> = emptyList()
     private var toolbarVersion = 0L
@@ -84,12 +86,12 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     }
 
     fun keepOpaque(value: Boolean, recording: Boolean = false) {
-        floating?.keepOpaque(value || showingPanel, recording)
+        floating?.keepOpaque(value || showingPanel || inputPanel != null, recording)
     }
 
     init {
         layoutDirection = LAYOUT_DIRECTION_LTR
-        body.addView(context.column().apply {
+        body.addView(stack.apply {
             addView(bar)
             addView(rows)
         })
@@ -123,6 +125,18 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     }
 
     val showingPanel get() = container.childCount > 1
+
+    // Keep the regular toolbar, keyboard geometry and tablet width for handwriting.
+    fun inputPanel(view: View?) {
+        if (view === inputPanel) return
+        cancelTouch()
+        inputPanel?.let(stack::removeView)
+        inputPanel = view
+        stack.isMotionEventSplittingEnabled = view == null
+        rows.visibility = if (view == null) VISIBLE else GONE
+        if (view != null) stack.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+        keepOpaque(false)
+    }
 
     fun panel(view: View?, height: Int = boardHeight) {
         if (showingPanel || view != null) cancelTouch()

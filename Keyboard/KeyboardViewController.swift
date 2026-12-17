@@ -126,6 +126,7 @@ final class KeyboardViewController: UIInputViewController {
     private let bottom = UIStackView()
     private var bottomHeight: NSLayoutConstraint?
     private let savedTextButton = UIButton(type: .system)
+    private let handwritingButton = UIButton(type: .system)
     private static var copyWindow = QuickPasteWindow()
     private var quickPaste: QuickPasteTarget?
     private var pasteExpiry: Timer?
@@ -232,6 +233,7 @@ final class KeyboardViewController: UIInputViewController {
     private var observingSpeech = false
     private var speechAccess = false
     private var speechFieldAllowed = false
+    private var menuAllowsProse = false
     private var displayedPendingPhrase: UUID?
     private var speechRequest: (session: UUID, phrase: UUID)?
     private let candidates = UIStackView()
@@ -502,6 +504,12 @@ final class KeyboardViewController: UIInputViewController {
         hideButton.accessibilityLabel = "Hide Keyboard"
         hideButton.addAction(UIAction { [weak self] _ in self?.hideKeyboard() }, for: .touchUpInside)
         toolbar.addArrangedSubview(savedTextButton)
+        handwritingButton.setImage(UIImage(systemName: "pencil.tip"), for: .normal)
+        handwritingButton.accessibilityIdentifier = "toolbarHandwriting"
+        handwritingButton.accessibilityLabel = InkModel.title
+        handwritingButton.isHidden = true
+        handwritingButton.addAction(UIAction { [weak self] _ in self?.openHandwriting() }, for: .touchUpInside)
+        toolbar.addArrangedSubview(handwritingButton)
         suggestionSlot.isHidden = true
         speechPreview.translatesAutoresizingMaskIntoConstraints = false
         suggestionSlot.addSubview(speechPreview)
@@ -569,7 +577,7 @@ final class KeyboardViewController: UIInputViewController {
         translateButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(readCopiedText(_:))))
         toolbar.addArrangedSubview(translateButton)
         toolbar.addArrangedSubview(expandToolbarButton)
-        for button in [savedTextButton, hideButton, aloudButton, translateButton, expandToolbarButton] {
+        for button in [savedTextButton, handwritingButton, hideButton, aloudButton, translateButton, expandToolbarButton] {
             let width = button.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
             width.priority = UILayoutPriority(999) // Let hidden stack items collapse.
             width.isActive = true
@@ -721,7 +729,7 @@ final class KeyboardViewController: UIInputViewController {
             && board.safeAreaLayoutGuide.layoutFrame.width >= KeyboardPanelLayout.wideWidth
         if wide != wideToolbar {
             wideToolbar = wide
-            for (button, size) in [(savedTextButton, 17), (hideButton, 15), (aloudButton, 17),
+            for (button, size) in [(savedTextButton, 17), (handwritingButton, 17), (hideButton, 15), (aloudButton, 17),
                                    (translateButton, 18), (speechButton, 18)] {
                 button.setPreferredSymbolConfiguration(.init(pointSize: CGFloat(size + (wide ? 2 : 0)),
                                                               weight: .regular), forImageIn: .normal)
@@ -806,7 +814,7 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             quickPaste?.suspended = true
         }
-        if notification.name == .NSExtensionHostDidEnterBackground { closeTool() }
+        if notification.name == .NSExtensionHostDidEnterBackground || toolPanel is HandwritingPanel { closeTool() }
         // The paste permission sheet temporarily deactivates the host.
         if notification.name == .NSExtensionHostDidEnterBackground || !awaitingPastePermission {
             clearTranslation()
@@ -837,6 +845,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        if toolPanel is HandwritingPanel { closeTool() }
         readAloud?.close("Low keyboard memory. Try again.")
         releaseTypingCaches()
         if localVoice.phase == .idle {
@@ -888,6 +897,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func configureSettingsMenu() {
+        menuAllowsProse = textDocumentProxy.permitsPersonalSuggestions
         let english = UIAction(title: "English Keyboard", state: languageChoice == .burmeseOnly ? .off : .on) { [weak self] _ in
             guard let self else { return }
             chooseLanguage(languageChoice == .burmeseOnly ? .burmese : .burmeseOnly)
@@ -938,7 +948,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         read.subtitle = "ကူးထားသောစာ → မြန်မာဘာသာ"
         var items: [UIMenuElement] = [translate, read]
-        if textDocumentProxy.permitsPersonalSuggestions {
+        if menuAllowsProse {
             let aloud = UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
                 self?.openReadAloud()
             }
@@ -952,7 +962,13 @@ final class KeyboardViewController: UIInputViewController {
         savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
         var sections: [UIMenuElement] = [UIMenu(options: .displayInline, children: items)]
         if savedTextButton.isEnabled {
-            sections.append(UIMenu(options: .displayInline, children: [savedText]))
+            var tools = [savedText]
+            if menuAllowsProse {
+                tools.append(UIAction(title: InkModel.title, image: handwritingButton.image(for: .normal)) { [weak self] _ in
+                    self?.openHandwriting()
+                })
+            }
+            sections.append(UIMenu(options: .displayInline, children: tools))
         }
         let resize = UIAction(title: "Resize Keyboard", image: UIImage(systemName: "arrow.up.and.down")) { [weak self] _ in
             self?.resizeKeyboard(.height)
@@ -978,7 +994,7 @@ final class KeyboardViewController: UIInputViewController {
         let guide = board.safeAreaLayoutGuide
         let top = panel.topAnchor.constraint(equalTo: board.topAnchor)
         reviewTop = top
-        let limit = panel is SavedTextPanel ? KeyboardPanelLayout.libraryWidth : KeyboardPanelLayout.readingWidth
+        let limit = panel is SavedTextPanel || panel is HandwritingPanel ? KeyboardPanelLayout.libraryWidth : KeyboardPanelLayout.readingWidth
         KeyboardPanelLayout.center(panel, in: guide, maximum: limit)
         NSLayoutConstraint.activate([top, panel.bottomAnchor.constraint(equalTo: guide.bottomAnchor)])
     }
@@ -1035,6 +1051,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func closeTool() {
         guard let panel = toolPanel else { return }
+        (panel as? HandwritingPanel)?.retire()
         clearSavedTextUndo()
         toolPanel = nil
         toolDocument = nil
@@ -1084,6 +1101,38 @@ final class KeyboardViewController: UIInputViewController {
     private func clearSavedTextUndo() {
         savedTextUndo.clear()
         (toolPanel as? SavedTextPanel)?.undoID = nil
+    }
+
+    private func openHandwriting() {
+        guard let document = availableToolDocument, translationEligible else { return }
+        playKeyFeedback()
+        dismissQuickPaste()
+        releaseTypingCaches()
+        localVoice.tearDown()
+        let current = { [weak self] in
+            guard let self else { return false }
+            return self.hostIsActive && self.permitsLocalTextActions && self.toolDocument == document
+                && HostContext.identifier(self.textDocumentProxy) == document
+        }
+        let globe: UIButton? = needsInputModeSwitchKey ? UIButton(type: .system) : nil
+        globe?.accessibilityIdentifier = "inkGlobe"
+        globe?.accessibilityLabel = "Next keyboard"
+        globe?.setImage(UIImage(systemName: "globe"), for: .normal)
+        globe?.tintColor = .label
+        globe?.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        let panel = HandwritingPanel(globe: globe, current: current, edit: { [weak self] text in
+            guard let self, current() else { return }
+            playKeyFeedback()
+            caseChoice = nil
+            deferredSpace = DeferredEnglishSpace()
+            doubleSpace = DoubleSpaceShortcut()
+            if let text { textDocumentProxy.insertText(text) }
+            else { textDocumentProxy.deleteBackward() }
+            didType()
+        }, close: { [weak self] in self?.closeTool() })
+        presentTool(panel, document: document)
+        guard current() else { closeTool(); return }
+        panel.begin()
     }
 
     private func openSavedText() {
@@ -1753,6 +1802,7 @@ final class KeyboardViewController: UIInputViewController {
         let ink = toolbarTheme.toolbarInk
         speechButton.tintColor = toolbarTheme.microphoneTint
         savedTextButton.tintColor = ink
+        handwritingButton.tintColor = ink
         hideButton.tintColor = ink
         aloudButton.tintColor = ink
         expandToolbarButton.tintColor = ink
@@ -2660,6 +2710,9 @@ final class KeyboardViewController: UIInputViewController {
         let showSaved = empty || wideSuggestions
         if !showSaved && savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
         savedTextButton.isHidden = !showSaved
+        let showPen = empty && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
+        if !showPen && handwritingButton.isTracking { handwritingButton.cancelTracking(with: nil) }
+        handwritingButton.isHidden = !showPen
         guard suggestionSlot.isHidden != empty else { return }
         compactMenuWidth.isActive = !empty
         suggestionSlot.isHidden = empty
@@ -3376,6 +3429,10 @@ private extension KeyboardViewController {
             speechAnchor = nil
             visibleSpeechContext = nil
             refreshDictation()
+        } else if menuAllowsProse != textDocumentProxy.permitsPersonalSuggestions {
+            if toolPanel is HandwritingPanel { closeTool() }
+            configureSettingsMenu()
+            updateToolbarLayout()
         }
         trackSpeechContext(context)
     }

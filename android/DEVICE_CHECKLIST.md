@@ -4,6 +4,9 @@ Hardware test checklist for 0.5.1 (build 15). Record results separately for each
 
 ## First regression checks
 
+- Open လက်ရေး from the logo menu in a prose field. Verify download requires a tap, retry after going offline and confirm the app and keyboard share the model. Check that only a wide docked tablet shows the idle pen.
+- Write a Burmese word offline. Confirm only a tapped choice inserts text, Backspace undoes strokes first and switching fields discards pending choices. Remove the model in MBoard and check that the keyboard returns to setup.
+
 - Upgrade a disposable profile with old notes and translations. Check both survive. Record past 20 seconds using the microphone, then pause speaking to finish. Tap ∞ and continue through silence, screen lock and switching apps. Verify Pause freezes the timer, Resume continues the same note, and Stop works both in MSpeech and from the notification when visible. Confirm microphone access ends.
 - Interrupt an ∞ note after multiple completed sections. Relaunch and check recovery without a new microphone session or duplicated text. Test Retry and confirmed discard separately. Check search, paragraph edits, translation, playback, the continuous filter and the seven-day calendar threshold.
 

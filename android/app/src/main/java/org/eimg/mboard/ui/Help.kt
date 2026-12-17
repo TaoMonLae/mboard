@@ -115,6 +115,8 @@ class Help : MBoardActivity() {
             guideRow(READ_ALOUD, R.drawable.ic_read_aloud)
             guideRow(TRANSLATION, R.drawable.ic_translate)
         }
+        step("လက်ရေးဖြင့် စာရေးနည်း",
+            "ကီးဘုတ်ရှိ MBoard လိုဂိုကို နှိပ်ပြီး “လက်ရေး” ကို ရွေးပါ။ တက်ဘလက်တွင် ဘောပင်ပုံကိုလည်း နှိပ်နိုင်ပါသည်။ ပထမဆုံးအကြိမ်တွင် မြန်မာလက်ရေးမော်ဒယ်ကို ဒေါင်းလုဒ်လုပ်ပါ။ တစ်လုံးချင်းရေးပြီး အပေါ်တန်းမှ လိုချင်သောစာကို ရွေးပါ။ ဘယ်ဘက်အပေါ်ထောင့်ရှိ နောက်ပြန်မြားကို နှိပ်၍ စာပြန်ရိုက်နိုင်ပါသည်။")
         step("ဘာသာစကားပြောင်းရန်",
             "ကမ္ဘာလုံးပုံကို နှိပ်ပါ။ ဒါမှမဟုတ် Space ပေါ်တွင် ဘယ်ညာ အမြန်ဆွဲပါ။ အခြားကီးဘုတ် ရွေးရန် ကမ္ဘာလုံးပုံကို ဖိထားပါ။ အင်္ဂလိပ်စာလုံးကြီး ဆက်တိုက်ရိုက်ရန် Shift ကို နှစ်ချက်နှိပ်ပါ။")
         step("မြန်မာကီးဘုတ်သာ သုံးရန်",
@@ -199,9 +201,11 @@ class Help : MBoardActivity() {
             "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")
         step("Downloads and Google ML Kit",
             "MBoard uses internet access to download the English and Burmese model from Hugging Face and additional language packs from Google. " +
-                "ML Kit identifies copied languages and translates other languages through English on your device. " +
+                "ML Kit recognizes Burmese handwriting, identifies copied languages and translates other languages through English on your device. " +
                 "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
-                "Your text and translation results stay on this device.")
+                "Your handwriting, text and recognition and translation results stay on this device.")
+        step("Handwriting",
+            "Download the optional Burmese model from Google in MBoard or the keyboard. Only the strokes you draw in the pad go to the recognizer. MBoard keeps them in memory and clears them when you insert a suggestion, clear the pad or leave it. Manage the model in MBoard → လက်ရေး.")
         step("Translation and sharing",
             "MSpeech Lite automatically saves new translations with the note. Uncertain results, unchanged text and replacements require manual saving. " +
             "Translation and Burmese speech run on this device. Paste and Read in Burmese each request clipboard text when used. Read Aloud keeps no audio or text history. " +

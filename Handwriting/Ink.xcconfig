@@ -1,0 +1,6 @@
+// Device-only static dependencies prepared by Scripts/prepare-handwriting.sh.
+INK_ROOT = $(SRCROOT)/Handwriting
+INK_LIBS = $(INK_ROOT)/Assets/Release-iphoneos
+FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*] = $(inherited) "$(INK_ROOT)/Pods/MLKitCommon/Frameworks" "$(INK_ROOT)/Pods/MLKitDigitalInkRecognition/Frameworks" "$(INK_ROOT)/Pods/MLKitMDD/Frameworks"
+LIBRARY_SEARCH_PATHS[sdk=iphoneos*] = $(inherited) "$(INK_LIBS)/GTMSessionFetcher" "$(INK_LIBS)/GoogleDataTransport" "$(INK_LIBS)/GoogleToolboxForMac" "$(INK_LIBS)/GoogleUtilities" "$(INK_LIBS)/PromisesObjC" "$(INK_LIBS)/SSZipArchive" "$(INK_LIBS)/nanopb"
+OTHER_LDFLAGS[sdk=iphoneos*] = $(inherited) -ObjC -lGTMSessionFetcher -lGoogleDataTransport -lGoogleToolboxForMac -lGoogleUtilities -lPromisesObjC -lSSZipArchive -lnanopb -liconv -lsqlite3 -lz -framework CoreTelephony -framework LocalAuthentication -framework MLKitCommon -framework MLKitDigitalInkRecognition -framework MLKitMDD -framework Network -framework Security -framework SystemConfiguration

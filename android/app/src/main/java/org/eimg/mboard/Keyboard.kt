@@ -18,6 +18,8 @@ import org.eimg.mboard.editor.fieldRules
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.engine.VerifiedEdits.Result.STALE
 import org.eimg.mboard.ui.*
+import org.eimg.mboard.handwriting.BurmeseInk
+import org.eimg.mboard.handwriting.InkModel
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.translation.Passage
 import org.eimg.mboard.speech.canRecord
@@ -34,6 +36,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private val session = Session(editor)
     private val edits = VerifiedEdits(editor)
     private val spaces = SpacePair()
+    private var ink: InkPanel? = null
+    internal var handwritingModel: InkModel = BurmeseInk
     private var emoji: EmojiPanel? = null
     private var tray: Tray? = null
     private var resizing: Resize? = null
@@ -205,6 +209,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun closePanel() {
+        ink?.dispose()
+        ink = null
+        surface?.inputPanel(null)
         readAloud?.cancel()
         readAloud = null
         translation?.dispose()
@@ -293,7 +300,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
             level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            if (readAloud != null) dismiss()
+            if (readAloud != null || ink != null) dismiss()
             BurmeseVoice.releaseWarmVoice()
         }
     }
@@ -312,6 +319,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (!active) return
         selectionStart = newSelStart
         selectionEnd = newSelEnd
+        if (ink != null) {
+            session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            return
+        }
         if (emoji != null) return
         editingPad?.let {
             session.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
@@ -394,6 +405,35 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         toolbar()
     }
 
+    private fun handwriting() {
+        val board = surface ?: return
+        if (!active || !rules.assist || !editor.usable) return
+        val epoch = editor.epoch
+        session.finish()
+        // finishComposingText can fail or synchronously switch the active editor.
+        if (!active || editor.epoch != epoch || !editor.usable || surface !== board) return
+        clearInteractions()
+        BurmeseVoice.releaseWarmVoice()
+        lateinit var panel: InkPanel
+        fun current() = active && ink === panel && editor.epoch == epoch && rules.assist
+        panel = InkPanel(this, handwritingModel, board.palette.muted, ::current, insert = { text ->
+            if (!current() || !editor.usable) false else {
+                feedback(false)
+                quickPaste.dismiss()
+                editor.write(text)
+            }
+        }, delete = {
+            if (current() && editor.usable) {
+                feedback(false)
+                quickPaste.dismiss()
+                editor.delete()
+            }
+        }, close = ::dismiss, refresh = ::toolbar)
+        ink = panel
+        board.inputPanel(panel)
+        panel.begin()
+    }
+
     override fun openEmoji() {
         if (!active || rules.sensitive) return
         val board = surface ?: return
@@ -446,6 +486,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
             }
             if (rules.canInsertText) option(R.drawable.ic_saved_text, "Saved Text", "သိမ်းထားသောစာများ") { savedText() }
+            if (rules.assist) option(R.drawable.ic_handwriting, getString(R.string.handwriting_title), action = ::handwriting)
             val floating = surface?.floating
             option(R.drawable.ic_keyboard, "Resize keyboard", if (floating == null) "Keyboard height" else "Drag a corner") {
                 if (floating == null) resize(Adjustment.HEIGHT) else {
@@ -804,6 +845,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun toolbar() {
+        ink?.let {
+            surface?.toolbar(it.tools)
+            return
+        }
         val offers = writing?.candidates().orEmpty()
         val voice = listening
         val pending = pendingPhrase
@@ -876,6 +921,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 toolbar()
             }
         } else {
+            if (!compact && rules.assist && surface?.wideToolbar == true)
+                tools += Tool("", getString(R.string.handwriting_title), icon = R.drawable.ic_handwriting, tap = ::handwriting)
             if (rules.assist && voice == null) tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) {
                 speechPanel()
             }
@@ -897,7 +944,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun accept(key: Key, alternate: String?) {
-        if (!active || emoji != null || tray != null || resizing != null) return
+        if (!active || ink != null || emoji != null || tray != null || resizing != null) return
         expandedToolbar = false
         when (key.command) {
             Command.TYPE, Command.SPACE, Command.ENTER, Command.DELETE -> quickPaste.dismiss()
@@ -1072,7 +1119,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun moveCursor(steps: Int) {
-        if (!active || steps == 0 || tray != null || resizing != null) return
+        if (!active || steps == 0 || ink != null || tray != null || resizing != null) return
         lowerIAt = null
         if (listening != null) anchored = null
         voiceNotice = null

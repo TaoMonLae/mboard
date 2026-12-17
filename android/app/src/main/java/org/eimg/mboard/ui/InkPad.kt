@@ -12,9 +12,18 @@ import android.view.View
 import com.google.mlkit.vision.digitalink.common.Point
 import com.google.mlkit.vision.digitalink.recognition.Ink
 
-/** One line in a fixed coordinate space so rotating the device preserves the ink. */
-@SuppressLint("ViewConstructor") // Created in code with the active drawing session.
-internal class WritingPad(context: Context, private val session: InkSession) : View(context) {
+/** Keep both axes in dp so wide keyboards don't stretch a handwritten word. */
+@SuppressLint("ViewConstructor")
+internal class InkPad(context: Context, private val changed: () -> Unit) : View(context) {
+    private val density = resources.displayMetrics.density
+    val areaWidth get() = width / density
+    val areaHeight get() = height / density
+    private val lines = mutableListOf<Ink.Stroke>()
+    val strokes: List<Ink.Stroke> get() = lines
+    private var pointer = -1
+    val drawing get() = pointer != -1
+    private val current = mutableListOf<Ink.Point>()
+    private val path = Path()
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.colors.ink
         strokeWidth = 3f
@@ -32,86 +41,85 @@ internal class WritingPad(context: Context, private val session: InkSession) : V
         textAlign = Paint.Align.CENTER
         textSize = 16f
     }
-    private var pointer = -1
-    private val current = mutableListOf<Ink.Point>()
-    private val path = Path()
-    private val scale get() = width / WIDTH
 
     init {
-        background = context.tile(context.colors.card, 20)
+        background = context.tile(context.colors.card, 16)
         clipToOutline = true
-        contentDescription = "Write one line here with a finger or stylus"
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, w / 2)
+        contentDescription = "Write here with a finger or stylus"
     }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.scale(scale, scale)
-        canvas.drawLine(12f, 120f, WIDTH - 12, 120f, guide)
-        for (x in session.boundaries) canvas.drawLine(x, 12f, x, HEIGHT - 12, guide)
-        if (session.strokes.isEmpty() && current.isEmpty()) {
-            canvas.drawText("ဒီမှာ ရေးပါ  ·  Write here", WIDTH / 2, 96f, hint)
-        }
+        canvas.scale(density, density)
+        val baseline = areaHeight * .72f
+        canvas.drawLine(12f, baseline, areaWidth - 12f, baseline, guide)
+        if (lines.isEmpty() && !drawing)
+            canvas.drawText("ဒီမှာ ရေးပါ", areaWidth / 2, areaHeight / 2 + 3f, hint)
         fun draw(points: List<Point>) {
             if (points.isEmpty()) return
-            val start = points.first()
-            canvas.drawPoint(start.x, start.y, pen)
+            canvas.drawPoint(points.first().x, points.first().y, pen)
             path.rewind()
-            path.moveTo(start.x, start.y)
+            path.moveTo(points.first().x, points.first().y)
             for (point in points) path.lineTo(point.x, point.y)
             canvas.drawPath(path, pen)
         }
-        for (stroke in session.strokes) draw(stroke.pointsInGlobalCoordinates)
+        for (stroke in lines) draw(stroke.pointsInGlobalCoordinates)
         draw(current)
     }
 
-    @SuppressLint("ClickableViewAccessibility") // Raw stroke input, no click action.
+    @SuppressLint("ClickableViewAccessibility") // Stroke capture, no click action.
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            parent.requestDisallowInterceptTouchEvent(true)
+            if (lines.size >= MAX_STROKES) return true
+            parent?.requestDisallowInterceptTouchEvent(true)
             pointer = event.getPointerId(0)
             current.clear()
-            session.beginStroke()
+            changed()
         }
+        if (!drawing) return true
         val index = event.findPointerIndex(pointer)
         if (index < 0 || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            finishStroke(false)
+            end(false)
             return true
         }
         fun point(x: Float, y: Float, time: Long) {
-            current.add(Ink.Point.create((x / scale).coerceIn(0f, WIDTH), (y / scale).coerceIn(0f, HEIGHT), time))
+            if (current.size < 1536) current.add(Ink.Point.create(
+                x.coerceIn(0f, width.toFloat()) / density, y.coerceIn(0f, height.toFloat()) / density, time))
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                for (i in 0 until event.historySize) {
+                for (i in 0 until event.historySize)
                     point(event.getHistoricalX(index, i), event.getHistoricalY(index, i), event.getHistoricalEventTime(i))
-                }
                 point(event.getX(index), event.getY(index), event.eventTime)
                 invalidate()
             }
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> if (event.actionIndex == index) {
                 point(event.getX(index), event.getY(index), event.eventTime)
-                finishStroke(Build.VERSION.SDK_INT < 33 || event.flags and MotionEvent.FLAG_CANCELED == 0)
+                end(Build.VERSION.SDK_INT < 33 || event.flags and MotionEvent.FLAG_CANCELED == 0)
             }
         }
         return true
     }
 
-    private fun finishStroke(commit: Boolean) {
-        if (pointer < 0) return
+    private fun end(commit: Boolean) {
         pointer = -1
-        parent.requestDisallowInterceptTouchEvent(false)
-        val stroke = if (commit) Ink.Stroke.builder().apply { current.forEach(::addPoint) }.build() else null
+        parent?.requestDisallowInterceptTouchEvent(false)
+        if (commit && current.isNotEmpty())
+            lines.add(Ink.Stroke.builder().apply { current.forEach(::addPoint) }.build())
         current.clear()
-        session.finishStroke(stroke)
+        path.rewind()
         invalidate()
+        changed()
     }
 
-    companion object {
-        const val WIDTH = 360f
-        const val HEIGHT = 180f
+    fun undo() {
+        if (!drawing) lines.removeLastOrNull()
+        end(false)
     }
+
+    fun clear() {
+        lines.clear()
+        end(false)
+    }
+
+    companion object { const val MAX_STROKES = 64 }
 }

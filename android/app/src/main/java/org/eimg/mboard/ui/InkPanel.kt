@@ -1,0 +1,162 @@
+package org.eimg.mboard.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import org.eimg.mboard.R
+import org.eimg.mboard.handwriting.InkModel
+import org.eimg.mboard.handwriting.InkReader
+import org.eimg.mboard.handwriting.InkState
+
+@SuppressLint("ViewConstructor")
+internal class InkPanel(
+    context: Context, private val model: InkModel, statusColor: Int, private val current: () -> Boolean,
+    private val insert: (String) -> Boolean, private val delete: () -> Unit,
+    private val close: () -> Unit, private val refresh: () -> Unit
+) : LinearLayout(context) {
+    private val main = Handler(Looper.getMainLooper())
+    private val pad = InkPad(context, ::changed)
+    private val listener: (InkState) -> Unit = { display(it) }
+    private var reader: InkReader? = null
+    private var screen = 0L
+    private var revision = 0L
+    private var running = false
+    private var queued = false
+    private var disposed = false
+    private val read = Runnable { recognize() }
+    private val status = context.label("", 15f, statusColor).apply {
+        gravity = Gravity.CENTER
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val back = Tool("", "Back to keyboard", 0f, icon = R.drawable.ic_back) {
+        if (!disposed) close()
+    }
+    var tools = listOf(back)
+        private set
+
+    init {
+        orientation = VERTICAL
+        // Keep a second pointer on the drawing surface, away from editing controls.
+        isMotionEventSplittingEnabled = false
+        setBackgroundColor(context.colors.base)
+        setPadding(context.dp(6), 0, context.dp(6), context.dp(4))
+    }
+
+    fun begin() = model.observe(context, listener)
+
+    fun dispose() {
+        disposed = true
+        model.forget(listener)
+        reset()
+    }
+
+    private fun reset() {
+        running = false
+        reader?.close()
+        reader = null
+        pad.clear()
+    }
+
+    private fun display(state: InkState) {
+        if (disposed || !current()) return
+        // The app can remove the model while this panel is still open.
+        val token = ++screen
+        fun live() = !disposed && current() && screen == token
+        reset()
+        removeAllViews()
+        if (state != InkState.READY) {
+            message(context.getString(R.string.burmese_handwriting))
+            addView(ScrollView(context).apply {
+                isFillViewport = true
+                addView(context.inkSetup(state, model, ::live).apply {
+                    setPadding(context.dp(12), 0, context.dp(12), context.dp(6))
+                })
+            }, LayoutParams(-1, -1).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            return
+        }
+        reader = model.reader()
+        addView(pad, LayoutParams(-1, 0, 1f))
+        item(context.row().apply {
+            fun icon(id: Int, name: String, tap: () -> Unit) {
+                weighted(context.iconButton(id, name, context.colors.ink) {
+                    if (live()) tap()
+                }, height = -1)
+            }
+            icon(R.drawable.ic_undo, "Undo stroke") { pad.undo() }
+            icon(R.drawable.ic_trash, "Clear handwriting") { pad.clear() }
+            weighted(context.action("Space") {
+                if (live()) insert(" ")
+            }.apply {
+                contentDescription = "Space"
+                setPadding(0, 0, 0, 0)
+                minimumHeight = 0
+                isSoundEffectsEnabled = false
+                background = context.ripple(context.colors.card, 12)
+                setTextColor(context.colors.ink)
+            }, 2f, height = context.dp(40))
+            icon(R.drawable.ic_delete, "Backspace") {
+                if (pad.drawing || pad.strokes.isNotEmpty()) pad.undo() else delete()
+            }
+        }, 2, height = context.dp(48))
+        changed()
+    }
+
+    private fun message(text: String) {
+        status.text = text
+        tools = listOf(back, Tool("", content = status))
+        refresh()
+    }
+
+    private fun changed() {
+        revision++
+        main.removeCallbacks(read)
+        queued = false
+        if (disposed || reader == null) return
+        message(when {
+            pad.drawing -> "ရေးနေသည်…"
+            pad.strokes.isEmpty() -> context.getString(R.string.burmese_handwriting)
+            else -> "ဖတ်နေသည်…"
+        })
+        if (!pad.drawing && pad.strokes.isNotEmpty()) main.postDelayed(read, 350)
+    }
+
+    private fun recognize() {
+        val engine = reader ?: return
+        if (!current() || disposed || pad.drawing || pad.strokes.isEmpty()) return
+        if (running) {
+            queued = true
+            return
+        }
+        running = true
+        val token = revision
+        engine.read(pad.strokes.toList(), pad.areaWidth, pad.areaHeight) { words ->
+            if (disposed || reader !== engine || !current()) return@read
+            running = false
+            if (queued) {
+                queued = false
+                recognize()
+                return@read
+            }
+            if (revision != token) return@read
+            if (words.isNullOrEmpty()) {
+                message(if (words == null) "ဖတ်မရပါ။ ပြန်ရေးကြည့်ပါ။" else "စာမတွေ့ပါ။ ပြန်ရေးကြည့်ပါ။")
+                return@read
+            }
+            val order = if (words.size == 3) listOf(words[1], words[0], words[2]) else words
+            tools = listOf(back) + order.map { word ->
+                Tool(word) {
+                    if (current() && revision == token && !disposed) {
+                        val ok = insert(word)
+                        pad.clear()
+                        if (!ok && current()) message("စာဝင်မဝင် စစ်ကြည့်ပါ။")
+                    }
+                }
+            }
+            refresh()
+        }
+    }
+}

@@ -55,7 +55,11 @@ final class ThemePreviewView: UIView {
         let aloud = UIImageView(image: UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)))
         let translate = UIImageView(image: UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble"))
         toolbar.distribution = .fillEqually
-        for icon in [mark, savedText, hide, aloud, translate, microphone] {
+        var icons = [mark, savedText, hide, aloud, translate, microphone]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            icons.insert(UIImageView(image: UIImage(systemName: "pencil.tip")), at: 2)
+        }
+        for icon in icons {
             let slot = UIView()
             toolbar.addArrangedSubview(slot)
             slot.addSubview(icon)

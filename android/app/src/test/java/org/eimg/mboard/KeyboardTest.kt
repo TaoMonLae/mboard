@@ -1,6 +1,12 @@
 package org.eimg.mboard
 
 import android.app.Activity
+import com.google.mlkit.vision.digitalink.recognition.Ink
+import org.eimg.mboard.handwriting.InkModel
+import org.eimg.mboard.handwriting.InkReader
+import org.eimg.mboard.handwriting.InkState
+import org.eimg.mboard.ui.InkPad
+import org.eimg.mboard.ui.InkPanel
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Insets
@@ -80,6 +86,271 @@ class KeyboardTest {
                 ?: error("Missing key $key")
             assertTrue(button.performClick())
         }
+    }
+
+    private class TestInk : InkModel, InkReader {
+        var state = InkState.READY
+        var listener: ((InkState) -> Unit)? = null
+        var downloads = 0
+        var readers = 0
+        var closed = 0
+        val requests = mutableListOf<Int>()
+        val results = ArrayDeque<(List<String>?) -> Unit>()
+        override fun observe(context: android.content.Context, listener: (InkState) -> Unit) {
+            this.listener = listener
+            listener(state)
+        }
+        override fun forget(listener: (InkState) -> Unit) { this.listener = null }
+        override fun check(context: android.content.Context) = Unit
+        override fun download(context: android.content.Context) {
+            downloads++
+            listener?.invoke(InkState.DOWNLOADING)
+        }
+        override fun remove() = Unit
+        override fun reader(): InkReader { readers++; return this }
+        override fun read(strokes: List<Ink.Stroke>, width: Float, height: Float, result: (List<String>?) -> Unit) {
+            assertTrue(width > 0 && height > 0)
+            requests.add(strokes.size)
+            results.add(result)
+        }
+        override fun close() { closed++ }
+    }
+
+    private fun stroke(cancel: Boolean = false) {
+        layoutKeyboard()
+        val pad = view.descendants().filterIsInstance<InkPad>().single()
+        val now = android.os.SystemClock.uptimeMillis()
+        val end = if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP
+        for ((i, action) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, end).withIndex()) {
+            val event = MotionEvent.obtain(now, now + i, action, 28f + i * 4, 36f, 0)
+            try { assertTrue(pad.onTouchEvent(event)) } finally { event.recycle() }
+        }
+    }
+
+    @Test fun handwritingSerializesRequestsAndCommitsOnlyTheCurrentChoice() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        val field = start(text = "ab")
+        field.setSelection(1)
+        layoutKeyboard()
+        assertFalse(view.descendants().any { it.contentDescription == "လက်ရေး" })
+        tap("Keyboard tools", "လက်ရေး")
+        val clock = shadowOf(android.os.Looper.getMainLooper())
+        fun waitForWord() = clock.idleFor(355, java.util.concurrent.TimeUnit.MILLISECONDS)
+        stroke(cancel = true)
+        waitForWord()
+        assertTrue(ink.requests.isEmpty())
+        stroke()
+        stroke()
+        assertTrue(ink.requests.isEmpty())
+        waitForWord()
+        stroke()
+        waitForWord()
+        assertEquals(listOf(2), ink.requests)
+        ink.results.removeFirst()(listOf("old"))
+        assertEquals(listOf(2, 3), ink.requests)
+        assertFalse(view.descendants().any { it.contentDescription == "old" })
+        ink.results.removeFirst()(listOf("မင်္ဂလာပါ", "ခ", "ဂ"))
+        val stale = view.descendants().single { it.contentDescription == "မင်္ဂလာပါ" }
+        tap("Undo stroke")
+        stale.performClick()
+        assertEquals("ab", field.text.toString())
+        waitForWord()
+        ink.results.removeFirst()(listOf("က"))
+        tap("က", "Space")
+        stroke()
+        waitForWord()
+        ink.results.removeFirst()(listOf("Test"))
+        tap("Test")
+        assertEquals("aက Testb", field.text.toString())
+        assertEquals(1, ink.readers)
+        tap("Back to keyboard")
+        assertEquals(1, ink.closed)
+        assertNull(ink.listener)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun handwritingShortcutFollowsDockedTabletWidth() {
+        service.handwritingModel = TestInk()
+        start()
+        fun penAt(width: Int): Boolean {
+            layoutKeyboard(width, 800)
+            return view.descendants().any { it.contentDescription == "လက်ရေး" }
+        }
+        assertTrue(penAt(1280))
+        assertFalse(penAt(679))
+        assertTrue(penAt(680))
+        tap("လက်ရေး")
+        assertTrue(view.descendants().any { it is InkPad })
+        tap("Back to keyboard", "Keyboard tools", "Floating keyboard")
+        assertFalse(penAt(1280))
+        tap("Keyboard tools", "လက်ရေး")
+        assertTrue(view.descendants().any { it is InkPad })
+    }
+
+    @Test fun handwritingNeverFollowsFocusAndDoesNotStartInRestrictedFields() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        val field = start()
+        tap("Keyboard tools", "လက်ရေး")
+        stroke()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(355, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val password = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        ink.results.removeFirst()(listOf("stale"))
+        assertEquals("", field.text.toString())
+        assertEquals("", password.text.toString())
+        assertEquals(1, ink.closed)
+        fun assertNoHandwriting() {
+            assertFalse(view.descendants().any { it.contentDescription in listOf("လက်ရေး", "stale") })
+            tap("Keyboard tools")
+            assertFalse(view.descendants().any { it.contentDescription == "လက်ရေး" })
+            tap("Close panel")
+        }
+        assertNoHandwriting()
+        for (type in listOf(InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) {
+            start(type)
+            assertNoHandwriting()
+        }
+        start(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        assertNoHandwriting()
+    }
+
+    @Test fun handwritingDownloadNeedsATapAndCannotReopenADismissedPanel() {
+        val ink = TestInk().apply { state = InkState.MISSING }
+        service.handwritingModel = ink
+        start()
+        assertNull(ink.listener)
+        layoutKeyboard()
+        assertFalse(view.descendants().any { it.contentDescription == "လက်ရေး" })
+        tap("Keyboard tools", "လက်ရေး")
+        assertEquals(0, ink.downloads)
+        val late = checkNotNull(ink.listener)
+        view.descendants().filterIsInstance<android.widget.Button>().single { it.text.startsWith("ဒေါင်းလုဒ်လုပ်ရန်") }.performClick()
+        assertEquals(1, ink.downloads)
+        tap("Back to keyboard")
+        late(InkState.READY)
+        assertEquals(0, ink.readers)
+        assertFalse(view.descendants().any { it is InkPad })
+    }
+
+    @Test fun handwritingBackspaceAndClearProtectEditorTextWhileThereIsInk() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        lateinit var host: ClampingHost
+        val field = start(text = "draft") { ClampingHost(it).also { editor -> host = editor } }
+        tap("Keyboard tools", "လက်ရေး")
+        stroke()
+        stroke()
+        tap("Backspace")
+        val clock = shadowOf(android.os.Looper.getMainLooper())
+        clock.idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(listOf(1), ink.requests)
+        tap("Clear handwriting")
+        ink.results.removeFirst()(listOf("stale"))
+        assertFalse(view.descendants().any { it.contentDescription == "stale" })
+        assertEquals("draft", field.text.toString())
+        assertEquals(0, host.deletes)
+        tap("Backspace")
+        assertEquals(2, host.deletes) // One pair of key down and up events.
+    }
+
+    @Test fun handwritingRetiredButtonsCannotWriteOrStartDownloads() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        val field = start(text = "draft")
+        tap("Keyboard tools", "လက်ရေး")
+        val space = view.descendants().filterIsInstance<InkPanel>().single().descendants()
+            .single { it.contentDescription == "Space" }
+        stroke()
+        ink.listener!!(InkState.REMOVING)
+        assertEquals(1, ink.closed)
+        space.performClick()
+        ink.listener!!(InkState.MISSING)
+        val download = view.descendants().filterIsInstance<android.widget.Button>()
+            .single { it.text.startsWith("ဒေါင်းလုဒ်လုပ်ရန်") }
+        tap("Back to keyboard")
+        download.performClick()
+        assertEquals(0, ink.downloads)
+        assertEquals("draft", field.text.toString())
+    }
+
+    @Test fun handwritingStatusUsesTheToolbarPalette() {
+        prefs.set("theme", BoardStyle.names.indexOf("Night tide"))
+        service.handwritingModel = TestInk()
+        start()
+        tap("Keyboard tools", "လက်ရေး")
+        val status = view.descendants().filterIsInstance<TextView>().single { it.text == "မြန်မာလက်ရေး" }
+        assertEquals((view as Keys).palette.muted, status.currentTextColor)
+    }
+
+    @Test fun handwritingSecondPointerCannotTriggerSpaceDuringAStroke() {
+        service.handwritingModel = TestInk()
+        val field = start(text = "draft")
+        tap("Keyboard tools", "လက်ရေး")
+        layoutKeyboard()
+        val pad = view.descendants().filterIsInstance<InkPad>().single()
+        val space = view.descendants().filterIsInstance<InkPanel>().single().descendants()
+            .single { it.contentDescription == "Space" }
+        val coords = arrayOf(pad, space).map { child ->
+            val rect = Rect(0, 0, child.width, child.height)
+            (view as ViewGroup).offsetDescendantRectToMyCoords(child, rect)
+            MotionEvent.PointerCoords().apply { x = rect.exactCenterX(); y = rect.exactCenterY() }
+        }.toTypedArray()
+        val pointers = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i } }
+        val now = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, count: Int) {
+            val event = MotionEvent.obtain(now, now, action, count, pointers, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)
+            try { assertTrue(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, 1)
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2)
+        assertFalse(space.isPressed)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2)
+        send(MotionEvent.ACTION_UP, 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("draft", field.text.toString())
+        assertEquals(1, pad.strokes.size)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun handwritingCannotOpenWhenTheHostRefusesToFinishComposition() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        prefs.set("suggest", false)
+        val field = start { base -> object : InputConnectionWrapper(base, false) {
+            override fun finishComposingText() = false
+        } }
+        layoutKeyboard(800, 1280)
+        tap("က", "လက်ရေး")
+        assertEquals("က", field.text.toString())
+        assertNull(ink.listener)
+        assertFalse(view.descendants().any { it is InkPad })
+    }
+
+    @Test fun handwritingMemoryPressureAndHideDiscardPendingInk() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        val field = start()
+        tap("Keyboard tools", "လက်ရေး")
+        stroke()
+        val clock = shadowOf(android.os.Looper.getMainLooper())
+        clock.idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS)
+        service.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        assertEquals(1, ink.closed)
+        assertNull(ink.listener)
+        tap("Keyboard tools", "လက်ရေး")
+        ink.results.removeFirst()(listOf("stale"))
+        assertFalse(view.descendants().any { it.contentDescription == "stale" })
+        stroke()
+        service.onWindowHidden()
+        clock.idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(2, ink.closed)
+        assertNull(ink.listener)
+        assertEquals(listOf(1), ink.requests)
+        assertEquals("", field.text.toString())
     }
 
     @Test fun numpadUsesIndependentDigitsAndKeepsConsecutiveZerosLiteral() {
@@ -1514,6 +1785,7 @@ class KeyboardTest {
         for (width in listOf(1280, 679, 680)) {
             layoutKeyboard(width, 800)
             assertEquals(width < 680, has("Show toolbar"))
+            assertFalse(has("လက်ရေး"))
             for (name in listOf("Saved Text", "Read Aloud", "Translate Draft"))
                 assertEquals(name, width >= 680, has(name))
             assertTrue(has("Hello"))

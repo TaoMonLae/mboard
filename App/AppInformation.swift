@@ -367,6 +367,9 @@ struct CreditsView: View {
                 license("Third-Party Runtime Notices", "Runtime-Notices")
             }
             Section("Keyboard Data") {
+                if Bundle.keyboardResources.url(forResource: "Handwriting-Notices", withExtension: "txt") != nil {
+                    license("Google ML Kit · Digital Ink", "Handwriting-Notices")
+                }
                 license("Burmese Word List", "BurmeseWords-LICENSE")
                 license("Unicode Emoji and CLDR", "Unicode-LICENSE")
                 Link("Tatoeba · English Sentences (CC0)", destination: URL(string: "https://downloads.tatoeba.org/exports/per_language/eng/")!)

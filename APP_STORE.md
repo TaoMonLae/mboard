@@ -11,7 +11,11 @@
 | Submitted version | 0.4.2 (28), app and keyboard extension |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
-| Privacy answers | Data Not Collected, no tracking |
+| Privacy answers for the previous build | Data Not Collected, no tracking |
+
+## Before submitting a build with handwriting
+
+Recheck the archive’s combined privacy report, update App Store Connect disclosures for Google ML Kit and publish the matching policy before submission. The SDK declares unlinked device ID, product interaction, performance, other diagnostic data, other user content and other data types. Complete the [physical-device checks](CONTRIBUTING.md#check-burmese-handwriting) first.
 
 ## Local candidate · December 17, 2026
 

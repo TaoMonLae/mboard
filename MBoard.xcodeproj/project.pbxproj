@@ -183,6 +183,16 @@
 		5820520C050B66B9F028744D /* DictateWithMBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DD3837A7C7E46C809C5BDF /* DictateWithMBoard.swift */; };
 		EAB7C20D8B6EF66F16BD52B7 /* KeyboardDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDFF649CC165BDAB3637A17D /* KeyboardDictation.swift */; };
 		1BB5763B6FB7F1373A74EF3F /* ShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D1EC5BA4BBD4C9E6904ADB /* ShortcutTests.swift */; };
+		BA5E00000000000000000010 /* HandwritingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000001 /* HandwritingStore.swift */; };
+		BA5E00000000000000000011 /* HandwritingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000001 /* HandwritingStore.swift */; };
+		BA5E00000000000000000012 /* HandwritingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000001 /* HandwritingStore.swift */; };
+		BA5E00000000000000000020 /* InkModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000002 /* InkModel.swift */; };
+		BA5E00000000000000000021 /* InkModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000002 /* InkModel.swift */; };
+		BA5E00000000000000000022 /* InkModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000002 /* InkModel.swift */; };
+		BA5E00000000000000000031 /* HandwritingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000003 /* HandwritingPanel.swift */; };
+		BA5E00000000000000000032 /* HandwritingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000003 /* HandwritingPanel.swift */; };
+		BA5E00000000000000000040 /* HandwritingSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000004 /* HandwritingSetup.swift */; };
+		BA5E00000000000000000062 /* HandwritingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5E00000000000000000006 /* HandwritingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -349,6 +359,12 @@
 		BDFF649CC165BDAB3637A17D /* KeyboardDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyboardDictation.swift"; sourceTree = "<group>"; };
 		53D1EC5BA4BBD4C9E6904ADB /* ShortcutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShortcutTests.swift; sourceTree = "<group>"; };
 		CBC13BBF3D1AE6E8FDE651B1 /* ShortcutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShortcutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA5E00000000000000000001 /* HandwritingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/HandwritingStore.swift"; sourceTree = SOURCE_ROOT; };
+		BA5E00000000000000000002 /* InkModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Handwriting/InkModel.swift"; sourceTree = SOURCE_ROOT; };
+		BA5E00000000000000000003 /* HandwritingPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/HandwritingPanel.swift"; sourceTree = SOURCE_ROOT; };
+		BA5E00000000000000000004 /* HandwritingSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/HandwritingSetup.swift"; sourceTree = SOURCE_ROOT; };
+		BA5E00000000000000000005 /* Ink.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Handwriting/Ink.xcconfig"; sourceTree = SOURCE_ROOT; };
+		BA5E00000000000000000006 /* HandwritingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UITests/HandwritingTests.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -472,6 +488,12 @@
 				AC1900000000000000000000 /* ReadingVoice.swift */,
 				D314000000000000000000AB /* TranslationTransfer.swift */,
 				D31400000000000000000008 /* DirectTranslation.swift */,
+				BA5E00000000000000000001 /* HandwritingStore.swift */,
+				BA5E00000000000000000002 /* InkModel.swift */,
+				BA5E00000000000000000003 /* HandwritingPanel.swift */,
+				BA5E00000000000000000004 /* HandwritingSetup.swift */,
+				BA5E00000000000000000005 /* Ink.xcconfig */,
+				BA5E00000000000000000006 /* HandwritingTests.swift */,
 				D314000000000000000000AF /* KeyboardTools.swift */,
 				D314000000000000000000F8 /* ClipboardReader.swift */,
 				EE8800000000000000000003 /* NaraMini.txt */,
@@ -635,6 +657,7 @@
 			buildPhases = (
 				E72F7C1D06BE4D7E77C12A35 /* Sources */,
 				D2F61ADD375EC47744C69567 /* Frameworks */,
+				BA5E00000000000000000090 /* Handwriting resources */,
 				3BA1E37C0C647DF5335E58DE /* Resources */,
 				CBDC3351C4601093B2C5F62A /* Embed Keyboard Extension */,
 			);
@@ -656,6 +679,7 @@
 				EE8900000000000000000008 /* Check Read Aloud assets */,
 				EE5C93C43859BE5872667284 /* Sources */,
 				2D586CD8784DD96ACF3C624C /* Frameworks */,
+				BA5E00000000000000000091 /* Handwriting resources */,
 				4E68FEF2E93A004292F559B3 /* Resources */,
 			);
 			buildRules = (
@@ -831,6 +855,26 @@
 			shellPath = /bin/sh;
 			shellScript = "set -eu\nfor file in encoder.bin encoder.onnx decoder.bin decoder.onnx voice.json rules.json english.js ort.wasm.min.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do\n    if [ ! -s \"$SCRIPT_INPUT_FILE_0/pack/$file\" ]; then\n        echo \"error: Missing Read Aloud asset $file. Prepare Htet Myat as described in CONTRIBUTING.md.\"\n        exit 1\n    fi\ndone\n";
 		};
+		BA5E00000000000000000090 /* Handwriting resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			name = "Handwriting resources";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/Scripts/copy-handwriting-resources.sh\"";
+		};
+		BA5E00000000000000000091 /* Handwriting resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			name = "Handwriting resources";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/Scripts/copy-handwriting-resources.sh\"";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -871,6 +915,10 @@
 				D31C00000000000000000001 /* Languages.swift in Sources */,
 				D31C00000000000000000004 /* EnglishTranslator.mm in Sources */,
 				D31C00000000000000000008 /* DirectTranslation.swift in Sources */,
+				BA5E00000000000000000012 /* HandwritingStore.swift in Sources */,
+				BA5E00000000000000000022 /* InkModel.swift in Sources */,
+				BA5E00000000000000000032 /* HandwritingPanel.swift in Sources */,
+				BA5E00000000000000000062 /* HandwritingTests.swift in Sources */,
 				D31C000000000000000000AF /* KeyboardTools.swift in Sources */,
 				AC1900000000000000000003 /* ReadingVoice.swift in Sources */,
 				EE8900000000000000000001 /* ReadAloud.swift in Sources */,
@@ -913,6 +961,9 @@
 				AC1900000000000000000002 /* ReadingVoice.swift in Sources */,
 				AC1900000000000000000021 /* VoiceDownloads.swift in Sources */,
 				AC1900000000000000000031 /* ReadingVoicesView.swift in Sources */,
+				BA5E00000000000000000010 /* HandwritingStore.swift in Sources */,
+				BA5E00000000000000000020 /* InkModel.swift in Sources */,
+				BA5E00000000000000000040 /* HandwritingSetup.swift in Sources */,
 				D31A00000000000000000007 /* TranslationSetup.swift in Sources */,
 				AC1900000000000000000011 /* VoiceInstallation.swift in Sources */,
 				D31A000000000000000000AB /* TranslationTransfer.swift in Sources */,
@@ -969,6 +1020,9 @@
 				D31B00000000000000000001 /* Languages.swift in Sources */,
 				D31B00000000000000000004 /* EnglishTranslator.mm in Sources */,
 				D31B00000000000000000008 /* DirectTranslation.swift in Sources */,
+				BA5E00000000000000000011 /* HandwritingStore.swift in Sources */,
+				BA5E00000000000000000021 /* InkModel.swift in Sources */,
+				BA5E00000000000000000031 /* HandwritingPanel.swift in Sources */,
 				D31B000000000000000000AF /* KeyboardTools.swift in Sources */,
 				EE8900000000000000000000 /* ReadAloud.swift in Sources */,
 				D31B000000000000000000F8 /* ClipboardReader.swift in Sources */,
@@ -1113,6 +1167,7 @@
 		};
 		60645E9E4135669E0F210DD0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA5E00000000000000000005 /* Ink.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -1136,6 +1191,7 @@
 		};
 		95EECD86D204700696B21BFC /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA5E00000000000000000005 /* Ink.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -1234,6 +1290,7 @@
 		};
 		B89ECA524E2E8357E911F6E1 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA5E00000000000000000005 /* Ink.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = NO;
@@ -1278,6 +1335,7 @@
 		};
 		FD61241283564980BC492413 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA5E00000000000000000005 /* Ink.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;

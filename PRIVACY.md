@@ -1,12 +1,12 @@
 # MBoard privacy policy
 
-Effective December 16, 2026. This policy covers the MBoard app and keyboard extension on iPhone and iPad. See the separate [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html).
+Effective December 17, 2026. This policy covers the MBoard app and keyboard extension on iPhone and iPad. See the separate [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html).
 
-MBoard processes typing, suggestions, emoji searches and optional offline dictation on the device. MBoard has no accounts, analytics, or service that receives keystrokes or voice recordings.
+MBoard processes typing, suggestions, emoji searches and optional offline dictation on the device. MBoard has no accounts or service that receives keystrokes or voice recordings. Versions with handwriting include Google ML Kit, which can send usage and diagnostic data as described below.
 
 ## Optional Full Access for haptic feedback
 
-Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for Quick Paste availability checks, reading copied text on request, managing Saved Text from the keyboard, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and local shortcut communication. The keyboard makes no network requests and does not record which keys produced a vibration.
+Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for Quick Paste availability checks, reading copied text on request, managing Saved Text from the keyboard, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and local shortcut communication. Haptic feedback does not use the network or record which keys produced a vibration.
 
 **နှိပ်လိုက်တိုင်း** (Every Keypress) is the default feedback preference. You can save any haptic choice in Keyboard Preferences. The keyboard checks Full Access before producing feedback. You control the permission separately in **Settings → General → Keyboard → Keyboards → MBoard**. You can leave it off or revoke it at any time and continue typing, using suggestions and selecting alternates. Choosing **ပိတ်ထားပါ** (Off) in the Haptic Feedback section disables vibration. To revoke Full Access, turn it off in iOS Settings.
 
@@ -39,6 +39,14 @@ When you tap Translate on a saved note, MBoard processes the selected transcript
 **Dictate with MBoard** uses the MBoard app’s microphone permission and Live Activities. The keyboard must confirm an eligible cursor before recording starts. The microphone stays active across phrases. Trigger the shortcut again or tap the stop control in MBoard’s MSpeech Lite tab to end the session. It also stops after two idle minutes.
 
 MBoard recognizes speech on your device and discards the audio. The app and keyboard exchange commands, identifiers, timing, a coarse microphone level, draft text and one result through a protected local App Group cache excluded from backups. The surrounding text stays in the keyboard. Insertion consumes the result. An unclaimed phrase can remain available for up to two minutes after stopping. Dictated phrases stay out of voice notes and keyboard learning. Older MSpeech actions use that app’s microphone permission and the same local protocol.
+
+## Handwriting
+
+If your version includes **လက်ရေး**, you can download the Burmese handwriting model from Google in the MBoard app. The request can use mobile data. Google receives the network address and technical details needed to deliver the model. The app and keyboard share the downloaded model on your device. You can remove it in **MBoard → လက်ရေး**.
+
+The keyboard recognizes handwriting on your device. It gives ML Kit the strokes and writing area, without text from the surrounding field. MBoard keeps strokes in memory and clears them when you select a word, clear the pad or leave handwriting. Selected words become ordinary text in the app where you are typing.
+
+[Google ML Kit](https://developers.google.com/ml-kit/terms) can send usage and diagnostic information to Google when network access is available, including from the keyboard if Full Access is enabled. This can include an installation identifier, device and app information, feature use, performance and errors. Google describes the SDK's processing and metrics in its [privacy disclosures](https://developers.google.com/ml-kit/ios-data-disclosure). You can use the installed model offline.
 
 ## Read Aloud and keyboard translation
 
@@ -84,7 +92,7 @@ The app where you type receives the text you insert and handles that text under 
 
 ## Collection, sharing and retention
 
-MBoard does not send typed text, learned suggestions or identifiers off the device or sell them. It has no advertising or third-party tracking SDKs. The practice field follows the same keyboard learning settings as an ordinary text field. Emoji searches stay in memory. Keyboard preferences stay on the device. Recent emoji and learned choices stay in local extension storage until cleared or the app is deleted. Clearing learned words leaves your recent emoji and other keyboard preferences in place.
+MBoard does not send typed text or learned suggestions off the device or sell them. See Handwriting above for SDK identifiers and diagnostics. It has no advertising or third-party tracking SDKs. The practice field follows the same keyboard learning settings as an ordinary text field. Emoji searches stay in memory. Keyboard preferences stay on the device. Recent emoji and learned choices stay in local extension storage until cleared or the app is deleted. Clearing learned words leaves your recent emoji and other keyboard preferences in place.
 
 The MBoard app displays this policy offline. Version 0.1.2 also included a copy in the keyboard’s Haptic Feedback panel. Help & Info provides an email address and a link to public GitHub Issues. Links to the App Store, project pages and license sources open external services when you choose to follow them. GitHub handles visits under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). If you email support, the maintainer receives your email address and the information you choose to send, uses them to respond, and retains the correspondence only as needed to handle the request. Please use invented text in examples.
 

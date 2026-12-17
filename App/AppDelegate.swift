@@ -110,7 +110,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case practice
         case instruction(String)
         case openSettings
-        case onDemandDictation, readingVoices, translation, themes, information
+        case onDemandDictation, readingVoices, translation, handwriting, themes, information
     }
 
     private let sections: [(title: String?, rows: [SetupRow])] = {
@@ -128,7 +128,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             ("Keyboard ထည့်ရန်", instructions)
         ]
         sections.append((nil, [.onDemandDictation]))
-        sections.append((nil, [.readingVoices, .translation, .themes, .information]))
+        sections.append((nil, [.readingVoices, .translation, .handwriting, .themes, .information]))
         return sections
     }()
 
@@ -382,6 +382,13 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             content.textProperties.color = view.tintColor
             cell.accessibilityIdentifier = "openTranslation"
             cell.accessoryType = .disclosureIndicator
+        case .handwriting:
+            content.text = InkModel.title
+            content.image = UIImage(systemName: "pencil.tip")
+            content.imageProperties.reservedLayoutSize = CGSize(width: 42, height: 28)
+            content.textProperties.color = view.tintColor
+            cell.accessibilityIdentifier = "openHandwriting"
+            cell.accessoryType = .disclosureIndicator
         case .themes:
             content = themeRowContent(for: cell)
             cell.accessibilityIdentifier = "openThemes"
@@ -426,6 +433,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             navigationController?.pushViewController(UIHostingController(rootView: ReadingVoicesView()), animated: true)
         case .translation:
             openTranslation()
+        case .handwriting:
+            endTyping()
+            navigationController?.pushViewController(UIHostingController(rootView: HandwritingSetup()), animated: true)
         case .themes:
             endTyping()
             let themes = ThemesController()

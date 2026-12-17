@@ -34,13 +34,6 @@ android {
     namespace 'org.eimg.mboard'
     compileSdk 36
     buildFeatures { compose true }
-    // Keep the temporary handwriting experiment and its downloader out of normal builds.
-    buildTypes {
-        playground {
-            initWith debug
-            matchingFallbacks = ['debug']
-        }
-    }
     sourceSets.main.res.srcDir(brandRes)
     sourceSets.test.java.srcDir("src/sharedTest/java")
     sourceSets.androidTest.java.srcDir("src/sharedTest/java")
@@ -83,7 +76,8 @@ dependencies {
     implementation 'androidx.profileinstaller:profileinstaller:1.4.0'
     implementation 'androidx.compose.material3:material3:1.4.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
-    // ML Kit common pulls in AppCompat for UI. These two on-device APIs use no
+    implementation 'androidx.work:work-runtime:2.7.0'
+    // ML Kit common pulls in AppCompat for UI. These on-device APIs use no
     // AppCompat widgets, and the IME uses platform-themed views throughout.
     implementation('com.google.mlkit:translate:17.0.3') {
         exclude group: 'androidx.appcompat', module: 'appcompat'
@@ -91,7 +85,7 @@ dependencies {
     implementation('com.google.mlkit:language-id:17.0.6') {
         exclude group: 'androidx.appcompat', module: 'appcompat'
     }
-    playgroundImplementation('com.google.mlkit:digital-ink-recognition:19.0.0') {
+    implementation('com.google.mlkit:digital-ink-recognition:19.0.0') {
         exclude group: 'androidx.appcompat', module: 'appcompat'
     }
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.2'

@@ -89,16 +89,6 @@ class Practice : MBoardActivity() {
                 })
             }, 8)
             item(field, 0)
-            val handwriting = Intent("$packageName.HANDWRITING").setPackage(packageName)
-            @android.annotation.SuppressLint("QueryPermissionsNeeded") // Only resolves within this package.
-            val playground = handwriting.resolveActivity(packageManager)
-            if (playground != null) {
-                group {
-                    item(settingRow("Handwriting playground", icon = R.drawable.ic_edit, kind = RowKind.PAGE) {
-                        startActivity(handwriting.setComponent(playground))
-                    }, 0)
-                }
-            }
             microphone = settingSwitch(getString(R.string.mic_toggle), prefs.keyboardDictation) { enabled ->
                 if (!syncing) {
                     prefs.keyboardDictation = enabled
@@ -120,6 +110,9 @@ class Practice : MBoardActivity() {
                 item(voices, 0)
                 item(settingRow("Translation", icon = R.drawable.ic_translate, kind = RowKind.PAGE) {
                     open(Models::class.java)
+                }, 0)
+                item(settingRow(getString(R.string.handwriting_title), icon = R.drawable.ic_handwriting, kind = RowKind.PAGE) {
+                    open(HandwritingSettings::class.java)
                 }, 0)
                 theme = settingRow("Themes", icon = R.drawable.ic_brush, kind = RowKind.PAGE) {
                     open(Themes::class.java)

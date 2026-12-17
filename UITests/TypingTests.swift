@@ -746,7 +746,7 @@ final class TypingTests: XCTestCase {
 
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // UIKit includes the subtitle in the accessibility label of a menu action.
-        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate' AND identifier != 'toolbarReadAloud'", title)).firstMatch
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'hideKeyboard' AND identifier != 'toolbarSavedText' AND identifier != 'toolbarTranslate' AND identifier != 'toolbarReadAloud' AND identifier != 'toolbarHandwriting'", title)).firstMatch
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
@@ -1447,6 +1447,7 @@ final class TypingTests: XCTestCase {
             let mic = app.buttons["speechMic"]
             XCTAssertTrue(mic.waitForExistence(timeout: 5))
             XCTAssertEqual(mic.isEnabled, type != .numbersAndPunctuation)
+            if type != .webSearch { XCTAssertFalse(app.buttons["toolbarHandwriting"].exists) }
             app.terminate()
         }
     }
@@ -2182,6 +2183,7 @@ final class TypingTests: XCTestCase {
         for id in ["hideKeyboard", "toolbarSavedText", "toolbarReadAloud", "toolbarTranslate"] {
             XCTAssertEqual(app.buttons[id].exists, wide)
         }
+        XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
         captureComposition(app, "Suggestion tools")
         if wide {
             XCTAssertFalse(expand.exists)
@@ -2411,6 +2413,60 @@ final class TypingTests: XCTestCase {
         app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
     }
 
+    func testHandwritingMenuAndEditing() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let pen = app.buttons["toolbarHandwriting"]
+        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
+        XCTAssertEqual(pen.exists, wide)
+        menuChoice("လက်ရေး", in: app).tap()
+        let back = app.buttons["inkBack"]
+        XCTAssertTrue(back.waitForExistence(timeout: 4))
+        #if targetEnvironment(simulator)
+        let hint = app.staticTexts["ဒီမှာ ရေးပါ"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        captureComposition(app, "Handwriting")
+        hint.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).press(forDuration: 0.1,
+            thenDragTo: hint.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.65)))
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
+        app.buttons["Backspace"].tap()
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, " ")
+        app.buttons["Backspace"].tap()
+        #endif
+        back.tap()
+        XCTAssertTrue(app.buttons["key.က"].waitForExistence(timeout: 3))
+        if wide {
+            pen.tap()
+            XCTAssertTrue(back.waitForExistence(timeout: 3))
+            back.tap()
+        }
+        app.buttons["key.က"].tap()
+        XCTAssertEqual(field.value as? String, "က")
+    }
+
+    func testHandwritingSetup() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let table = app.tables.firstMatch
+        let row = table.cells["openHandwriting"]
+        for _ in 0..<4 where !row.isHittable { table.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars["လက်ရေး"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["မြန်မာလက်ရေး"].exists)
+        #if targetEnvironment(simulator)
+        XCTAssertFalse(app.buttons["inkDownload"].exists)
+        #endif
+    }
+
     func testLogoMenuAndKeyboardOptions() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2431,8 +2487,11 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(translate.isHittable)
         let aloud = app.buttons["toolbarReadAloud"]
         XCTAssertTrue(aloud.isHittable)
-        XCTAssertEqual(hide.frame.maxX, field.frame.midX, accuracy: 1)
-        for (left, right) in [(menu, savedText), (savedText, hide), (hide, aloud), (aloud, translate), (translate, mic)] {
+        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
+        var actions = [menu, savedText, hide, aloud, translate, mic]
+        if wide { actions.insert(app.buttons["toolbarHandwriting"], at: 2) }
+        XCTAssertEqual(wide ? hide.frame.midX : hide.frame.maxX, field.frame.midX, accuracy: 1)
+        for (left, right) in zip(actions, actions.dropFirst()) {
             XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1)
             XCTAssertEqual(left.frame.maxX, right.frame.minX, accuracy: 1)
         }

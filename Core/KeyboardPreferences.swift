@@ -237,9 +237,12 @@ struct KeyboardPreferences: Codable, Equatable {
     }
     private static let appGroup = "group.com.eimg.mboard"
 
+    static var sharedContainer: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    }
+
     static var sharedFile: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
-            .appendingPathComponent("keyboard-preferences.json")
+        sharedContainer?.appendingPathComponent("keyboard-preferences.json")
     }
 
     var onDemandDictation: Bool?

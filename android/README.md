@@ -1,12 +1,15 @@
 # MBoard for Android • မြန်မာ / English
 
-MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji, Burmese recognition and the Htet Myat reading voice are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
+MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji, Burmese speech recognition and the Htet Myat reading voice are in the APK. Translation uses a separate 424 MB model. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
 The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep your local notes and preferences. This download includes the changes from the internal 0.5.0 (build 14) candidate. It works without the Play Store. Google Play can update this copy when a build higher than 15 is available.
 
 ## Keyboard tools
+
+- In the development build, tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Backspace undoes a stroke first, then deletes text when the pad is empty. Tap the top-left Back arrow to return to typing.
+- **MBoard → လက်ရေး** lets you download or remove the model. Handwriting works offline after setup. Strokes stay in memory while the pad is open. Google ML Kit may receive diagnostics and usage data.
 
 - In the development build, hold **?123** for the numpad or tap the **3×3 grid** key on the first symbols page. Tap **!?#** to return to symbols. Switch between **123** and **၁၂၃** without changing the letter keyboard. Hold **00** for three zeros or **ကျပ်** for more currencies.
 - Tap the MBoard logo → **Floating keyboard**. Drag the bottom bar to move the keyboard. Tap the bar or choose **Resize keyboard**, then drag a corner. The keyboard fades after three seconds of inactivity. Your first tap still types. To dock, tap the keyboard icon by the bar or drag the bar to the bottom edge. Floating size and position are remembered separately from docked height.

@@ -5,24 +5,30 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The ink download uses JobScheduler on our supported APIs. No boot or wake privileges. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <application android:label="@string/app_name" android:allowBackup="false" android:fullBackupContent="false"
+    <application android:name=".MBoardApplication" android:label="@string/app_name" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/backup"
         android:icon="@drawable/icon" android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
-        <!-- Languages initializes ML Kit only when a translation feature needs it. -->
+        <!-- Languages initializes ML Kit only for translation or handwriting. -->
         <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider" tools:node="remove"/>
         <!-- Keep the IME process free of automatic font provider lookups and tooling entry points. -->
         <provider android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove"/>
+            <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove"/>
         </provider>
+        <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove"/>
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove"/>
         <activity android:name=".ui.Learning" android:exported="false"/>
         <activity android:name=".ui.SavedTextActivity" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>
         <activity android:name=".ui.ReadingVoicesActivity" android:exported="false"/>
+        <activity android:name=".ui.HandwritingSettings" android:exported="false"/>
         <activity android:name=".ui.Models" android:exported="false"/>
         <activity android:name=".ui.Translate" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <!-- ComponentActivity dispatches Back to the recording and draft guards. -->

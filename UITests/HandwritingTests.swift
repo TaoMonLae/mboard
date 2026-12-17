@@ -1,0 +1,109 @@
+import XCTest
+import UIKit
+
+@MainActor
+final class HandwritingTests: XCTestCase {
+    private final class Reader: HandwritingReader {
+        var available = true
+        var counts = [Int]()
+        var pending = [([String]?) -> Void]()
+        func read(_ lines: [[InkSample]], size: CGSize, completion: @escaping ([String]?) -> Void) {
+            counts.append(lines.count)
+            pending.append(completion)
+        }
+    }
+
+    private func draw(_ pad: HandwritingPad) async throws {
+        pad.begin(InkSample(point: CGPoint(x: 16, y: 20), milliseconds: 100))
+        pad.append(InkSample(point: CGPoint(x: 50, y: 35), milliseconds: 130))
+        pad.end()
+        try await Task.sleep(nanoseconds: 480_000_000)
+    }
+
+    private func buttons(_ panel: HandwritingPanel) -> [UIButton] {
+        panel.subviews.compactMap { $0 as? UIStackView }.flatMap(\.arrangedSubviews).compactMap { $0 as? UIButton }
+    }
+
+    func testMissingPackKeepsBackAndGlobeAvailable() throws {
+        let globe = UIButton()
+        globe.accessibilityIdentifier = "inkGlobe"
+        var closed = false
+        let panel = HandwritingPanel(globe: globe, current: { true }, edit: { _ in XCTFail("edit without model") },
+                                     close: { closed = true })
+        panel.start(nil)
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        XCTAssertFalse(pad.isUserInteractionEnabled)
+        XCTAssertTrue(pad.hint.text?.contains("MBoard → လက်ရေး") == true)
+        XCTAssertEqual(buttons(panel).filter { !$0.isHidden }, [globe])
+        panel.leading.sendActions(for: .touchUpInside)
+        XCTAssertTrue(closed)
+    }
+
+    func testOnlyLatestDrawingCanCommitOnce() async throws {
+        let reader = Reader()
+        var edits = [String?]()
+        let panel = HandwritingPanel(globe: nil, current: { true }, edit: { edits.append($0) }, close: {})
+        panel.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        panel.layoutIfNeeded()
+        panel.start(reader)
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        XCTAssertGreaterThan(pad.bounds.height, 60)
+        try await draw(pad)
+        try await draw(pad)
+        XCTAssertEqual(reader.counts, [1])
+        try XCTUnwrap(reader.pending.first)(["old"])
+        XCTAssertEqual(reader.counts, [1, 2])
+        XCTAssertTrue(panel.subviews.contains(panel.heading))
+        XCTAssertFalse(panel.heading.isHidden)
+        try XCTUnwrap(reader.pending.last)([" ", "က", "က", "ခ", "ဂ", "extra"])
+        let choices = buttons(panel).filter { $0.accessibilityIdentifier?.hasPrefix("inkChoice.") == true }
+        XCTAssertEqual(choices.compactMap(\.currentTitle), ["ခ", "က", "ဂ"])
+        XCTAssertTrue(edits.isEmpty)
+        let choice = try XCTUnwrap(choices.first { $0.currentTitle == "က" })
+        choice.sendActions(for: .touchUpInside)
+        choice.sendActions(for: .touchUpInside)
+        XCTAssertEqual(edits, ["က"])
+        XCTAssertTrue(pad.lines.isEmpty)
+    }
+
+    func testRevocationAndRetirementDiscardChoicesAndStrokes() async throws {
+        let reader = Reader()
+        var active = true
+        let panel = HandwritingPanel(globe: nil, current: { active }, edit: { _ in XCTFail("stale edit") },
+                                     close: { XCTFail("stale dismissal") })
+        panel.start(reader)
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        try await draw(pad)
+        try XCTUnwrap(reader.pending.first)(["Test"])
+        let choice = try XCTUnwrap(buttons(panel).first { $0.currentTitle == "Test" })
+        active = false
+        choice.sendActions(for: .touchUpInside)
+        active = true
+        reader.available = false
+        choice.sendActions(for: .touchUpInside)
+        XCTAssertTrue(pad.lines.isEmpty)
+        XCTAssertFalse(pad.isUserInteractionEnabled)
+        panel.retire()
+        panel.leading.sendActions(for: .touchUpInside)
+        choice.sendActions(for: .touchUpInside)
+    }
+
+    func testBackspacePrefersInkAndDismissalIgnoresPendingRead() async throws {
+        let reader = Reader()
+        var edits = [String?]()
+        let panel = HandwritingPanel(globe: nil, current: { true }, edit: { edits.append($0) }, close: {})
+        panel.start(reader)
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        let delete = try XCTUnwrap(buttons(panel).first { $0.accessibilityLabel == "Backspace" })
+        try await draw(pad)
+        delete.sendActions(for: .touchUpInside)
+        XCTAssertTrue(edits.isEmpty)
+        XCTAssertTrue(pad.lines.isEmpty)
+        delete.sendActions(for: .touchUpInside)
+        XCTAssertEqual(edits, [nil])
+        panel.retire()
+        try XCTUnwrap(reader.pending.first)(["က"])
+        XCTAssertFalse(panel.heading.isHidden)
+        XCTAssertFalse(buttons(panel).contains { $0.currentTitle == "က" })
+    }
+}

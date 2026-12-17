@@ -1,0 +1,7 @@
+# Prepare device dependencies separately so MBoard.xcodeproj and native
+# Apple Silicon simulator builds do not inherit ML Kit's arm64 exclusion.
+platform :ios, '16.0'
+install! 'cocoapods', :integrate_targets => false
+target 'MBoardInk' do
+  pod 'MLKitDigitalInkRecognition', '8.0.0'
+end
