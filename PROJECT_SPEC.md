@@ -201,7 +201,7 @@ Offer Save Audio on keyboard Read Aloud, the spoken passage in Read in Burmese a
 
 While MBoard is in the foreground, prepare pending readings serially with the bundled offline renderer. Defer to typing, recording and interactive speech. On interruption keep the request and restart preparation when possible. The app streams temporary PCM and publishes a completed M4A at the saved speed. If a required voice is missing, offer Manage Voices instead of substituting another speaker. A completed file works even after voice removal. Prioritize a requested Play or Share. There is no guaranteed background execution while MBoard is closed.
 
-**MBoard → သိမ်းထားသောအသံများ** and **MSpeech → More → Saved Audio** open one sheet from either tab, including from the reader. Group newest first by local date. Show the calendar from seven dates. Offer expand, copy, share text, playback with seeking and speed, share audio, retry and confirmed deletion. Clear Saved Audio is separate from Clear History and Original Recordings retention. Standalone MSpeech does not participate.
+**MBoard → သိမ်းထားသောအသံများ** and **MSpeech → More → Saved Audio** open one sheet from either tab, including from the reader. Group newest first by local date. Pair Waiting with a clock, Preparing with a spinner and Ready with a green checkmark and duration. Replace the status with guidance if preparation fails. Show the calendar from seven dates. Offer expand, copy, share text, playback with seeking and speed, share audio, retry and confirmed deletion. Clear Saved Audio is separate from Clear History and Original Recordings retention. Standalone MSpeech does not participate.
 
 ## Read copied text in Burmese
 

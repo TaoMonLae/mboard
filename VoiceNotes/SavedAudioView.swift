@@ -130,6 +130,26 @@ struct SavedAudioView: View {
         else { speech.playFile(url, source: .savedAudio(item.id)) }
     }
 
+    @ViewBuilder private func status(_ item: SavedAudio) -> some View {
+        if library.failures[item.id] == nil {
+            HStack(spacing: 6) {
+                if let url = library.files[item.id] {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+                    Text("Ready").accessibilityIdentifier("savedAudioReady")
+                    SavedDuration(url: url).foregroundStyle(.secondary)
+                } else if library.rendering == item.id {
+                    ProgressView().controlSize(.small).tint(.accentColor).accessibilityHidden(true)
+                    Text("Preparing…").accessibilityIdentifier("savedAudioPreparing")
+                } else {
+                    Image(systemName: "clock").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text("Waiting").accessibilityIdentifier("savedAudioWaiting")
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .frame(minHeight: 20)
+        }
+    }
+
     private func card(_ item: SavedAudio) -> some View {
         let active = speech.source == .savedAudio(item.id)
         let waiting = requested == item.id
@@ -138,10 +158,7 @@ struct SavedAudioView: View {
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.voice.name + " · " + String(format: "%g×", item.speed))
-                    HStack(spacing: 4) {
-                        Text(item.created, style: .time)
-                        if let url = library.files[item.id] { SavedDuration(url: url) }
-                    }
+                    Text(item.created, style: .time)
                 }
                 .font(.caption).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -165,26 +182,18 @@ struct SavedAudioView: View {
                 }
                 .foregroundStyle(.secondary).accessibilityLabel("More").accessibilityIdentifier("savedAudioMenu")
             }
+            status(item)
             if active, let original = speech.original {
                 OriginalPlaybackControls(playback: original).environmentObject(speech)
             } else if active, let error = speech.playbackError {
                 Text(error).font(.footnote)
             } else if let error = library.failures[item.id] {
-                Text(error).font(.footnote).foregroundStyle(.secondary)
+                Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
                 if item.voice != .htetMyat && item.voice.folder == nil {
                     Button("Manage Voices") { managingVoices = true }
                 } else {
                     Button("Retry") { library.prepare(item.id) }
                 }
-            } else if library.files[item.id] == nil {
-                HStack {
-                    if library.rendering == item.id {
-                        ProgressView().controlSize(.small)
-                        Text("Preparing audio…")
-                    } else {
-                        Text("Waiting to prepare audio")
-                    }
-                }.font(.footnote).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)

@@ -196,8 +196,14 @@ final class VoiceNotesTests: XCTestCase {
         app.buttons["openSavedAudio"].tap()
         XCTAssertTrue(app.buttons[source].firstMatch.waitForExistence(timeout: 5))
         app.buttons["playSavedAudio"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["savedAudioPreparing"].firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["pauseOriginal"].waitForExistence(timeout: 45), app.debugDescription)
         app.buttons["pauseOriginal"].tap()
+        XCTAssertEqual(app.staticTexts["savedAudioReady"].firstMatch.label, "Ready")
+        let saved = XCTAttachment(screenshot: app.screenshot())
+        saved.name = "Ready saved reading"
+        saved.lifetime = .keepAlways
+        add(saved)
         app.buttons["closeSavedAudio"].tap()
         XCTAssertEqual(app.textViews["readerText"].value as? String, source)
         app.mboardTab("MBoard").tap()
