@@ -180,6 +180,39 @@ final class VoiceNotesTests: XCTestCase {
         return app
     }
 
+    func testSavedReadingInBothTabs() throws {
+        let source = "မင်္ဂလာပါ။ This is a saved reading. Hello world."
+        let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])
+        app.buttons["စာကို ကူးယူရန်"].tap()
+        app.buttons["openReadAloud"].tap()
+        XCTAssertFalse(app.buttons["saveAudio"].isEnabled)
+        app.buttons["readerPaste"].tap()
+        let save = app.buttons["saveAudio"]
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        save.tap()
+        XCTAssertEqual(save.label, "Saved")
+        XCTAssertFalse(app.buttons["readerStop"].exists)
+        app.buttons["voiceNotesSettings"].tap()
+        app.buttons["openSavedAudio"].tap()
+        XCTAssertTrue(app.buttons[source].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["playSavedAudio"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["pauseOriginal"].waitForExistence(timeout: 45), app.debugDescription)
+        app.buttons["pauseOriginal"].tap()
+        app.buttons["closeSavedAudio"].tap()
+        XCTAssertEqual(app.textViews["readerText"].value as? String, source)
+        app.mboardTab("MBoard").tap()
+        let row = app.cells["openSavedAudio"]
+        for _ in 0..<5 where !row.isHittable { app.tables.firstMatch.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.buttons[source].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["savedAudioMenu"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Share Audio"].exists)
+        app.buttons["Delete"].firstMatch.tap()
+        app.alerts.buttons["Delete"].tap()
+        app.buttons["closeSavedAudio"].tap()
+        XCTAssertTrue(app.mboardTab("MBoard").isSelected)
+    }
+
     func testMSpeechMenuManagesVoicesInBothModes() throws {
         let source = "မင်္ဂလာပါ။"
         let app = try noteApp(["id": UUID().uuidString, "created": 1, "text": source])

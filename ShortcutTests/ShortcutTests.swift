@@ -18,6 +18,48 @@ private extension SpeechCapture {
 
 #if targetEnvironment(simulator)
 final class SpeechPreviewTests: XCTestCase {
+    @MainActor func testInterruptedSavedAudioKeepsOnlyTheRequest() async throws {
+        let host = UIView()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedAudioStore(root: root)
+        let item = SavedAudio(text: "Hello world. Please save this reading.", voice: .htetMyat, speed: 1)
+        try store.save(item)
+        let folder = try store.folder(item.id)
+        let task = Task { try await SavedAudioRender.generate(item, folder: folder, voice: nil, host: host) }
+        for _ in 0..<100 where host.subviews.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(host.subviews.isEmpty)
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("An interrupted render should not publish audio.")
+        } catch is CancellationError {}
+        XCTAssertTrue(host.subviews.isEmpty)
+        XCTAssertEqual(try store.load(), [item])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["reading.json"])
+    }
+
+    @MainActor func testSavedAudioIsPlayableAtTheChosenSpeed() async throws {
+        let host = UIView()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SavedAudioStore(root: root)
+        var durations = [TimeInterval]()
+        for speed: Float in [0.8, 1.2] {
+            let item = SavedAudio(text: "မင်္ဂလာပါ။ Hello world.", voice: .htetMyat, speed: speed)
+            try store.save(item)
+            let folder = try store.folder(item.id)
+            let file = try await SavedAudioRender.generate(item, folder: folder, voice: nil, host: host)
+            let player = try AVAudioPlayer(contentsOf: file)
+            XCTAssertGreaterThan(player.duration, 0.5)
+            durations.append(player.duration)
+            XCTAssertTrue(host.subviews.isEmpty)
+            XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)),
+                           ["reading.json", "Reading.m4a"])
+        }
+        XCTAssertEqual(durations[0] / durations[1], 1.5, accuracy: 0.08)
+    }
+
     @MainActor private func waitForPreview(_ voice: ReadAloud) async throws {
         for _ in 0..<700 where !voice.previewReady {
             try await Task.sleep(for: .milliseconds(50))

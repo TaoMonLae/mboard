@@ -6,6 +6,10 @@
 
 - Hold the symbols key or tap the **3×3 grid** key on the first symbols page to open the numpad. Tap **!?#** to return to symbols. Choose English or Myanmar digits, type amounts with **00** and **ကျပ်**, and enter calculations. Find `\` and `|` on the second symbols page.
 
+### iOS and iPadOS
+
+- Save a reading from Read Aloud, Read in Burmese or MSpeech Lite. A checkmark confirms that the text, voice and speed are saved. Keep MBoard open to prepare the audio offline. Find it in **သိမ်းထားသောအသံများ** or **MSpeech → More → Saved Audio** to listen or share.
+
 ### Android
 
 - Clipboard history is now on by default, including after an update if you never changed the setting. If you turned it off, it stays off. Tap the keyboard bookmark to see recent copies. Turn history off in Keyboard Preferences to clear them.

@@ -25,6 +25,7 @@ struct VoiceNotesView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingInformation = false
     @State private var recentlySaved: UUID?
+    @State private var showingSavedAudio = false
     @State private var showingRecordings = false
     @State private var recordingToDelete: SavedTranscript?
     @State private var showingAbout = false
@@ -197,6 +198,7 @@ struct VoiceNotesView: View {
         } message: {
             Text("This permanently deletes every saved transcript, translation and recording on this device.")
         }
+        .sheet(isPresented: $showingSavedAudio) { SavedAudioView() }
         .sheet(isPresented: $showingRecordings) { RecordingPreferences(session: session) }
         .alert(item: $recordingToDelete) { entry in
             Alert(title: Text("Delete original recording?"),
@@ -273,6 +275,12 @@ struct VoiceNotesView: View {
                     Label("Continuous Notes Only", systemImage: "infinity")
                 }.accessibilityIdentifier("filterContinuous")
             }
+            Button {
+                speech.close()
+                showingSavedAudio = true
+            } label: {
+                Label("Saved Audio", systemImage: "waveform.circle")
+            }.accessibilityIdentifier("openSavedAudio")
             Button {
                 speech.close()
                 managingVoices = true

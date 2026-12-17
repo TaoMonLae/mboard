@@ -1983,6 +1983,37 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, draft)
     }
 
+    @MainActor func testKeyboardSavePersistsWithoutPlayback() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        try enableDictationAccess(in: app)
+        let text = "Hello world. Save this whole passage."
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        let save = app.buttons["saveAudio"]
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        save.tap()
+        XCTAssertEqual(save.label, "Saved")
+        XCTAssertTrue(app.buttons["speechPlay"].exists)
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
+        app.terminate()
+        app.launch()
+        let row = app.cells["openSavedAudio"]
+        for _ in 0..<5 where !row.isHittable { app.tables.firstMatch.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.buttons[text].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["savedAudioMenu"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons[text].firstMatch.waitForNonExistence(timeout: 4))
+    }
+
     func testEnglishReadAloudReplay() {
         continueAfterFailure = false
         let app = XCUIApplication()

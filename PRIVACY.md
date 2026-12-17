@@ -6,7 +6,7 @@ MBoard processes typing, suggestions, emoji searches and optional offline dictat
 
 ## Optional Full Access for haptic feedback
 
-Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for Quick Paste availability checks, reading copied text on request, managing Saved Text from the keyboard, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and local shortcut communication. Haptic feedback does not use the network or record which keys produced a vibration.
+Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it for Quick Paste availability checks, reading copied text on request, managing Saved Text and saving readings from the keyboard, on-device haptic feedback, optional key tap sounds, optional on-device keyboard dictation and local shortcut communication. Haptic feedback does not use the network or record which keys produced a vibration.
 
 **နှိပ်လိုက်တိုင်း** (Every Keypress) is the default feedback preference. You can save any haptic choice in Keyboard Preferences. The keyboard checks Full Access before producing feedback. You control the permission separately in **Settings → General → Keyboard → Keyboards → MBoard**. You can leave it off or revoke it at any time and continue typing, using suggestions and selecting alternates. Choosing **ပိတ်ထားပါ** (Off) in the Haptic Feedback section disables vibration. To revoke Full Access, turn it off in iOS Settings.
 
@@ -24,7 +24,7 @@ Dictated text is inserted into the active field and excluded from keyboard learn
 
 ## Voice notes in MSpeech Lite
 
-MSpeech Lite reads typed or pasted text, saved notes and supported translations on the device. The reader accesses clipboard text when you paste. It keeps the draft and Undo text in memory only, outside note history. It does not save generated audio or request microphone access for playback.
+MSpeech Lite reads typed or pasted text, saved notes and supported translations on the device. The reader accesses clipboard text when you paste. Drafts and Undo stay in memory outside note history. Playback needs no microphone permission. You can explicitly save a reading as described under Saved Audio below.
 
 When you tap the microphone in MSpeech Lite, MBoard recognizes speech offline using the keyboard’s bundled model. Voice notes require microphone permission. You can record notes without installing the keyboard or enabling Full Access. Quick dictation ends when you stop, pause speaking, leave the tab or put the app in the background. Tap ∞ for a continuous note. Recording can continue during silence, while locked and in the background until you pause or stop it. For continuous or longer notes, queued audio and a text checkpoint are temporarily stored on this device outside backups. Each processed block is removed from the temporary queue. Reopen the app after an interruption to recover queued sections. You can discard an unreadable checkpoint from the menu. MBoard does not upload speech or transcripts.
 
@@ -52,7 +52,9 @@ The keyboard recognizes handwriting on your device. It gives ML Kit the strokes 
 
 **Read Aloud** includes Htet Myat and four offline voice samples. If you download Shoon, Thazin or Ko Banyar, GitHub and its delivery service receive the requested file name, your IP address and ordinary download information. Only the app downloads voice files. The keyboard and app share verified voices and the selected name on your device. Standalone MSpeech can reuse the voice files and keeps its own selection. Removing a shared voice affects both apps. You can remove downloaded voices in **အသံထွက်ဖတ်ပြခြင်း**.
 
-Speech synthesis runs offline. Opening the panel previews your draft if the keyboard can verify it. Tapping Paste with Full Access lets you replace the preview with copied text. In Read Aloud and Saved Text the keyboard checks the clipboard change count to discard a delayed paste if you copy something else. Playback starts when you tap **Read Aloud** in the preview or **အသံထွက်ဖတ်ပြပါ** in **Read in Burmese**. The keyboard keeps text and audio in memory for the session, does not add them to history or learning, and sends neither to a server.
+Speech synthesis runs offline. Opening the panel previews your draft if the keyboard can verify it. Tapping Paste with Full Access lets you replace the preview with copied text. In Read Aloud and Saved Text the keyboard checks the clipboard change count to discard a delayed paste if you copy something else. Playback starts when you tap **Read Aloud** in the preview or **အသံထွက်ဖတ်ပြပါ** in **Read in Burmese**. Ordinary playback keeps text and audio in memory for the session. MBoard never uses this content for keyboard learning or sends it to a server.
+
+**Saved Audio** is optional. Tapping Save Audio in Read Aloud, Read in Burmese or the MSpeech Lite reader saves the text to be spoken, the voice name, speed and date. Saving from the keyboard requires Full Access. MBoard prepares an audio file offline when the app is open. The text and generated audio stay on this device in protected storage shared by MBoard and its keyboard, outside backups. Open **MBoard → သိမ်းထားသောအသံများ** or **MSpeech → More → Saved Audio** to copy text, share a file or text with a destination you choose, or delete items. Saved Audio stays until you delete it separately from voice note history.
 
 Tapping **Translate Draft** on the keyboard processes the verified draft on this device. Direct translation keeps the draft and preview in memory and saves only the last successful target language as a keyboard preference. It does not send your text to MSpeech or a server. With Full Access, choosing **Set Up in MBoard** shares a temporary setup timestamp with the MBoard app. You open the app yourself.
 
@@ -64,7 +66,7 @@ If you still run an older action supplied by MSpeech, the keyboard can send a ve
 
 With Allow Full Access, choosing **Read in Burmese**, holding **Translate Draft** or tapping **ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်** in an empty draft asks the keyboard to read the current clipboard text. iOS may ask for permission to paste. While the read is pending or Paste is visible, MBoard checks whether the clipboard changed and whether text is available. If it changes during the read, MBoard discards the pending result. Reading the new text requires another tap.
 
-MBoard detects the language and translates on the device. The copied text, intermediate English and result stay in memory for the reader session. MBoard does not add the text to history or use it for keyboard learning. Tapping Copy in a translation preview places the complete translation on the system clipboard.
+MBoard detects the language and translates on the device. The copied text, intermediate English and result stay in memory for the reader session. Save Audio keeps only the text selected for playback with the reading settings. MBoard does not automatically add the text to history or use it for keyboard learning. Tapping Copy in a translation preview places the complete translation on the system clipboard.
 
 ## Quick Paste
 

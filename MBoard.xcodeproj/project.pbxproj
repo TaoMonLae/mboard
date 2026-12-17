@@ -30,6 +30,7 @@
 		B22000000000000000000001 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000001 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000001 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
+		FA3D00000000000000000001 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B21000000000000000000001 /* ThemePhotoBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21000000000000000000000 /* ThemePhotoBackdrop.swift */; };
@@ -37,6 +38,7 @@
 		B22000000000000000000002 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000002 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000002 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
+		FA3D00000000000000000002 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B21000000000000000000002 /* ThemePhotoBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21000000000000000000000 /* ThemePhotoBackdrop.swift */; };
@@ -44,6 +46,7 @@
 		B22000000000000000000003 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000003 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
 		B23F00000000000000000003 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
+		FA3D00000000000000000003 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
 		B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B21000000000000000000003 /* ThemePhotoBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21000000000000000000000 /* ThemePhotoBackdrop.swift */; };
@@ -137,6 +140,8 @@
 		D740297AB65634D6DE46FAB2 /* TranscriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E1DB92B52CCE795AB3F2CF /* TranscriptStore.swift */; };
 		D31A0000000000000000000F /* NoteTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3140000000000000000000F /* NoteTranslation.swift */; };
 		D81AB38BDEDFDAA41746FB6E /* VoiceNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E72719B006B3BDE1185A94E /* VoiceNotesView.swift */; };
+		FA3D00000000000000000010 /* SavedAudioLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000011 /* SavedAudioLibrary.swift */; };
+		FA3D01000000000000000010 /* SavedAudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D01000000000000000011 /* SavedAudioView.swift */; };
 		A01C022B582BFE9E71BA2BDB /* VoiceNotesTests.swift in Tests */ = {isa = PBXBuildFile; fileRef = 9E7C6CF26D60E6C8A315048B /* VoiceNotesTests.swift */; };
 		41A64F18AD539091DF9CBEF1 /* DictationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D100000000000000000002 /* DictationBridge.swift */; };
 		02AB0BE0CC95DD375CAD0A7E /* TranslationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76ECC690DBB9F13988E9C847 /* TranslationBridge.swift */; };
@@ -264,6 +269,7 @@
 		B22000000000000000000000 /* KeyboardSizing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSizing.swift; sourceTree = "<group>"; };
 		B27800000000000000000000 /* KeyboardLegends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLegends.swift; sourceTree = "<group>"; };
 		B23F00000000000000000000 /* SavedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedText.swift; sourceTree = "<group>"; };
+		FA3D00000000000000000000 /* SavedAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedAudio.swift; sourceTree = "<group>"; };
 		B24F00000000000000000000 /* KeyboardToolsUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardToolsUI.swift; sourceTree = "<group>"; };
 		B20000000000000000000000 /* KeyboardThemePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardThemePalette.swift; sourceTree = "<group>"; };
 		B21000000000000000000000 /* ThemePhotoBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/ThemePhotoBackdrop.swift; sourceTree = "<group>"; };
@@ -332,6 +338,8 @@
 		95E1DB92B52CCE795AB3F2CF /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TranscriptStore.swift"; sourceTree = "<group>"; };
 		D3140000000000000000000F /* NoteTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NoteTranslation.swift"; sourceTree = "<group>"; };
 		9E72719B006B3BDE1185A94E /* VoiceNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoiceNotesView.swift"; sourceTree = "<group>"; };
+		FA3D00000000000000000011 /* SavedAudioLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SavedAudioLibrary.swift"; sourceTree = "<group>"; };
+		FA3D01000000000000000011 /* SavedAudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SavedAudioView.swift"; sourceTree = "<group>"; };
 		9E7C6CF26D60E6C8A315048B /* VoiceNotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoiceNotesTests.swift"; sourceTree = "<group>"; };
 		D31400000000000000000000 /* TranslationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/TranslationModel.swift"; sourceTree = "<group>"; };
 		D31400000000000000000009 /* OfflineTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Translation/OfflineTranslator.swift"; sourceTree = "<group>"; };
@@ -546,6 +554,7 @@
 				B22000000000000000000000 /* KeyboardSizing.swift */,
 				B27800000000000000000000 /* KeyboardLegends.swift */,
 				B23F00000000000000000000 /* SavedText.swift */,
+				FA3D00000000000000000000 /* SavedAudio.swift */,
 				B24F00000000000000000000 /* KeyboardToolsUI.swift */,
 			);
 			name = Core;
@@ -625,6 +634,8 @@
 				D3140000000000000000000F /* NoteTranslation.swift */,
 				CDEC01000000000000000000 /* NoteSpeech.swift */,
 				9E72719B006B3BDE1185A94E /* VoiceNotesView.swift */,
+				FA3D00000000000000000011 /* SavedAudioLibrary.swift */,
+				FA3D01000000000000000011 /* SavedAudioView.swift */,
 				5B59731D443518DCD810AF3C /* VoiceActivity */,
 				74DD3837A7C7E46C809C5BDF /* DictateWithMBoard.swift */,
 				BDFF649CC165BDAB3637A17D /* KeyboardDictation.swift */,
@@ -904,6 +915,7 @@
 				B22000000000000000000003 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000003 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000003 /* SavedText.swift in Sources */,
+				FA3D00000000000000000003 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */,
 				B21000000000000000000003 /* ThemePhotoBackdrop.swift in Sources */,
@@ -953,6 +965,8 @@
 				CDEC01000000000000000002 /* SpeechMemory.swift in Sources */,
 				CDEC01000000000000000003 /* NoteSpeech.swift in Sources */,
 				D81AB38BDEDFDAA41746FB6E /* VoiceNotesView.swift in Sources */,
+				FA3D00000000000000000010 /* SavedAudioLibrary.swift in Sources */,
+				FA3D01000000000000000010 /* SavedAudioView.swift in Sources */,
 				0F3BF7EA64CC221D0613506D /* VoiceAttributes.swift in Sources */,
 				5820520C050B66B9F028744D /* DictateWithMBoard.swift in Sources */,
 				EAB7C20D8B6EF66F16BD52B7 /* KeyboardDictation.swift in Sources */,
@@ -990,6 +1004,7 @@
 				B22000000000000000000001 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000001 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000001 /* SavedText.swift in Sources */,
+				FA3D00000000000000000001 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */,
 				B21000000000000000000001 /* ThemePhotoBackdrop.swift in Sources */,
@@ -1042,6 +1057,7 @@
 				B22000000000000000000002 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000002 /* KeyboardLegends.swift in Sources */,
 				B23F00000000000000000002 /* SavedText.swift in Sources */,
+				FA3D00000000000000000002 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */,
 				B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */,
 				B21000000000000000000002 /* ThemePhotoBackdrop.swift in Sources */,

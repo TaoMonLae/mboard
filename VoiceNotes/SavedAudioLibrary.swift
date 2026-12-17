@@ -1,0 +1,230 @@
+import AVFoundation
+import Combine
+import UIKit
+
+/// Foreground only. Closing the app, starting dictation or opening the keyboard
+/// can interrupt a render. Only the final, playable M4A marks a request complete.
+@MainActor
+final class SavedAudioLibrary: ObservableObject {
+    static let shared = SavedAudioLibrary()
+    private let store = SavedAudioStore()
+    @Published private(set) var items: [SavedAudio] = []
+    @Published private(set) var files: [UUID: URL] = [:]
+    @Published private(set) var failures: [UUID: String] = [:]
+    @Published private(set) var rendering: UUID?
+    @Published var notice: String?
+    private weak var host: UIView?
+    private var work: Task<Void, Never>?
+    private var scan: Task<Void, Never>?
+    private var observers = Set<AnyCancellable>()
+    private var priority: UUID?
+    private var typing = false
+    private var listening = false
+
+    private init() {
+        let center = NotificationCenter.default
+        center.publisher(for: UIResponder.keyboardWillShowNotification).sink { [weak self] _ in
+            self?.typing = true
+            self?.work?.cancel()
+        }.store(in: &observers)
+        center.publisher(for: UIResponder.keyboardDidHideNotification).sink { [weak self] _ in
+            self?.typing = false
+            self?.refresh()
+        }.store(in: &observers)
+        let keyboard = KeyboardDictation.shared
+        Publishers.CombineLatest3(RecordingSession.shared.$phase, keyboard.$active, keyboard.$starting)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _, _, _ in self?.schedule() }.store(in: &observers)
+        center.publisher(for: VoiceDownloads.installed).sink { [weak self] _ in
+            self?.failures.removeAll()
+            self?.schedule()
+        }.store(in: &observers)
+    }
+
+    func activate(in view: UIView?) {
+        host = view
+        refresh()
+    }
+
+    func deactivate() {
+        host = nil
+        typing = false
+        work?.cancel()
+        scan?.cancel()
+    }
+
+    func setListening(_ value: Bool) {
+        listening = value
+        schedule()
+    }
+
+    func refresh() {
+        scan?.cancel()
+        scan = Task { [store] in
+            do {
+                let (items, files) = try await Task.detached(priority: .utility) {
+                    let items = try store.load()
+                    var files = [UUID: URL]()
+                    for item in items {
+                        let url = try store.folder(item.id).appendingPathComponent("Reading.m4a")
+                        if FileManager.default.fileExists(atPath: url.path) { files[item.id] = url }
+                    }
+                    return (items, files)
+                }.value
+                guard !Task.isCancelled else { return }
+                self.items = items
+                // Rendering can finish while the directory scan is running.
+                self.files = files.merging(self.files) { scanned, _ in scanned }
+                schedule()
+            } catch {
+                if !Task.isCancelled { notice = "Couldn’t load saved audio." }
+            }
+        }
+    }
+
+    func prepare(_ id: UUID) {
+        failures[id] = nil
+        priority = id
+        if rendering != id { work?.cancel() }
+        schedule()
+    }
+
+    func delete(_ entries: [SavedAudio]) {
+        scan?.cancel()
+        var removed = Set<UUID>()
+        for item in entries {
+            if rendering == item.id { work?.cancel() }
+            do {
+                try store.delete(item.id)
+                removed.insert(item.id)
+            } catch { notice = "Couldn’t delete saved audio." }
+        }
+        items.removeAll { removed.contains($0.id) }
+        failures = failures.filter { !removed.contains($0.key) }
+        files = files.filter { !removed.contains($0.key) }
+        NotificationCenter.default.post(name: Self.deleted, object: removed)
+        refresh()
+    }
+
+    static let deleted = Notification.Name("MBoard.savedAudioDeleted")
+
+    private func schedule() {
+        guard host != nil, !typing, !listening, NoteSpeech.canPlay else {
+            work?.cancel()
+            return
+        }
+        guard work == nil else { return }
+        func pending(_ item: SavedAudio) -> Bool { files[item.id] == nil && failures[item.id] == nil }
+        let preferred = priority.flatMap { id in items.first { $0.id == id && pending($0) } }
+        guard let item = preferred ?? items.first(where: pending) else { return }
+        let immediate = item.id == priority
+        work = Task {
+            defer {
+                rendering = nil
+                work = nil
+                schedule()
+            }
+            do {
+                if !immediate { try await Task.sleep(for: .seconds(1)) }
+                try Task.checkCancellation()
+                guard let host, pending(item), items.contains(where: { $0.id == item.id }) else { return }
+                rendering = item.id
+                let voice = item.voice.folder
+                guard item.voice == .htetMyat || voice != nil else {
+                    failures[item.id] = "Download \(item.voice.name) in Manage Voices to prepare this audio."
+                    return
+                }
+                let folder = try store.folder(item.id)
+                let url = try await SavedAudioRender.generate(item, folder: folder, voice: voice, host: host)
+                files[item.id] = url
+                if priority == item.id { priority = nil }
+            } catch {
+                if !Task.isCancelled { failures[item.id] = "Couldn’t prepare audio. Try again." }
+            }
+        }
+    }
+}
+
+enum SavedAudioRender {
+    /// Use a separate, silent renderer. At most one model window is copied into
+    /// the scratch file at a time. No audio session or playback engine is opened.
+    @MainActor static func generate(_ item: SavedAudio, folder: URL, voice: URL?, host: UIView) async throws -> URL {
+        let source = folder.appendingPathComponent("source.wav")
+        let output = folder.appendingPathComponent("preparing.m4a")
+        let final = folder.appendingPathComponent("Reading.m4a")
+        func clean() {
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: output)
+        }
+        clean()
+        defer { clean() }
+        try await synthesize(item.text, voice: voice, host: host, to: source)
+        try Task.checkCancellation()
+        try await encode(source, speed: item.speed, to: output)
+        try Task.checkCancellation()
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: output.path)
+        try FileManager.default.moveItem(at: output, to: final)
+        return final
+    }
+
+    @MainActor private static func synthesize(_ text: String, voice: URL?, host: UIView, to url: URL) async throws {
+        let renderer = SpeechRenderer(in: host, folder: voice)
+        defer { renderer.close() }
+        guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24000,
+                                         channels: 1, interleaved: true) else { throw SpeechRenderer.Failure.generation }
+        let writer = try PCMWriter(format: format, url: url)
+        var input: String? = text
+        while let window = try await renderer.next(input) {
+            try Task.checkCancellation()
+            input = nil
+            try await writer.append(window.pcm)
+        }
+        guard input == nil else { throw SpeechRenderer.Failure.generation }
+        await writer.finish()
+    }
+
+    private actor PCMWriter {
+        private var file: AVAudioFile?
+
+        init(format: AVAudioFormat, url: URL) throws {
+            file = try AVAudioFile(forWriting: url, settings: format.settings, commonFormat: .pcmFormatInt16, interleaved: true)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        }
+
+        func append(_ pcm: Data) throws {
+            let frames = AVAudioFrameCount(pcm.count / 2)
+            guard let file, let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames),
+                  let samples = buffer.int16ChannelData else { throw SpeechRenderer.Failure.generation }
+            buffer.frameLength = frames
+            pcm.copyBytes(to: UnsafeMutableRawBufferPointer(start: samples[0], count: pcm.count))
+            try file.write(from: buffer)
+        }
+
+        func finish() { file = nil } // Finalize the WAV header before export reads it.
+    }
+
+    /// Bake the chosen speed into the shared file, preserving pitch.
+    private static func encode(_ source: URL, speed: Float, to url: URL) async throws {
+        let asset = AVURLAsset(url: source)
+        let composition = AVMutableComposition()
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first,
+              let audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        else { throw SpeechRenderer.Failure.generation }
+        let range = try await track.load(.timeRange)
+        try audio.insertTimeRange(range, of: track, at: .zero)
+        audio.scaleTimeRange(CMTimeRange(start: .zero, duration: range.duration),
+                             toDuration: CMTimeMultiplyByFloat64(range.duration, multiplier: 1 / Double(speed)))
+        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A)
+        else { throw SpeechRenderer.Failure.generation }
+        export.audioTimePitchAlgorithm = .timeDomain
+        if #available(iOS 18.0, *) {
+            try await export.export(to: url, as: .m4a)
+        } else {
+            export.outputURL = url
+            export.outputFileType = .m4a
+            await export.export()
+            guard export.status == .completed else { throw SpeechRenderer.Failure.generation }
+        }
+        guard try AVAudioPlayer(contentsOf: url).duration > 0 else { throw SpeechRenderer.Failure.generation }
+    }
+}

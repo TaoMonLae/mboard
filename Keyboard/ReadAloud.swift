@@ -70,7 +70,7 @@ import WebKit
     }
 }
 
-@MainActor private final class SpeechRenderer: NSObject, WKNavigationDelegate {
+@MainActor final class SpeechRenderer: NSObject, WKNavigationDelegate {
     enum Failure: Error { case generation }
     private let page: WKWebView
     private var ready = false
@@ -557,6 +557,55 @@ struct SpeechPreparationLabel: View {
     }
 }
 
+struct SaveAudioButton: View {
+    let text: String
+    let voice: ReadingVoice
+    let speed: Float
+    var writable = true
+    var current: () -> Bool = { true }
+    @Binding var error: String?
+    @State private var saved: SavedAudio?
+
+    var body: some View {
+        let done = saved?.voice == voice && saved?.speed == speed && saved?.text.utf8.elementsEqual(text.utf8) == true
+        Button {
+            guard current(), !done else { return }
+            guard writable else {
+                error = "Save Audio requires Allow Full Access."
+                return
+            }
+            let item = SavedAudio(text: text, voice: voice, speed: speed)
+            do {
+                try SavedAudioStore().save(item)
+                saved = item
+                error = nil
+                UIAccessibility.post(notification: .announcement, argument: "Saved to Saved Audio")
+                #if MSPEECH_LITE
+                SavedAudioLibrary.shared.refresh()
+                #endif
+            } catch {
+                self.error = "Couldn’t save audio. Try again."
+            }
+        } label: {
+            Label(done ? "Saved" : "Save Audio", systemImage: done ? "checkmark" : "arrow.down.to.line")
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("saveAudio")
+        .accessibilityHint(done ? "" : "Save the text, voice and speed. MBoard prepares the audio later.")
+        .disabled(text.allSatisfy(\.isWhitespace) || text.utf8.contains(0) || TranslationDraft.oversized(text))
+        #if MSPEECH_LITE
+        .onReceive(NotificationCenter.default.publisher(for: SavedAudioLibrary.deleted)) { event in
+            if let saved, let removed = event.object as? Set<UUID>, removed.contains(saved.id) { self.saved = nil }
+        }
+        #endif
+        .onChange(of: text) { _ in saved = nil; error = nil }
+        .onChange(of: voice) { _ in saved = nil; error = nil }
+        .onChange(of: speed) { _ in saved = nil; error = nil }
+    }
+}
+
 #if !MSPEECH_LITE
 struct SpeechPanel: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactSize: CGFloat = 14
@@ -638,7 +687,7 @@ struct SpeechPanel: View {
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
-            SpeechControls(text: text, voice: voice, current: current, prepare: prepare)
+            SpeechControls(text: text, voice: voice, current: current, prepare: prepare, writable: fullAccess)
         }
         .onAppear { voice.preview(text, current: current, prepare: prepare) }
         .padding(.top, TranslationButton.headerTopInset).padding(.bottom, 10)
@@ -683,8 +732,18 @@ struct SpeechControls: View {
     let current: () -> Bool
     let prepare: () async -> Void
 
+    var writable = true
+    @State private var saveError: String?
+
     var body: some View {
-        HStack(spacing: 8) {
+        if let saveError {
+            Text(saveError).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("saveAudioError")
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    if !Task.isCancelled { self.saveError = nil }
+                }
+        }
+        HStack(spacing: 4) {
             Picker("Playback speed", selection: $voice.rate) {
                 ForEach([Float(0.8), 1, 1.2], id: \.self) { speed in
                     Text(String(format: "%g×", speed)).tag(speed)
@@ -706,9 +765,11 @@ struct SpeechControls: View {
                 }.buttonStyle(.borderedProminent).accessibilityIdentifier("speechPlay")
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
+                            current: current, error: $saveError)
         }
         .buttonBorderShape(.capsule).controlSize(.large).font(.subheadline)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 8)
         .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 512 : .infinity)
         .onDisappear { voice.close() }
     }

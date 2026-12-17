@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// A single renderer for the entire screen, including sheets. Never attach the
@@ -7,6 +8,7 @@ import SwiftUI
 final class NoteSpeech: ObservableObject {
     enum Source: Equatable {
         case reader
+        case savedAudio(UUID)
         case note(UUID)
         case editor(UUID)
         case translation(UUID, String)
@@ -28,10 +30,15 @@ final class NoteSpeech: ObservableObject {
             else { original.togglePause() }
             return
         }
+        playFile(url, source: target, paragraphs: recording.paragraphs, at: time)
+    }
+
+    func playFile(_ url: URL, source target: Source, paragraphs: [TimeInterval] = [], at time: TimeInterval? = nil) {
+        guard Self.canPlay else { return }
         close()
         source = target
         do {
-            let playback = try OriginalPlayback(url: url, paragraphs: recording.paragraphs, owner: self)
+            let playback = try OriginalPlayback(url: url, paragraphs: paragraphs, owner: self)
             original = playback
             try playback.start(at: time ?? 0)
         } catch {
@@ -50,8 +57,13 @@ final class NoteSpeech: ObservableObject {
         playbackError = "Couldn’t play the recording."
     }
 
+    private var listening: AnyCancellable?
+
     init() {
         voice = ReadAloud(host: host)
+        listening = voice.$active.combineLatest($original).sink { active, original in
+            SavedAudioLibrary.shared.setListening(active || original != nil)
+        }
     }
 
     static var canPlay: Bool {
@@ -234,7 +246,7 @@ struct NoteListenButton: View {
     }
 }
 
-private struct OriginalPlaybackControls: View {
+struct OriginalPlaybackControls: View {
     @EnvironmentObject private var speech: NoteSpeech
     @ObservedObject var playback: OriginalPlayback
     @State private var scrubbing: TimeInterval?
@@ -380,6 +392,7 @@ struct TextReader: View {
     @FocusState private var editing: Bool
     @State private var selected = ReadingVoice.selected
     @State private var installed = ReadingVoice.installed
+    @State private var saveError: String?
 
     private func refreshVoices() {
         installed = ReadingVoice.installed
@@ -490,7 +503,9 @@ struct TextReader: View {
             }
             .padding(.horizontal, 16).padding(.top, 10)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-            if voice.status == ReadAloud.reading {
+            if let saveError {
+                Text(saveError).font(.footnote).foregroundStyle(.secondary)
+            } else if voice.status == ReadAloud.reading {
                 Text(voice.status).font(.subheadline).foregroundStyle(.secondary)
                     .padding(.vertical, 6)
             } else if !warning.isEmpty || (!voice.active && !voice.status.isEmpty) {
@@ -534,6 +549,7 @@ struct TextReader: View {
                         Label("Stop", systemImage: "stop.fill").labelStyle(.iconOnly)
                     }.buttonStyle(.bordered).accessibilityIdentifier("readerStop")
                 }
+                SaveAudioButton(text: draft.text, voice: selected, speed: voice.rate, error: $saveError)
             }
             .buttonBorderShape(.capsule).controlSize(.large).font(.headline)
         }

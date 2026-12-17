@@ -28,9 +28,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var setupObserver: Int32?
     func sceneDidBecomeActive(_ scene: UIScene) {
+        SavedAudioLibrary.shared.activate(in: window?.rootViewController?.view)
         VoiceDownloads.shared.refreshInstalled()
         RecordingSession.shared.refreshPermission()
         (window?.rootViewController as? MBoardTabs)?.checkTranslationSetup()
+    }
+    func sceneWillResignActive(_ scene: UIScene) {
+        SavedAudioLibrary.shared.deactivate()
     }
     func sceneDidDisconnect(_ scene: UIScene) {
         if let setupObserver { notify_cancel(setupObserver) }
@@ -135,7 +139,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case practice
         case instruction(String)
         case openSettings
-        case onDemandDictation, readingVoices, translation, handwriting, themes, information
+        case onDemandDictation, readingVoices, savedAudio, translation, handwriting, themes, information
     }
 
     private let sections: [(title: String?, rows: [SetupRow])] = {
@@ -153,7 +157,8 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             ("Keyboard ထည့်ရန်", instructions)
         ]
         sections.append((nil, [.onDemandDictation]))
-        sections.append((nil, [.readingVoices, .translation, .handwriting, .themes, .information]))
+        sections.append((nil, [.readingVoices, .savedAudio]))
+        sections.append((nil, [.translation, .handwriting, .themes, .information]))
         return sections
     }()
 
@@ -401,6 +406,15 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             content = voiceContent(for: cell)
             cell.accessibilityIdentifier = "openReadingVoices"
             cell.accessoryType = .disclosureIndicator
+        case .savedAudio:
+            content.text = SavedAudioView.title
+            content.image = UIImage(systemName: "waveform.circle")
+            content.imageProperties.reservedLayoutSize = CGSize(width: 42, height: 28)
+            content.directionalLayoutMargins.top = 14
+            content.directionalLayoutMargins.bottom = 14
+            content.textProperties.color = view.tintColor
+            cell.accessibilityIdentifier = "openSavedAudio"
+            cell.accessoryType = .disclosureIndicator
         case .translation:
             content.text = "Translation"
             content.image = UIImage(systemName: "translate") ?? UIImage(systemName: "character.bubble")
@@ -457,6 +471,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case .readingVoices:
             endTyping()
             navigationController?.pushViewController(UIHostingController(rootView: ReadingVoicesView()), animated: true)
+        case .savedAudio:
+            endTyping()
+            present(UIHostingController(rootView: SavedAudioView()), animated: true)
         case .translation:
             openTranslation()
         case .handwriting:
