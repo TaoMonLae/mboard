@@ -2952,8 +2952,15 @@ private extension KeyboardViewController {
         }
     }
 
+    private var prepareSpeech: () async -> Void {
+        { [weak self] in
+            self?.releaseTypingCaches()
+            await self?.localVoice.releaseIfIdle()
+        }
+    }
+
     private func presentSpeech(_ text: String, request: TranslationBridge.Request, tooLong: Bool = false) {
-        let voice = ReadAloud(host: view)
+        let voice = readAloud ?? ReadAloud(host: view)
         if tooLong { voice.stop(ReadAloud.limitMessage) }
         readAloud = voice
         let fullAccess = hasFullAccess
@@ -2962,10 +2969,7 @@ private extension KeyboardViewController {
             guard let self else { return false }
             return translationRequest == request && translationEligible && translationAnchor == editHost.context
                 && (!fullAccess || hasFullAccess)
-        }, prepare: { [weak self] in
-            self?.releaseTypingCaches()
-            await self?.localVoice.releaseIfIdle()
-        })
+        }, prepare: prepareSpeech)
         presentLocalPanel(card, request: request)
     }
 
@@ -3081,6 +3085,12 @@ private extension KeyboardViewController {
         }
         if anchor.selection?.isEmpty != false, request.includesWholeField == true {
             stopReading = false
+            // Overlap model loading with the whole-field scan. Only a verified
+            // draft reaches the renderer when the speech panel appears.
+            if speak {
+                readAloud = ReadAloud(host: view)
+                readAloud?.prewarm(prepare: prepareSpeech)
+            }
             let field = TranslationField(anchor: anchor, allowsLongDrafts: request.allowsLongDrafts)
             translationCaretTask = Task { [weak self] in
                 guard let self else { bridge?.finish(request); return }
@@ -3107,6 +3117,10 @@ private extension KeyboardViewController {
                     }
                 } else {
                     bridge?.finish(request)
+                }
+                if speak && translationRequest == nil {
+                    readAloud?.close()
+                    readAloud = nil
                 }
                 finishQueuedInput(apply: editHost.context == field.anchor)
             }

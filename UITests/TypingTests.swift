@@ -2021,9 +2021,11 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["speechCount"].label, "76 / 2,000")
         captureComposition(app, "Read Aloud passage")
+        XCTAssertTrue(play.isEnabled)
+        XCTAssertFalse(app.buttons["speechPause"].exists)
         play.tap()
-        XCTAssertTrue(app.staticTexts["ခဏစောင့်ပါ..."].waitForExistence(timeout: 5))
-        captureComposition(app, "Read Aloud preparing")
+        // A prepared sentence can start before XCTest sees the spinner.
+        if app.staticTexts["ခဏစောင့်ပါ..."].exists { captureComposition(app, "Read Aloud preparing") }
         XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
         captureComposition(app, "Read Aloud playing")
         XCTAssertTrue(play.waitForExistence(timeout: 60))

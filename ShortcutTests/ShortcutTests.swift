@@ -1,4 +1,6 @@
 import AVFoundation
+import UIKit
+import WebKit
 import XCTest
 import notify
 @testable import MBoard
@@ -13,6 +15,102 @@ private extension SpeechCapture {
         return append(buffer)
     }
 }
+
+#if targetEnvironment(simulator)
+final class SpeechPreviewTests: XCTestCase {
+    @MainActor private func waitForPreview(_ voice: ReadAloud) async throws {
+        for _ in 0..<700 where !voice.previewReady {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(voice.previewReady)
+        XCTAssertFalse(voice.active)
+        XCTAssertEqual(voice.status, "")
+    }
+
+    @MainActor private func waitForPlayback(_ voice: ReadAloud) async throws {
+        for _ in 0..<700 where voice.isPreparing {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(voice.status, ReadAloud.reading)
+    }
+
+    @MainActor func testSilentPreviewWaitsForPlayAndDiscardsReplacedAudio() async throws {
+        let host = UIView()
+        let voice = ReadAloud(host: host)
+        defer { voice.close() }
+        let original = "Hello world. This is the second sentence."
+        let replacement = "မင်္ဂလာပါရှင်။ နေကောင်းလား။"
+        voice.preview(original, current: { true }, prepare: {})
+        try await waitForPreview(voice)
+        voice.preview(replacement, current: { true }, prepare: {})
+        XCTAssertFalse(voice.previewReady)
+        try await waitForPreview(voice)
+        voice.rate = 1.2
+        voice.start(replacement, current: { true }, prepare: {})
+        XCTAssertTrue(voice.active)
+        XCTAssertFalse(voice.previewReady)
+        try await waitForPlayback(voice)
+        voice.stop()
+        voice.preview(original, current: { true }, prepare: {})
+        try await waitForPreview(voice)
+        voice.close()
+        XCTAssertFalse(voice.previewReady)
+        XCTAssertFalse(voice.active)
+        XCTAssertTrue(host.subviews.isEmpty)
+    }
+
+    @MainActor func testPlayRebuildsTerminatedPreview() async throws {
+        let host = UIView()
+        let voice = ReadAloud(host: host)
+        defer { voice.close() }
+        let text = "Hello world. This is the second sentence."
+        voice.preview(text, current: { true }, prepare: {})
+        try await waitForPreview(voice)
+        let page = try XCTUnwrap(host.subviews.first as? WKWebView)
+        page.navigationDelegate?.webViewWebContentProcessDidTerminate?(page)
+        voice.start(text, current: { true }, prepare: {})
+        XCTAssertNil(page.superview)
+        try await waitForPlayback(voice)
+    }
+
+    @MainActor func testIdleReleaseDuringSynthesisAndPlayBeforePreviewCompletes() async throws {
+        let host = UIView()
+        let voice = ReadAloud(host: host, idleTimeout: .milliseconds(250))
+        defer { voice.close() }
+        let text = "Hello world. Please read this message aloud."
+        voice.preview(text, current: { true }, prepare: {})
+        for _ in 0..<60 where host.subviews.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertFalse(host.subviews.isEmpty)
+        for _ in 0..<60 where !host.subviews.isEmpty {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(host.subviews.isEmpty)
+        XCTAssertFalse(voice.active)
+        XCTAssertFalse(voice.previewReady)
+
+        var preparations = 0
+        voice.preview(text, current: { true }, prepare: { preparations += 1 })
+        voice.start(text, current: { true }, prepare: { XCTFail("Play restarted preview setup") })
+        try await waitForPlayback(voice)
+        XCTAssertEqual(preparations, 1)
+        XCTAssertEqual(host.subviews.count, 1)
+    }
+
+    @MainActor func testMemoryWarningDuringDraftScanPreventsAutomaticReload() async {
+        let host = UIView()
+        let voice = ReadAloud(host: host)
+        defer { voice.close() }
+        voice.prewarm { XCTFail("Cancelled setup ran") }
+        voice.close("Low keyboard memory. Try again.")
+        voice.preview("Hello", current: { true }, prepare: { XCTFail("Retried without Play") })
+        await Task.yield()
+        XCTAssertTrue(host.subviews.isEmpty)
+        XCTAssertFalse(voice.active)
+    }
+}
+#endif
 
 final class ShortcutTests: XCTestCase {
     @MainActor func testTranslationActionRequestsKeyboardPreview() async throws {
