@@ -38,33 +38,54 @@ internal data class NoteAudio(val file: File, val expires: Long, val paragraphs:
 /** Only the notes recorder feeds this bounded queue. Never stall capture or save a partial recording. */
 internal class OriginalAudio(context: Context, private val rate: Int, private val retention: RecordingRetention) : AutoCloseable {
     private val file = File(NoteAudio.directory(context), UUID.randomUUID().toString() + ".m4a")
-    private val blocks = ArrayBlockingQueue<ShortArray>(160)
+    private val writer = AacWriter(file, rate, capacity = 160)
+    private var saved = false
+
+    fun append(data: ShortArray, count: Int) = writer.offer(data, count)
+
+    fun finish(paragraphs: List<Int>): NoteAudio? =
+        if (writer.finish()) NoteAudio(file, retention.expiry(System.currentTimeMillis()), paragraphs) else null
+
+    // Transfer ownership only after the note and recording reference have committed.
+    fun committed() { saved = true }
+    override fun close() {
+        writer.close()
+        if (!saved) file.delete()
+    }
+}
+
+/** A live microphone must never wait. Offline synthesis can wait for a small bounded queue. */
+internal class AacWriter(private val file: File, private val rate: Int, capacity: Int) : AutoCloseable {
+    private val blocks = ArrayBlockingQueue<ShortArray>(capacity)
     @Volatile private var ended = false
     @Volatile private var failed = false
     private val writer = FutureTask<Unit> {
         try { encode() } catch (_: Exception) { failed = true }
     }
-    private var saved = false
     init { Thread(writer, "Lite audio encoder").start() }
 
-    fun append(data: ShortArray, count: Int) {
+    fun offer(data: ShortArray, count: Int) {
         if (!failed && !ended && !blocks.offer(data.copyOf(count))) failed = true
     }
 
-    fun finish(paragraphs: List<Int>): NoteAudio? {
-        ended = true
-        try { writer.get() } catch (_: Exception) { return null }
-        return if (failed || file.length() == 0L) null
-        else NoteAudio(file, retention.expiry(System.currentTimeMillis()), paragraphs)
+    fun write(data: ShortArray, cancelled: java.util.concurrent.atomic.AtomicBoolean) {
+        while (!failed && !ended && !writer.isDone && !cancelled.get()) {
+            if (blocks.offer(data, 30, TimeUnit.MILLISECONDS)) return
+        }
+        error("Audio encoding interrupted")
     }
 
-    // Transfer ownership only after the note and recording reference have committed.
-    fun committed() { saved = true }
+    fun finish(): Boolean {
+        ended = true
+        try { writer.get() } catch (_: Exception) { return false }
+        return !failed && file.length() > 0
+    }
+
     override fun close() {
+        failed = true
         ended = true
         runCatching { writer.get() }
         while (true) (blocks.poll() ?: break).fill(0)
-        if (!saved) file.delete()
     }
 
     private fun encode() {

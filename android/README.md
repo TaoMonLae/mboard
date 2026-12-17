@@ -64,6 +64,12 @@ Tap the waveform to play the original, adjust the speed or seek. In **Details**,
 
 For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It replaces each block in this temporary queue with text as recognition finishes. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
 
+## Saved Audio (development build)
+
+Tap **Save Audio** beside Play in Read Aloud, in a spoken Read in Burmese result or in the MSpeech reader. The checkmark confirms that the text, voice and speed are saved on your device. You can keep listening or typing. Open MBoard to prepare the audio offline.
+
+Open **MBoard → သိမ်းထားသောအသံများ** or **MSpeech → Menu → Saved Audio**. Each reading shows **Waiting**, **Preparing** or **Ready** with its duration. Tap Play or Share audio to prepare a reading first. Keep the app open until it’s ready. You can also copy or share the text, filter by date, and delete one or all readings. Clearing voice note history leaves Saved Audio intact.
+
 ## Listen in MSpeech Lite
 
 On the **MSpeech** tab, tap the speaker above the microphone on the empty screen or to its left in history to open **အသံထွက်ဖတ်ရန်** (Read Aloud). Type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Tap **Back** to return to your notes. Playback stops and your draft stays in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
@@ -73,6 +79,8 @@ Once you have notes on seven different days, tap the calendar in the toolbar to 
 ## Build
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
+
+Run `bash ci/smoke.sh saved` on a disposable emulator to check saving while paused, cancelling a queued Play, offline export, playback, share access, recovery from a damaged M4A and deletion.
 
 Run `bash ci/smoke.sh recordings` on a disposable emulator to verify AAC encoding, seeking, muted playback and cleanup at 16 and 48 kHz using generated samples.
 

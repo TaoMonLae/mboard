@@ -40,6 +40,15 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     private val stop = context.iconButton(R.drawable.ic_speech_stop, "Stop") {}
     private val paste = context.iconButton(R.drawable.ic_clipboard, "Paste") {}
     private val progress = context.speechProgress()
+    private val save = SaveAudioButton(context, ::tapFeedback) {
+        notice.text = it
+        notice.visibility = VISIBLE
+        scroll.scrollTo(0, 0)
+    }
+    private var currentText = ""
+    private var rate = 1f
+
+    private fun updateSave() = save.update(currentText, voices.selected, rate, currentText.isNotBlank())
 
     init {
         heading.apply {
@@ -62,9 +71,9 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         notice.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         body.item(notice, 0)
         body.item(passage, 0)
-        buttons.setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
+        buttons.setPadding(0, context.dp(4), 0, context.dp(4))
         speeds.background = context.tile(palette.card, 24)
-        speeds.setPadding(context.dp(4), 0, context.dp(4), 0)
+        speeds.setPadding(context.dp(2), 0, context.dp(2), 0)
         for (label in listOf("0.8×", "1×", "1.2×")) {
             speeds.weighted(context.label(label, 14f, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -80,16 +89,23 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         buttons.addView(play, LayoutParams(context.dp(48), context.dp(48)).apply {
             marginStart = context.dp(8)
         })
+        buttons.addView(save.button, LayoutParams(context.dp(48), context.dp(48)).apply {
+            marginStart = context.dp(8)
+        })
         selectSpeed(1f)
         show("", 0)
         playback("", false, false)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        // Reserve both 48 dp buttons even while idle so Play stays in place
-        // when Stop appears on a narrow floating keyboard.
-        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight -
-            buttons.paddingLeft - buttons.paddingRight - 2 * context.dp(48) - context.dp(8)
+        // Reserve Stop even while idle. Compress gaps before the speed labels.
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val gap = ((width - context.dp(248)) / 10).coerceIn(context.dp(4), context.dp(10))
+        (stop.layoutParams as LayoutParams).marginStart = gap
+        (play.layoutParams as LayoutParams).marginStart = gap
+        (save.button.layoutParams as LayoutParams).marginStart = gap
+        val room = width - 2 * context.dp(12) - buttons.paddingLeft - buttons.paddingRight -
+            3 * context.dp(48) - 3 * gap
         speeds.layoutParams.width = room.coerceIn(0, context.dp(166))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -122,7 +138,7 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
                 }
                 menu.setGroupCheckable(0, true, true)
                 setOnMenuItemClickListener { item ->
-                    if (live) choose(choices[item.itemId])
+                    if (live) { choose(choices[item.itemId]); updateSave() }
                     true
                 }
                 show()
@@ -131,6 +147,8 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     }
 
     private fun selectSpeed(rate: Float) {
+        this.rate = rate
+        updateSave()
         rates.forEachIndexed { i, value ->
             val selected = value == rate
             (speeds.getChildAt(i) as TextView).apply {
@@ -144,6 +162,8 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     fun show(text: String, units: Int) {
         count.text = String.format(java.util.Locale.US, "%,d / 2,000", units)
         val compact = units > 48 || text.count { it == '\n' } >= 2
+        currentText = text
+        updateSave()
         val empty = text.isBlank()
         passage.text = if (empty) "အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။" else text
         passage.setTextColor(if (empty) palette.muted else palette.ink)

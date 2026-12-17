@@ -160,6 +160,8 @@ class Help : MBoardActivity() {
             "စာကို Copy လုပ်ပြီး Read Aloud ကို ဖွင့်ပါ။ ကလစ်ဘုတ်ပုံကို နှိပ်ပြီး Paste လုပ်ပါ။ ဖတ်မည့်စာသာ ပြောင်းသွားပြီး ရေးထားသောစာ မပြောင်းပါ။")
         step("ဖတ်နှုန်း ပြောင်းရန်",
             "ဖြည်းဖြည်းဖတ်ရန် 0.8×၊ ပုံမှန်ဖတ်ရန် 1×၊ မြန်မြန်ဖတ်ရန် 1.2× ကို ရွေးပါ။ ခဏရပ်ရန် Ⅱ၊ ဆက်ဖတ်ရန် ▶၊ အပြီးရပ်ရန် ■ ကို နှိပ်ပါ။")
+        step("အသံ သိမ်းရန်",
+            "ဖတ်မည့်စာဘေးရှိ အောက်မြားပုံကို နှိပ်ပါ။ အမှန်ခြစ်ပေါ်လျှင် စာ၊ အသံနှင့် ဖတ်နှုန်းကို သိမ်းပြီးပါပြီ။ အသံဖိုင် ပြင်ဆင်ရန် MBoard ကို ဖွင့်ထားပါ။ သိမ်းထားသောအသံများ သို့မဟုတ် MSpeech → Menu → Saved Audio တွင် နားထောင်နိုင်ပြီး မျှဝေနိုင်ပါသည်။")
         step("အသံ ရွေးရန်",
             "MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။")
         step("MSpeech Lite တွင် နားထောင်ရန်",
@@ -197,6 +199,9 @@ class Help : MBoardActivity() {
             "MBoard converts speech to text on this device. Tap ∞ to keep recording through silence, screen lock and app switches. Use Pause or Stop to stop capture. " +
                 "MSpeech Lite saves notes and original audio on this device by default. In Original Recordings, change how long to keep new recordings, turn saving audio off or delete audio without losing text. Longer notes also use a temporary recovery queue. " +
                 "Keyboard dictation stays out of this history.")
+        step("Saved Audio",
+            "Save Audio keeps the passage, voice, speed and date on this device. MBoard prepares the audio offline. " +
+                "Share only with apps you trust. Delete individual readings or clear them all in Saved Audio. Clearing voice notes keeps saved readings.")
         step("Read Aloud voices",
             "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")
         step("Downloads and Google ML Kit",

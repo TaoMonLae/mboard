@@ -155,6 +155,11 @@ class VoiceNotes : MBoardActivity() {
                                 })
                                 if (reader == null) add(SpeechAction("Original Recordings", R.drawable.ic_wave,
                                     enabled = canModify) { recordingSettings() })
+                                add(SpeechAction("Saved Audio", R.drawable.ic_wave, enabled = canModify) {
+                                    playback.stop()
+                                    reader?.hideKeyboard()
+                                    startActivity(Intent(this@VoiceNotes, SavedAudioActivity::class.java))
+                                })
                                 add(SpeechAction("Manage Voices", R.drawable.ic_read_aloud,
                                     enabled = canModify) { manageVoices() })
                                 add(SpeechAction("Help & Info", R.drawable.ic_help) {

@@ -2044,6 +2044,28 @@ class KeyboardTest {
         assertEquals("Hello", field.text.toString())
     }
 
+    @Test fun readAloudSaveKeepsDraftAndSettingsWithoutPlayback() {
+        val sample = "ကျောင်း မြန်မာ။ Hello world."
+        val field = start(text = sample)
+        tap("Read Aloud", "Playback speed 1.2×", "Save Audio")
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        for (i in 0 until 200) {
+            main.idle()
+            if (view.descendants().any { it.contentDescription == "Saved" }) break
+            Thread.sleep(10)
+        }
+        assertTrue(view.descendants().any { it.contentDescription == "Saved" })
+        val item = org.eimg.mboard.speech.SavedReading.load(service).single()
+        assertEquals(sample, item.text)
+        assertEquals(1.2f, item.speed)
+        assertFalse(item.audio(service).exists())
+        tap("Playback speed 1×")
+        assertTrue(view.descendants().single { it.contentDescription == "Save Audio" }.isEnabled)
+        tap("Close panel")
+        assertEquals(sample, field.text.toString())
+        item.delete(service)
+    }
+
     @Test fun readAloudCountsStacksRejectsExcessAndSelectsSpeed() {
         val field = start(text = "ကျောင်း မြန်မာ။")
         tap("Read Aloud")

@@ -127,6 +127,30 @@ class VisualTest {
         }
     }
 
+    @Test fun savedAudioKeepsPrivateReadingsSeparateFromVoiceNotes() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val sample = "မင်္ဂလာပါ။ This is a saved reading."
+        val item = org.eimg.mboard.speech.SavedReading(sample, org.eimg.mboard.speech.ReadingVoice.HTET_MYAT, 1.2f)
+        item.save(app)
+        item.copy(voice = org.eimg.mboard.speech.ReadingVoice.SHOON, id = java.util.UUID.randomUUID(),
+            created = item.created - 86400000L).save(app)
+        org.eimg.mboard.speech.Notebook(app).use { it.clear() }
+        Robolectric.buildActivity(SavedAudioActivity::class.java).setup().use { screen ->
+            val root = screen.get().findViewById<View>(android.R.id.content)
+            assertTrue(screen.get().window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+            for (i in 0 until 200) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                if (root.descendants().any { it.contentDescription == "Reading options" }) break
+                Thread.sleep(10)
+            }
+            capture("SavedAudio", root, screen.get().dp(320), screen.get().dp(640))
+            val labels = root.descendants().filterIsInstance<TextView>().filter { it.isShown }
+            assertEquals(2, labels.count { it.text == sample })
+            assertTrue(labels.any { it.text == "Waiting" })
+            assertTrue(labels.any { it.text == "Manage Voices" })
+        }
+    }
+
     @Test fun floatingReaderFitsAllControlsAtMinimumWidth() {
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()
@@ -137,7 +161,10 @@ class VisualTest {
             val row = panel.buttons
             val resume = row.descendants().single { it.contentDescription == "Resume" }
             val stop = row.descendants().single { it.contentDescription == "Stop" }
-            assertTrue(resume.right <= row.width - row.paddingRight)
+            val save = row.descendants().single { it.contentDescription == "Save Audio" }
+            assertEquals(ctx.dp(48), save.width)
+            assertTrue(save.right <= row.width - row.paddingRight)
+            assertTrue(resume.right <= save.left)
             assertEquals(ctx.dp(48), resume.width)
             assertEquals(ctx.dp(48), stop.width)
             assertTrue(stop.left >= row.getChildAt(0).right)

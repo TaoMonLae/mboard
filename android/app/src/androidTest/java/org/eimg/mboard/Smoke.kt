@@ -3,6 +3,9 @@ package org.eimg.mboard
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.media.MediaPlayer
 import org.eimg.mboard.speech.OriginalAudio
+import org.eimg.mboard.speech.SavedReading
+import org.eimg.mboard.speech.savedAudio
+import org.eimg.mboard.speech.AudioState
 import org.eimg.mboard.speech.RecordingRetention
 import android.app.Activity
 import android.app.Instrumentation
@@ -437,6 +440,16 @@ class Smoke : Instrumentation() {
             click("Pause")
             waitFor("Resume")
             click("1.2×")
+            if (suite == "saved") {
+                click("Save Audio")
+                waitFor("Saved")
+                val reading = SavedReading.load(targetContext).single()
+                check(reading.text == sample && reading.speed == 1.2f)
+                check(!reading.audio(targetContext).exists())
+                waitFor("Resume")
+                click("Stop")
+                return
+            }
             click("Resume")
             click("Stop")
             click("Clear")
@@ -482,6 +495,53 @@ class Smoke : Instrumentation() {
         }
     }
 
+    private fun checkSavedAudio() {
+        check(SavedReading.load(targetContext).isEmpty())
+        checkLiteReader()
+        val reading = SavedReading.load(targetContext).single()
+        val file = reading.audio(targetContext)
+        val activity = startActivitySync(Intent(targetContext, org.eimg.mboard.ui.SavedAudioActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        fun waitFor(name: String, click: Boolean = false) {
+            awaitResult("Missing $name") {
+                var found = false
+                runOnMainSync {
+                    val hits = ArrayList<View>()
+                    activity.window.decorView.findViewsWithText(hits, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                    val button = hits.firstOrNull { it.isShown && it.contentDescription == name }
+                    found = button != null && (!click || button.performClick())
+                }
+                found
+            }
+        }
+        try {
+            awaitResult("Saved Audio focus") { activity.hasWindowFocus() }
+            waitFor("Play saved audio", true)
+            waitFor("Cancel request", true)
+            awaitResult("Saved audio export") { SavedReading.duration(file) > 0 }
+            waitFor("Play saved audio", true)
+            waitFor("Pause", true)
+            waitFor("Resume")
+            waitFor("Stop", true)
+            val uri = androidx.core.content.FileProvider.getUriForFile(targetContext,
+                targetContext.packageName + ".readings", file)
+            targetContext.contentResolver.openFileDescriptor(uri, "r")!!.use { check(it.statSize == file.length()) }
+            file.writeText("damaged")
+            runOnMainSync { targetContext.savedAudio.refresh() }
+            awaitResult("Damaged export stayed Ready") {
+                var preparing = false
+                runOnMainSync { preparing = targetContext.savedAudio.items.single().state == AudioState.PREPARING }
+                preparing
+            }
+            waitFor("Play saved audio", true)
+            waitFor("Pause")
+            check(SavedReading.duration(file) > 0)
+            waitFor("Stop", true)
+            runOnMainSync { targetContext.savedAudio.delete(targetContext.savedAudio.items) }
+            awaitResult("Reading not deleted") { !file.exists() && !reading.metadata(targetContext).exists() }
+        } finally { runOnMainSync { activity.finish() } }
+    }
+
     // Exercise real hardware-rate encoding, playback and cleanup without opening the microphone.
     private fun checkOriginalAudio() {
         for (rate in listOf(16000, 48000)) {
@@ -517,6 +577,10 @@ class Smoke : Instrumentation() {
     override fun onStart() {
         var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
+            if (suite == "saved") {
+                checkSavedAudio()
+                return@runCatching
+            }
             if (suite == "recordings") {
                 checkOriginalAudio()
                 return@runCatching

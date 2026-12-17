@@ -37,6 +37,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
         }
         lastResult = null
         current = this
+        app.savedAudio.busy(this, true)
         if (continuous && !recovering) {
             try { app.startForegroundService(service) } catch (_: Exception) { serviceFailed() }
         } else begin()
@@ -68,6 +69,7 @@ internal class NoteRecording(context: Context, val continuous: Boolean, val reco
         if (continuous && !recovering) app.stopService(service)
         current = null
         occupied.set(false)
+        app.savedAudio.busy(this, false)
         if (observer == null) lastResult = event
         observer?.invoke(event)
         observer = null

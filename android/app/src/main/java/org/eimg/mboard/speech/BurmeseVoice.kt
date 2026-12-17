@@ -30,6 +30,9 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     private val app = context.applicationContext
     private val voices = ReadingVoices(app)
     private var selected = voices.selected
+    private var export: SavedReading? = null
+    var exportDuration = 0L
+        private set
     private val main = Handler(Looper.getMainLooper())
     private var frontend: WebView? = null
     private var ready = false
@@ -50,7 +53,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     private var model: Nara? = null
 
     private fun session(): Nara {
-        val choice = voices.selected
+        val choice = export?.voice ?: voices.selected
         val folder = if (choice.included) null else voices.pack(choice).folder
         model?.let {
             if (it.folder == folder) return it
@@ -150,6 +153,16 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         pronounce()
     }
 
+    // Dedicated low-memory instance. No preview, player, audio focus or replay cache.
+    fun save(item: SavedReading) {
+        check(!fast && frontend == null && request == null)
+        export = item
+        request = SpeechQueue(item.text, false)
+        pending = item.text
+        main.postDelayed(pronunciationTimeout, 15000)
+        prepare()
+    }
+
     fun changeVoice(choice: ReadingVoice) {
         if (closed.get()) return
         voices.select(choice)
@@ -210,6 +223,12 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
                 if (job.cancelled.get()) return@execute
                 try {
                     val voice = session()
+                    val item = export
+                    if (item != null) {
+                        exportDuration = item.encode(app, voice, JSONArray(result), job.cancelled)
+                        main.post { if (request === job) stop() }
+                        return@execute
+                    }
                     val start = SystemClock.elapsedRealtime()
                     voice.render(JSONArray(result), job.cancelled) { pcm, phraseEnd, sentenceEnd ->
                         job.append(pcm, phraseEnd, sentenceEnd, SystemClock.elapsedRealtime() - start)
