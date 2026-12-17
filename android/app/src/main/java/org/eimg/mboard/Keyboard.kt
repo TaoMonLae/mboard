@@ -949,14 +949,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
                 tools += Tool("", getString(R.string.handwriting_title), icon = R.drawable.ic_handwriting, tap = ::handwriting)
             }
-            // Android Back can dismiss the IME. Keep the bookmark when space is tight.
-            val fitsHide = !showSaved || !rules.assist || surface?.fitsSevenTools == true
-            if (!wide && (!compact || action) && (!(speech || action) || fitsHide)) {
+            // Recording leaves out Read Aloud, so Hide can still fit in six slots.
+            // When seven would be needed, keep the bookmark and rely on Android Back.
+            val showReadAloud = rules.assist && voice == null
+            val needsSeven = showSaved && showReadAloud && (speech || action)
+            if (!wide && (!needsSeven || surface?.fitsSevenTools == true)) {
                 tools += Tool("", "Hide keyboard", width, icon = R.drawable.ic_hide_keyboard) {
                     requestHideSelf(0)
                 }
             }
-            if (rules.assist && voice == null) {
+            if (showReadAloud) {
                 tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) { speechPanel() }
             }
             if (rules.assist) tools += Tool("", getString(R.string.translate_title), width, icon = R.drawable.ic_translate,
@@ -977,7 +979,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             tools += Tool("", name, width, icon = R.drawable.ic_toolbar_mic, enabled = rules.canDictate) { dictate() }
         }
-        surface?.keepOpaque(voice != null || pending != null || notice != null, recording = voice != null)
+        surface?.keepOpaque(speech, recording = voice != null)
         surface?.toolbar(tools)
     }
 

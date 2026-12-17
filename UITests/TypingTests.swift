@@ -2211,6 +2211,9 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 4))
         if undo.label == "Paste unavailable" {
             XCTAssertEqual(field.value as? String, "")
+            XCTAssertFalse(app.buttons["expandToolbar"].exists)
+            XCTAssertTrue(app.buttons["toolbarReadAloud"].exists)
+            XCTAssertTrue(app.buttons["toolbarTranslate"].exists)
             captureComposition(app, "iPhone-PasteUnavailable")
             XCTAssertTrue(saved.waitForExistence(timeout: 5))
         } else {
@@ -2928,6 +2931,9 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(notice.waitForExistence(timeout: 3))
         XCTAssertEqual(notice.label, "Allow Full Access ဖွင့်ပါ။")
         XCTAssertFalse(notice.isEnabled)
+        XCTAssertTrue(app.buttons["expandToolbar"].isHittable)
+        XCTAssertFalse(app.buttons["toolbarReadAloud"].exists)
+        XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
         XCTAssertTrue(space.isHittable)
         XCTAssertEqual(space.frame, originalFrame)
         XCTAssertFalse(app.otherElements["speechSetupPanel"].exists)
@@ -3332,6 +3338,7 @@ final class TypingTests: XCTestCase {
         captureComposition(app, "Voice collapsed")
         chevron.tap()
         XCTAssertTrue(app.buttons["hideKeyboard"].isHittable)
+        XCTAssertFalse(app.buttons["toolbarSavedText"].isEnabled)
         XCTAssertTrue(app.buttons["toolbarTranslate"].exists)
         XCTAssertEqual(chevron.label, "Show dictation")
         XCTAssertEqual(mic.label, "Finish dictation")
@@ -3665,7 +3672,16 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(space.frame.minY, typingRow.minY, accuracy: 1)
             XCTAssertEqual(space.frame.height, typingRow.height, accuracy: 1)
         }
+        // Re-reading the same companion error must leave the disclosure alone.
+        let chevron = app.buttons["expandToolbar"]
+        try publish(.failed, text: "Try again")
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 4))
+        chevron.tap()
+        try publish(.failed, text: "Try again")
+        XCTAssertEqual(chevron.label, "Show dictation")
+        XCTAssertTrue(app.buttons["hideKeyboard"].isHittable)
         try publish(.ready)
+        XCTAssertTrue(chevron.waitForNonExistence(timeout: 4))
         let id = try start()
         try publish(.listening, phrase: id, text: "မြန်", level: 1)
         let preview = app.buttons["speechPreview"]

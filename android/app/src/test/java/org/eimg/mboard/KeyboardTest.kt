@@ -1061,6 +1061,30 @@ class KeyboardTest {
 
     private fun insert() = view.descendants().single { it.contentDescription == "Insert dictation" }
 
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun expandedDictationKeepsHideWhenSixToolsFitAndRestoresPendingSpeech() {
+        val callbacks = voice()
+        val field = start()
+        fun visible(name: String) = view.descendants().any { it.contentDescription == name }
+        layoutKeyboard(320, 640)
+        tap("Burmese dictation", "Show toolbar")
+        assertTrue(visible("Hide keyboard"))
+        assertFalse(visible("Read Aloud"))
+        tap("က", "Show toolbar")
+        callbacks.single()(VoiceUpdate.Result("ခ"))
+        assertTrue(visible("Insert dictation"))
+        assertFalse(visible("Read Aloud"))
+        tap("Show toolbar")
+        for (width in listOf(320, 336, 335)) {
+            layoutKeyboard(width, 640)
+            assertTrue(visible("Saved Text") && visible("Read Aloud"))
+            assertEquals(width >= 336, visible("Hide keyboard"))
+        }
+        tap("Show dictation", "Insert dictation")
+        assertEquals("ကခ", field.text.toString())
+    }
+
     @Test fun hiddenPendingPhraseNeedsFreshTapInSameInputAndKeepsOriginalDeadline() {
         val callbacks = voice()
         val field = start()

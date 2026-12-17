@@ -159,7 +159,21 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var compactMenuWidth = menuButton.widthAnchor.constraint(equalToConstant: 36)
     private let speechButton = UIButton(type: .system)
     private let speechPreview = SuggestionButton(type: .system)
-    private var dictationNotice: String?
+    private enum InlineNotice: Equatable {
+        case dictation(String)
+        case paste(String, UUID)
+
+        var message: String {
+            switch self {
+            case let .dictation(text), let .paste(text, _): return text
+            }
+        }
+    }
+    private var inlineNotice: InlineNotice? {
+        didSet {
+            if inlineNotice != nil && inlineNotice != oldValue { speechToolsExpanded = false }
+        }
+    }
     private var editUndo = KeyboardEditUndo()
     private var displayedUndoID: UUID?
     private let speechProgress = UIActivityIndicatorView(style: .medium)
@@ -560,7 +574,7 @@ final class KeyboardViewController: UIInputViewController {
         speechPreview.titleLabel?.lineBreakMode = .byTruncatingHead
         speechPreview.titleLabel?.font = .preferredFont(forTextStyle: .callout)
         speechPreview.addAction(UIAction { [weak self] _ in
-            guard let self, self.dictationNotice == nil, self.translationStatus == nil else { return }
+            guard let self, self.inlineNotice == nil, self.translationStatus == nil else { return }
             if let id = self.displayedUndoID { self.undoKeyboardEdit(id) }
             else { self.acceptPendingDictation() }
         }, for: .touchUpInside)
@@ -1013,9 +1027,9 @@ final class KeyboardViewController: UIInputViewController {
         let savedText = UIAction(title: "Saved Text", image: savedTextButton.image(for: .normal)) { [weak self] _ in
             self?.openSavedText()
         }
-        savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput
+        let allowsSavedText = textDocumentProxy.permitsDictationInput
         var sections: [UIMenuElement] = [UIMenu(options: .displayInline, children: items)]
-        if savedTextButton.isEnabled {
+        if allowsSavedText {
             var tools = [savedText]
             if menuAllowsProse {
                 tools.append(UIAction(title: InkModel.title, image: handwritingButton.image(for: .normal)) { [weak self] _ in
@@ -2776,11 +2790,14 @@ final class KeyboardViewController: UIInputViewController {
             dismissQuickPaste()
             guard let text, SavedText(text: text).valid else {
                 let notice = text == nil ? "Paste unavailable" : "Paste up to 4096 characters"
-                showDictationNotice(notice)
+                // An earlier timeout must not clear a second identical error.
+                let failure = InlineNotice.paste(notice, UUID())
+                inlineNotice = failure
+                refreshDictation()
                 UIAccessibility.post(notification: .announcement, argument: notice)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                    guard let self, dictationNotice == notice else { return }
-                    dictationNotice = nil
+                    guard let self, inlineNotice == failure else { return }
+                    inlineNotice = nil
                     refreshDictation()
                 }
                 return
@@ -2812,7 +2829,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var showsSpeechStrip: Bool {
-        displayedUndoID == nil && translationStatus == nil && (!speechPreview.isHidden || pendingSpeechStart != nil)
+        if case .paste = inlineNotice { return false }
+        return displayedUndoID == nil && translationStatus == nil && (!speechPreview.isHidden || pendingSpeechStart != nil)
     }
 
     private func updateToolbarLayout(widthChanged: Bool = false) {
@@ -3089,7 +3107,7 @@ private extension KeyboardViewController {
     func showTranslationNotice(_ text: String) {
         guard translationEligible else { return }
         translationNoticeTimer?.invalidate()
-        dictationNotice = nil
+        inlineNotice = nil
         translationNotice = text
         translationNoticeAnchor = editHost.context
         refreshDictation()
@@ -3595,13 +3613,13 @@ private extension KeyboardViewController {
         let undoCleared = editUndo.observe(context, eligible: canUndoEdit)
         defer { if undoCleared { refreshDictation() } }
         if visibleSpeechContext != context || !canInsertDictation { releaseShortcutReservation() }
-        if visibleSpeechContext != context, dictationNotice != nil {
-            dictationNotice = nil
+        if visibleSpeechContext != context, inlineNotice != nil {
+            inlineNotice = nil
             refreshDictation()
         }
         if displayedSpeechAction == .localStart {
             speechButton.isEnabled = canInsertDictation
-            if dictationNotice == nil, translationStatus == nil, directResult.pending() != nil { speechPreview.isEnabled = canInsertDictation }
+            if inlineNotice == nil, translationStatus == nil, directResult.pending() != nil { speechPreview.isEnabled = canInsertDictation }
         }
         directResult.observe(context, eligible: canInsertDictation)
         guard observingSpeech, hostIsActive, speechAccess, speechFieldAllowed,
@@ -3668,7 +3686,7 @@ private extension KeyboardViewController {
         displayedUndoID = nil
         releaseShortcutReservation()
         observingSpeech = false
-        dictationNotice = nil
+        inlineNotice = nil
         finishDirectVoice()
         displayedPendingPhrase = nil
         displayedSpeechAction = nil
@@ -3710,7 +3728,7 @@ private extension KeyboardViewController {
         speechPreview.titleLabel?.adjustsFontSizeToFitWidth = false
         speechPreview.titleLabel?.lineBreakMode = .byTruncatingHead
         defer {
-            if let notice = translationStatus ?? dictationNotice {
+            if let notice = translationStatus ?? inlineNotice?.message {
                 pendingPhrase = nil
                 clearSuggestions()
                 speechPreview.usesFullTitleHeight = true
@@ -3726,7 +3744,7 @@ private extension KeyboardViewController {
                 speechPreview.isHidden = false
             }
             var undoID: UUID?
-            if speechPreview.isHidden, dictationNotice == nil,
+            if speechPreview.isHidden, inlineNotice == nil,
                let id = editUndo.available(at: HostContext(textDocumentProxy), eligible: canUndoEdit) {
                 undoID = id
                 clearSuggestions()
@@ -3756,7 +3774,7 @@ private extension KeyboardViewController {
         if localVoice.phase != .idle || (state?.phase == .listening && !waitingForDraft) || state?.phase == .finishing {
             editUndo.clear()
         }
-        if localVoice.phase != .idle { dictationNotice = nil }
+        if localVoice.phase != .idle { inlineNotice = nil }
         if !canInsertDictation { releaseShortcutReservation() }
         let reservation = bridge?.shortcutReservation()
         // A cursor drag or undo probe can finish without another speech update.
@@ -3769,11 +3787,16 @@ private extension KeyboardViewController {
         }
         if reservation != pendingShortcutReservation { pendingShortcutReservation = nil }
         if let state, state.microphoneReleased != true {
-            dictationNotice = nil
+            // An idle companion must not erase a paste error. A repeated
+            // failure will refresh its message below without closing the tools.
+            switch (state.phase, inlineNotice) {
+            case (.ready, .paste), (.failed, _): break
+            default: inlineNotice = nil
+            }
             if let reservation { speechBridge?.releaseShortcutReservation(reservation) }
             pendingShortcutReservation = nil
         } else if localVoice.phase == .idle, let reservation {
-            dictationNotice = nil
+            inlineNotice = nil
             displayedSpeechAction = nil
             speechButton.isEnabled = false
             speechButton.setImage(nil, for: .normal)
@@ -3849,7 +3872,7 @@ private extension KeyboardViewController {
                 }
             }
         case .failed:
-            dictationNotice = state.preview
+            inlineNotice = .dictation(state.preview)
             preview = state.preview
         case .ready: break
         }
@@ -4054,13 +4077,15 @@ private extension KeyboardViewController {
     }
 
     func showDictationNotice(_ message: String) {
-        speechToolsExpanded = false
-        dictationNotice = message
+        inlineNotice = .dictation(message)
         refreshDictation()
     }
 
     func tapDictation() {
-        speechToolsExpanded = false
+        if speechToolsExpanded {
+            speechToolsExpanded = false
+            updateToolbarLayout()
+        }
         guard translationCaretTask == nil else { return }
         clearTranslation()
         guard observingSpeech, emojiPicker == nil, textDocumentProxy.permitsDictationInput else { return }
@@ -4072,7 +4097,7 @@ private extension KeyboardViewController {
             switch action {
             case .localStart:
                 editUndo.clear()
-                dictationNotice = nil
+                inlineNotice = nil
                 guard canInsertDictation else { return }
                 guard bridge?.shortcutReservation() == nil else { refreshDictation(); return }
                 finishComposition()
