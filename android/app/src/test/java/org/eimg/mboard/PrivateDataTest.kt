@@ -460,7 +460,7 @@ class PrivateDataTest {
         Robolectric.buildActivity(Translate::class.java, intent).setup().use { controller ->
             val root = controller.get().window.decorView
             await("Download from the note") {
-                root.descendants().filterIsInstance<TextView>().any { it.text == "Download Model (424 MB)" }
+                root.descendants().filterIsInstance<TextView>().any { it.text == "Download Model (266 MB)" }
             }
             assertNull(shadowOf(controller.get()).nextStartedActivity)
             assertTrue(root.descendants().filterIsInstance<TextView>().none { it.text.contains("ZIP") })
@@ -487,7 +487,7 @@ class PrivateDataTest {
             list.performItemClick(null, 0, 0)
             await("Earlier saved language") { labels.any { it.text.toString() == "Hello" } }
             assertTrue(controller.get().window.decorView.descendants().any { it.contentDescription == "Read translation aloud" })
-            assertFalse(labels.any { it.text.toString() == "Download Model (424 MB)" })
+            assertFalse(labels.any { it.text.toString() == "Download Model (266 MB)" })
         }
     }
 

@@ -138,7 +138,7 @@ class Help : MBoardActivity() {
 
     private fun LinearLayout.translationTips() {
         step("ပထမဆုံး အသုံးပြုရန်",
-            "MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။")
+            "MBoard → Translation တွင် Download Model (266 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။")
         step("ရေးထားသောစာကို ဘာသာပြန်ရန်",
             "စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ ကီးဘုတ်ပေါ်ရှိ Translate Draft ကို နှိပ်ပါ။ စာရိုက်ကွက်ထဲရှိ စာအားလုံးကို ဘာသာပြန်ပေးပါမည်။")
         step("မူရင်းစာ မပျောက်စေရန်",
@@ -200,7 +200,7 @@ class Help : MBoardActivity() {
         step("Read Aloud voices",
             "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")
         step("Downloads and Google ML Kit",
-            "MBoard uses internet access to download the English and Burmese model from Hugging Face and additional language packs from Google. " +
+            "MBoard uses internet access to download the English and Burmese model from GitHub and additional language packs from Google. " +
                 "ML Kit recognizes Burmese handwriting, identifies copied languages and translates other languages through English on your device. " +
                 "Download providers receive your IP address and file requests over HTTPS. Google receives SDK usage and diagnostics, including app and device details, installation identifiers, detected and selected languages, text sizes, timing and errors. " +
                 "Your handwriting, text and recognition and translation results stay on this device.")
@@ -217,7 +217,11 @@ class Help : MBoardActivity() {
 
     private fun LinearLayout.credits() {
         title("Freococo MyanmarTranslator 210M Pro")
-        note("Revision  " + org.eimg.mboard.translation.ModelPack.REVISION.take(12) + "  ·  Apache 2.0")
+        note("Apache 2.0. MBoard quantizes the weights to 10 bits for download. The tokenizer is unchanged.")
+        note("The Android decoder uses code from MBoard and MSpeech (MIT) and Google SentencePiece (Apache 2.0).")
+        item(action("MBoard translation model · GitHub ↗") {
+            external(Intent.ACTION_VIEW, "https://github.com/eimg/mboard/releases/tag/translation-v1")
+        })
         title("Nara Mini v1 · Nara contributors")
         note("Htet Myat, Shoon, Thazin and Ko Banyar. MBoard uses mixed INT4/INT8 quantization and windowed inference for mobile playback.")
         item(action("YeeNyunn/nara-mini-v1 ↗") { external(Intent.ACTION_VIEW, ReadingVoices.ORIGINAL) })

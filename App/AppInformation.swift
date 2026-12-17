@@ -357,6 +357,8 @@ struct CreditsView: View {
                 license("Nara Mini · Apache 2.0", "NaraMini")
             }
             Section("Offline Translation") {
+                Text("MBoard quantizes the weights to 10 bits for download. The tokenizer is unchanged.")
+                Link("MBoard translation model · GitHub", destination: URL(string: "https://github.com/eimg/mboard/releases/tag/translation-v1")!)
                 Link("Freococo · MyanmarTranslator 210M Pro", destination: URL(string: "https://huggingface.co/freococo/MyanmarTranslator-210M-Pro")!)
                 license("Model · Apache License 2.0", "Model-LICENSE")
                 license("Google · SentencePiece", "SentencePiece-LICENSE")

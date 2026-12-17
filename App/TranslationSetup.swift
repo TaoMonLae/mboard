@@ -12,9 +12,14 @@ final class TranslationDownload: ObservableObject {
     @Published private(set) var savedBytes: Int64 = 0
     private var task: Task<Void, Never>?
     private var activeAsset: UUID?
-    private let staging = URL.cachesDirectory.appendingPathComponent("Translation-\(TranslationModel.revision)", isDirectory: true)
+    private let staging = URL.cachesDirectory.appendingPathComponent(TranslationPack.version, isDirectory: true)
 
-    init() { refresh() }
+    init() {
+        let oldCache = URL.cachesDirectory.appendingPathComponent("Translation-\(TranslationModel.revision)")
+        try? FileManager.default.removeItem(at: oldCache)
+        try? FileManager.default.removeItem(at: staging.appendingPathComponent("install"))
+        refresh()
+    }
 
     func refresh() {
         ready = TranslationModel.shared?.installed == true
@@ -22,7 +27,7 @@ final class TranslationDownload: ObservableObject {
             error = nil
             if task == nil { try? FileManager.default.removeItem(at: staging) }
         }
-        savedBytes = TranslationModel.assets.reduce(0) {
+        savedBytes = TranslationPack.assets.reduce(0) {
             $0 + min($1.bytes, TranslationTransfer.size(staging.appendingPathComponent($1.name)))
         }
     }
@@ -49,14 +54,19 @@ final class TranslationDownload: ObservableObject {
         guard !ready, task == nil else { return }
         guard let model = TranslationModel.shared else { error = "Shared storage is unavailable."; return }
         error = nil
-        progress = Double(savedBytes) / Double(TranslationModel.size)
+        progress = Double(savedBytes) / Double(TranslationPack.size)
         task = Task {
             defer { task = nil; activeAsset = nil; progress = nil; refresh() }
             do {
                 try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-                let base = URL(string: "https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/resolve/\(TranslationModel.revision)/")!
+                let base = TranslationPack.base
+                let space = try? staging.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                if let capacity = space?.volumeAvailableCapacityForImportantUsage,
+                   capacity < TranslationPack.size - savedBytes + TranslationModel.size {
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }
                 var completed: Int64 = 0
-                for asset in TranslationModel.assets {
+                for asset in TranslationPack.assets {
                     let id = UUID()
                     activeAsset = id
                     let offset = completed
@@ -68,16 +78,19 @@ final class TranslationDownload: ObservableObject {
                         guard initial != asset.bytes else { return }
                         Task { @MainActor in
                             guard self.activeAsset == id else { return }
-                            self.progress = Double(offset + written) / Double(TranslationModel.size)
+                            self.progress = Double(offset + written) / Double(TranslationPack.size)
                         }
                     }
                     completed += asset.bytes
                 }
                 try Task.checkCancellation()
-                try Data().write(to: staging.appendingPathComponent("ready"), options: .atomic)
-                try model.publish(from: staging)
+                activeAsset = nil
+                progress = 1
+                try await TranslationPack.install(from: staging, into: model)
             } catch {
-                if !Task.isCancelled {
+                if let failure = error as? CocoaError, failure.code == .fileWriteOutOfSpace {
+                    self.error = "Free up space for the download and the 424 MB installed model, then try again."
+                } else if !Task.isCancelled {
                     self.error = (error as? URLError)?.code == .cannotDecodeContentData
                         ? "The downloaded file failed verification. Try again to download a fresh copy."
                         : "Download failed. " + error.localizedDescription
@@ -93,18 +106,18 @@ struct EnglishModelDownload: View {
 
     var body: some View {
         if let progress = download.progress {
-            ProgressView(value: progress) { Text(progress >= 1 ? "Verifying…" : "Downloading…") }
-            Text("\(Int(progress * 424)) of 424 MB · \(Int(progress * 100))%")
+            ProgressView(value: progress) { Text(progress >= 1 ? "Installing…" : "Downloading…") }
+            Text("\(Int(progress * 266)) of 266 MB · \(Int(progress * 100))%")
                 .monospacedDigit().foregroundStyle(.secondary)
             Button("Pause") { download.pause() }
         } else {
             let saved = download.savedBytes
-            Button(saved > 0 ? "Resume Download" : download.error == nil ? "Download Model (424 MB)" : "Try Again") {
+            Button(saved > 0 ? "Resume Download" : download.error == nil ? "Download Model (266 MB)" : "Try Again") {
                 download.download()
             }
             .accessibilityIdentifier("downloadTranslationModel")
             if saved > 0 {
-                Text("\(saved / 1_000_000) of 424 MB saved").foregroundStyle(.secondary)
+                Text("\(saved / 1_000_000) of 266 MB saved").foregroundStyle(.secondary)
                 Button("Cancel Download", role: .destructive) { download.discard() }
             }
         }
@@ -131,7 +144,7 @@ struct TranslationSetup: View {
                 if download.ready {
                     Text("MBoard and MSpeech share this offline model. Use Translate Draft for your writing or Read in Burmese for copied text. Copied text and Shortcuts require Allow Full Access.")
                 } else {
-                    Text("If you downloaded the model in MSpeech, open the updated MSpeech app once. Otherwise, download it from Hugging Face here. Your drafts and notes stay on this device.")
+                    Text("Download from GitHub. The installed model uses 424 MB. Your drafts and notes stay on this device.")
                 }
             }
             Section {
@@ -161,7 +174,7 @@ struct ToolbarTranslationGuide: View {
         let icon = Text(Image(systemName: symbol)).accessibilityLabel("")
         List {
             BurmeseGuideStep(heading: "ပထမဆုံး အသုံးပြုရန်",
-                             detail: Text("MBoard → Translation တွင် Download Model (424 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။"))
+                             detail: Text("MBoard → Translation တွင် Download Model (266 MB) ကို နှိပ်ပါ။ ပြီးလျှင် မြန်မာနှင့် အင်္ဂလိပ် နှစ်ဘာသာကို အင်တာနက်မလိုဘဲ ဘာသာပြန်နိုင်ပါသည်။"))
             BurmeseGuideStep(heading: "ရေးထားသောစာကို ဘာသာပြန်ရန်",
                              detail: Text("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ ကီးဘုတ်ပေါ်ရှိ \(icon) Translate Draft ကို နှိပ်ပါ။ စာရိုက်ကွက်ထဲရှိ စာအားလုံးကို ဘာသာပြန်ပေးပါမည်။"))
             BurmeseGuideStep(heading: "မူရင်းစာ မပျောက်စေရန်",

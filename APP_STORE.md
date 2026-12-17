@@ -52,7 +52,7 @@ Place the cursor at the end of a Burmese draft and tap Translate Draft. Review t
 Read a reply in Burmese
 Copy a message and choose Read in Burmese from the MBoard logo menu. Check the detected language and change it if needed. Reading copied text requires Full Access and leaves your draft untouched.
 
-Download the 424 MB model once in MBoard under Translation. Burmese and English translation then works offline. On iOS 18 or later, additional languages use Apple Translation through English and may need a separate language download.
+Download the 266 MB model once in MBoard under Translation. Burmese and English translation then works offline. On iOS 18 or later, additional languages use Apple Translation through English and may need a separate language download.
 
 Keep voice notes
 Open the MSpeech tab to record a quick note or tap ∞ for continuous recording, even before installing the keyboard. Pause and resume, or keep recording with the screen locked. Browse transcripts by date, replay recordings, edit a saved note or translate it. Choose how long to keep original audio or turn it off. Notes stay on your device.
@@ -87,7 +87,7 @@ To test quick dictation, tap the round microphone instead. A pause in speech, le
 
 Both optional Shortcuts actions require Full Access and a visible MBoard keyboard. Dictate with MBoard uses the app’s microphone permission, Live Activity and background audio for continuous offline dictation. Pause to insert a phrase. Run the action again to stop or wait two idle minutes. Translate with MBoard opens the keyboard’s draft translation preview. Neither action requires standalone MSpeech.
 
-Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 424 MB model in MBoard → Translation.
+Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices and the translation model download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 266 MB model in MBoard → Translation.
 
 ## Screenshots submitted with 0.4.2
 

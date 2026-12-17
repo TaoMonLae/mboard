@@ -34,6 +34,11 @@ enum TranslationTransfer {
         try Task.checkCancellation()
         guard size(file) == bytes else { throw URLError(.networkConnectionLost) }
         progress(bytes)
+        try verify(file, bytes: bytes, sha256: sha256)
+    }
+
+    static func verify(_ file: URL, bytes: Int64, sha256: String) throws {
+        guard size(file) == bytes else { throw URLError(.cannotDecodeContentData) }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var digest = SHA256()

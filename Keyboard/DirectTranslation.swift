@@ -713,8 +713,8 @@ struct DirectTranslationView: View {
                                 if requested || setupFailed {
                                     Text(requested ? "Open MBoard now to continue setup." : "Open MBoard and choose Translation to continue.")
                                 } else if needsModel {
-                                    Text("Download the English model (424 MB)").font(.headline)
-                                    Text("Open MBoard → Translation to download. If you already have the model, open the updated MSpeech app once.")
+                                    Text("Download the English model (266 MB)").font(.headline)
+                                    Text("Open MBoard → Translation to download. To share a model from MSpeech, open MSpeech once.")
                                         .font(.subheadline)
                                 } else if let error = pass.failure ?? error {
                                     if TranslationTypography.containsMyanmar(error) {

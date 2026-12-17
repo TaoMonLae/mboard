@@ -6119,6 +6119,33 @@ final class TypingTests: XCTestCase {
     }
     #endif
 
+    func testTranslationModelInstall() throws {
+        guard ProcessInfo.processInfo.environment["MBOARD_TEST_TRANSLATION_INSTALL"] == "1" else {
+            throw XCTSkip("Requires a disposable simulator without an installed translation model")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-lastMBoardTab", "keyboard"]
+        func openSetup() {
+            app.launch()
+            let setup = app.cells["openTranslation"]
+            for _ in 0..<5 where !setup.isHittable { app.tables.firstMatch.swipeUp() }
+            setup.tap()
+            XCTAssertTrue(app.staticTexts["Burmese ↔ English"].waitForExistence(timeout: 5))
+        }
+        openSetup()
+        let download = app.buttons["downloadTranslationModel"]
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        XCTAssertTrue(["Download Model (266 MB)", "Resume Download"].contains(download.label))
+        download.tap()
+        XCTAssertTrue(app.buttons["Remove Model"].waitForExistence(timeout: 600))
+        XCTAssertFalse(download.exists)
+        app.terminate()
+        openSetup()
+        XCTAssertTrue(app.buttons["Remove Model"].waitForExistence(timeout: 5))
+        XCTAssertFalse(download.exists)
+    }
+
     func testTranslationSetupInMBoard() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-lastMBoardTab", "keyboard"]

@@ -32,10 +32,10 @@ internal class ModelCard(private val ctx: Context) {
         val paused = state.saved > 0 && !state.ready
         val bytes = if (busy != null) state.bytes else state.saved
         val progress = busy == "Downloading" || busy == "Verifying" || (paused && busy == null)
-        val percent = if (busy != null) state.percent else (bytes * 100 / ModelPack.RELEASE.sumOf { it.bytes }).toInt()
+        val percent = if (busy != null) state.percent else (bytes * 100 / ModelPack.RELEASE.sumOf { it.packed?.bytes ?: it.bytes }).toInt()
         summary.text = when {
             busy == "Removing" || busy == "Discarding" -> "$busy…"
-            busy == "Downloading" && percent == 100 -> "Verifying model…"
+            busy == "Downloading" && percent == 100 -> "Installing model…"
             busy != null -> "$busy  ·  $percent%"
             state.ready -> "Installed on this device"
             paused -> "Download paused  ·  $percent%"
@@ -44,9 +44,12 @@ internal class ModelCard(private val ctx: Context) {
         meter.visibility = if (progress) View.VISIBLE else View.GONE
         meter.progress = percent
         status.text = buildList {
-            if (progress) add("${bytes / 1_000_000} of 424 MB")
+            if (progress) {
+                val totalMB = if (busy == "Verifying") 424 else 266
+                add("${bytes / 1_000_000} of $totalMB MB")
+            }
             if (state.message != null && state.message != "Download paused.") add(state.message)
-            if (busy == null && !progress && !state.ready && !state.failed) add("Download once from Hugging Face. Your drafts and notes stay on this device.")
+            if (busy == null && !progress && !state.ready && !state.failed) add("Download from GitHub. The installed model uses 424 MB. Your drafts and notes stay on this device.")
         }.joinToString("\n")
         status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
         val old = previous
@@ -64,7 +67,7 @@ internal class ModelCard(private val ctx: Context) {
                     val label = when {
                         paused -> "Resume Download"
                         state.failed -> "Try Again"
-                        else -> "Download Model (424 MB)"
+                        else -> "Download Model (266 MB)"
                     }
                     item(ctx.action(label, true) { Offline.download(ctx) }, 0)
                 }

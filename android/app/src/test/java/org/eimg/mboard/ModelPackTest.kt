@@ -41,6 +41,91 @@ class ModelPackTest {
         assertEquals(8L, pack.savedBytes())
     }
 
+    @Test fun releaseInstallAndOfflineVerification() {
+        val release = File("../../releases/translation-v1")
+        org.junit.Assume.assumeTrue(release.isDirectory)
+        val root = temp.newFolder()
+        val model = ModelPack(root)
+        assertEquals(266_060_051L, model.downloadSize)
+        assertEquals(424_023_615L, model.size)
+        model.download(ModelPack.Work(model.downloadSize), ModelTransfer { url ->
+            assertTrue(url.startsWith("https://github.com/eimg/mboard/releases/download/translation-v1/"))
+            val file = File(release, url.substringAfterLast('/'))
+            object : HttpURLConnection(URL(url)) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getInputStream() = file.inputStream()
+                override fun getResponseCode() = 200
+                override fun getContentLengthLong() = file.length()
+            }
+        })
+        val relaunched = ModelPack(root)
+        assertTrue(relaunched.present())
+        relaunched.verify()
+        assertEquals(0L, relaunched.savedBytes())
+        assertEquals(setOf("tokenizer.model", "model.safetensors"), relaunched.folder.list()!!.toSet())
+    }
+
+    @Test fun recoveryClearsPublishedDownloadButKeepsPausedRepairAndInstalledFiles() {
+        val root = pack.folder.parentFile!!
+        val cache = File(root, "download-${ModelPack.VERSION}")
+        val obsolete = File(root, "download-${ModelPack.REVISION}")
+        val staging = File(root, "unpacking")
+        for (dir in listOf(cache, obsolete, staging, pack.folder)) {
+            assertTrue(dir.mkdir())
+            files.forEach { (name, content) -> File(dir, name).writeText(content) }
+        }
+        val weights = File(pack.folder, "model.safetensors")
+        weights.writeText("tampered")
+        pack.recover()
+        assertFalse(obsolete.exists())
+        assertFalse(staging.exists())
+        assertEquals(pack.downloadSize, pack.savedBytes())
+        weights.writeText("verified")
+        pack.recover()
+        assertFalse(cache.exists())
+        pack.verify()
+    }
+
+    @Test fun acceptsOriginalDigestOnlyOnDiskAndRejectsOtherSameSizeFiles() {
+        val original = pack.parts.last()
+        val replacement = original.copy(hash = "0".repeat(64), compatibleHash = original.hash)
+        val model = ModelPack(temp.newFolder(), listOf(replacement))
+        assertTrue(model.folder.mkdir())
+        val file = File(model.folder, original.name)
+        file.writeText("verified")
+        model.recover()
+        model.verify()
+        assertThrows(ModelTransfer.InvalidModel::class.java) {
+            model.download(ModelPack.Work(model.downloadSize), ModelTransfer { Response("verified") })
+        }
+        assertEquals("verified", file.readText())
+        file.writeText("tampered")
+        assertThrows(IllegalArgumentException::class.java) { model.verify() }
+    }
+
+    @Test fun packedWeightsPreserveAllTenBitsAndRejectTrailingData() {
+        val dir = temp.newFolder()
+        val source = File(dir, "model.q10")
+        val output = File(dir, "out")
+        java.io.DataOutputStream(source.outputStream()).use { stream ->
+            stream.writeBytes("MBQ1")
+            stream.writeInt(-2)
+            stream.write(byteArrayOf(17, 19))
+            stream.writeInt(8)
+            repeat(1024) { stream.writeByte(it); stream.writeByte(it shr 8) }
+            stream.write(byteArrayOf(0, 1, 2, 3, 4, 5, 6, -1, -28, -28))
+        }
+        val work = ModelPack.Work(18)
+        org.eimg.mboard.translation.TranslationWeights.expand(source, output, 18, work)
+        assertArrayEquals(byteArrayOf(17,19,0,0,1,1,2,2,3,3,4,0,5,1,6,2,-1,3), output.readBytes())
+        source.appendBytes(byteArrayOf(0))
+        assertThrows(IllegalArgumentException::class.java) {
+            org.eimg.mboard.translation.TranslationWeights.expand(source, output, 18, work)
+        }
+    }
+
     @Test fun resumableDownloadReusesOnlyVerifiedFilesAndValidRanges() {
         partial()
         assertFalse(pack.present())

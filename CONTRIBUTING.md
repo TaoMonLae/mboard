@@ -17,6 +17,14 @@ Run `swift test` for the shared-store fixtures. Run `HandwritingTests`, `TypingT
 
 Before shipping, use a signed iPhone or iPad to test a fresh install, missing-model hint, offline download failure, retry in the app and offline recognition from another app with Full Access off and on. Check Pencil and finger input, process restarts, removal and redownload, and memory warnings while moving between handwriting, speech and translation. The SDK cache layout is undocumented. Verify these flows again on every SDK upgrade. Check the archive’s privacy report and include the generated SDK notices.
 
+### Prepare the translation download
+
+Use Python 3.14 with NumPy 2.5.5. Put the original `model.safetensors` and `tokenizer.model` from [Freococo MyanmarTranslator 210M Pro](https://huggingface.co/freococo/MyanmarTranslator-210M-Pro/tree/a54829110fb5e663fadd427c13270fde8636060c) in a local source directory. Run `python3 Scripts/pack-translation.py /path/to/source releases/translation-v1` with a fresh destination. The script verifies the original files, the 10-bit download and the reconstructed BF16 weights against the pinned SHA-256 hashes.
+
+With those files present, `swift test --filter TranslationPackTests` and the Android `ModelPackTest` suite also install the full release. Check a clean download, pause, resume, removal and redownload. Upgrade with the shared model installed and verify that translation works offline without a prompt. Publish all five files together as a versioned GitHub release. Keep the APK marked latest. Never replace released files in place.
+
+On a disposable simulator without an installed model, run `TypingTests/testTranslationModelInstall` with `TEST_RUNNER_MBOARD_TEST_TRANSLATION_INSTALL=1`. It downloads the pack and checks that the app reuses it after relaunch. To test resume, first copy the tokenizer and weights into the app’s `Library/Caches/translation-v1` and truncate the end of `model.q10`.
+
 ### Prepare Read Aloud
 
 Both keyboards use the same Htet Myat Mixed INT4/INT8 weights. From the repository root, prepare the pinned Nara files and ONNX Runtime Web archive before the first mobile build. The last command stages generated assets in ignored directories. If Voice Lab has already prepared the Mixed pack, run just the last command.

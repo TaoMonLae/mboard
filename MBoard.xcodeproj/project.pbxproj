@@ -161,6 +161,7 @@
 		D31D00000000000000000006 /* SentencePiece-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = D31400000000000000000006 /* SentencePiece-LICENSE.txt */; };
 		D31A00000000000000000007 /* TranslationSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D31400000000000000000007 /* TranslationSetup.swift */; };
 		D31A000000000000000000AB /* TranslationTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D314000000000000000000AB /* TranslationTransfer.swift */; };
+		D31A000000000000000000AC /* TranslationPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = D314000000000000000000AC /* TranslationPack.swift */; };
 		D31B00000000000000000008 /* DirectTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D31400000000000000000008 /* DirectTranslation.swift */; };
 		D31B000000000000000000AF /* KeyboardTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D314000000000000000000AF /* KeyboardTools.swift */; };
 		D31B000000000000000000F8 /* ClipboardReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D314000000000000000000F8 /* ClipboardReader.swift */; };
@@ -342,6 +343,7 @@
 		D31400000000000000000006 /* SentencePiece-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Translation/SentencePiece-LICENSE.txt"; sourceTree = "<group>"; };
 		D31400000000000000000007 /* TranslationSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/TranslationSetup.swift"; sourceTree = "<group>"; };
 		D314000000000000000000AB /* TranslationTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/TranslationTransfer.swift"; sourceTree = "<group>"; };
+		D314000000000000000000AC /* TranslationPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/TranslationPack.swift"; sourceTree = "<group>"; };
 		D31400000000000000000008 /* DirectTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/DirectTranslation.swift"; sourceTree = "<group>"; };
 		D314000000000000000000AF /* KeyboardTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/KeyboardTools.swift"; sourceTree = "<group>"; };
 		D314000000000000000000F8 /* ClipboardReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/ClipboardReader.swift"; sourceTree = "<group>"; };
@@ -487,6 +489,7 @@
 				AC1900000000000000000010 /* VoiceInstallation.swift */,
 				AC1900000000000000000000 /* ReadingVoice.swift */,
 				D314000000000000000000AB /* TranslationTransfer.swift */,
+				D314000000000000000000AC /* TranslationPack.swift */,
 				D31400000000000000000008 /* DirectTranslation.swift */,
 				BA5E00000000000000000001 /* HandwritingStore.swift */,
 				BA5E00000000000000000002 /* InkModel.swift */,
@@ -967,6 +970,7 @@
 				D31A00000000000000000007 /* TranslationSetup.swift in Sources */,
 				AC1900000000000000000011 /* VoiceInstallation.swift in Sources */,
 				D31A000000000000000000AB /* TranslationTransfer.swift in Sources */,
+				D31A000000000000000000AC /* TranslationPack.swift in Sources */,
 				02AB0BE0CC95DD375CAD0A7E /* TranslationBridge.swift in Sources */,
 				D1C730000000000000000003 /* TranslationDraft.swift in Sources */,
 				CF5805DFA2384FE9A674A84C /* Recognizer.mm in Sources */,

@@ -86,7 +86,7 @@ internal object Offline {
                 val files = pack(app)
                 files.recover()
                 if (!files.present()) {
-                    notify(Status.Failure("Download the English ↔ Burmese model (424 MB) once in MBoard to translate offline.", true))
+                    notify(Status.Failure("Download the English ↔ Burmese model (266 MB) once in MBoard to translate offline.", true))
                     return@execute
                 }
                 if (verified != stamp(files)) {
@@ -196,8 +196,10 @@ internal object Offline {
     fun download(context: Context) {
         val app = context.applicationContext
         act(app, "Downloading") { files, work ->
+            files.recover()
+            if (files.present() && !invalid) return@act "Ready for offline translation."
             val storage = app.getSystemService(StorageManager::class.java)
-            val bytes = files.size - files.savedBytes()
+            val bytes = files.downloadSize - files.savedBytes() + files.size
             val available = runCatching {
                 storage.getAllocatableBytes(storage.getUuidForPath(app.noBackupFilesDir))
             }.getOrNull()
@@ -236,14 +238,15 @@ internal object Offline {
         if (operation != null) return
         val files = pack(app)
         val initial = if (action == "Downloading") state.saved else 0L
-        val work = ModelPack.Work(files.size) { percent, bytes ->
+        val total = if (action == "Downloading") files.downloadSize else files.size
+        val work = ModelPack.Work(total) { percent, bytes ->
             // Rechecking a completed tokenizer should not reset the visible resume position.
             if (bytes >= initial || bytes > ModelPack.RELEASE.first().bytes) {
                 main.post { publish(state.copy(percent = percent, bytes = bytes)) }
             }
         }
         operation = work
-        publish(state.copy(busy = action, percent = (initial * 100 / files.size).toInt(), bytes = initial,
+        publish(state.copy(busy = action, percent = (initial * 100 / total).toInt(), bytes = initial,
             message = null, failed = false))
         worker.execute {
             var failed = false
@@ -259,7 +262,7 @@ internal object Offline {
                     "Downloading" -> when {
                         work.cancelled -> "Download paused."
                         error is java.net.UnknownHostException || error is java.net.ConnectException ->
-                            "Could not connect to Hugging Face. Check your connection and try again."
+                            "Could not connect to GitHub. Check your connection and try again."
                         error is ModelTransfer.InvalidModel -> "Download failed verification. Try again for a fresh copy."
                         error is ModelTransfer.Storage -> "Not enough space. Free up storage and resume the download."
                         else -> "Download interrupted. Check your connection and available storage, then try again."

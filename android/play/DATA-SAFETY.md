@@ -6,7 +6,7 @@ These answers were submitted to Google Play for org.eimg.mboard 0.4.2 (11). The 
 
 The development build adds ML Kit Digital Ink Recognition 19.0.0. Recheck [Google’s disclosures](https://developers.google.com/ml-kit/android-data-disclosure) for SDK diagnostics, usage analytics and the configured language before publishing. Verify that only an explicit request downloads the Burmese model. The app and keyboard use the same local model. Strokes and recognition results are processed on the device. The keyboard supplies no editor context to the recognizer.
 
-In 0.5.1 (15), Read Aloud runs locally. Optional voice downloads add GitHub and its delivery service to the providers to review. Requests include the voice file name, IP address and any resume position. Check the downloads separately from offline playback. Reassess the disclosures below before submission.
+Read Aloud and translation run locally. Optional voice and translation downloads use GitHub and its delivery service. Requests include the file name, IP address and any resume position. Check the downloads separately from offline playback. Reassess the disclosures below before submission.
 
 Saved Text persists only entries the user saves. Clipboard history is on by default. Users can turn it off in Keyboard Preferences. While enabled, it can read newly copied text even when the keyboard is hidden. Formatted copies contribute only their text. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
 
@@ -31,14 +31,14 @@ MBoard uses encrypted connections for optional model downloads and translation S
 
 | Type | Purposes for both collection and sharing | Basis |
 | --- | --- | --- |
-| Approximate location | Analytics and security | Hugging Face lists session location and IP addresses in its automatic logs. This is a precautionary disclosure for download providers. MBoard requests no location permission. |
+| Approximate location | Analytics and security | Download providers receive IP addresses that can indicate approximate location. This is a precautionary disclosure. MBoard requests no location permission. |
 | App interactions | App functionality, analytics and security | Model requests, feature events and selected or detected languages. |
 | Diagnostics | Analytics and security | ML Kit operation timing, configuration, input and output sizes and error codes. |
 | Device or other IDs | App functionality, analytics and security | Installation identifiers used in model services and diagnostics. |
 
 All four types are marked collected and shared, optional and not ephemeral. Typing, suggestions, dictation and recording voice notes work without translation. The release manifest removes the ML Kit automatic initializer. The translation code initializes the SDK for requested language operations. Provider retention can extend beyond a single request.
 
-Google and Hugging Face describe their own service improvement and security uses. We counted transfers to these operators as sharing instead of assuming a service-provider exemption. ML Kit’s statement about onward transfers by Google addresses a different question. Session location is inferred from published provider practices. No server-side logs were inspected.
+Google and GitHub describe their own service improvement and security uses. We counted transfers to these operators as sharing instead of assuming a service-provider exemption. ML Kit’s statement about onward transfers by Google addresses a different question. Session location is inferred from published provider practices. No server-side logs were inspected.
 
 Typed text, clipboard contents, audio, notes and theme photos are processed locally. Inserting into a host editor and intentionally sharing with another app are user actions. There is no advertising or advertising ID use.
 
@@ -50,7 +50,7 @@ The release dependency reports for codes 10 and 11 match. The AAB and dependency
 
 ## Release checks
 
-- After any dependency change, recheck the signed manifest and runtime dependency report. Check current GitHub, Google and Hugging Face terms for use, retention, deletion and derived data. Record the final purpose, sharing and optionality selections.
+- After any dependency change, recheck the signed manifest and runtime dependency report. Check current GitHub and Google terms for use, retention, deletion and derived data. Record the final purpose, sharing and optionality selections.
 - Test in a fresh profile with synthetic text. Observe destinations and timing separately for first open, typing, voice, English pack download, Read in Burmese and an additional language. Verify consent and microphone explanations in both entry points. Review whether separate disclosure and consent are needed for any unexpected collection before release.
 - The [support page](https://eimg.github.io/mboard/android/) and policy are live on GitHub Pages. Both pages, the stylesheet and the icon matched their source files over signed-out HTTPS. Keep the in-app policy and site in sync.
 
@@ -58,5 +58,5 @@ The release dependency reports for codes 10 and 11 match. The AAB and dependency
 
 - [Google Play Data safety definitions and exceptions](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en) and [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en)
 - [ML Kit data disclosures](https://developers.google.com/ml-kit/android-data-disclosure), [ML Kit terms and privacy](https://developers.google.com/ml-kit/terms) and [Firebase Android data disclosures](https://firebase.google.com/docs/android/play-data-disclosure)
-- [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Hugging Face privacy policy](https://huggingface.co/privacy) and [Google privacy policy](https://policies.google.com/privacy)
+- [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and [Google privacy policy](https://policies.google.com/privacy)
 - Local sources include AndroidManifest.xml, res/xml/backup.xml, ModelTransfer.kt, ModelPack.kt, Offline.kt, Languages.kt, WordStore.kt, Notebook.kt and Help.kt.

@@ -159,7 +159,7 @@ keys("Review before editing", "DraftReview",
      "Tap Copy beside Close, then close the review.",
      "The original draft stays in place. The translation is on the clipboard.")
 phone("Translation", "Download the model", "Models",
-      "Tap Download Model (424 MB). MBoard verifies the download before use. Test both directions in airplane mode and review meaning with a fluent reader.")
+      "Tap Download Model (266 MB). MBoard verifies the download before use. Test both directions in airplane mode and review meaning with a fluent reader.")
 
 start("Layout", "Wide and compact")
 paragraph("The keyboard adjusts to available space. These tests exercise a dark tablet and a short search keyboard.", 112)

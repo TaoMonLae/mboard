@@ -221,7 +221,7 @@ class ReviewTest {
             assertTrue(views.none { v -> v is Switch })
             val buttons = views.filterIsInstance<Button>()
             val deadline = System.nanoTime() + 5_000_000_000L
-            while (buttons.none { v -> v.text == "Download Model (424 MB)" }) {
+            while (buttons.none { v -> v.text == "Download Model (266 MB)" }) {
                 check(System.nanoTime() < deadline)
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
                 Thread.sleep(5)
@@ -379,7 +379,7 @@ class ReviewTest {
             card.show(state)
             return card.view.descendants().filterIsInstance<Button>().map { it.text.toString() }.toList()
         }
-        assertEquals(listOf("Download Model (424 MB)"), controls(ModelStatus()))
+        assertEquals(listOf("Download Model (266 MB)"), controls(ModelStatus()))
         assertEquals(listOf("Pause"), controls(ModelStatus(busy = "Downloading", percent = 40)))
         assertEquals(listOf("Resume Download", "Cancel Download"), controls(ModelStatus(saved = 1024)))
         assertEquals(listOf("Try Again"), controls(ModelStatus(failed = true)))
