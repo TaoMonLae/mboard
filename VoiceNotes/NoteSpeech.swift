@@ -546,8 +546,8 @@ struct TextReader: View {
                 .accessibilityIdentifier("readerPlay")
                 if voice.active {
                     Button { speech.close() } label: {
-                        Label("Stop", systemImage: "stop.fill").labelStyle(.iconOnly)
-                    }.buttonStyle(.bordered).accessibilityIdentifier("readerStop")
+                        Label("Stop", systemImage: "stop.fill")
+                    }.buttonStyle(SpeechIconStyle()).accessibilityIdentifier("readerStop")
                 }
                 SaveAudioButton(text: draft.text, voice: selected, speed: voice.rate, error: $saveError)
             }

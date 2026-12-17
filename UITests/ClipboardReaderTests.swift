@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 final class ClipboardReaderTests: XCTestCase {
@@ -19,6 +20,44 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
+    @MainActor func testSpeechControlsAtCompactWidths() {
+        let host = UIView()
+        let voice = ReadAloud(host: host)
+        defer { voice.close() }
+        let text = "မင်္ဂလာပါ။"
+        // Measure the active row synchronously, before the first synthesis task runs.
+        voice.start(text, current: { true }, prepare: {})
+        for width: CGFloat in [300, 320, 375, 430] {
+            let row = SpeechControls.Metrics(width: width)
+            XCTAssertGreaterThanOrEqual(SpeechIconStyle.diameter, 44)
+            XCTAssertGreaterThanOrEqual(row.gap, 4)
+            XCTAssertGreaterThanOrEqual(row.speedWidth, 3 * 44)
+            XCTAssertLessThanOrEqual(2 * row.inset + 4 * row.gap + 3 * SpeechIconStyle.diameter + row.speedWidth, width)
+            let controls = SpeechControls(text: text, playTitle: "အသံထွက်ဖတ်ပြပါ", voice: voice,
+                                          current: { true }, prepare: {})
+            let controller = UIHostingController(rootView: controls.background(Color(uiColor: .systemGroupedBackground)))
+            // The keyboard already positions this row inside the safe area.
+            if #available(iOS 16.4, *) { controller.safeAreaRegions = [] }
+            let size = controller.sizeThatFits(in: CGSize(width: width, height: 100))
+            XCTAssertEqual(size.height, 48, accuracy: 1)
+            let bounds = CGRect(x: 0, y: 0, width: width, height: size.height)
+            let window = UIWindow(frame: bounds)
+            window.rootViewController = controller
+            window.isHidden = false
+            defer { window.isHidden = true }
+            controller.view.frame = bounds
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
+                XCTAssertTrue(controller.view.drawHierarchy(in: bounds, afterScreenUpdates: true))
+            }
+            let shot = XCTAttachment(image: image)
+            shot.name = "Read Aloud controls at \(Int(width)) points"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+    }
+
     @MainActor func testPreviewPasteRejectsChangedClipboardAndAllowsImmediateRetry() async throws {
         let board = UIPasteboard.general
         defer { board.items = [] }

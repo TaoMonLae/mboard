@@ -2053,6 +2053,10 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["speechCount"].label, "76 / 2,000")
         captureComposition(app, "Read Aloud passage")
+        let save = app.buttons["saveAudio"]
+        let idleSave = save.frame
+        XCTAssertEqual(play.label, "Read Aloud")
+        XCTAssertEqual(save.label, "Save Audio")
         XCTAssertTrue(play.isEnabled)
         XCTAssertFalse(app.buttons["speechPause"].exists)
         play.tap()
@@ -2060,6 +2064,16 @@ final class TypingTests: XCTestCase {
         if app.staticTexts["ခဏစောင့်ပါ..."].exists { captureComposition(app, "Read Aloud preparing") }
         XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
         captureComposition(app, "Read Aloud playing")
+        let pause = app.buttons["speechPause"], stop = app.buttons["speechStop"]
+        XCTAssertEqual(pause.label, "Pause")
+        XCTAssertEqual(stop.label, "Stop")
+        for button in [pause, stop, save] {
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertEqual(button.frame.height, button.frame.width, accuracy: 1)
+        }
+        XCTAssertLessThan(pause.frame.maxX, stop.frame.minX)
+        XCTAssertLessThan(stop.frame.maxX, save.frame.minX)
+        XCTAssertEqual(idleSave.midX, save.frame.midX, accuracy: 1)
         XCTAssertTrue(play.waitForExistence(timeout: 60))
         XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
         app.buttons["cancelTranslation"].tap()

@@ -557,6 +557,23 @@ struct SpeechPreparationLabel: View {
     }
 }
 
+struct SpeechIconStyle: ButtonStyle {
+    static let diameter: CGFloat = 44
+    var primary = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(primary ? .white : Color.accentColor)
+            .frame(width: Self.diameter, height: Self.diameter)
+            .background(primary ? Color.accentColor : Color(uiColor: .tertiarySystemFill), in: Circle())
+            .contentShape(Rectangle())
+            .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+    }
+}
+
 struct SaveAudioButton: View {
     let text: String
     let voice: ReadingVoice
@@ -588,10 +605,9 @@ struct SaveAudioButton: View {
             }
         } label: {
             Label(done ? "Saved" : "Save Audio", systemImage: done ? "checkmark" : "arrow.down.to.line")
-                .labelStyle(.iconOnly).frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .font(.system(size: 20, weight: .semibold))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(SpeechIconStyle())
         .accessibilityIdentifier("saveAudio")
         .accessibilityHint(done ? "" : "Save the text, voice and speed. MBoard prepares the audio later.")
         .disabled(text.allSatisfy(\.isWhitespace) || text.utf8.contains(0) || TranslationDraft.oversized(text))
@@ -743,48 +759,52 @@ struct SpeechControls: View {
                     if !Task.isCancelled { self.saveError = nil }
                 }
         }
-        HStack(spacing: 4) {
-            Picker("Playback speed", selection: $voice.rate) {
-                ForEach([Float(0.8), 1, 1.2], id: \.self) { speed in
-                    Text(String(format: "%g×", speed)).tag(speed)
+        GeometryReader { area in
+            let row = Metrics(width: area.size.width)
+            HStack(spacing: row.gap) {
+                Picker("Playback speed", selection: $voice.rate) {
+                    ForEach([Float(0.8), 1, 1.2], id: \.self) { speed in
+                        Text(String(format: "%g×", speed)).tag(speed)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .controlSize(row.speedWidth < 165 ? .regular : .large)
+                .frame(width: row.speedWidth)
+                .accessibilityIdentifier("speechSpeed")
+                Spacer(minLength: 0)
+                if voice.active {
+                    Button { voice.togglePause() } label: {
+                        Label(voice.paused ? "Resume" : "Pause", systemImage: voice.paused ? "play.fill" : "pause.fill")
+                    }.buttonStyle(SpeechIconStyle(primary: true)).accessibilityIdentifier("speechPause")
+                    Button { voice.stop() } label: {
+                        Label("Stop", systemImage: "stop.fill")
+                    }.buttonStyle(SpeechIconStyle()).accessibilityIdentifier("speechStop")
+                } else {
+                    Button { voice.start(text, current: current, prepare: prepare) } label: {
+                        Label(playTitle, systemImage: "play.fill")
+                    }.buttonStyle(SpeechIconStyle(primary: true)).accessibilityIdentifier("speechPlay")
+                        .disabled(text.allSatisfy(\.isWhitespace))
+                }
+                SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
+                                current: current, error: $saveError)
             }
-            .pickerStyle(.segmented).frame(maxWidth: 178)
-            .accessibilityIdentifier("speechSpeed")
-            Spacer(minLength: 0)
-            if voice.active {
-                Button { voice.togglePause() } label: {
-                    controlLabel(voice.paused ? "Resume" : "Pause", icon: voice.paused ? "play.fill" : "pause.fill")
-                }.buttonStyle(.borderedProminent).accessibilityIdentifier("speechPause")
-                Button { voice.stop() } label: {
-                    Label("Stop", systemImage: "stop.fill").labelStyle(.iconOnly)
-                }.buttonStyle(.bordered).accessibilityIdentifier("speechStop")
-            } else {
-                Button { voice.start(text, current: current, prepare: prepare) } label: {
-                    controlLabel(playTitle, icon: "play.fill")
-                }.buttonStyle(.borderedProminent).accessibilityIdentifier("speechPlay")
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
-                            current: current, error: $saveError)
+            .padding(.horizontal, row.inset)
+            .frame(maxHeight: .infinity)
         }
-        .buttonBorderShape(.capsule).controlSize(.large).font(.subheadline)
-        .padding(.horizontal, 8)
         .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 512 : .infinity)
+        .frame(height: 48)
         .onDisappear { voice.close() }
     }
 
-    private func controlLabel(_ title: String, icon: String) -> some View {
-        let myanmar = TranslationTypography.containsMyanmar(title)
-        return ViewThatFits(in: .horizontal) {
-            Label(title, systemImage: icon).fixedSize()
-            if myanmar {
-                Text(title).lineLimit(1).minimumScaleFactor(0.75)
-            } else {
-                Label(title, systemImage: icon).labelStyle(.iconOnly)
-            }
+    // Reserve Stop's space even before Play so speed and Save stay put.
+    struct Metrics {
+        let gap, inset, speedWidth: CGFloat
+
+        init(width: CGFloat) {
+            gap = min(12, max(4, ((width - 280) / 8).rounded(.down)))
+            inset = max(8, gap)
+            speedWidth = min(178, max(0, width - 2 * inset - 4 * gap - 3 * SpeechIconStyle.diameter))
         }
-        .padding(.vertical, myanmar ? 4 : 0)
     }
 }
 #endif
