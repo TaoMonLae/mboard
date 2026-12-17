@@ -1122,6 +1122,37 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["transcript"].firstMatch.label, "မင်္ဂလာပါ။")
     }
 
+    func testNoteSelectionUsesAvailableWidth() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 3)
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 8))
+        let summaries = app.buttons.matching(identifier: "noteSummary")
+        guard UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 760 else {
+            XCTAssertFalse(summaries.firstMatch.exists)
+            XCTAssertGreaterThan(app.staticTexts.matching(identifier: "transcript").count, 1)
+            return
+        }
+        let next = summaries.element(boundBy: 1)
+        let detail = app.staticTexts["transcript"]
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertLessThan(next.frame.maxX, detail.frame.minX)
+        XCTAssertEqual(detail.label, "မှတ်တမ်း 0 · 0")
+        next.tap()
+        XCTAssertEqual(detail.label, "မှတ်တမ်း 1 · 0")
+        XCTAssertTrue(next.isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Tablet note selection"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["transcriptActions"].tap()
+        app.buttons["Edit"].tap()
+        let field = app.textViews["editTranscript"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "မှတ်တမ်း 1 · 0")
+        app.buttons["Cancel"].tap()
+        XCTAssertEqual(detail.label, "မှတ်တမ်း 1 · 0")
+    }
+
     func testHistoryScrollsPastMicrophone() throws {
         continueAfterFailure = false
         let app = try launchCalendarHistory(days: 3)
@@ -1133,10 +1164,13 @@ final class VoiceNotesTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
 
-        let last = app.staticTexts["မှတ်တမ်း 2 · 7"]
+        let split = app.buttons.matching(identifier: "noteSummary").firstMatch.exists
+        let last = split ? app.buttons.matching(NSPredicate(format: "identifier == 'noteSummary' AND label CONTAINS 'မှတ်တမ်း 2 · 7'")).firstMatch
+            : app.staticTexts["မှတ်တမ်း 2 · 7"]
         for _ in 0..<8 {
             if last.isHittable && last.frame.maxY < position.minY { break }
-            app.swipeUp()
+            if split { app.buttons.matching(identifier: "noteSummary").firstMatch.swipeUp() }
+            else { app.swipeUp() }
         }
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThan(last.frame.maxY, position.minY)
@@ -1290,6 +1324,7 @@ final class VoiceNotesTests: XCTestCase {
         let record = app.buttons["record"]
         XCTAssertTrue(record.waitForExistence(timeout: 8))
         let original = record.frame
+        XCTAssertFalse(app.buttons.matching(identifier: "noteSummary").firstMatch.exists)
         app.buttons["historyCalendar"].tap()
         let close = app.buttons["closeHistoryCalendar"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))

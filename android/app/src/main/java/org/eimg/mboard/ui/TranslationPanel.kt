@@ -8,6 +8,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import org.eimg.mboard.R
 import org.eimg.mboard.engine.Dimensions
@@ -25,6 +26,11 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
     private var progress: TextView? = null
     private var expanded = false
     private var newPassage: TextView? = null
+    private var originalHeading: TextView? = null
+    private var originalColumn: ScrollView? = null
+    private var separator: View? = null
+    private var draft: String? = null
+    override val comparisonVisible get() = originalColumn?.visibility == VISIBLE
 
     init {
         // TextView centers its bottom drawable. Wrap the language label so
@@ -44,6 +50,32 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
             ellipsize = TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(13, 17, 1, TypedValue.COMPLEX_UNIT_SP)
             minimumWidth = context.dp(48)
+        }
+        if (context.tabletWindow) {
+            originalHeading = context.label("Original", 16f, context.colors.muted, true).apply {
+                visibility = GONE
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                header.addView(this, 0, LayoutParams(0, -1))
+            }
+            val row = context.row()
+            val index = indexOfChild(scroll)
+            val params = scroll.layoutParams
+            removeView(scroll)
+            originalColumn = ScrollView(context).apply {
+                isFillViewport = true
+                visibility = GONE
+                row.addView(this, LayoutParams(0, -1, 1f))
+            }
+            separator = View(context).apply {
+                setBackgroundColor(context.colors.line)
+                visibility = GONE
+                row.addView(this, LayoutParams(context.dp(1), -1).apply {
+                    marginStart = context.dp(8)
+                    marginEnd = context.dp(8)
+                })
+            }
+            row.addView(scroll, LayoutParams(0, -1, 1f))
+            addView(row, index, params)
         }
         scroll.isFillViewport = true
         body.gravity = Gravity.CENTER
@@ -67,6 +99,8 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
 
     fun reset() {
         newPassage = null
+        draft = null
+        originalColumn?.removeAllViews()
         copy.visibility = INVISIBLE
         clearConfirmation()
         copy.setOnClickListener(null)
@@ -134,7 +168,9 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         heading.setCompoundDrawables(null, null, null, if (attribution) context.translationBadge() else null)
         if (attribution) heading.contentDescription = "${heading.contentDescription}, translated by Google"
         if (review.uncertain || review.retried) body.note(review.explanation())
-        if (source != null) original(source)
+        if (reader && source != null) original(source)
+        draft = source?.takeIf { !reader && originalColumn != null }
+        originalColumn?.removeAllViews()
         clearConfirmation()
         copy.visibility = VISIBLE
         copy.setOnClickListener {
@@ -152,6 +188,26 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
     // Measure the compact text in the same pass. The scroll viewport may keep the
     // same bounds when its content shrinks, so a second layout callback can be missed.
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        originalColumn?.let { column ->
+            val text = draft
+            val show = text != null && MeasureSpec.getSize(widthMeasureSpec) >= context.dp(Dimensions.WIDE_PANEL_WIDTH)
+                && resources.configuration.fontScale < 1.5f
+            if (show && text != null && column.childCount == 0) {
+                column.addView(context.label(text, 17f, context.colors.muted).apply {
+                    setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(8))
+                    setLineSpacing(context.dp(5).toFloat(), 1f)
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                }, -1, -2)
+                column.scrollTo(0, 0)
+            }
+            column.visibility = if (show) VISIBLE else GONE
+            separator?.visibility = column.visibility
+            originalHeading?.apply {
+                visibility = column.visibility
+                val width = minOf(MeasureSpec.getSize(widthMeasureSpec) - context.dp(24), context.dp(920))
+                layoutParams.width = width / 2 + context.dp(8)
+            }
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val passage = newPassage ?: return
         if (scroll.measuredWidth == 0 || scroll.measuredHeight == 0) return

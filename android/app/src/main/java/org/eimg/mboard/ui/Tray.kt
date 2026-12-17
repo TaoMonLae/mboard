@@ -93,6 +93,8 @@ internal open class Tray(context: Context, title: String, private val close: () 
         item(buttons, 4)
     }
 
+    protected open val comparisonVisible: Boolean get() = false
+
     protected open val actionWidth: Int
         get() = when (buttons.childCount) {
             1 -> 220
@@ -104,7 +106,7 @@ internal open class Tray(context: Context, title: String, private val close: () 
         if (context.tabletWindow) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
             val grid = (0 until body.childCount).any { body.getChildAt(it) is PanelGrid }
-            val inset = maxOf(context.dp(12), (width - context.dp(if (grid) 920 else 720)) / 2)
+            val inset = maxOf(context.dp(12), (width - context.dp(if (grid || comparisonVisible) 920 else 720)) / 2)
             setPadding(inset, paddingTop, inset, paddingBottom)
             val params = buttons.layoutParams as LayoutParams
             params.gravity = Gravity.CENTER_HORIZONTAL

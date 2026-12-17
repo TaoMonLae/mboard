@@ -515,6 +515,28 @@ final class DirectTranslationTests: XCTestCase {
         XCTAssertEqual(label.center.y, notice.bounds.midY, accuracy: 1)
     }
 
+    @MainActor func testDraftComparisonAdaptsToWindowWidth() throws {
+        let source = String(repeating: "မြန်မာစာ ရေးကြည့်ပါ။ ", count: 60)
+        let panel = TranslationReviewPanel(canReplace: true, original: source)
+        panel.preview.result = "Try writing in Burmese."
+        for width: CGFloat in [956, 679, 680, 390] {
+            panel.frame = CGRect(x: 0, y: 0, width: width, height: 310)
+            panel.layoutIfNeeded()
+            let wide = UIDevice.current.userInterfaceIdiom == .pad && width >= 680
+            XCTAssertEqual(panel.originalPreview?.isHidden == false, wide)
+            XCTAssertEqual(panel.preview.result, "Try writing in Burmese.")
+            if wide {
+                let original = try XCTUnwrap(panel.originalPreview)
+                XCTAssertEqual(original.result, source)
+                XCTAssertGreaterThan(original.contentSize.height, original.bounds.height)
+                XCTAssertEqual(panel.preview.bounds.width, original.bounds.width, accuracy: 1)
+                XCTAssertLessThan(original.frame.maxX, panel.preview.frame.minX)
+            } else {
+                XCTAssertGreaterThan(panel.preview.bounds.width, width - 50)
+            }
+        }
+    }
+
     @MainActor func testTranslationCloseUsesNativeControlAboveThePreview() throws {
         let panel = TranslationReviewPanel(canReplace: true)
         panel.frame = CGRect(x: 0, y: 0, width: 320, height: 200)

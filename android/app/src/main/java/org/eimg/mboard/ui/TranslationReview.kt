@@ -168,7 +168,7 @@ internal class TranslationReview(
 
     private fun show(result: Translation, token: Int) {
         languageHeader(token, result)
-        panel.result(result, clipboard, original?.takeUnless { direction?.language == "my" },
+        panel.result(result, clipboard, source.takeUnless { clipboard && direction?.language == "my" },
             direction?.extra == true) {
             token == generation && ctx.copyPrivate(result.text)
         }

@@ -45,6 +45,49 @@ class VisualTest {
         bitmap.recycle()
     }
 
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletInkAndNoteSelection() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val ink = InkPanel(app, KeyboardTest.TestInk(), app.colors.ink, { true }, { true }, { true }, {}, {}, {})
+        ink.begin()
+        capture("TabletInk", ink, 1000, 264)
+        ink.dispose()
+
+        val text = "မင်္ဂလာပါ။"
+        val other = "ဒီနေ့ ရာသီဥတု သာယာပါတယ်။"
+        org.eimg.mboard.speech.Notebook(app).use {
+            it.save(null, text)
+            it.save(null, other)
+        }
+        val intent = android.content.Intent().putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { screen ->
+            val root = screen.get().findViewById<View>(android.R.id.content)
+            fun menus() = root.descendants().count { it.contentDescription == "Note options" }
+            val timeout = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
+            while (menus() == 0) {
+                check(System.nanoTime() < timeout) { "History unavailable" }
+                Thread.sleep(10)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
+            fun labels(body: String) = root.descendants().filterIsInstance<TextView>().filter { it.text == body }.toList()
+            capture("TabletNotes", root, 1280, 800)
+            assertEquals(1, menus())
+            assertEquals(2, labels(other).size)
+            val summary = labels(text).single().parent as View
+            assertTrue(summary.performClick())
+            capture("TabletNotesSelected", root, 1280, 800)
+            assertTrue(summary.isSelected)
+            assertEquals(2, labels(text).size)
+            assertEquals(1, labels(other).size)
+            capture("TabletNotesNarrow", root, 720, 800)
+            assertEquals(2, menus())
+            capture("TabletNotesRestored", root, 1280, 800)
+            assertEquals(1, menus())
+            assertEquals(2, labels(text).size)
+        }
+    }
+
     @Test fun burmeseGuidesWrapWithoutClipping() {
         for ((name, guide) in listOf("TranslationGuide" to Help.TRANSLATION, "ReadAloudGuide" to Help.READ_ALOUD)) {
             val intent = android.content.Intent().putExtra(Help.GUIDE, guide)
@@ -610,7 +653,22 @@ class VisualTest {
         measure()
         assertEquals(board.boardHeight + 48, board.height)
         assertTrue(board.height <= 440)
-        assertEquals(original, geometry(panel))
+        // Emoji search has no host caret. Its spacebar covers exactly the
+        // area used by Space and both arrows in normal typing.
+        val space = board.descendants().filterIsInstance<KeyCap>().indexOfFirst { it.contentDescription == "Space" }
+        assertTrue(space >= 0)
+        val search = original.toMutableList()
+        repeat(2) { search[space].union(search.removeAt(space + 1)) }
+        val actual = geometry(panel)
+        assertEquals(search.size, actual.size)
+        assertEquals(search.take(space), actual.take(space))
+        // LinearLayout rounds each weighted child to whole pixels.
+        for (i in space until search.size) {
+            assertEquals(search[i].top, actual[i].top)
+            assertEquals(search[i].bottom, actual[i].bottom)
+            assertTrue(kotlin.math.abs(search[i].left - actual[i].left) <= 1)
+            assertTrue(kotlin.math.abs(search[i].right - actual[i].right) <= 1)
+        }
         panel.descendants().single { it.contentDescription == "Back to emoji" }.performClick()
         measure()
         assertEquals(board.boardHeight, board.height)
@@ -666,11 +724,22 @@ class VisualTest {
         capture("TabletEditing", keys, 1280, keys.boardHeight)
         assertEquals(720, panel().body.width)
         val review = TranslationPanel(service, "English") {}
-        review.result(Translation("How are you doing?", false, false), false, null, false) { true }
+        val source = "နေကောင်းလား။ အဆင်ပြေရဲ့လား။"
+        review.result(Translation("How are you doing? Is everything all right?", false, false), false, source, false) { true }
         review.draftActions(true, {}, {})
         capture("TabletTranslation", review, 1280, keys.boardHeight)
         assertEquals(480, review.buttons.width)
-        assertEquals(720, review.header.width)
+        assertEquals(920, review.header.width)
+        val original = review.descendants().filterIsInstance<TextView>().single { it.text == source }
+        val column = original.parent as android.widget.ScrollView
+        assertTrue(kotlin.math.abs(column.width - review.scroll.width) <= 1)
+        assertTrue(column.right < review.scroll.left)
+        capture("TabletTranslationNarrow", review, 679, keys.boardHeight)
+        assertEquals(View.GONE, column.visibility)
+        assertEquals(679 - 24, review.scroll.width)
+        capture("TabletTranslationSplit", review, 680, keys.boardHeight)
+        assertEquals(View.VISIBLE, column.visibility)
+        assertTrue(column.right < review.scroll.left)
         val speech = SpeechPanel(service) {}
         speech.show("မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။ ".repeat(5), 130)
         capture("TabletReadAloud", speech, 1280, keys.boardHeight)

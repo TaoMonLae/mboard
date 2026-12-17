@@ -16,8 +16,13 @@ import com.google.mlkit.vision.digitalink.recognition.Ink
 @SuppressLint("ViewConstructor")
 internal class InkPad(context: Context, private val changed: () -> Unit) : View(context) {
     private val density = resources.displayMetrics.density
-    val areaWidth get() = width / density
-    val areaHeight get() = height / density
+    // Do not rewrite samples that are in use by a recognizer. Keep new points
+    // and the writing area in the same coordinates when the pad shrinks.
+    private var inkScale = 1f
+    private var inkRight = 0f
+    private var inkBottom = 0f
+    val areaWidth get() = width / density / inkScale
+    val areaHeight get() = height / density / inkScale
     private val lines = mutableListOf<Ink.Stroke>()
     val strokes: List<Ink.Stroke> get() = lines
     private var pointer = -1
@@ -48,10 +53,18 @@ internal class InkPad(context: Context, private val changed: () -> Unit) : View(
         contentDescription = "Write here with a finger or stylus"
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) {
+            inkScale = minOf(1f, w / density / maxOf(1f, inkRight), h / density / maxOf(1f, inkBottom))
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         canvas.scale(density, density)
-        val baseline = areaHeight * .72f
-        canvas.drawLine(12f, baseline, areaWidth - 12f, baseline, guide)
+        val baseline = height / density * .72f
+        canvas.drawLine(12f, baseline, width / density - 12f, baseline, guide)
+        canvas.scale(inkScale, inkScale)
         if (lines.isEmpty() && !drawing)
             canvas.drawText("ဒီမှာ ရေးပါ", areaWidth / 2, areaHeight / 2 + 3f, hint)
         fun draw(points: List<Point>) {
@@ -82,8 +95,12 @@ internal class InkPad(context: Context, private val changed: () -> Unit) : View(
             return true
         }
         fun point(x: Float, y: Float, time: Long) {
-            if (current.size < 1536) current.add(Ink.Point.create(
-                x.coerceIn(0f, width.toFloat()) / density, y.coerceIn(0f, height.toFloat()) / density, time))
+            if (current.size >= 1536) return
+            val px = x.coerceIn(0f, width.toFloat()) / density / inkScale
+            val py = y.coerceIn(0f, height.toFloat()) / density / inkScale
+            inkRight = maxOf(inkRight, px)
+            inkBottom = maxOf(inkBottom, py)
+            current.add(Ink.Point.create(px, py, time))
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
@@ -106,6 +123,11 @@ internal class InkPad(context: Context, private val changed: () -> Unit) : View(
         if (commit && current.isNotEmpty())
             lines.add(Ink.Stroke.builder().apply { current.forEach(::addPoint) }.build())
         current.clear()
+        if (lines.isEmpty()) {
+            inkScale = 1f
+            inkRight = 0f
+            inkBottom = 0f
+        }
         path.rewind()
         invalidate()
         changed()

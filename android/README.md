@@ -8,7 +8,8 @@ The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep
 
 ## Keyboard tools
 
-- In the development build, tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Backspace undoes a stroke first, then deletes text when the pad is empty. Tap the top-left Back arrow to return to typing.
+- On a wide docked tablet, the idle toolbar has equally spaced shortcuts for emoji, the numpad and လက်ရေး. Suggestions take their place while you type. Tap or hold either arrow beside Space to move the cursor. Wide translation reviews let you compare the original draft and the translation side by side.
+- In the development build, tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Backspace undoes a stroke first, then deletes text when the pad is empty. Tap the top-left Back arrow to return to typing.
 - **MBoard → လက်ရေး** lets you download or remove the model. Handwriting works offline after setup. Strokes stay in memory while the pad is open. Google ML Kit may receive diagnostics and usage data.
 
 - In the development build, hold **?123** for the numpad or tap the **3×3 grid** key on the first symbols page. Tap **!?#** to return to symbols. Switch between **123** and **၁၂၃** without changing the letter keyboard. Hold **00** for three zeros or **ကျပ်** for more currencies.
@@ -52,6 +53,8 @@ For development, see the [specification](ANDROID_SPEC.md) and [device checklist]
 ## Continuous notes
 
 Tap **∞** below the microphone on the empty screen or to its right in history for a continuous note. Recording continues through silence, screen lock and app switches. Pause and Resume exclude time and speech from the note. Scroll back to review the live transcript and tap the down arrow to follow new text. Tap the red stop button to finish. Recognition may take a moment to catch up.
+
+On a wide tablet with two or more notes on the page, select a note on the left to read it or use its actions on the right. Both sides scroll independently.
 
 Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. In the editor, use the top bar to copy your draft or save. Back returns to the reader and asks before discarding changes. Copy and Share use the displayed language. The menu can filter history to continuous notes.
 

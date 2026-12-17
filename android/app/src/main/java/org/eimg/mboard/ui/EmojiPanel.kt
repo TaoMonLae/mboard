@@ -375,6 +375,7 @@ internal class EmojiPanel(
             Command.DIGITS -> prefs.myanmarDigits = !prefs.myanmarDigits
             Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
             Command.LANGUAGE -> return switchLanguage()
+            Command.CURSOR_LEFT, Command.CURSOR_RIGHT -> return // Host-only controls
             Command.ENTER -> return close()
         }
         update()

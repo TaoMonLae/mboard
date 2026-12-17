@@ -27,7 +27,7 @@ internal fun Activity.openSpeechTab() {
 
 /** Each destination owns its window. Only MSpeech needs a secure window and draft lifecycle. */
 internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, floating: View? = null,
-    content: LinearLayout.() -> Unit) {
+    detail: View? = null, content: LinearLayout.() -> Unit) {
     val outer = column().apply { setBackgroundColor(colors.base) }
     val scroll = ScrollView(this).apply {
         isFillViewport = true
@@ -38,7 +38,19 @@ internal fun MBoardActivity.tabPage(speech: Boolean, switch: () -> Unit, floatin
         }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
     }
     val viewport = if (floating == null) scroll else FrameLayout(this).apply {
-        addView(scroll, -1, -1)
+        if (detail == null) addView(scroll, -1, -1)
+        else {
+            // Each pane scrolls on its own. Hiding detail restores the original centered page.
+            val panes = object : LinearLayout(context) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val width = minOf(MeasureSpec.getSize(widthMeasureSpec), context.dp(1120))
+                    super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec)
+                }
+            }
+            panes.weighted(scroll, 2f, height = -1)
+            panes.weighted(detail, 3f, height = -1)
+            addView(panes, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL))
+        }
         addView(floating, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
     }
     outer.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))

@@ -104,7 +104,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         closePanel()
         surface?.retire()
         surface = it
-        it.toolbarWidthChanged = ::toolbar
+        it.toolbarWidthChanged = {
+            resizing?.refresh() ?: it.render(currentLayout())
+            toolbar()
+        }
         it.setFloating(prefs.floating) { if (surface === it) setFloating(false) }
         // Android 15 draws the IME behind system navigation. Inset the outer board
         // once for all panels. The IME caption bar can be taller than the gesture bar.
@@ -390,7 +393,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun currentLayout(): Layout {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits)
+        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits,
+            cursorKeys = surface?.wideToolbar == true)
     }
 
     private fun render(force: Boolean = false) {
@@ -416,7 +420,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         BurmeseVoice.releaseWarmVoice()
         lateinit var panel: InkPanel
         fun current() = active && ink === panel && editor.epoch == epoch && rules.assist
-        panel = InkPanel(this, handwritingModel, board.palette.muted, ::current, insert = { text ->
+        panel = InkPanel(this, handwritingModel, board.palette.muted, ::current, wide = { board.wideToolbar }, insert = { text ->
             if (!current() || !editor.usable) false else {
                 feedback(false)
                 quickPaste.dismiss()
@@ -860,7 +864,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val compact = voice != null || pending != null || notice != null ||
             (!expandedToolbar && (busy || paste != null))
         val wideSuggestions = compact && suggesting && surface?.wideToolbar == true
-        val width = if (compact) 0f else 1f
+        val shortcuts = !compact && rules.assist && surface?.wideToolbar == true
+        val width = if (compact && !wideSuggestions) 0f else 1f
         val tools = mutableListOf(Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() })
         if (voice != null) {
             tools += Tool("", content = voice.preview)
@@ -878,15 +883,18 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             tools += Tool("Paste", "Quick Paste", copyTime = paste) { pasteCopiedText(paste, epoch) }
         } else if (compact) {
             if (wideSuggestions && rules.canInsertText)
-                tools += Tool("", "Saved Text", 0f, icon = R.drawable.ic_saved_text) { savedText() }
+                tools += Tool("", "Saved Text", width, icon = R.drawable.ic_saved_text) { savedText() }
             val dictation = edits.dictationUndo
+            // Match the three idle shortcut slots even with one or two suggestions.
+            val slots = if (edits.canUndo) 1 + minOf(2, offers.size) else offers.size
+            val share = if (wideSuggestions) 3f / slots else 1f
             if (edits.canUndo) {
                 val label = when {
                     dictation -> "Undo dictation"
                     edits.explicitTextUndo -> "Undo paste"
                     else -> "Undo edit"
                 }
-                tools += Tool("Undo", label, undo = true) {
+                tools += Tool("Undo", label, weight = share, undo = true) {
                     if (dictation) feedback(false)
                     undo()
                 }
@@ -899,7 +907,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 else -> offers
             }
             for (option in order) {
-                tools += Tool(option.title.take(32), option.title, calculation = option.kind == Offer.CALC) {
+                tools += Tool(option.title.take(32), option.title, weight = share, calculation = option.kind == Offer.CALC) {
                     if (active && writing?.accept(option, my) == true) {
                         quickPaste.dismiss()
                         lowerIAt = null
@@ -911,7 +919,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
             }
         } else if (rules.canInsertText) {
-            tools += Tool("", "Saved Text", icon = R.drawable.ic_saved_text) { savedText() }
+            tools += Tool("", "Saved Text", width, icon = R.drawable.ic_saved_text) { savedText() }
         }
         if (suggesting && compact && !wideSuggestions) {
             tools += Tool("", "Show toolbar", width, icon = R.drawable.ic_show_toolbar) {
@@ -921,8 +929,20 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 toolbar()
             }
         } else {
-            if (!compact && rules.assist && surface?.wideToolbar == true)
+            if (shortcuts) {
+                tools += Tool("", "Open Emoji", icon = R.drawable.ic_smile) {
+                    feedback(false)
+                    openEmoji()
+                }
+                if (layer == Layer.NUMPAD) {
+                    tools += Tool("", "Back to letters", icon = R.drawable.ic_keyboard) {
+                        accept(Key("", command = Command.LETTERS))
+                    }
+                } else {
+                    tools += Tool("", "Open numpad", icon = R.drawable.ic_numpad) { accept(Layouts.numpadKey) }
+                }
                 tools += Tool("", getString(R.string.handwriting_title), icon = R.drawable.ic_handwriting, tap = ::handwriting)
+            }
             if (rules.assist && voice == null) tools += Tool("", "Read Aloud", width, icon = R.drawable.ic_read_aloud) {
                 speechPanel()
             }
@@ -964,6 +984,10 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (key.command != Command.SPACE) spaces.clear()
         if (key.command != Command.SHIFT) lastShift = -1000L
         when (key.command) {
+            Command.CURSOR_LEFT, Command.CURSOR_RIGHT -> {
+                if (surface?.wideToolbar == true && rules.prose) moveCursor(if (key.command == Command.CURSOR_LEFT) -1 else 1)
+                return
+            }
             Command.LANGUAGE -> return switchLanguage()
             Command.SHIFT -> {
                 val double = !my && now - lastShift in 0..375
@@ -1123,13 +1147,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         lowerIAt = null
         if (listening != null) anchored = null
         voiceNotice = null
+        val epoch = editor.epoch
         session.finish()
+        if (!active || editor.epoch != epoch || !editor.usable) return
         writing?.clear()
         spaces.clear()
         edits.forget()
         previousTap = null
         repeat(abs(steps)) {
-            if (!editor.usable) return
+            if (!active || editor.epoch != epoch || !editor.usable) return
             try {
                 sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
             } catch (_: RuntimeException) {

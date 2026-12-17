@@ -2171,6 +2171,8 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
         let space = app.buttons["Space"].frame
         let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        let anchors = ["toolbarSavedText", "hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
+        let idle = anchors.map { app.buttons[$0].frame }
         XCTAssertEqual(app.buttons["Space"].frame, space)
         let hide = app.buttons["hideKeyboard"]
         let letter = app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch
@@ -2179,13 +2181,14 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
         let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
         let expand = app.buttons["expandToolbar"]
-        XCTAssertEqual(app.buttons["speechMic"].frame.width, wide ? 48 : 36, accuracy: 1)
+        XCTAssertEqual(app.buttons["speechMic"].frame.width, wide ? idle.last!.width : 36, accuracy: 1)
         for id in ["hideKeyboard", "toolbarSavedText", "toolbarReadAloud", "toolbarTranslate"] {
             XCTAssertEqual(app.buttons[id].exists, wide)
         }
         XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
         captureComposition(app, "Suggestion tools")
         if wide {
+            XCTAssertEqual(anchors.map { app.buttons[$0].frame }, idle)
             XCTAssertFalse(expand.exists)
             XCTAssertTrue(suggestion.isHittable)
             XCTAssertGreaterThanOrEqual(suggestion.frame.minX, app.buttons["toolbarSavedText"].frame.maxX)
@@ -2413,6 +2416,38 @@ final class TypingTests: XCTestCase {
         app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
     }
 
+    func testTabletShortcutsAndCursorKeys() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let space = app.buttons["Space"].frame
+        let left = app.buttons["Move cursor left"]
+        let right = app.buttons["Move cursor right"]
+        XCTAssertGreaterThanOrEqual(left.frame.width, 44)
+        XCTAssertGreaterThan(left.frame.minX, space.maxX)
+        XCTAssertGreaterThan(right.frame.minX, left.frame.maxX)
+        app.buttons["toolbarNumpad"].tap()
+        XCTAssertFalse(left.exists)
+        XCTAssertTrue(app.buttons["Back to letters"].exists)
+        app.buttons["toolbarNumpad"].tap()
+        XCTAssertEqual(app.buttons["Space"].frame, space)
+        app.buttons["toolbarEmoji"].tap()
+        XCTAssertTrue(app.buttons["Search emoji"].waitForExistence(timeout: 4))
+        app.buttons["Back to Keyboard"].tap()
+        for label in ["key.က", "key.ခ", "Move cursor left", "key.ဂ", "Move cursor right", "key.င"] {
+            app.buttons[label].tap()
+        }
+        XCTAssertEqual(field.value as? String, "ကဂခင")
+        left.press(forDuration: 1.0)
+        app.buttons["key.မ"].tap()
+        XCTAssertEqual(field.value as? String, "မကဂခင")
+    }
+
     func testHandwritingMenuAndEditing() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2430,6 +2465,17 @@ final class TypingTests: XCTestCase {
         #if targetEnvironment(simulator)
         let hint = app.staticTexts["ဒီမှာ ရေးပါ"]
         XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        let actions = ["Undo stroke", "Clear handwriting", "Space", "Backspace"].map { app.buttons[$0].frame }
+        if wide {
+            XCTAssertGreaterThan(actions[0].minX, hint.frame.maxX)
+            for (a, b) in zip(actions, actions.dropFirst()) {
+                XCTAssertEqual(a.midX, b.midX, accuracy: 1)
+                XCTAssertGreaterThanOrEqual(b.height, 44)
+                XCTAssertGreaterThanOrEqual(b.minY, a.maxY)
+            }
+        } else {
+            XCTAssertGreaterThan(actions[0].minY, hint.frame.maxY)
+        }
         captureComposition(app, "Handwriting")
         hint.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).press(forDuration: 0.1,
             thenDragTo: hint.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.65)))
@@ -2489,8 +2535,15 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(aloud.isHittable)
         let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
         var actions = [menu, savedText, hide, aloud, translate, mic]
-        if wide { actions.insert(app.buttons["toolbarHandwriting"], at: 2) }
-        XCTAssertEqual(wide ? hide.frame.midX : hide.frame.maxX, field.frame.midX, accuracy: 1)
+        if wide {
+            let shortcuts = ["toolbarEmoji", "toolbarNumpad", "toolbarHandwriting"].map { app.buttons[$0] }
+            XCTAssertTrue(shortcuts.allSatisfy { $0.isHittable && $0.frame.width >= 48 })
+            actions.insert(contentsOf: shortcuts, at: 2)
+        } else {
+            XCTAssertEqual(hide.frame.maxX, field.frame.midX, accuracy: 1)
+            XCTAssertFalse(app.buttons["toolbarEmoji"].exists)
+            XCTAssertFalse(app.buttons["Move cursor left"].exists)
+        }
         for (left, right) in zip(actions, actions.dropFirst()) {
             XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1)
             XCTAssertEqual(left.frame.maxX, right.frame.minX, accuracy: 1)

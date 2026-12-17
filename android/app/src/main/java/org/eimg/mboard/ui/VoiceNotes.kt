@@ -59,6 +59,11 @@ class VoiceNotes : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var controls: LinearLayout
     private lateinit var history: LinearLayout
+    private val detail by lazy { ScrollView(this).apply { visibility = View.GONE } }
+    private val cards by lazy { column() }
+    private var pageNotes = emptyList<Note>()
+    private var selectedNote: Long? = null
+    private var splitNotes = false
     private val dock by lazy { column().apply { gravity = Gravity.CENTER } }
     private var hasHistory by mutableStateOf(false)
     private lateinit var notice: TextView
@@ -117,9 +122,16 @@ class VoiceNotes : MBoardActivity() {
         @Suppress("DEPRECATION")
         val retained = lastCustomNonConfigurationInstance as? Retained
         readerDraft = retained?.reader ?: TextReader.Draft()
+        retained?.history?.let {
+            selectedNote = it.selection
+            before = it.before
+            from = it.from
+            to = it.to
+            continuousOnly = it.continuousOnly
+        }
         if (tab) {
             prefs.set(SPEECH_TAB, true)
-            tabPage(true, ::home, dock) {
+            tabPage(true, ::home, dock, detail) {
                 item(row().apply {
                     notesHeading = brandHeading(true)
                     readerHeading = row().apply {
@@ -155,6 +167,13 @@ class VoiceNotes : MBoardActivity() {
                     })
                 }, 0)
                 notebook()
+            }
+            (detail.parent as View).addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft && splitNotes != useTwoPanes()) {
+                    playback.stop()
+                    collapse()
+                    showCards()
+                }
             }
         } else page("MSpeech Lite", ::leave) { notebook() }
         (page.parent as? ScrollView)?.let { scroll ->
@@ -230,7 +249,12 @@ class VoiceNotes : MBoardActivity() {
         addView(calendarHost, 0, 0)
     }
 
-    private data class Retained(val note: Draft?, val reader: TextReader.Draft, val reading: Boolean)
+    // Keep the query with the selected ID. Rotation must reload the same page, not
+    // silently replace an older selection with the newest transcript.
+    private data class HistoryPosition(val selection: Long?, val before: Long, val from: Long, val to: Long,
+                                       val continuousOnly: Boolean)
+    private data class Retained(val note: Draft?, val reader: TextReader.Draft, val reading: Boolean,
+                                val history: HistoryPosition)
 
     @Deprecated("Keep a draft in RAM only")
     override fun onRetainCustomNonConfigurationInstance(): Any {
@@ -240,7 +264,8 @@ class VoiceNotes : MBoardActivity() {
             Draft(editor?.edit ?: NoteEdit(null), it, pending, longReader != null,
                 field?.selectionStart ?: -1, field?.selectionEnd ?: -1)
         }
-        return Retained(draft, reader?.snapshot() ?: readerDraft, reader != null)
+        return Retained(draft, reader?.snapshot() ?: readerDraft, reader != null,
+            HistoryPosition(selectedNote, before, from, to, continuousOnly))
     }
 
     override fun onDestroy() {
@@ -268,10 +293,14 @@ class VoiceNotes : MBoardActivity() {
                 pending = null
                 editor?.saving(false)
                 if (ok) {
+                    selectedNote = editor?.edit?.note?.id
                     editor?.let { longReader?.saved(it.edit.body(it.field.text.toString())) }
                     idle()
-                    resetFilter()
-                    history.post { (history.parent?.parent as? ScrollView)?.scrollTo(0, 0) }
+                    if (splitNotes && selectedNote != null) listNotes()
+                    else {
+                        resetFilter()
+                        history.post { (page.parent as? ScrollView)?.scrollTo(0, 0) }
+                    }
                     message(if (save.audioFailed) audioFailureMessage else "Note saved", temporary = true)
                 } else {
                     save.automatic?.let { review(NoteEdit(null), it) }
@@ -379,7 +408,12 @@ class VoiceNotes : MBoardActivity() {
         renderRecorder()
     }
 
+    private fun updateDetailVisibility() {
+        if (tab) detail.visibility = if (splitNotes && canModify && reader == null) View.VISIBLE else View.GONE
+    }
+
     private fun renderRecorder() {
+        updateDetailVisibility()
         if (tab) {
             val reading = reader != null
             notesHeading.visibility = if (reading) View.GONE else View.VISIBLE
@@ -471,6 +505,8 @@ class VoiceNotes : MBoardActivity() {
             // Keep the last line clear of the floating control without painting a footer.
             dock.setPadding(0, 0, 0, dp(bottom))
             bottomSpace.layoutParams = LinearLayout.LayoutParams(-1, dp(outer + bottom + 12))
+            detail.setPadding(0, 0, 0, bottomSpace.layoutParams.height)
+            detail.clipToPadding = false
         } else {
             controls.setPadding(0, dp(8), 0, dp(8))
         }
@@ -665,6 +701,7 @@ class VoiceNotes : MBoardActivity() {
             }
             is VoiceUpdate.Result -> {
                 if (event.saved != null) {
+                    selectedNote = event.saved.id
                     if (!event.saved.continuous) continuousOnly = false
                     resetFilter()
                     (page.parent as? ScrollView)?.scrollTo(0, 0)
@@ -765,6 +802,10 @@ class VoiceNotes : MBoardActivity() {
         }) { result ->
             if (version != generation || isFinishing || isDestroyed) return@run
             history.removeAllViews()
+            pageNotes = emptyList()
+            splitNotes = false
+            detail.removeAllViews()
+            cards.removeAllViews()
             val (notes, dayCount, anyContinuous) = result.getOrElse {
                 hasHistory = false
                 hasCalendar = false
@@ -796,13 +837,9 @@ class VoiceNotes : MBoardActivity() {
                     else weighted(action("Clear History…") { confirm(null) }, gap = gap)
                 })
                 if (notes.isEmpty()) note("No notes here.")
-                var last = ""
-                for (record in notes) {
-                    val date = day.format(record.created)
-                    if (date != last) title(date, 16f)
-                    last = date
-                    item(card(record))
-                }
+                item(cards, 0)
+                pageNotes = notes
+                showCards()
                 if (notes.size == 30) item(action("Older notes") {
                     before = notes.last().id
                     listNotes()
@@ -811,7 +848,68 @@ class VoiceNotes : MBoardActivity() {
         }
     }
 
-    private fun card(record: Note): View = column().apply {
+    private fun useTwoPanes() = tab && pageNotes.size > 1 && tabletWindow &&
+        resources.configuration.fontScale < 1.5f && (detail.parent as View).width >= dp(760)
+
+    private fun showCards() {
+        splitNotes = useTwoPanes()
+        updateDetailVisibility()
+        cards.removeAllViews()
+        detail.removeAllViews()
+        val selected = pageNotes.firstOrNull { it.id == selectedNote } ?: pageNotes.firstOrNull() ?: return
+        selectedNote = selected.id
+        val version = generation
+        var last = ""
+        for (record in pageNotes) {
+            val date = day.format(record.created)
+            if (date != last) cards.title(date, 16f)
+            last = date
+            if (!splitNotes) {
+                cards.item(card(record))
+                continue
+            }
+            val summary = column().apply {
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                val duration = if (record.isLong) " · " + durationLabel(record.seconds) else ""
+                val kind = if (record.continuous) "∞  " else ""
+                item(label(kind + clock.format(record.created) + duration, 14f, colors.muted), 0)
+                item(privateLabel(record.body.take(240), 16f).apply {
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, 6)
+                isFocusable = true
+                setOnClickListener {
+                    if (version == generation && splitNotes && canModify && reader == null && !isSelected)
+                        selectNote(record)
+                }
+            }
+            summary.tag = record.id
+            cards.item(summary)
+        }
+        if (splitNotes) selectNote(selected)
+    }
+
+    private fun selectNote(record: Note) {
+        playback.stop()
+        collapse()
+        selectedNote = record.id
+        for (i in 0 until cards.childCount) {
+            val summary = cards.getChildAt(i)
+            val id = summary.tag as? Long ?: continue
+            summary.isSelected = id == record.id
+            summary.background = ripple(if (summary.isSelected) colors.soft else colors.card, 16)
+        }
+        detail.removeAllViews()
+        detail.addView(column().apply {
+            setPadding(0, dp(16), dp(16), dp(28))
+            item(card(record, full = true), 0)
+        })
+        detail.scrollTo(0, 0)
+    }
+
+    private fun card(record: Note, full: Boolean = false): View = column().apply {
+        val stamp = if (full) day.format(record.created) + " · " + clock.format(record.created)
+            else clock.format(record.created)
         background = tile(colors.card, 24)
         setPaddingRelative(dp(16), dp(4), dp(6), dp(12))
         val audio = column()
@@ -819,7 +917,7 @@ class VoiceNotes : MBoardActivity() {
         if (record.isLong) {
             item(row().apply {
                 val kind = if (record.continuous) "∞  " else ""
-                weighted(label(kind + clock.format(record.created) + " · " + durationLabel(record.seconds), 14f, colors.muted))
+                weighted(label(kind + stamp + " · " + durationLabel(record.seconds), 14f, colors.muted))
                 if (record.audio != null) addView(playback.listen(audio, record) {
                     canModify && version == generation && reader == null
                 }, dp(48), dp(48))
@@ -839,7 +937,7 @@ class VoiceNotes : MBoardActivity() {
         var translated = record.translation != null
         fun caption() = if (translated) "View saved translation" else "Translate"
         item(row().apply {
-            weighted(label(clock.format(record.created), 14f, colors.muted))
+            weighted(label(stamp, 14f, colors.muted))
             addView(playback.listen(audio, record) {
                 canModify && version == generation && reader == null
             }, dp(48), dp(48))
@@ -861,7 +959,7 @@ class VoiceNotes : MBoardActivity() {
                     button.background = ripple(0, 24)
                 }
                 inlineReview = NoteReview(this@VoiceNotes, record.id, details, createTranslator(),
-                    inlineSource = record.body, playback = playback, closeInline = ::collapse, bottomClearance = bottomSpace.layoutParams.height) {
+                    inlineSource = record.body, playback = playback, closeInline = ::collapse, bottomClearance = if (full) 0 else bottomSpace.layoutParams.height) {
                     translated = true
                     if (expanded !== details) button.contentDescription = caption()
                 }.also { it.start() }
@@ -871,7 +969,7 @@ class VoiceNotes : MBoardActivity() {
             addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
         }, 0)
         item(privateLabel(record.body, 18f).apply {
-            maxLines = 5
+            if (!full) maxLines = 5
             minHeight = dp(48)
             setPaddingRelative(0, dp(4), dp(10), dp(4))
             setLineSpacing(dp(7).toFloat(), 1f)
@@ -1017,7 +1115,11 @@ class VoiceNotes : MBoardActivity() {
                 collapse()
                 Notebook.run(this, { if (record == null) clear() else check(delete(record)) }) {
                     if (!isDestroyed && !isFinishing) {
-                        if (it.isSuccess) resetFilter() else message("Could not delete. Please retry.")
+                        when {
+                            it.isFailure -> message("Could not delete. Please retry.")
+                            record != null && splitNotes -> listNotes()
+                            else -> resetFilter()
+                        }
                     }
                 }
             }.show()

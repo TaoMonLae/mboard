@@ -88,7 +88,7 @@ class KeyboardTest {
         }
     }
 
-    private class TestInk : InkModel, InkReader {
+    internal class TestInk : InkModel, InkReader {
         var state = InkState.READY
         var listener: ((InkState) -> Unit)? = null
         var downloads = 0
@@ -182,11 +182,48 @@ class KeyboardTest {
         assertFalse(penAt(679))
         assertTrue(penAt(680))
         tap("လက်ရေး")
-        assertTrue(view.descendants().any { it is InkPad })
+        val pad = view.descendants().filterIsInstance<InkPad>().single()
+        fun actions() = view.descendants().single { it.contentDescription == "Undo stroke" }.parent as android.widget.LinearLayout
+        for (width in listOf(1280, 679, 680)) {
+            layoutKeyboard(width, 800)
+            val bar = actions()
+            assertTrue(pad.width > 0 && pad.height > 0)
+            if (width >= 680) {
+                assertTrue(bar.left > pad.right)
+                assertEquals(pad.height, bar.height)
+                for (i in 0 until bar.childCount) assertTrue(bar.getChildAt(i).height >= 48)
+            } else assertTrue(bar.top > pad.bottom)
+        }
         tap("Back to keyboard", "Keyboard tools", "Floating keyboard")
         assertFalse(penAt(1280))
         tap("Keyboard tools", "လက်ရေး")
-        assertTrue(view.descendants().any { it is InkPad })
+        layoutKeyboard(1280, 800)
+        assertTrue(actions().top > view.descendants().filterIsInstance<InkPad>().single().bottom)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun resizingInkKeepsStrokesAndNewTouchesInOneCoordinateSpace() {
+        val pad = InkPad(activity) {}
+        fun stroke(x: Int, y: Int) {
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(0L, 1L, action, activity.dp(x).toFloat(), activity.dp(y).toFloat(), 0)
+                try { assertTrue(pad.onTouchEvent(event)) } finally { event.recycle() }
+            }
+        }
+        pad.layout(0, 0, activity.dp(800), activity.dp(240))
+        stroke(120, 100)
+        stroke(720, 180)
+        pad.layout(0, 0, activity.dp(360), activity.dp(160))
+        assertEquals(720f, pad.areaWidth, .01f)
+        assertEquals(320f, pad.areaHeight, .01f)
+        stroke(60, 50)
+        val point = pad.strokes.last().pointsInGlobalCoordinates.first()
+        assertEquals(120f, point.x, .01f)
+        assertEquals(100f, point.y, .01f)
+        pad.clear()
+        assertEquals(360f, pad.areaWidth, .01f)
+        assertEquals(160f, pad.areaHeight, .01f)
     }
 
     @Test fun handwritingNeverFollowsFocusAndDoesNotStartInRestrictedFields() {
@@ -1775,12 +1812,74 @@ class KeyboardTest {
 
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletHeldArrowSurvivesAutomaticCaseChange() {
+        prefs.myanmar = false
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, "A. b") { base ->
+            object : InputConnectionWrapper(base, false) {
+                override fun sendKeyEvent(event: KeyEvent) = true
+            }
+        }
+        layoutKeyboard(1280, 800)
+        val arrow = view.descendants().single { it.contentDescription == "Move cursor left" }
+        assertTrue(view.descendants().any { it.contentDescription == "a" })
+        val down = MotionEvent.obtain(0L, 1L, MotionEvent.ACTION_DOWN, 20f, 20f, 0)
+        try {
+            assertTrue(arrow.onTouchEvent(down))
+            field.setSelection(3)
+            service.onUpdateSelection(4, 4, 3, 3, -1, -1)
+            assertTrue(view.descendants().any { it.contentDescription == "A" })
+            assertSame(arrow, view.descendants().single { it.contentDescription == "Move cursor left" })
+            assertTrue(arrow.isPressed)
+        } finally {
+            down.action = MotionEvent.ACTION_UP
+            arrow.onTouchEvent(down)
+            down.recycle()
+        }
+        assertFalse(arrow.isPressed)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tabletCursorKeysAndShortcutsRespectAvailableWidth() {
+        val moves = mutableListOf<Int>()
+        val field = start(text = "ကခ") { base -> object : InputConnectionWrapper(base, false) {
+            override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (event.action == KeyEvent.ACTION_DOWN) moves += event.keyCode
+                return true
+            }
+        } }
+        fun has(name: String) = view.descendants().any { it.contentDescription == name }
+        for (width in listOf(1280, 679, 680)) {
+            layoutKeyboard(width, 800)
+            for (name in listOf("Move cursor left", "Move cursor right", "Open Emoji", "Open numpad"))
+                assertEquals(name, width >= 680, has(name))
+        }
+        tap("Move cursor left", "Move cursor right")
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), moves)
+        tap("Open numpad")
+        assertFalse(has("Move cursor left"))
+        tap("Back to letters", "Open Emoji")
+        assertTrue(view.descendants().any { it is EmojiPanel })
+        assertEquals("ကခ", field.text.toString())
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tabletSuggestionsShareTheToolbarAndSurviveNarrowing() {
         prefs.myanmar = false
         val field = start()
         layoutKeyboard(1280, 800)
+        fun toolbarItem(name: String) = view.descendants().first { it.contentDescription == name }
+        val shortcuts = listOf("Open Emoji", "Open numpad", "လက်ရေး")
+        val anchors = listOf("Keyboard tools", "Saved Text", "Read Aloud", "Translate Draft")
+        val slot = toolbarItem("Keyboard tools").width
+        assertTrue(slot > 0)
+        for (key in anchors + shortcuts) assertTrue(kotlin.math.abs(slot - toolbarItem(key).width) <= 1)
+        val positions = anchors.map { toolbarItem(it).left }
         tap("H", "e", "l")
         awaitSuggestion("Hello")
+        layoutKeyboard(1280, 800)
+        assertEquals(positions, anchors.map { toolbarItem(it).left })
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         for (width in listOf(1280, 679, 680)) {
             layoutKeyboard(width, 800)

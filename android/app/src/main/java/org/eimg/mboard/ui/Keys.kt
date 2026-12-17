@@ -13,6 +13,7 @@ import android.widget.ImageView
 import org.eimg.mboard.R
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import org.eimg.mboard.engine.Command
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Calculator
 import org.eimg.mboard.engine.Layout
@@ -187,13 +188,14 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         if (draft == null && labelPercent == null && !force && layout == current && budget == heightLimit) return
         val previous = current
         // Preserve the second pointer when a sentence capital is consumed.
-        // Only normal Latin letter keys may be carried across a case change.
+        // Keep a held cursor key repeating when it crosses a sentence boundary.
         if (draft == null && labelPercent == null && !force && previous != null && !layout.my && !layout.numeric &&
             layout.layer == org.eimg.mboard.engine.Layer.LETTERS &&
             layout == previous.copy(shift = layout.shift) && budget == heightLimit &&
             caps.any { it.isPressed }) {
             val next = layout.rows().flatten()
             if (next.size == caps.size && caps.indices.all { i -> !caps[i].isPressed ||
+                    next[i].command == Command.CURSOR_LEFT || next[i].command == Command.CURSOR_RIGHT ||
                     next[i].label.singleOrNull()?.lowercaseChar()?.let { it in 'a'..'z' } == true }) {
                 caps.indices.forEach { i -> caps[i].updateLetter(next[i]) }
                 current = layout

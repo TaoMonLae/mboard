@@ -72,6 +72,8 @@ Tap the waveform to play the original, adjust the speed or seek. In **Details**,
 
 For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It replaces each block in this temporary queue with text as recognition finishes. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
 
+On a wide iPad with two or more saved notes, choose a note on the left to read it or use its actions on the right. Both sides scroll independently. Use **Details** for long notes.
+
 Freococo works offline immediately. Short notes show up to five lines. Long notes show up to seven lines and a duration. Tap **Expand** on a truncated short note to read and copy the full text. Copy and Share always use the complete selected version. Open a note’s menu to share or delete it. The calendar appears after you have notes on seven distinct days. **MSpeech → More (…) → Clear History** asks for confirmation. Keyboard dictation stays out of this history. Standalone MSpeech keeps its own notes, speech downloads and preferences. Both apps can use the same downloaded English translation model.
 
 MSpeech Lite and the keyboard use the same bundled quantized Freococo model and minimal ONNX Runtime. If a dictation shortcut is starting or active, finish that session before recording a note. Only notes with previously saved alternatives show a speech model selector. **More (…) → About MSpeech** explains the difference in Burmese and links to the standalone app for additional models and retranscription.
@@ -142,7 +144,7 @@ Finish direct keyboard dictation before triggering the shortcut. It checks that 
 
 ## Burmese handwriting (development builds)
 
-On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. Tap the back arrow to resume typing.
+On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. Tap the back arrow to resume typing.
 
 Recognition runs on the device. See [privacy](PRIVACY.md#handwriting) for ML Kit diagnostics and [device validation](CONTRIBUTING.md#check-burmese-handwriting) for the remaining checks.
 
@@ -182,7 +184,7 @@ The shortcut uses the same language and preview as **Translate Draft**. Tap the 
 
 ## Typing with MBoard
 
-The idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Read Aloud**, **Translate Draft** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. Wide iPad keyboards keep these actions beside suggestions and calculations. On smaller keyboards, tap the left chevron beside the microphone to reveal the actions. The next edit brings suggestions back. Dictation and Undo also use the middle space. You can always find **Themes** and **Hide Keyboard** in the logo menu.
+The idle toolbar shows **MBoard Menu**, **Saved Text**, **Hide Keyboard**, **Read Aloud**, **Translate Draft** and **Dictation**. Tap the keyboard icon with the down arrow to dismiss the keyboard without losing text. Wide iPad keyboards keep these actions beside suggestions and calculations. In ordinary text fields, the idle toolbar also offers emoji, the numpad and လက်ရေး. Tap either arrow beside Space to move the cursor or hold to keep moving. Wide draft reviews show the original and translation side by side. On smaller keyboards, tap the left chevron beside the microphone to reveal the actions. The next edit brings suggestions back. Dictation and Undo also use the middle space. You can always find **Themes** and **Hide Keyboard** in the logo menu.
 
 **Quick Paste** is on by default. With **Allow Full Access**, it can show a Paste button in the center for one minute after the keyboard first detects copied text. Tap it to insert one text item. iOS may ask permission. Typing dismisses the button. To turn it off, tap **MBoard → Keyboard Options → Quick Paste**.
 

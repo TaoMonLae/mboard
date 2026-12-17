@@ -621,6 +621,52 @@ class PrivateDataTest {
         }
     }
 
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun tabletRotationKeepsTheSelectedNoteOnAnOlderPage() {
+        Notebook(app).use { db -> repeat(33) { db.save(null, "Note $it") } }
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            fun labels(text: String) = controller.get().window.decorView.descendants()
+                .filterIsInstance<TextView>().filter { it.text == text }.toList()
+            await("First page") { labels("Note 32").size == 2 }
+            labels("Older notes").single().performClick()
+            await("Older page") { labels("Note 2").size == 2 }
+            (labels("Note 1").single().parent as View).performClick()
+            assertEquals(2, labels("Note 1").size)
+            controller.recreate()
+            await("Restored history") { labels("Note 1").isNotEmpty() || labels("Note 32").isNotEmpty() }
+            assertEquals(2, labels("Note 1").size)
+            assertEquals(1, labels("Show all").size)
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    fun tabletEditAndDeleteFollowTheSelectedNote() {
+        Notebook(app).use {
+            it.save(null, "First")
+            it.save(null, "Second")
+            it.save(null, "Third")
+        }
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val root = controller.get().window.decorView
+            fun labels(text: String) = root.descendants().filterIsInstance<TextView>().filter { it.text == text }.toList()
+            await("Latest selected") { labels("Third").size == 2 }
+            (labels("Second").single().parent as View).performClick()
+            root.openMenu("Note options").chooseMenu("Edit")
+            assertEquals("Second", editorField().text.toString())
+            editorField().setText("Changed")
+            saveEditor()
+            await("Edited row and detail") { labels("Changed").size == 2 }
+            root.openMenu("Note options").chooseMenu("Delete")
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            await("Return to newest") { labels("Changed").isEmpty() && labels("Third").size == 2 }
+            Notebook(app).use { assertEquals(listOf("Third", "First"), it.list().map { note -> note.body }) }
+        }
+    }
+
     @Test fun noteEditCanBeKeptDiscardedOrExplicitlySaved() {
         Notebook(app).use { it.save(null, "Original") }
         Robolectric.buildActivity(VoiceNotes::class.java).setup().use { controller ->

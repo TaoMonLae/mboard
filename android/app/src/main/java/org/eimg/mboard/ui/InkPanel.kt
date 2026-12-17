@@ -15,10 +15,11 @@ import org.eimg.mboard.handwriting.InkState
 @SuppressLint("ViewConstructor")
 internal class InkPanel(
     context: Context, private val model: InkModel, statusColor: Int, private val current: () -> Boolean,
-    private val insert: (String) -> Boolean, private val delete: () -> Unit,
+    private val wide: () -> Boolean, private val insert: (String) -> Boolean, private val delete: () -> Unit,
     private val close: () -> Unit, private val refresh: () -> Unit
 ) : LinearLayout(context) {
     private val main = Handler(Looper.getMainLooper())
+    private val actions = context.row()
     private val pad = InkPad(context, ::changed)
     private val listener: (InkState) -> Unit = { display(it) }
     private var reader: InkReader? = null
@@ -68,6 +69,9 @@ internal class InkPanel(
         fun live() = !disposed && current() && screen == token
         reset()
         removeAllViews()
+        actions.removeAllViews()
+        actions.orientation = HORIZONTAL
+        orientation = VERTICAL
         if (state != InkState.READY) {
             message(context.getString(R.string.burmese_handwriting))
             addView(ScrollView(context).apply {
@@ -80,7 +84,7 @@ internal class InkPanel(
         }
         reader = model.reader()
         addView(pad, LayoutParams(-1, 0, 1f))
-        item(context.row().apply {
+        item(actions.apply {
             fun icon(id: Int, name: String, tap: () -> Unit) {
                 weighted(context.iconButton(id, name, context.colors.ink) {
                     if (live()) tap()
@@ -103,6 +107,36 @@ internal class InkPanel(
             }
         }, 2, height = context.dp(48))
         changed()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // Reflow without replacing the pad, its reader, or any active candidates.
+        val side = reader != null && wide() && MeasureSpec.getSize(heightMeasureSpec) - paddingBottom >= context.dp(48) * 4
+        if (reader != null && side != (orientation == HORIZONTAL)) {
+            orientation = if (side) HORIZONTAL else VERTICAL
+            actions.orientation = if (side) VERTICAL else HORIZONTAL
+            (pad.layoutParams as LayoutParams).apply {
+                width = if (side) 0 else -1
+                height = if (side) -1 else 0
+            }
+            (actions.layoutParams as LayoutParams).apply {
+                width = if (side) context.dp(100) else -1
+                height = if (side) -1 else context.dp(48)
+                marginStart = if (side) context.dp(8) else 0
+                topMargin = if (side) 0 else context.dp(2)
+                resolveLayoutDirection(layoutDirection)
+            }
+            for (i in 0 until actions.childCount) {
+                val button = actions.getChildAt(i)
+                val space = button is android.widget.Button
+                (button.layoutParams as LayoutParams).apply {
+                    width = if (side) -1 else 0
+                    height = if (side) 0 else if (space) context.dp(40) else -1
+                    weight = if (!side && space) 2f else 1f
+                }
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun message(text: String) {

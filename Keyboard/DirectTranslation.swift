@@ -232,7 +232,11 @@ final class TranslationReviewPanel: UIStackView {
     private var copyFeedback: Task<Void, Never>?
     private let copyNotice = UILabel()
 
-    init(canReplace: Bool) {
+    private(set) var originalPreview: TranslationResultScroll?
+
+    private let columnTitles = UIStackView()
+
+    init(canReplace: Bool, original: String? = nil, hasLanguagePicker: Bool = false) {
         super.init(frame: .zero)
         axis = .vertical
         spacing = 6
@@ -276,8 +280,67 @@ final class TranslationReviewPanel: UIStackView {
         footer.axis = .vertical
         footer.spacing = spacing
         // Keep the keyboard backdrop continuous through the system globe row.
-        addArrangedSubview(preview)
+        if let original, UIDevice.current.userInterfaceIdiom == .pad {
+            // The SwiftUI review supplies its own interactive target picker.
+            columnTitles.distribution = .fillEqually
+            columnTitles.isUserInteractionEnabled = false
+            columnTitles.isHidden = true
+            columnTitles.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(columnTitles)
+            for text in ["Original", hasLanguagePicker ? nil : "Translation"] {
+                let label = UILabel()
+                label.text = text
+                label.font = .preferredFont(forTextStyle: .headline)
+                label.textAlignment = .center
+                label.textColor = text == "Original" ? .secondaryLabel : .label
+                columnTitles.addArrangedSubview(label)
+            }
+            NSLayoutConstraint.activate([
+                columnTitles.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+                columnTitles.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+                columnTitles.topAnchor.constraint(equalTo: header.topAnchor, constant: TranslationButton.headerTopInset),
+                columnTitles.heightAnchor.constraint(equalToConstant: TranslationButton.headerButtonSize)
+            ])
+            let source = TranslationResultScroll()
+            source.label.accessibilityIdentifier = "translationOriginal"
+            source.label.textColor = .secondaryLabel
+            source.result = original
+            source.isHidden = true
+            originalPreview = source
+            let columns = UIStackView(arrangedSubviews: [source, preview])
+            columns.distribution = .fillEqually
+            columns.spacing = 16
+            let rule = UIView()
+            rule.backgroundColor = .separator
+            rule.translatesAutoresizingMaskIntoConstraints = false
+            columns.addSubview(rule)
+            NSLayoutConstraint.activate([
+                rule.centerXAnchor.constraint(equalTo: columns.centerXAnchor),
+                rule.topAnchor.constraint(equalTo: columns.topAnchor, constant: 4),
+                rule.bottomAnchor.constraint(equalTo: columns.bottomAnchor, constant: -4),
+                rule.widthAnchor.constraint(equalToConstant: 0.5)
+            ])
+            rule.isHidden = true
+            divider = rule
+            addArrangedSubview(columns)
+        } else {
+            addArrangedSubview(preview)
+        }
         addArrangedSubview(footer)
+    }
+
+    private var divider: UIView?
+    override func layoutSubviews() {
+        if let originalPreview {
+            let compact = bounds.width < KeyboardPanelLayout.wideWidth
+                || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            if originalPreview.isHidden != compact {
+                originalPreview.isHidden = compact
+                divider?.isHidden = compact
+                columnTitles.isHidden = compact
+            }
+        }
+        super.layoutSubviews()
     }
 
     private func copyResult() {
@@ -514,12 +577,13 @@ struct TranslationMessage: UIViewRepresentable {
 }
 
 private struct TranslationReview: UIViewRepresentable {
+    let source: String
     let result: String
     let canReplace: Bool
     let requestExpansion: () -> Bool
     let apply: (String, TranslationAction) -> Void
 
-    func makeUIView(context: Context) -> TranslationReviewPanel { TranslationReviewPanel(canReplace: canReplace) }
+    func makeUIView(context: Context) -> TranslationReviewPanel { TranslationReviewPanel(canReplace: canReplace, original: source, hasLanguagePicker: true) }
 
     func updateUIView(_ panel: TranslationReviewPanel, context: Context) {
         panel.preview.requestExpansion = requestExpansion
@@ -558,6 +622,7 @@ struct AppleTranslationWait {
 }
 
 struct DirectTranslationView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let source: String
     let canReplace: Bool
     let installing: (Bool) -> Void
@@ -586,11 +651,58 @@ struct DirectTranslationView: View {
     @State private var requested = false
     @State private var setupFailed = false
 
+    private var languageTitle: some View {
+        Group {
+            if needsModel {
+                Text("Translation").font(.headline)
+            } else if #available(iOS 18, *) {
+                let waitingForChoices = !catalogLoaded && target == .english
+                    && languages.primary == [.english] && languages.more.isEmpty
+                Menu {
+                    let supported = languages.primary.contains(target) || languages.more.contains(target)
+                    let choices = languages.choices(for: supported ? target : .english)
+                    if !catalogLoaded { Text("Checking available languages…") }
+                    options(choices.quick)
+                    if !choices.more.isEmpty {
+                        Divider()
+                        Menu("More Languages") { options(choices.more) }.menuOrder(.fixed)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(verbatim: target.name)
+                        if waitingForChoices {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                    }.font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .menuOrder(.fixed)
+                .disabled(waitingForChoices)
+                .accessibilityValue(waitingForChoices ? "Checking available languages…" : "")
+                .accessibilityIdentifier("translationLanguage")
+                .task(id: pass.text != nil || pass.failure != nil) {
+                    guard pass.text != nil || pass.failure != nil else { return }
+                    let catalog = await TranslationLanguages.load()
+                    guard !Task.isCancelled, current() else { return }
+                    catalogLoaded = true
+                    languages = catalog
+                    if result != nil, target != .english { languages.installed.insert(target) }
+                    if catalog.primary.count > 1 || !catalog.more.isEmpty {
+                        Self.lastCatalog = languages
+                    }
+                }
+            } else { Text("English").font(.headline) }
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             if let result {
                 GeometryReader { _ in
-                    TranslationReview(result: result, canReplace: canReplace, requestExpansion: requestExpansion, apply: apply)
+                    TranslationReview(source: source, result: result, canReplace: canReplace, requestExpansion: requestExpansion, apply: apply)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
@@ -654,52 +766,16 @@ struct DirectTranslationView: View {
                 .padding(.top, TranslationButton.contentTop)
                 .padding(.bottom, 8)
             }
-            Group {
-                if needsModel {
-                    Text("Translation").font(.headline)
-                } else if #available(iOS 18, *) {
-                    let waitingForChoices = !catalogLoaded && target == .english
-                        && languages.primary == [.english] && languages.more.isEmpty
-                    Menu {
-                        let supported = languages.primary.contains(target) || languages.more.contains(target)
-                        let choices = languages.choices(for: supported ? target : .english)
-                        if !catalogLoaded { Text("Checking available languages…") }
-                        options(choices.quick)
-                        if !choices.more.isEmpty {
-                            Divider()
-                            Menu("More Languages") { options(choices.more) }.menuOrder(.fixed)
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(verbatim: target.name)
-                            if waitingForChoices {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "chevron.down").font(.caption2)
-                            }
-                        }.font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 44)
-                    }
-                    .buttonStyle(.borderless)
-                    .tint(.primary)
-                    .menuOrder(.fixed)
-                    .disabled(waitingForChoices)
-                    .accessibilityValue(waitingForChoices ? "Checking available languages…" : "")
-                    .accessibilityIdentifier("translationLanguage")
-                    .task(id: pass.text != nil || pass.failure != nil) {
-                        guard pass.text != nil || pass.failure != nil else { return }
-                        let catalog = await TranslationLanguages.load()
-                        guard !Task.isCancelled, current() else { return }
-                        catalogLoaded = true
-                        languages = catalog
-                        if result != nil, target != .english { languages.installed.insert(target) }
-                        if catalog.primary.count > 1 || !catalog.more.isEmpty {
-                            Self.lastCatalog = languages
-                        }
-                    }
-                } else { Text("English").font(.headline) }
+            GeometryReader { geometry in
+                let split = result != nil && UIDevice.current.userInterfaceIdiom == .pad
+                    && geometry.size.width >= KeyboardPanelLayout.wideWidth && !typeSize.isAccessibilitySize
+                languageTitle
+                    .padding(.horizontal, TranslationButton.titleInset)
+                    .frame(width: split ? geometry.size.width / 2 : geometry.size.width,
+                           height: TranslationButton.headerButtonSize)
+                    .offset(x: split ? geometry.size.width / 2 : 0)
             }
-            .padding(.horizontal, TranslationButton.titleInset)
-            .frame(minHeight: TranslationButton.headerButtonSize)
+            .frame(height: TranslationButton.headerButtonSize)
             .padding(.top, TranslationButton.headerTopInset)
         }
         .task(id: pass.attempt) {

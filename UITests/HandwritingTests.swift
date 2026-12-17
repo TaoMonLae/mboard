@@ -24,6 +24,49 @@ final class HandwritingTests: XCTestCase {
         panel.subviews.compactMap { $0 as? UIStackView }.flatMap(\.arrangedSubviews).compactMap { $0 as? UIButton }
     }
 
+    func testTabletActionsReflowWithoutReplacingThePad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        let globe = UIButton()
+        globe.accessibilityIdentifier = "inkGlobe"
+        let panel = HandwritingPanel(globe: globe, current: { true }, edit: { _ in }, close: {})
+        panel.start(Reader())
+        let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
+        let actions = try XCTUnwrap(globe.superview as? UIStackView)
+        for (width, height, side) in [(680, 320, true), (679, 320, false), (900, 240, false), (900, 320, true)] {
+            panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            panel.layoutIfNeeded()
+            XCTAssertEqual(actions.axis, side ? .vertical : .horizontal)
+            if side {
+                XCTAssertLessThan(pad.frame.maxX, actions.frame.minX)
+                XCTAssertEqual(actions.frame.height, pad.frame.height)
+            } else {
+                XCTAssertLessThan(pad.frame.maxY, actions.frame.minY)
+            }
+            XCTAssertGreaterThanOrEqual(globe.frame.height, 44)
+            if pad.lines.isEmpty {
+                pad.begin(InkSample(point: CGPoint(x: 10, y: 10), milliseconds: 100))
+                pad.end()
+            }
+            XCTAssertEqual(pad.lines.count, 1)
+        }
+        panel.retire()
+    }
+
+    func testNarrowingPadKeepsInkAndFurtherTouchesInOneCoordinateSpace() {
+        let pad = HandwritingPad(frame: CGRect(x: 0, y: 0, width: 800, height: 240))
+        pad.begin(InkSample(point: CGPoint(x: 120, y: 100), milliseconds: 0))
+        pad.append(InkSample(point: CGPoint(x: 720, y: 180), milliseconds: 50))
+        pad.end()
+        pad.frame.size = CGSize(width: 360, height: 160)
+        pad.layoutIfNeeded()
+        XCTAssertEqual(pad.writingArea, CGSize(width: 720, height: 320))
+        pad.begin(InkSample(point: CGPoint(x: 60, y: 50), milliseconds: 150))
+        pad.end()
+        XCTAssertEqual(pad.lines.last?.first?.point, pad.lines.first?.first?.point)
+        pad.clear()
+        XCTAssertEqual(pad.writingArea, pad.bounds.size)
+    }
+
     func testMissingPackKeepsBackAndGlobeAvailable() throws {
         let globe = UIButton()
         globe.accessibilityIdentifier = "inkGlobe"

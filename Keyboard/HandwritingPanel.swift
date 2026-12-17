@@ -52,6 +52,18 @@ final class HandwritingPanel: KeyboardToolPanel {
     private let pad = HandwritingPad()
     private let choices = UIStackView()
     private let actions = UIStackView()
+    private lazy var bottomActions = [
+        pad.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+        pad.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -4),
+        actions.leadingAnchor.constraint(equalTo: pad.leadingAnchor),
+        actions.heightAnchor.constraint(equalToConstant: 44)
+    ]
+    private lazy var sideActions = [
+        pad.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8),
+        pad.bottomAnchor.constraint(equalTo: actions.bottomAnchor),
+        actions.topAnchor.constraint(equalTo: pad.topAnchor),
+        actions.widthAnchor.constraint(equalToConstant: 100)
+    ]
     private let current: () -> Bool
     private let edit: (String?) -> Void
     private var reader: HandwritingReader?
@@ -85,13 +97,9 @@ final class HandwritingPanel: KeyboardToolPanel {
             choices.heightAnchor.constraint(equalTo: leading.heightAnchor),
             pad.topAnchor.constraint(equalTo: leading.bottomAnchor, constant: 5),
             pad.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            pad.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            pad.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -4),
-            actions.leadingAnchor.constraint(equalTo: pad.leadingAnchor),
-            actions.trailingAnchor.constraint(equalTo: pad.trailingAnchor),
-            actions.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
-            actions.heightAnchor.constraint(equalToConstant: 44)
-        ])
+            actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            actions.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
+        ] + bottomActions)
         if let globe { actions.addArrangedSubview(globe) }
         action("arrow.uturn.backward", "Undo stroke") { $0.pad.undo() }
         action("trash", "Clear handwriting") { $0.pad.clear() }
@@ -103,6 +111,20 @@ final class HandwritingPanel: KeyboardToolPanel {
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func layoutSubviews() {
+        // Keep the same pad and controls when the keyboard window changes size.
+        let count = CGFloat(actions.arrangedSubviews.count)
+        let room = bounds.height - TranslationButton.headerTopInset - TranslationButton.headerButtonSize - 9
+        let side = UIDevice.current.userInterfaceIdiom == .pad && pad.isUserInteractionEnabled
+            && bounds.width >= KeyboardPanelLayout.wideWidth && room >= 44 * count + actions.spacing * (count - 1)
+        if side != (actions.axis == .vertical) {
+            NSLayoutConstraint.deactivate(side ? bottomActions : sideActions)
+            actions.axis = side ? .vertical : .horizontal
+            NSLayoutConstraint.activate(side ? sideActions : bottomActions)
+        }
+        super.layoutSubviews()
+    }
 
     func begin() {
         #if canImport(MLKitDigitalInkRecognition)
@@ -139,6 +161,7 @@ final class HandwritingPanel: KeyboardToolPanel {
         reader = nil
         pad.clear()
         pad.isUserInteractionEnabled = false
+        setNeedsLayout()
         pad.hint.text = incompatible
             ? "မော်ဒယ် ဖွင့်မရပါ။ MBoard → လက်ရေး တွင် ဖျက်ပြီး ပြန်ဒေါင်းလုဒ်လုပ်ပါ။"
             : "MBoard → လက်ရေး တွင် မော်ဒယ်ကို ဒေါင်းလုဒ်လုပ်ပါ။"
@@ -187,7 +210,7 @@ final class HandwritingPanel: KeyboardToolPanel {
         if busy { queued = true; return }
         busy = true
         let version = revision
-        reader.read(pad.lines, size: pad.bounds.size) { [weak self] result in
+        reader.read(pad.lines, size: pad.writingArea) { [weak self] result in
             guard let self, self.live else { return }
             self.busy = false
             guard self.current() else { return }
@@ -237,10 +260,17 @@ final class HandwritingPad: UIView {
     private(set) var lines = [[InkSample]]()
     private(set) var drawing = false
     private var paths = [UIBezierPath]()
+    // Keep the samples immutable during recognition. Resizing changes only the
+    // mapping between pad coordinates and the word's original coordinate space.
+    private var inkScale: CGFloat = 1
+    var writingArea: CGSize {
+        CGSize(width: bounds.width / inkScale, height: bounds.height / inkScale)
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "inkPad"
+        contentMode = .redraw
         backgroundColor = .secondarySystemGroupedBackground
         clipsToBounds = true
         layer.cornerRadius = 14
@@ -260,9 +290,18 @@ final class HandwritingPad: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         hint.frame = bounds.insetBy(dx: 12, dy: 2)
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        var scale: CGFloat = 1
+        for path in paths {
+            let extent = path.bounds
+            if extent.maxX > bounds.width { scale = min(scale, bounds.width / extent.maxX) }
+            if extent.maxY > bounds.height { scale = min(scale, bounds.height / extent.maxY) }
+        }
+        inkScale = scale
     }
 
     private func update() {
+        if lines.isEmpty { inkScale = 1 }
         hint.isHidden = !lines.isEmpty
         setNeedsDisplay()
         changed?()
@@ -298,6 +337,8 @@ final class HandwritingPad: UIView {
 
     func append(_ sample: InkSample) {
         guard drawing, let path = paths.last, lines[lines.count - 1].count < 1536 else { return }
+        let sample = InkSample(point: CGPoint(x: sample.point.x / inkScale, y: sample.point.y / inkScale),
+                               milliseconds: sample.milliseconds)
         if lines[lines.count - 1].isEmpty { path.move(to: sample.point) }
         path.addLine(to: sample.point)
         lines[lines.count - 1].append(sample)
@@ -340,6 +381,7 @@ final class HandwritingPad: UIView {
             context.strokePath()
             context.restoreGState()
         }
+        UIGraphicsGetCurrentContext()?.scaleBy(x: inkScale, y: inkScale)
         UIColor.label.set()
         for path in paths {
             if path.bounds.size == .zero {

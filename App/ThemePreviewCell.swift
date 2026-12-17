@@ -57,7 +57,8 @@ final class ThemePreviewView: UIView {
         toolbar.distribution = .fillEqually
         var icons = [mark, savedText, hide, aloud, translate, microphone]
         if UIDevice.current.userInterfaceIdiom == .pad {
-            icons.insert(UIImageView(image: UIImage(systemName: "pencil.tip")), at: 2)
+            let shortcuts = ["face.smiling", "square.grid.3x3.fill", "pencil.tip"]
+            icons.insert(contentsOf: shortcuts.map { UIImageView(image: UIImage(systemName: $0)) }, at: 2)
         }
         for icon in icons {
             let slot = UIView()
