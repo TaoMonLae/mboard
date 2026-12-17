@@ -97,6 +97,7 @@ internal class KeyCap(
 
     private var legend = keyFace(key.label)
     private fun symbol(value: Key) = when (value.command) {
+        Command.NUMPAD -> R.drawable.ic_numpad
         Command.LANGUAGE -> R.drawable.ic_globe
         Command.DELETE -> R.drawable.ic_delete
         Command.ENTER -> if (value.label == "↵") R.drawable.ic_return else null
@@ -181,6 +182,10 @@ internal class KeyCap(
         background = faceBackground(face)
         stateListAnimator = null
         setOnClickListener { target.accept(key) }
+        if (key.numpadShortcut) setOnLongClickListener {
+            target.accept(Layouts.numpadKey)
+            true
+        }
         if (language) setOnLongClickListener {
             target.feedback(true)
             context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
@@ -277,6 +282,10 @@ internal class KeyCap(
             info.addAction(AccessibilityNodeInfo.AccessibilityAction(
                 AccessibilityNodeInfo.ACTION_LONG_CLICK, "Emoji"))
         }
+        if (key.numpadShortcut && !retired) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, Layouts.numpadKey.name))
+        }
         if (language && !retired) {
             info.addAction(AccessibilityNodeInfo.AccessibilityAction(
                 AccessibilityNodeInfo.ACTION_LONG_CLICK, "Select keyboard"))
@@ -323,8 +332,8 @@ internal class KeyCap(
     }
     private val hold = Runnable {
         if (isPressed && isShown && !swiped) {
-            if (language) {
-                // Consume the press before opening the system UI, including its eventual UP.
+            if (language || key.numpadShortcut) {
+                // Consume the press before replacing the keys or showing the picker.
                 cancelTouch()
                 performLongClick()
                 return@Runnable
@@ -372,7 +381,7 @@ internal class KeyCap(
                     performClick()
                     postDelayed(repeat, delay + 120)
                 } else if (language) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
-                else if (space || smile != null || key.choices.isNotEmpty()) postDelayed(hold, delay)
+                else if (space || key.numpadShortcut || smile != null || key.choices.isNotEmpty()) postDelayed(hold, delay)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!isPressed) return true

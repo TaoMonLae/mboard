@@ -16,6 +16,25 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testNumpadDigitsAndRelocatedSymbols() {
+        for language in [Language.english, .burmese] {
+            let first = KeyboardLayout.symbols(language, second: false)
+            let more = KeyboardLayout.symbols(language, second: true)
+            XCTAssertEqual(first[2].map(\.text).joined(), "=%<>[]{}")
+            XCTAssertEqual(more[2].map(\.text).joined(), "%©®™✓\\|")
+        }
+        for myanmar in [false, true] {
+            let rows = KeyboardLayout.numpad(myanmar: myanmar)
+            let digits = rows.prefix(3).flatMap { $0[1...3] }.map(\.text).joined() + rows[3][2].text
+            XCTAssertEqual(digits, myanmar ? "၁၂၃၄၅၆၇၈၉၀" : "1234567890")
+            XCTAssertEqual(rows[3][1].text, myanmar ? "၀၀" : "00")
+            XCTAssertEqual(rows[3][1].alternatives, [myanmar ? "၀၀၀" : "000"])
+            XCTAssertEqual(rows.map { $0.last!.text }, ["ကျပ်", ",", "=", "."])
+            XCTAssertEqual(rows[0][4].alternatives, ["Ks", "MMK", "$", "฿"])
+            XCTAssertEqual(rows.map { $0[0].text }.joined(), "+-×÷")
+        }
+    }
+
     func testDecimalFieldUsesLocaleSeparatorOnFirstSymbolPage() {
         for (identifier, separator) in [("en_US", "."), ("de_DE", ","), ("ar_EG@numbers=arab", "٫")] {
             let locale = Locale(identifier: identifier)

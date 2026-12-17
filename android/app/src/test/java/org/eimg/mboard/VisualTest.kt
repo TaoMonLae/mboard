@@ -766,9 +766,19 @@ class VisualTest {
         assertEquals(1, secondRow.map { it.baseline }.distinct().size)
         assertTrue(keyViews.all { it.width >= 56 && it.height >= 80 && it.contentDescription.isNotBlank() })
         val oldHeight = keys.boardHeight
-        keys.render(Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done"))
+        val english = Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done")
+        keys.render(english)
         assertEquals(oldHeight, keys.boardHeight)
-        keys.render(Layout(false, Layer.MORE, Shift.OFF, FieldRules(), false, "Done"))
+        keys.render(english.copy(layer = Layer.SYMBOLS))
+        capture("Symbols", keys, 720, keys.boardHeight)
+        fun cap(name: String) = keys.descendants().filterIsInstance<KeyCap>().single { it.contentDescription == name }
+        assertEquals(cap("=").width * 2f, cap("Show numpad").width.toFloat(), 2f)
+        keys.render(english.copy(layer = Layer.NUMPAD))
+        assertEquals(oldHeight, keys.boardHeight)
+        capture("Numpad", keys, 720, keys.boardHeight)
+        assertEquals(cap("2").left, cap("0").left)
+        assertEquals(cap("=").left, cap("Delete").left)
+        keys.render(english.copy(layer = Layer.MORE))
         assertEquals(oldHeight, keys.boardHeight)
         prefs.set("theme", 2)
         prefs.set("numbers", true)
@@ -777,6 +787,10 @@ class VisualTest {
         capture("English", keys, 720, keys.boardHeight)
         keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
         capture("Shift", keys, 640, keys.boardHeight)
+        val withNumbers = keys.boardHeight
+        keys.render(english.copy(my = true, layer = Layer.NUMPAD, numberRow = true, myanmarDigits = true))
+        assertEquals(withNumbers, keys.boardHeight)
+        capture("MyanmarNumpad", keys, 640, keys.boardHeight)
         keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Search"), true)
         capture("NumberRow", keys, 640, keys.boardHeight)
         val digits = keys.descendants().filterIsInstance<KeyCap>().filter {

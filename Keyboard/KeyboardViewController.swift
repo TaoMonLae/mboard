@@ -287,7 +287,10 @@ final class KeyboardViewController: UIInputViewController {
     private var typingHistory = EnglishTypingHistory()
     private var settleWord: Task<Void, Never>?
     private var typedOnSymbols = false
-    private var symbolPage: Int?
+    private enum SymbolPage { case first, more, numpad }
+    private var symbolPage: SymbolPage?
+    private static let numpadDigitsKey = "numpadMyanmarDigits"
+    private var myanmarDigits = false
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
     private var hapticMode = HapticMode.everyKeypress
@@ -348,8 +351,8 @@ final class KeyboardViewController: UIInputViewController {
     private var fieldDocument: UUID?
     private var fieldLayout = EnglishFieldLayout.text
 
-    private var initialSymbolPage: Int? {
-        language == .english && !isSearchingEmoji && fieldLayout.startsOnSymbols ? 1 : nil
+    private var initialSymbolPage: SymbolPage? {
+        language == .english && !isSearchingEmoji && fieldLayout.startsOnSymbols ? .first : nil
     }
 
     private func updateHostLayout(document: UUID?, rebuildKeys: Bool = false) {
@@ -359,12 +362,12 @@ final class KeyboardViewController: UIInputViewController {
         let layoutChanged = layout != fieldLayout
         if let document { fieldDocument = document }
         fieldLayout = layout
-        if language == .english, !isSearchingEmoji, fieldChanged || layoutChanged {
+        if language == .english || symbolPage == .numpad, !isSearchingEmoji, fieldChanged || layoutChanged {
             symbolPage = initialSymbolPage
             typedOnSymbols = false
             doubleSpace = DoubleSpaceShortcut()
             manualShiftContext = nil
-            shift = symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
+            shift = language == .english && symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
         } else if rebuildKeys || currentReturnKey != textDocumentProxy.returnKeyType {
             rebuild()
@@ -636,8 +639,11 @@ final class KeyboardViewController: UIInputViewController {
         }
         let savedDelay = choices.longPressDelay
         let savedNumberRow = choices.numberRow
+        let savedDigits = UserDefaults.standard.bool(forKey: Self.numpadDigitsKey)
         let rebuildKeys = longPressDelay != savedDelay || numberRow != savedNumberRow
+            || (symbolPage == .numpad && myanmarDigits != savedDigits)
             || previousSwitchRequirement != needsInputModeSwitchKey
+        myanmarDigits = savedDigits
         if longPressDelay != savedDelay {
             longPressDelay = savedDelay
             emojiPicker?.longPressDelay = savedDelay
@@ -1307,7 +1313,7 @@ final class KeyboardViewController: UIInputViewController {
             playKeyFeedback(for: .alternatesOnly)
             return
         }
-        guard alternateGesture.enablesDoubleTap(for: language), !UIAccessibility.isVoiceOverRunning,
+        guard symbolPage != .numpad, alternateGesture.enablesDoubleTap(for: language), !UIAccessibility.isVoiceOverRunning,
               letter.alternatives.indices.contains(letter.defaultIndex),
               automaticUndoTask == nil, cursorMoveTask == nil, translationCaretTask == nil else {
             insert(letter.text)
@@ -1489,6 +1495,32 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func showPage(_ page: SymbolPage?) {
+        if isSearchingEmoji { emojiPicker?.commitQueryComposition() }
+        else { finishComposition() }
+        doubleSpace = DoubleSpaceShortcut()
+        typedOnSymbols = false
+        symbolPage = page
+        deferredSpace = DeferredEnglishSpace()
+        manualShiftContext = nil
+        shift = language == .english && page == nil && englishShift(for: HostContext(textDocumentProxy))
+        rebuild()
+        updateSuggestions()
+    }
+
+    private func openNumpad() {
+        clearRecentTap()
+        playKeyFeedback()
+        if !deferDuringCaretAdjustment({ [weak self] in self?.showPage(.numpad) }) {
+            showPage(.numpad)
+        }
+    }
+
+    @objc private func holdSymbols(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        openNumpad()
+    }
+
     private func rebuild() {
         cancelGestures()
         bottomHeight?.isActive = false
@@ -1501,8 +1533,12 @@ final class KeyboardViewController: UIInputViewController {
         currentReturnKey = textDocumentProxy.returnKeyType
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let digitsLabel = language == .burmese ? "?၁၂၃" : "?123"
-        let letterRows = symbolPage.map { KeyboardLayout.symbols(language, second: $0 == 2) }
-            ?? KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
+        let letterRows: [[LetterKey]]
+        switch symbolPage {
+        case .numpad: letterRows = KeyboardLayout.numpad(myanmar: myanmarDigits)
+        case .first, .more: letterRows = KeyboardLayout.symbols(language, second: symbolPage == .more)
+        case nil: letterRows = KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
+        }
         if numberRow && symbolPage == nil {
             let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map { digit in
                 let button = letterButton(digit)
@@ -1517,19 +1553,33 @@ final class KeyboardViewController: UIInputViewController {
             rows.addArrangedSubview(row)
         }
         for (i, letters) in letterRows.enumerated() {
-            let buttons = letters.map(letterButton)
+            var buttons = letters.map(letterButton)
+            if symbolPage == .numpad && i == letterRows.count - 1 { buttons.append(deleteKey()) }
             if language == .english && symbolPage == nil { englishLetters.append(contentsOf: buttons) }
             let row = UIStackView(arrangedSubviews: buttons)
             row.spacing = KeyButton.columnSpacing
-            if i == letterRows.count - 1, let unit = buttons.first?.widthAnchor {
+            if symbolPage == .numpad {
+                let digit = buttons[1].widthAnchor
+                for column in [0, 2, 3, 4] {
+                    let weight: CGFloat = column == 0 || column == 4 ? 0.65 : 1
+                    buttons[column].widthAnchor.constraint(equalTo: digit, multiplier: weight).isActive = true
+                }
+            } else if symbolPage == .first && i == 2, let unit = buttons.first?.widthAnchor {
+                let pad = command("Show numpad", symbol: "square.grid.3x3.fill") { [weak self] in
+                    self?.showPage(.numpad)
+                }
+                row.insertArrangedSubview(pad, at: 0)
+                NSLayoutConstraint.activate(buttons.dropFirst().map { $0.widthAnchor.constraint(equalTo: unit) } +
+                    [pad.widthAnchor.constraint(equalTo: unit, multiplier: 2, constant: row.spacing)])
+            } else if i == letterRows.count - 1, let unit = buttons.first?.widthAnchor {
                 let toggle: KeyButton
                 if let page = symbolPage {
-                    toggle = command(page == 1 ? "÷×" : digitsLabel) { [weak self] in
+                    toggle = command(page == .first ? "÷×" : digitsLabel) { [weak self] in
                         self?.doubleSpace = DoubleSpaceShortcut()
-                        self?.symbolPage = page == 1 ? 2 : 1
+                        self?.symbolPage = page == .first ? .more : .first
                         self?.rebuild()
                     }
-                    toggle.accessibilityLabel = page == 1 ? "More symbols" : "First symbols"
+                    toggle.accessibilityLabel = page == .first ? "More symbols" : "First symbols"
                 } else if language == .english {
                     toggle = KeyButton(title: "Shift", symbol: shiftSymbol, modifier: true)
                     toggle.addTarget(self, action: #selector(tapEnglishShift(_:event:)), for: .touchUpInside)
@@ -1577,60 +1627,78 @@ final class KeyboardViewController: UIInputViewController {
         let symbols = command(symbolPage == nil ? digitsLabel :
                                 (language == .burmese ? "ကခ" : "abc")) { [weak self] in
             guard let self else { return }
-            if self.isSearchingEmoji { self.emojiPicker?.commitQueryComposition() }
-            else { self.finishComposition() }
-            self.doubleSpace = DoubleSpaceShortcut()
-            self.typedOnSymbols = false
-            self.symbolPage = self.symbolPage == nil ? 1 : nil
-            self.deferredSpace = DeferredEnglishSpace()
-            self.manualShiftContext = nil
-            self.shift = self.language == .english && self.symbolPage == nil && self.englishShift(for: HostContext(self.textDocumentProxy))
-            self.rebuild()
-            self.updateSuggestions()
+            self.showPage(self.symbolPage == nil ? .first : nil)
         }
         symbols.accessibilityLabel = symbolPage == nil ? "Show symbols" : "Show letters"
+        if symbolPage == nil {
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdSymbols(_:)))
+            hold.minimumPressDuration = longPressDelay.duration
+            symbols.addGestureRecognizer(hold)
+            symbols.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Show numpad") { [weak self] _ in
+                self?.openNumpad()
+                return true
+            }]
+        }
         bottom.addArrangedSubview(symbols)
         if needsInputModeSwitchKey {
             let globe = KeyButton(title: "Next keyboard", symbol: "globe", modifier: true)
             globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
             bottom.addArrangedSubview(globe)
         }
-        let punctuation: (leading: String, trailing: LetterKey)
-        switch symbolPage {
-        case 2: punctuation = ("≤", LetterKey("≥"))
-        case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
-        case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
-        case 1 where language == .english && !isSearchingEmoji:
-            punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
-        default: punctuation = (",", LetterKey("."))
-        }
-        let offersEmoji = symbolPage == nil && !isSearchingEmoji
-        let leadingKey = letterButton(LetterKey(punctuation.leading))
-        if offersEmoji {
-            leadingKey.showEmojiShortcut()
-            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
-            hold.minimumPressDuration = longPressDelay.duration
-            leadingKey.addGestureRecognizer(hold)
-            leadingKey.accessibilityHint = "Hold, then lift to open emoji."
-            leadingKey.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
-                self?.openEmoji()
-                return true
-            }]
-        }
-        bottom.addArrangedSubview(leadingKey)
-        if languageChoice != .burmeseOnly || isSearchingEmoji {
-            let languages = command(language == .burmese ? "abc" : "ကခ") { [weak self] in
-                self?.switchTypingLanguage()
+        var trailing: LetterKey?
+        if symbolPage == .numpad {
+            let punctuation = command("!?#") { [weak self] in self?.showPage(.first) }
+            punctuation.accessibilityLabel = "Show symbols"
+            bottom.addArrangedSubview(punctuation)
+            let digits = command(myanmarDigits ? "123" : "၁၂၃") { [weak self] in
+                guard let self else { return }
+                myanmarDigits.toggle()
+                UserDefaults.standard.set(myanmarDigits, forKey: Self.numpadDigitsKey)
+                doubleSpace = DoubleSpaceShortcut()
+                rebuild()
             }
-            languages.surface = .accent
-            languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
-            bottom.addArrangedSubview(languages)
+            digits.surface = .accent
+            digits.accessibilityLabel = myanmarDigits ? "Use English digits" : "Use Myanmar digits"
+            bottom.addArrangedSubview(digits)
+        } else {
+            let punctuation: (leading: String, trailing: LetterKey)
+            switch symbolPage {
+            case .more: punctuation = ("≤", LetterKey("≥"))
+            case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
+            case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
+            case .first where language == .english && !isSearchingEmoji:
+                punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
+            default: punctuation = (",", LetterKey("."))
+            }
+            let offersEmoji = symbolPage == nil && !isSearchingEmoji
+            let leadingKey = letterButton(LetterKey(punctuation.leading))
+            if offersEmoji {
+                leadingKey.showEmojiShortcut()
+                let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
+                hold.minimumPressDuration = longPressDelay.duration
+                leadingKey.addGestureRecognizer(hold)
+                leadingKey.accessibilityHint = "Hold, then lift to open emoji."
+                leadingKey.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
+                    self?.openEmoji()
+                    return true
+                }]
+            }
+            bottom.addArrangedSubview(leadingKey)
+            if languageChoice != .burmeseOnly || isSearchingEmoji {
+                let languages = command(language == .burmese ? "abc" : "ကခ") { [weak self] in
+                    self?.switchTypingLanguage()
+                }
+                languages.surface = .accent
+                languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
+                bottom.addArrangedSubview(languages)
+            }
+            trailing = punctuation.trailing
         }
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
         space.surface = .space
         var spaceSwipes: [UISwipeGestureRecognizer] = []
-        if languageChoice != .burmeseOnly || isSearchingEmoji {
+        if symbolPage != .numpad && (languageChoice != .burmeseOnly || isSearchingEmoji) {
             for direction: UISwipeGestureRecognizer.Direction in [.left, .right] {
                 let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swipeSpace(_:)))
                 swipe.direction = direction
@@ -1650,7 +1718,7 @@ final class KeyboardViewController: UIInputViewController {
             for swipe in spaceSwipes { swipe.require(toFail: hold) }
         }
         bottom.addArrangedSubview(space)
-        bottom.addArrangedSubview(letterButton(punctuation.trailing))
+        if let trailing { bottom.addArrangedSubview(letterButton(trailing)) }
         let enter = returnKey()
         returnButton = enter
         updateReturnAvailability()
@@ -1665,7 +1733,8 @@ final class KeyboardViewController: UIInputViewController {
         for button in bottom.arrangedSubviews where button !== space {
             let fraction: CGFloat
             switch button {
-            case enter: fraction = 0.14
+            case enter: fraction = symbolPage == .numpad ? 0.17 : 0.14
+            case _ where symbolPage == .numpad: fraction = 0.14
             case symbols: fraction = 0.11
             default: fraction = 0.09
             }
@@ -2156,7 +2225,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func returnToLettersAfterSeparator() {
-        guard symbolPage != nil, typedOnSymbols, initialSymbolPage == nil else { return }
+        guard symbolPage != nil, symbolPage != .numpad, typedOnSymbols, initialSymbolPage == nil else { return }
         symbolPage = nil
         typedOnSymbols = false
         manualShiftContext = nil

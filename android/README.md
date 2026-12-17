@@ -8,6 +8,7 @@ The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep
 
 ## Keyboard tools
 
+- In the development build, hold **?123** for the numpad or tap the **3×3 grid** key on the first symbols page. Tap **!?#** to return to symbols. Switch between **123** and **၁၂၃** without changing the letter keyboard. Hold **00** for three zeros or **ကျပ်** for more currencies.
 - Tap the MBoard logo → **Floating keyboard**. Drag the bottom bar to move the keyboard. Tap the bar or choose **Resize keyboard**, then drag a corner. The keyboard fades after three seconds of inactivity. Your first tap still types. To dock, tap the keyboard icon by the bar or drag the bar to the bottom edge. Floating size and position are remembered separately from docked height.
 - While docked, tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
 - Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.

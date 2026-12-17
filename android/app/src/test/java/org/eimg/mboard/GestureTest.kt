@@ -63,6 +63,25 @@ class GestureTest {
         try { assertTrue(dispatchTouchEvent(event)) } finally { event.recycle() }
     }
 
+    @Test fun symbolsHoldOpensOnlyTheNumpadAndExposesTheTalkBackAction() {
+        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done")
+        val symbols = key(layout.rows().last().first())
+        assertTrue(symbols.createAccessibilityNodeInfo().actionList.any {
+            it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK && it.label == "Show numpad"
+        })
+        symbols.touch(ACTION_DOWN)
+        symbols.touch(ACTION_CANCEL)
+        waitFor(500)
+        assertTrue(text.isEmpty())
+        symbols.touch(ACTION_DOWN)
+        waitFor(500)
+        symbols.touch(ACTION_UP)
+        assertEquals(listOf("Numpad"), text)
+        symbols.touch(ACTION_DOWN)
+        symbols.touch(ACTION_UP)
+        assertEquals(listOf("Numpad", "?123"), text)
+    }
+
     @Test fun globeHoldAndCancellationNeverTriggerALanguageTap() {
         val globe = key(Key("Switch to English", command = Command.LANGUAGE))
         val timeout = android.view.ViewConfiguration.getLongPressTimeout().toLong() + 10

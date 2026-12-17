@@ -309,7 +309,7 @@ internal class EmojiPanel(
         val current = query.text
         val token = ++generation
         val numbers = searchNumbers(context, prefs, searchHeight)
-        keys?.render(Layout(my, layer, shift, FieldRules(), numbers, "Done"),
+        keys?.render(Layout(my, layer, shift, FieldRules(), numbers, "Done", myanmarDigits = prefs.myanmarDigits),
             heightLimit = searchHeight - resultsHeight)
         keys?.toolbar(listOf(
             Tool("", "Back to emoji", icon = R.drawable.ic_back) { back() },
@@ -359,13 +359,20 @@ internal class EmojiPanel(
         if (alternate == null) tick(false)
         when (key.command) {
             Command.TYPE -> {
-                query.input(alternate ?: key.label, prefs.correctAA)
+                query.input(alternate ?: key.label, prefs.correctAA, literal = layer == Layer.NUMPAD)
                 shift = Shift.OFF
             }
             Command.DELETE -> query.erase()
             Command.SPACE -> query.input(" ", false)
             Command.SHIFT -> shift = if (shift == Shift.OFF) Shift.ONCE else Shift.OFF
-            Command.SYMBOLS -> layer = if (layer == Layer.LETTERS) Layer.SYMBOLS else Layer.LETTERS
+            Command.SYMBOLS -> layer = Layer.SYMBOLS
+            Command.LETTERS -> layer = Layer.LETTERS
+            Command.NUMPAD -> {
+                query.seal()
+                shift = Shift.OFF
+                layer = Layer.NUMPAD
+            }
+            Command.DIGITS -> prefs.myanmarDigits = !prefs.myanmarDigits
             Command.MORE -> layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
             Command.LANGUAGE -> return switchLanguage()
             Command.ENTER -> return close()
@@ -373,6 +380,7 @@ internal class EmojiPanel(
         update()
     }
     override fun switchLanguage() {
+        if (layer == Layer.NUMPAD) return
         my = !my
         shift = Shift.OFF
         layer = Layer.LETTERS

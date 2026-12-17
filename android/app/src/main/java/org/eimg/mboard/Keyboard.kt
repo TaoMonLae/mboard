@@ -379,7 +379,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun currentLayout(): Layout {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch)
+        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits)
     }
 
     private fun render(force: Boolean = false) {
@@ -928,8 +928,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 manualLower = shift == Shift.OFF
                 lastShift = if (double) -1000L else now
             }
-            Command.SYMBOLS -> {
-                layer = if (layer == Layer.LETTERS) Layer.SYMBOLS else Layer.LETTERS
+            Command.NUMPAD -> {
+                session.finish()
+                layer = Layer.NUMPAD
+                shift = Shift.OFF
+                manualLower = false
+            }
+            Command.DIGITS -> prefs.myanmarDigits = !prefs.myanmarDigits
+            Command.SYMBOLS, Command.LETTERS -> {
+                layer = if (key.command == Command.SYMBOLS) Layer.SYMBOLS else Layer.LETTERS
                 shift = Shift.OFF
                 autoShift()
             }
@@ -956,14 +963,14 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
                     runCatching { currentInputConnection?.performEditorAction(id) }
                 } else runCatching { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
-                layer = Layer.LETTERS
+                if (layer != Layer.NUMPAD) layer = Layer.LETTERS
                 autoShift()
             }
             Command.SPACE, Command.TYPE -> {
                 val space = key.command == Command.SPACE
                 val value = if (space) " " else alternate ?: key.label
                 input(value, key, last, now, alternate == null)
-                if (space) layer = Layer.LETTERS
+                if (space && layer != Layer.NUMPAD) layer = Layer.LETTERS
                 if (shift != Shift.LOCKED) shift = Shift.OFF
                 manualLower = false
                 autoShift()
@@ -978,6 +985,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val preserveCase = lowerIAt != null && lowerIAt == at?.position
         lowerIAt = null
         session.align(at)
+        if (layer == Layer.NUMPAD && key.command == Command.TYPE) {
+            writing?.clear()
+            session.commitLiteral(value)
+            return
+        }
         var spaced = false
         if (at != null && at.collapsed) {
             if (tap && last != null && last.key == key && now - last.time in 0..290 &&
@@ -1047,7 +1059,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun switchLanguage() {
-        if (!active || rules.numeric || !languageSwitch) return
+        if (!active || rules.numeric || !languageSwitch || layer == Layer.NUMPAD) return
         session.finish()
         if (listening != null) anchored = null
         clearInteractions(keepSpeech = listening != null || pendingPhrase != null)

@@ -181,9 +181,23 @@ enum KeyboardLayout {
     }
 
     static func symbols(_ language: Language, second: Bool) -> [[LetterKey]] {
-        var rows = second ? ["~`±•√π÷×§∆", "£¢€¥^°=≠…—", "%©®™✓[]"]
+        var rows = second ? ["~`±•√π÷×§∆", "£¢€¥^°=≠…—", "%©®™✓\\|"]
                           : [language == .burmese ? "၁၂၃၄၅၆၇၈၉၀" : "1234567890", "@#$_&-+()/", "*\"':;!?"]
-        if !second { rows.insert("=%<>[]{}\\|", at: 2) }
+        if !second { rows.insert("=%<>[]{}", at: 2) }
         return rows.map { $0.map { LetterKey(String($0)) } }
+    }
+
+    // Delete completes the last row in the keyboard view.
+    static func numpad(myanmar: Bool) -> [[LetterKey]] {
+        let digits = myanmar ? shifted[0] : "1234567890".map { String($0) }
+        let zero = digits[9]
+        return [
+            [LetterKey("+")] + digits[0...2].map { LetterKey($0) } +
+                [LetterKey("ကျပ်", alternatives: ["Ks", "MMK", "$", "฿"])],
+            [LetterKey("-")] + digits[3...5].map { LetterKey($0) } + [LetterKey(",")],
+            [LetterKey("×")] + digits[6...8].map { LetterKey($0) } + [LetterKey("=")],
+            [LetterKey("÷"), LetterKey(zero + zero, alternatives: [zero + zero + zero]),
+             LetterKey(zero), LetterKey(".")]
+        ]
     }
 }

@@ -3783,16 +3783,20 @@ final class TypingTests: XCTestCase {
         defer { selectLongPressDelay(originalDelay, in: app) }
         let one = app.buttons["key.1"]
         func toggleRow() {
+            let language = app.buttons["Switch to English"].exists ? "Burmese" : "English"
             openKeyboardPreferences(in: app)
             let enabled = preferenceChoice("numberRow.on", in: app).isSelected
             preferenceChoice(enabled ? "numberRow.off" : "numberRow.on", in: app).tap()
             let sheet = app.navigationBars["Keyboard Preferences"]
             sheet.buttons["closeKeyboardPreferences"].tap()
             XCTAssertTrue(sheet.waitForNonExistence(timeout: 4))
-            field.tap()
-            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 5))
-            // First focus can select the accented sample. Place the caret once the keyboard is visible.
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)).tap()
+            // After rotation the top of the field can be behind the Settings button.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.72)).tap()
+            // The first touch can stop the table scrolling back into position.
+            if !app.buttons["Show symbols"].waitForExistence(timeout: 2), !app.keyboards.firstMatch.exists {
+                field.tap()
+            }
+            selectKeyboard(language, in: app)
         }
         let startedEnabled = one.exists
         if startedEnabled { toggleRow() }
@@ -3813,7 +3817,7 @@ final class TypingTests: XCTestCase {
             let before = field.value as? String
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 rotate(orientation, waitingFor: "key.=")
-                for symbol in "=%<>[]{}\\|" {
+                for symbol in "=%<>[]{}" {
                     let key = app.buttons["key." + String(symbol)]
                     XCTAssertTrue(key.isHittable)
                     XCTAssertGreaterThan(key.frame.minY, app.buttons["key.@"].frame.maxY)
@@ -3833,8 +3837,8 @@ final class TypingTests: XCTestCase {
             rotate(.portrait, waitingFor: "More symbols")
             app.buttons["More symbols"].tap()
             XCTAssertTrue(app.buttons["key.~"].isHittable)
-            for kept in "=%[]" { XCTAssertTrue(app.buttons["key." + String(kept)].isHittable) }
-            for removed in "<>{}\\|" { XCTAssertFalse(app.buttons["key." + String(removed)].exists) }
+            for kept in "=%\\|" { XCTAssertTrue(app.buttons["key." + String(kept)].isHittable) }
+            for removed in "<>{}[]" { XCTAssertFalse(app.buttons["key." + String(removed)].exists) }
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 rotate(orientation, waitingFor: "key.≤")
                 for symbol in "≤≥≠±…—" { XCTAssertTrue(app.buttons["key." + String(symbol)].isHittable) }
@@ -3867,12 +3871,14 @@ final class TypingTests: XCTestCase {
         let a = english("a").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         a.press(forDuration: 0.55, thenDragTo: a.withOffset(CGVector(dx: 54, dy: 0)))
         XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá")
+        // End the accented word so iOS does not select it for spelling correction on refocus.
+        app.buttons["Space"].tap()
         toggleRow()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá ")
         one.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá1")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá 1")
         english("e").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá1é")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá 1é")
         app.buttons["Show symbols"].tap()
         checkCommonSymbols(burmese: false)
         app.buttons["Show letters"].tap()
@@ -3898,11 +3904,15 @@ final class TypingTests: XCTestCase {
         checkCommonSymbols(burmese: true)
         app.buttons["Show letters"].tap()
         toggleRow()
+        // The refocus tap may have landed inside the mixed-language sample during scrolling.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)).tap()
+        XCTAssertEqual(field.value as? String, beforeEmoji)
         for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
         app.buttons["Shift"].tap()
         app.buttons["key.ကျပ်"].tap()
         app.buttons["numberRow.၂"].press(forDuration: 0.55)
-        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",၁၂၀၀ကျပ်2"))
+        let amount = field.value as? String ?? ""
+        XCTAssertTrue(amount.hasSuffix(",၁၂၀၀ကျပ်2"), "Unexpected practice text: \(amount)")
         let original = app.buttons["Space"].frame
         app.buttons["Show symbols"].tap()
         XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)
@@ -4273,7 +4283,7 @@ final class TypingTests: XCTestCase {
         app.buttons["Show symbols"].tap()
         checkRow("More symbols", "*", "?", 1.4)
         app.buttons["More symbols"].tap()
-        checkRow("First symbols", "%", "]", 1.4)
+        checkRow("First symbols", "%", "|", 1.4)
         app.buttons["Show letters"].tap()
         selectKeyboard("Burmese", in: app)
     }
@@ -4694,6 +4704,88 @@ final class TypingTests: XCTestCase {
         learned.press(forDuration: 1)
         visibleMenuItem("Forget This Suggestion", in: app).tap()
         XCTAssertFalse(learned.exists)
+    }
+
+    func testNumpadFromSymbolsAndHold() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        defer { setMenuChoice("Word Suggestions", enabled: previous, in: app) }
+        let letters = app.buttons["Show symbols"]
+        let originalHeight = app.buttons["Space"].frame.minY
+        app.buttons["key.က"].tap()
+        letters.tap()
+        let pad = app.buttons["Show numpad"]
+        XCTAssertEqual(pad.frame.width, app.buttons["key.="].frame.width * 2 + 4, accuracy: 2)
+        captureComposition(app, "Numpad shortcut on symbols")
+        pad.tap()
+        let toEnglish = app.buttons["Use English digits"]
+        let toMyanmar = app.buttons["Use Myanmar digits"]
+        let originallyMyanmar = toEnglish.exists
+        if originallyMyanmar { toEnglish.tap() }
+        XCTAssertEqual(app.buttons["Space"].frame.minY, originalHeight, accuracy: 1)
+        let delete = app.buttons["Delete"].frame
+        XCTAssertEqual(delete.midY, app.buttons["key.0"].frame.midY, accuracy: 1)
+        XCTAssertGreaterThan(delete.minX, app.buttons["key.."].frame.maxX)
+        captureComposition(app, "English digits on Burmese keyboard")
+        app.buttons["Show symbols"].tap()
+        XCTAssertTrue(app.buttons["More symbols"].isHittable)
+        XCTAssertEqual(field.value as? String, "က")
+        pad.tap()
+        app.buttons["Space"].tap()
+        for key in ["1", "00", "×", "2", "="] { app.buttons["key." + key].tap() }
+        XCTAssertTrue(app.buttons["completion.200"].waitForExistence(timeout: 3))
+        app.buttons["completion.200"].tap()
+        app.buttons["Space"].tap()
+        app.buttons["key.ကျပ်"].tap()
+        XCTAssertEqual(field.value as? String, "က 200 ကျပ်")
+        toMyanmar.tap()
+        app.buttons["Show letters"].tap()
+        XCTAssertTrue(app.buttons["key.က"].exists)
+        selectKeyboard("English", in: app)
+        letters.press(forDuration: 0.65)
+        XCTAssertTrue(toEnglish.waitForExistence(timeout: 3))
+        captureComposition(app, "Myanmar digits on English keyboard")
+        app.buttons["key.၁"].tap()
+        app.buttons["key.၀၀"].press(forDuration: 0.65)
+        app.buttons["key.၀၀"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertEqual(field.value as? String, "က 200 ကျပ်၁၀၀၀၀")
+        if !originallyMyanmar { toEnglish.tap() }
+        app.buttons["Show letters"].tap()
+        XCTAssertTrue(app.buttons["Switch to Burmese"].exists)
+        selectKeyboard("Burmese", in: app)
+    }
+
+    func testNumpadInEmojiSearchKeepsHostTextIntact() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        app.buttons["key.က"].tap()
+        openEmoji(in: app)
+        let query = app.buttons["emoji.search.query"]
+        query.tap()
+        app.buttons["Show symbols"].press(forDuration: 0.65)
+        let myanmar = app.buttons["Use English digits"].exists
+        let one = myanmar ? "၁" : "1"
+        let zero = myanmar ? "၀" : "0"
+        app.buttons["key." + one].tap()
+        app.buttons["key." + zero + zero].tap()
+        app.buttons["Delete"].tap()
+        app.buttons["key.ကျပ်"].tap()
+        app.buttons["Show symbols"].tap()
+        app.buttons["Show letters"].tap()
+        XCTAssertEqual(query.value as? String, one + zero + "ကျပ်")
+        app.buttons["Back to emoji list"].tap()
+        app.buttons["Back to Keyboard"].tap()
+        XCTAssertEqual(field.value as? String, "က")
     }
 
     func testArithmeticSuggestionsInThePracticeField() {

@@ -10,7 +10,8 @@ class LayoutsTest {
         for (my in listOf(true, false)) for (layer in Layer.entries) for (shift in Shift.entries) {
             val rows = normal.copy(my = my, layer = layer, shift = shift).rows()
             val keys = rows.flatten()
-            for (c in listOf(Command.ENTER, Command.SPACE, Command.DELETE, Command.LANGUAGE)) {
+            val switch = if (layer == Layer.NUMPAD) Command.DIGITS else Command.LANGUAGE
+            for (c in listOf(Command.ENTER, Command.SPACE, Command.DELETE, switch)) {
                 assertEquals(1, keys.count { it.command == c })
             }
             assertTrue(rows.all { it.isNotEmpty() && it.size <= 10 })
@@ -55,6 +56,33 @@ class LayoutsTest {
             assertFalse(current.any { it.command == Command.LANGUAGE })
             assertEquals(previous.filter { it.command == Command.LANGUAGE || it.command == Command.SPACE }
                 .sumOf { it.weight.toDouble() }, current.single { it.command == Command.SPACE }.weight.toDouble(), .001)
+        }
+    }
+
+    @Test fun numpadOccupiesTwoSlotsAndKeepsAllSymbols() {
+        for (my in listOf(true, false)) {
+            val first = normal.copy(my = my, layer = Layer.SYMBOLS).rows()[2]
+            assertEquals(Command.NUMPAD, first.first().command)
+            assertEquals(2f, first.first().weight)
+            assertEquals("=%<>[]{}", first.drop(1).joinToString("") { it.label })
+            val more = normal.copy(my = my, layer = Layer.MORE).rows()[2]
+            assertEquals("%©®™✓\\|", more.filter { it.command == Command.TYPE }.joinToString("") { it.label })
+            for (local in listOf(true, false)) {
+                val pad = normal.copy(my = my, layer = Layer.NUMPAD, myanmarDigits = local,
+                    numberRow = true, languageSwitch = false).rows()
+                assertEquals(5, pad.size)
+                val keys = pad.take(3).flatMap { it.slice(1..3) } + pad[3][2]
+                assertEquals(if (local) "၁၂၃၄၅၆၇၈၉၀" else "1234567890", keys.joinToString("") { it.label })
+                assertEquals(if (local) "၀၀၀" else "000", pad[3][1].choices.single())
+                assertEquals(listOf("Ks", "MMK", "$", "฿"), pad[0][4].choices)
+                assertEquals("=", pad[2].last().label)
+                assertEquals(Command.DELETE, pad[3].last().command)
+                assertEquals(Command.ENTER, pad.last().last().command)
+                assertEquals(Command.SYMBOLS, pad.last()[1].command)
+                assertFalse(pad.last()[1].numpadShortcut)
+                assertEquals(Command.DIGITS, pad.last()[2].command)
+                assertEquals(Command.LETTERS, pad.last()[0].command)
+            }
         }
     }
 

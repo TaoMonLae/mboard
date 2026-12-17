@@ -75,13 +75,16 @@ internal class Session(private val editor: Editor) {
         start = if (composing) from else minOf(left, right)
     }
 
+    fun commitLiteral(key: String) {
+        finish()
+        editor.commit(key)
+        if (start >= 0) start += key.length
+    }
+
     fun type(key: String, correctAA: Boolean = false, context: String = "", mayReviseWa: Boolean = false) {
         if (key.isEmpty()) return
         if (literal || !Burmese.accepts(key)) {
-            finish()
-            editor.commit(key)
-            if (start >= 0) start += key.length
-            return
+            return commitLiteral(key)
         }
         if (text.length >= 64) finish()
         if (Burmese.boundary(text, key)) {

@@ -2,19 +2,19 @@ package org.eimg.mboard.engine
 
 import kotlin.math.roundToInt
 
-internal enum class Layer { LETTERS, SYMBOLS, MORE }
+internal enum class Layer { LETTERS, SYMBOLS, MORE, NUMPAD }
 internal enum class Shift { OFF, AUTO, ONCE, LOCKED }
-internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE }
+internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE, LETTERS, NUMPAD, DIGITS }
 internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
-    val locked: Boolean = false, val emojiShortcut: Boolean = false
+    val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false
 )
 
 internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
     val numberRow: Boolean, val action: String, val decimalMark: String = ".",
-    val languageSwitch: Boolean = true
+    val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false
 ) {
     val numeric get() = field.numeric
     fun rows(): List<List<Key>> = Layouts.rows(this)
@@ -149,6 +149,27 @@ internal object Layouts {
         }
     }
 
+    val numpadKey = command(Command.NUMPAD, "Numpad", "Show numpad", 2f)
+    private fun lettersKey(my: Boolean) = command(Command.LETTERS, if (my) "ကခဂ" else "ABC", "Letters", 1.5f)
+
+    private fun numpad(layout: Layout): List<List<Key>> = with(layout) {
+        val d = if (myanmarDigits) localDigits else digits
+        val zero = d.last().toString()
+        fun digit(text: String, choices: List<String> = emptyList()) = Key(text, choices, weight = 1.55f)
+        fun row(operator: String, start: Int, end: Key) =
+            listOf(Key(operator)) + d.substring(start, start + 3).map { digit(it.toString()) } + end
+        val toggle = command(Command.DIGITS, if (myanmarDigits) "123" else "၁၂၃",
+            if (myanmarDigits) "Use English digits" else "Use Myanmar digits", 1.5f, true)
+        listOf(
+            row("+", 0, Key("ကျပ်", listOf("Ks", "MMK", "$", "฿"))),
+            row("-", 3, Key(",")),
+            row("×", 6, Key("=")),
+            listOf(Key("÷"), digit(zero.repeat(2), listOf(zero.repeat(3))), digit(zero), digit("."), erase.copy(weight = 1f)),
+            listOf(lettersKey(my), command(Command.SYMBOLS, "!?#", "Symbols", 1.5f), toggle,
+                command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", 4f), enter(action))
+        )
+    }
+
     private fun pad(layout: Layout): List<List<Key>> {
         val field = layout.field
         val lines = listOf("123", "456", "789").map(::characters)
@@ -175,6 +196,7 @@ internal object Layouts {
 
     fun rows(layout: Layout): List<List<Key>> = with(layout) {
         if (numeric) return pad(this)
+        if (layer == Layer.NUMPAD) return numpad(this)
         val letters = layer == Layer.LETTERS
         val more = layer == Layer.MORE
         val local = my && letters
@@ -187,16 +209,19 @@ internal object Layouts {
             }
         }
         val lines = when {
-            more -> listOf("~\u0060±•√π÷×\u00a7∆", "£¢€¥^°=≠…—", "%©®™✓[]").map(::characters)
+            more -> listOf("~\u0060±•√π÷×\u00a7∆", "£¢€¥^°=≠…—", "%©®™✓\\|").map(::characters)
             !letters -> listOf(if (my) localDigits else digits, "@#\$_&-+()/",
-                "=%<>[]{}\\|", "*\"':;!?").map(::characters)
+                "=%<>[]{}", "*\"':;!?").map(::characters)
             my -> burmese(shift != Shift.OFF, numberRow)
             else -> english(shift != Shift.OFF)
         }
-        rows += lines.dropLast(1)
+        rows += lines.dropLast(1).mapIndexed { index, line ->
+            if (layer == Layer.SYMBOLS && index == 2) listOf(numpadKey) + line else line
+        }
         val modifier = if (letters) Key("Shift", command = Command.SHIFT, weight = 1.35f,
             active = shift != Shift.OFF, locked = shift == Shift.LOCKED)
-            else command(Command.MORE, if (more) "123" else "÷×", "More symbols", 1.4f)
+            else if (more) command(Command.MORE, "123", "First symbols", 1.4f)
+            else command(Command.MORE, "÷×", "More symbols", 1.4f)
         rows += listOf(modifier) + lines.last() + erase
         val punctuation = when {
             more -> "≤"
@@ -213,8 +238,8 @@ internal object Layouts {
                 "&", "%", "+", "\"", "-", "'", "(", ")"))
         }
         rows += listOfNotNull(
-            command(Command.SYMBOLS, if (letters) "?123" else if (my) "ကခဂ" else "ABC",
-                if (letters) "Symbols" else "Letters", 1.5f),
+            if (letters) Key("?123", command = Command.SYMBOLS, name = "Symbols", weight = 1.5f, numpadShortcut = true)
+            else lettersKey(my),
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
             Key(if (my) "Switch to English" else "Switch to Burmese",
                 command = Command.LANGUAGE, weight = 1.2f, active = true).takeIf { languageSwitch },

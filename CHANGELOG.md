@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased · Android
+## Unreleased
+
+### Both platforms
+
+- Hold the symbols key or tap the **3×3 grid** key on the first symbols page to open the numpad. Tap **!?#** to return to symbols. Choose English or Myanmar digits, type amounts with **00** and **ကျပ်**, and enter calculations. Find `\` and `|` on the second symbols page.
+
+### Android
 
 - Clipboard history is now on by default, including after an update if you never changed the setting. If you turned it off, it stays off. Tap the keyboard bookmark to see recent copies. Turn history off in Keyboard Preferences to clear them.
 - Quick Paste and Clipboard history now accept formatted text from web pages and other apps. Pasting keeps line breaks and drops formatting. Clipboard history also catches copies made before you tap a text field in another app.

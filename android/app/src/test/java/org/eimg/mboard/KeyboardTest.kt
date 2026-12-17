@@ -82,6 +82,33 @@ class KeyboardTest {
         }
     }
 
+    @Test fun numpadUsesIndependentDigitsAndKeepsConsecutiveZerosLiteral() {
+        prefs.englishEnabled = false
+        prefs.set("alternates", 2)
+        val field = start()
+        tap("က", "Symbols", "Show numpad", "1", "00", "00", "Space", "ကျပ်", "Use Myanmar digits")
+        assertEquals("က10000 ကျပ်", field.text.toString())
+        tap("Symbols", "Show numpad", "၁", "၀၀", "Letters", "က")
+        assertTrue(view.descendants().single { it.contentDescription == "Symbols" }.performLongClick())
+        assertTrue(view.descendants().single { it.contentDescription == "၀၀" }.performLongClick())
+        tap("Use English digits", "2", "Letters")
+        assertEquals("က10000 ကျပ်၁၀၀က၀၀၀2", field.text.toString())
+        assertTrue(prefs.myanmar)
+        assertFalse(prefs.myanmarDigits)
+    }
+
+    @Test fun newFieldRestoresLettersButRemembersNumpadDigits() {
+        val first = start()
+        tap("Symbols", "Show numpad", "Use Myanmar digits", "၁")
+        service.switchLanguage()
+        tap("၂")
+        service.onFinishInputView(true)
+        val second = start()
+        tap("က", "Symbols", "Show numpad", "၃", "Use English digits", "4")
+        assertEquals("၁၂", first.text.toString())
+        assertEquals("က၃4", second.text.toString())
+    }
+
     @Test fun savedTextPreservesWhitespaceAndCannotFollowTheUserIntoAnotherField() {
         val store = SavedText(activity)
         val item = Snippet("  မင်္ဂလာပါ\nHello 👋  ", "Reply")

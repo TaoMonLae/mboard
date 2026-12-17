@@ -62,6 +62,20 @@ class EmojiPanelTest {
         assertEquals(1, deletes)
     }
 
+    @Test fun numpadSearchKeepsInputAndDeleteInsideTheQuery() {
+        val panel = open()
+        panel.awaitButton("Search emoji").performClick()
+        for (key in listOf("Symbols", "More symbols", "First symbols", "Show numpad",
+                "1", "00", "Delete", "Use Myanmar digits", "၂", "ကျပ်", "Symbols", "Letters")) {
+            panel.awaitButton(key).performClick()
+        }
+        panel.awaitButton("Clear emoji search, 10၂ကျပ်")
+        assertTrue(prefs.myanmarDigits)
+        assertTrue(inserted.isEmpty())
+        assertEquals(0, deletes)
+        panel.dispose()
+    }
+
     @Test fun firstRecentDoesNotMoveTheGridBetweenTaps() {
         val panel = open()
         panel.awaitButton("Flags")

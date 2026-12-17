@@ -17,6 +17,9 @@ internal class Prefs(context: Context) {
     var myanmar: Boolean
         get() = flag("my", true)
         set(value) = set("my", value)
+    var myanmarDigits: Boolean
+        get() = flag("numpadMyanmarDigits")
+        set(value) = set("numpadMyanmarDigits", value)
     var floating: Boolean
         get() = flag("floating")
         set(value) = set("floating", value)
