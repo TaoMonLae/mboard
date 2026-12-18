@@ -415,6 +415,21 @@ private extension NoteCapture {
 }
 
 final class LongNoteTests: XCTestCase {
+    func testRecordingOptOutSkipsOriginalAudioForBothModes() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertEqual(RecordingRetention.selected(in: defaults), .forever)
+        for value in [RecordingRetention.off.rawValue, "unknown"] {
+            defaults.set(value, forKey: RecordingRetention.key)
+            for continuous in [false, true] {
+                let capture = NoteCapture(rate: 16_000, continuous: continuous, retention: .selected(in: defaults))
+                XCTAssertNil(capture.original)
+                capture.closeStream()
+            }
+        }
+    }
+
     func testUninterruptedSpeechRollsAcrossBoundariesWithoutLosingSamples() async throws {
         let capture = NoteCapture(rate: 16_000)
         let samples = (0..<(16_000 * 47 + 123)).map { Float($0 % 101) / 110 }

@@ -105,6 +105,18 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertEqual(card.staticTexts["savedAudioReady"].label, "Ready")
         app.buttons["closeSavedAudio"].tap()
         XCTAssertEqual(app.textViews["readerText"].value as? String, source)
+        app.navigationBars.buttons.firstMatch.tap()
+        let transcript = app.staticTexts["transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 5))
+        for action in ["Cancel", "Clear History"] {
+            app.buttons["voiceNotesSettings"].tap()
+            app.buttons["clearHistory"].tap()
+            let confirm = app.alerts.buttons[action]
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+            confirm.tap()
+            if action == "Cancel" { XCTAssertEqual(transcript.label, source) }
+        }
+        XCTAssertTrue(transcript.waitForNonExistence(timeout: 5))
         app.mboardTab("MBoard").tap()
         let row = app.cells["openSavedAudio"]
         for _ in 0..<5 where !row.isHittable { app.tables.firstMatch.swipeUp() }
