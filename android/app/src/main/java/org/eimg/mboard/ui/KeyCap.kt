@@ -100,7 +100,6 @@ internal class KeyCap(
         Command.NUMPAD -> R.drawable.ic_numpad
         Command.LANGUAGE -> R.drawable.ic_globe
         Command.DELETE -> R.drawable.ic_delete
-        Command.CURSOR_LEFT, Command.CURSOR_RIGHT -> R.drawable.ic_back
         Command.ENTER -> if (value.label == "↵") R.drawable.ic_return else null
         Command.SHIFT -> when {
             value.locked -> R.drawable.ic_caps_lock
@@ -145,7 +144,7 @@ internal class KeyCap(
     private val delay = prefs.hold
     private val space = key.command == Command.SPACE
     private val language = key.command == Command.LANGUAGE
-    private val repeatOnHold = key.command == Command.DELETE || key.command == Command.CURSOR_LEFT || key.command == Command.CURSOR_RIGHT
+    private val repeatOnHold = key.command == Command.DELETE
     private var downX = 0f
     private var downY = 0f
     private var origin = 0f
@@ -271,13 +270,7 @@ internal class KeyCap(
 
     override fun onDraw(canvas: Canvas) {
         icon?.let {
-            val mirror = key.command == Command.CURSOR_RIGHT
-            if (mirror) {
-                canvas.save()
-                canvas.scale(-1f, 1f, width / 2f, height / 2f)
-            }
             it.draw(canvas)
-            if (mirror) canvas.restore()
             return
         }
         smile?.draw(canvas)

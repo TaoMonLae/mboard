@@ -126,9 +126,6 @@ final class KeyboardViewController: UIInputViewController {
     private let bottom = UIStackView()
     private var bottomHeight: NSLayoutConstraint?
     private let savedTextButton = UIButton(type: .system)
-    private let tabletShortcuts = UIStackView()
-    private let emojiButton = UIButton(type: .system)
-    private let numpadButton = UIButton(type: .system)
     private let handwritingButton = UIButton(type: .system)
     private static var copyWindow = QuickPasteWindow()
     private var quickPaste: QuickPasteTarget?
@@ -360,7 +357,6 @@ final class KeyboardViewController: UIInputViewController {
     private weak var englishShiftButton: KeyButton?
     private var emojiPicker: EmojiPicker?
     private let keyPopup = KeyPopup()
-    private var repeatingCursor: Timer?
     private var repeatingDelete: Timer?
     private struct SuggestionRequest: Equatable {
         let context: HostContext
@@ -537,25 +533,7 @@ final class KeyboardViewController: UIInputViewController {
         hideButton.accessibilityLabel = "Hide Keyboard"
         hideButton.addAction(UIAction { [weak self] _ in self?.hideKeyboard() }, for: .touchUpInside)
         toolbar.addArrangedSubview(savedTextButton)
-        tabletShortcuts.distribution = .fillEqually
-        tabletShortcuts.isHidden = true
-        emojiButton.setImage(UIImage(systemName: "face.smiling"), for: .normal)
-        emojiButton.accessibilityIdentifier = "toolbarEmoji"
-        emojiButton.accessibilityLabel = "Open Emoji"
-        emojiButton.addAction(UIAction { [weak self] _ in
-            guard let self, tabletShortcutAvailable else { return }
-            openEmoji()
-        }, for: .touchUpInside)
-        numpadButton.setImage(UIImage(systemName: "square.grid.3x3.fill"), for: .normal)
-        numpadButton.accessibilityIdentifier = "toolbarNumpad"
-        numpadButton.accessibilityLabel = "Open numpad"
-        numpadButton.addAction(UIAction { [weak self] _ in
-            guard let self, tabletShortcutAvailable else { return }
-            if symbolPage == .numpad {
-                playKeyFeedback()
-                showPage(nil)
-            } else { openNumpad() }
-        }, for: .touchUpInside)
+        handwritingButton.isHidden = true
         handwritingButton.setImage(UIImage(systemName: "pencil.tip"), for: .normal)
         handwritingButton.accessibilityIdentifier = "toolbarHandwriting"
         handwritingButton.accessibilityLabel = InkModel.title
@@ -563,9 +541,6 @@ final class KeyboardViewController: UIInputViewController {
             guard let self, tabletShortcutAvailable else { return }
             openHandwriting()
         }, for: .touchUpInside)
-        for button in [emojiButton, numpadButton, handwritingButton] {
-            tabletShortcuts.addArrangedSubview(button)
-        }
         suggestionSlot.isHidden = true
         speechPreview.translatesAutoresizingMaskIntoConstraints = false
         speechPreview.setPreferredSymbolConfiguration(.init(pointSize: 15, weight: .regular), forImageIn: .normal)
@@ -596,7 +571,7 @@ final class KeyboardViewController: UIInputViewController {
         speechPreview.accessibilityIdentifier = "speechPreview"
         speechButton.addAction(UIAction { [weak self] _ in self?.tapDictation() }, for: .touchUpInside)
         toolbar.addArrangedSubview(suggestionSlot)
-        toolbar.addArrangedSubview(tabletShortcuts)
+        toolbar.addArrangedSubview(handwritingButton)
         toolbar.addArrangedSubview(hideButton)
         aloudButton.setImage(UIImage(systemName: "speaker.wave.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17)), for: .normal)
         aloudButton.accessibilityLabel = "Read Aloud"
@@ -640,7 +615,7 @@ final class KeyboardViewController: UIInputViewController {
         translateButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(readCopiedText(_:))))
         toolbar.addArrangedSubview(translateButton)
         toolbar.addArrangedSubview(expandToolbarButton)
-        for button in [savedTextButton, hideButton, aloudButton, translateButton, expandToolbarButton] {
+        for button in [savedTextButton, handwritingButton, hideButton, aloudButton, translateButton, expandToolbarButton] {
             let width = button.widthAnchor.constraint(equalTo: menuButton.widthAnchor)
             width.priority = UILayoutPriority(999) // Let hidden stack items collapse.
             width.isActive = true
@@ -795,14 +770,13 @@ final class KeyboardViewController: UIInputViewController {
             markWidth.constant = wide ? 30 : 25
             menuMark.layer.cornerRadius = wide ? 7 : 6
             chevronEdge.constant = wide ? 21 : 18
-            for (button, size) in [(savedTextButton, 17), (speechPreview, 15), (emojiButton, 17), (numpadButton, 16), (handwritingButton, 17), (hideButton, 15), (aloudButton, 17),
+            for (button, size) in [(savedTextButton, 17), (speechPreview, 15), (handwritingButton, 17), (hideButton, 15), (aloudButton, 17),
                                    (translateButton, 18), (speechButton, 18)] {
                 button.setPreferredSymbolConfiguration(.init(pointSize: CGFloat(size + (wide ? 2 : 0)),
                                                               weight: .regular), forImageIn: .normal)
             }
             quickPaste?.setPreferredSymbolConfiguration(savedTextButton.preferredSymbolConfigurationForImage(in: .normal), forImageIn: .normal)
             updateToolbarLayout(widthChanged: true)
-            rebuild()
         }
         if let panel = toolPanel as? SizePanel { layoutSizePreview(panel) }
         guard let start = reviewStartHeight, let top = reviewTop,
@@ -1356,8 +1330,6 @@ final class KeyboardViewController: UIInputViewController {
         rows.alpha = 1
         bottom.alpha = 1
         keyPopup.dismiss()
-        repeatingCursor?.invalidate()
-        repeatingCursor = nil
         repeatingDelete?.invalidate()
         repeatingDelete = nil
     }
@@ -1591,51 +1563,6 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func cursorKey(_ step: Int) -> KeyButton {
-        let key = command(step < 0 ? "Move cursor left" : "Move cursor right",
-                          symbol: step < 0 ? "arrow.left" : "arrow.right") { [weak self] in
-            self?.stepCursor(step)
-        }
-        key.tag = step
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdCursor(_:)))
-        hold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.4)
-        key.addGestureRecognizer(hold)
-        return key
-    }
-
-    private func stepCursor(_ step: Int) {
-        guard wideToolbar, permitsLocalTextActions, hostIsActive, toolPanel == nil, translationPanel == nil,
-              !isMovingCursor, automaticUndoTask == nil, translationCaretTask == nil,
-              let document = HostContext.identifier(textDocumentProxy) else { return }
-        prepareCursorMovement()
-        queuedCursorSteps.append(step)
-        moveCursor(in: document)
-    }
-
-    @objc private func holdCursor(_ gesture: UILongPressGestureRecognizer) {
-        switch gesture.state {
-        case .began:
-            guard let key = gesture.view, let document = HostContext.identifier(textDocumentProxy) else { return }
-            let step = key.tag
-            playKeyFeedback()
-            stepCursor(step)
-            repeatingCursor?.invalidate()
-            repeatingCursor = Timer.scheduledTimer(withTimeInterval: 0.095, repeats: true) { [weak self, weak key] timer in
-                MainActor.assumeIsolated {
-                    guard let self, key?.window != nil, HostContext.identifier(self.textDocumentProxy) == document else {
-                        timer.invalidate()
-                        return
-                    }
-                    self.stepCursor(step)
-                }
-            }
-        case .ended, .cancelled, .failed:
-            repeatingCursor?.invalidate()
-            repeatingCursor = nil
-        default: break
-        }
-    }
-
     private func deleteKey() -> KeyButton {
         let button = command("Delete", symbol: "delete.left") { [weak self] in self?.backspace() }
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdDelete(_:)))
@@ -1697,8 +1624,6 @@ final class KeyboardViewController: UIInputViewController {
         previousSwitchRequirement = needsInputModeSwitchKey
         currentReturnKey = textDocumentProxy.returnKeyType
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        numpadButton.setImage(UIImage(systemName: symbolPage == .numpad ? "keyboard" : "square.grid.3x3.fill"), for: .normal)
-        numpadButton.accessibilityLabel = symbolPage == .numpad ? "Back to letters" : "Open numpad"
         let digitsLabel = language == .burmese ? "?၁၂၃" : "?123"
         let letterRows: [[LetterKey]]
         switch symbolPage {
@@ -1885,11 +1810,6 @@ final class KeyboardViewController: UIInputViewController {
             for swipe in spaceSwipes { swipe.require(toFail: hold) }
         }
         bottom.addArrangedSubview(space)
-        var arrows = [KeyButton]()
-        if wideToolbar && !isSearchingEmoji && symbolPage != .numpad && textDocumentProxy.permitsPersonalSuggestions {
-            arrows = [cursorKey(-1), cursorKey(1)]
-            for arrow in arrows { bottom.addArrangedSubview(arrow) }
-        }
         if let trailing { bottom.addArrangedSubview(letterButton(trailing)) }
         let enter = returnKey()
         returnButton = enter
@@ -1908,7 +1828,6 @@ final class KeyboardViewController: UIInputViewController {
             case enter: fraction = symbolPage == .numpad ? 0.17 : 0.14
             case _ where symbolPage == .numpad: fraction = 0.14
             case symbols: fraction = 0.11
-            case _ where arrows.contains(where: { $0 === button }): fraction = 0.075
             default: fraction = 0.09
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true
@@ -1927,7 +1846,7 @@ final class KeyboardViewController: UIInputViewController {
         speechButton.tintColor = toolbarTheme.microphoneTint
         quickPaste?.tintColor = speechButton.tintColor
         savedTextButton.tintColor = ink
-        tabletShortcuts.tintColor = ink
+        handwritingButton.tintColor = ink
         hideButton.tintColor = ink
         aloudButton.tintColor = ink
         expandToolbarButton.tintColor = ink
@@ -2824,7 +2743,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var tabletShortcutAvailable: Bool {
-        wideToolbar && !tabletShortcuts.isHidden && permitsLocalTextActions && hostIsActive
+        wideToolbar && !handwritingButton.isHidden && permitsLocalTextActions && hostIsActive
             && toolPanel == nil && translationPanel == nil && !isMovingCursor
     }
 
@@ -2845,8 +2764,7 @@ final class KeyboardViewController: UIInputViewController {
         let action = showingPaste || (!speechPreview.isHidden && displayedUndoID != nil)
         let suggesting = !candidates.isHidden
         let wideSuggestions = suggesting && wideToolbar
-        let shortcuts = (empty || action) && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
-        let equalSlots = shortcuts || wideSuggestions
+        let showPen = (empty || action) && wideToolbar && textDocumentProxy.permitsPersonalSuggestions
         let showsHideButton = empty || action || wideSuggestions || speechToolsExpanded
         toolbar.spacing = showsHideButton ? 0 : 3
         if !showsHideButton && hideButton.isTracking { hideButton.cancelTracking(with: nil) }
@@ -2859,16 +2777,12 @@ final class KeyboardViewController: UIInputViewController {
         savedTextButton.isEnabled = textDocumentProxy.permitsDictationInput && (!speechToolsExpanded || localVoice.phase == .idle)
         if !showSaved && savedTextButton.isTracking { savedTextButton.cancelTracking(with: nil) }
         savedTextButton.isHidden = !showSaved
-        if !shortcuts {
-            for button in [emojiButton, numpadButton, handwritingButton] where button.isTracking {
-                button.cancelTracking(with: nil)
-            }
-        }
-        tabletShortcuts.isHidden = !shortcuts
+        if !showPen && handwritingButton.isTracking { handwritingButton.cancelTracking(with: nil) }
+        handwritingButton.isHidden = !showPen
         if !action { actionWidth.isActive = false }
-        if !equalSlots { tabletMenuWidth.isActive = false }
+        if !wideSuggestions { tabletMenuWidth.isActive = false }
         compactMenuWidth.isActive = !showsHideButton
-        tabletMenuWidth.isActive = equalSlots
+        tabletMenuWidth.isActive = wideSuggestions
         toolbar.directionalLayoutMargins = showsHideButton ? .zero : .init(top: 0, leading: 7, bottom: 0, trailing: 7)
         let wasVisible = !suggestionSlot.isHidden
         suggestionSlot.isHidden = empty || speechToolsExpanded
@@ -3592,7 +3506,6 @@ private extension KeyboardViewController {
         }
         if wideToolbar && proseChanged {
             updateToolbarLayout(widthChanged: true)
-            rebuild()
         }
         trackSpeechContext(context)
     }

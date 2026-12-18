@@ -1252,9 +1252,8 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 5), app.debugDescription)
         let space = app.buttons["Space"].frame
         let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
-        let shortcuts = ["toolbarEmoji", "toolbarNumpad", "toolbarHandwriting"]
         let trailing = ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
-        let tools = (wide ? shortcuts : []) + trailing
+        let tools = (wide ? ["toolbarHandwriting"] : []) + trailing
         let idle = (["MBoard Menu", "toolbarSavedText"] + tools).map { app.buttons[$0].frame }
         // Use the real edit menu so this test also works on simulator runtimes
         // that cannot display a cross-app paste authorization sheet.
@@ -1436,7 +1435,7 @@ final class TypingTests: XCTestCase {
         app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last?.tap()
     }
 
-    func testTabletShortcutsAndCursorKeys() throws {
+    func testTabletToolbarAndSpace() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1446,26 +1445,16 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         let space = app.buttons["Space"].frame
-        let left = app.buttons["Move cursor left"]
-        let right = app.buttons["Move cursor right"]
-        XCTAssertGreaterThanOrEqual(left.frame.width, 44)
-        XCTAssertGreaterThan(left.frame.minX, space.maxX)
-        XCTAssertGreaterThan(right.frame.minX, left.frame.maxX)
-        app.buttons["toolbarNumpad"].tap()
-        XCTAssertFalse(left.exists)
-        XCTAssertTrue(app.buttons["Back to letters"].exists)
-        app.buttons["toolbarNumpad"].tap()
-        XCTAssertEqual(app.buttons["Space"].frame, space)
-        app.buttons["toolbarEmoji"].tap()
-        XCTAssertTrue(app.buttons["Search emoji"].waitForExistence(timeout: 4))
-        app.buttons["Back to Keyboard"].tap()
-        for label in ["key.က", "key.ခ", "Move cursor left", "key.ဂ", "Move cursor right", "key.င"] {
-            app.buttons[label].tap()
+        XCTAssertTrue(app.buttons["toolbarHandwriting"].exists)
+        for layer in ["Show symbols", "Show numpad"] {
+            for id in ["toolbarEmoji", "toolbarNumpad", "Move cursor left", "Move cursor right"] {
+                XCTAssertFalse(app.buttons[id].exists, id)
+            }
+            XCTAssertEqual(app.buttons["Space"].frame, space)
+            app.buttons[layer].tap()
         }
-        XCTAssertEqual(field.value as? String, "ကဂခင")
-        left.press(forDuration: 1.0)
-        app.buttons["key.မ"].tap()
-        XCTAssertEqual(field.value as? String, "မကဂခင")
+        XCTAssertTrue(app.buttons["Show letters"].exists)
+        XCTAssertFalse(app.buttons["toolbarNumpad"].exists)
     }
 
     func testHandwritingMenuAndEditing() {
@@ -2670,7 +2659,13 @@ final class TypingTests: XCTestCase {
         let equation = app.buttons["completion.၁/၃=" + fullAnswer]
         XCTAssertEqual(answer.label, fullAnswer)
         XCTAssertEqual(answer.frame.width, equation.frame.width, accuracy: 1)
-        XCTAssertGreaterThan(answer.frame.width, field.frame.width / 3)
+        if UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680 {
+            XCTAssertGreaterThan(answer.frame.width, app.buttons["toolbarSavedText"].frame.width)
+            XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
+            XCTAssertTrue(app.buttons["speechMic"].isHittable)
+        } else {
+            XCTAssertGreaterThan(answer.frame.width, field.frame.width / 3)
+        }
         answer.tap()
         XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= " + fullAnswer)
         app.buttons["Space"].tap()

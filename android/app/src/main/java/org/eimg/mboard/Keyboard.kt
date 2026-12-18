@@ -399,8 +399,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun currentLayout(): Layout {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits,
-            cursorKeys = surface?.wideToolbar == true)
+        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits)
     }
 
     private fun render(force: Boolean = false) {
@@ -874,7 +873,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val wideSuggestions = compact && suggesting && wide
         val showUndo = compact && edits.canUndo && !speech
         val action = paste != null || (showUndo && !suggesting)
-        val shortcuts = !speech && (!compact || action) && rules.assist && wide
+        val showPen = !speech && (!compact || action) && rules.assist && wide
         val width = if (compact && !wideSuggestions && !action) 0f else 1f
         val tools = mutableListOf<Tool>()
         // Keep the edit action first, including when Undo accompanies suggestions.
@@ -938,18 +937,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 toolbar()
             }
         } else {
-            if (shortcuts) {
-                tools += Tool("", "Open Emoji", icon = R.drawable.ic_smile) {
-                    feedback(false)
-                    openEmoji()
-                }
-                if (layer == Layer.NUMPAD) {
-                    tools += Tool("", "Back to letters", icon = R.drawable.ic_keyboard) {
-                        accept(Key("", command = Command.LETTERS))
-                    }
-                } else {
-                    tools += Tool("", "Open numpad", icon = R.drawable.ic_numpad) { accept(Layouts.numpadKey) }
-                }
+            if (showPen) {
                 tools += Tool("", getString(R.string.handwriting_title), icon = R.drawable.ic_handwriting, tap = ::handwriting)
             }
             // Recording leaves out Read Aloud, so Hide can still fit in six slots.
@@ -1008,10 +996,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (key.command != Command.SPACE) spaces.clear()
         if (key.command != Command.SHIFT) lastShift = -1000L
         when (key.command) {
-            Command.CURSOR_LEFT, Command.CURSOR_RIGHT -> {
-                if (surface?.wideToolbar == true && rules.prose) moveCursor(if (key.command == Command.CURSOR_LEFT) -1 else 1)
-                return
-            }
             Command.LANGUAGE -> return switchLanguage()
             Command.SHIFT -> {
                 val double = !my && now - lastShift in 0..375

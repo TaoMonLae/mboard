@@ -27,7 +27,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
-import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
 import org.eimg.mboard.ui.SavedText
@@ -1584,27 +1583,19 @@ class KeyboardTest {
 
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
-    fun tabletCursorKeysAndShortcutsRespectAvailableWidth() {
-        val moves = mutableListOf<Int>()
-        val field = start(text = "ကခ") { base -> object : InputConnectionWrapper(base, false) {
-            override fun sendKeyEvent(event: KeyEvent): Boolean {
-                if (event.action == KeyEvent.ACTION_DOWN) moves += event.keyCode
-                return true
-            }
-        } }
+    fun tabletPasteAndUndoKeepThePenAndFullSpacebar() {
+        copyText("ကခ")
+        val field = start()
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
-        for (width in listOf(1280, 679, 680)) {
-            layoutKeyboard(width, 800)
+        for (action in listOf("Quick Paste", "Undo paste", "Symbols")) {
+            layoutKeyboard(680, 800)
             for (name in listOf("Move cursor left", "Move cursor right", "Open Emoji", "Open numpad"))
-                assertEquals(name, width >= 680, has(name))
+                assertFalse(name, has(name))
+            assertTrue(has("လက်ရေး"))
+            tap(action)
         }
-        tap("Move cursor left", "Move cursor right")
-        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), moves)
-        tap("Open numpad")
-        assertFalse(has("Move cursor left"))
-        tap("Back to letters", "Open Emoji")
-        assertTrue(view.descendants().any { it is EmojiPanel })
-        assertEquals("ကခ", field.text.toString())
+        assertTrue(has("Show numpad"))
+        assertEquals("", field.text.toString())
     }
 
     @Test
@@ -1614,16 +1605,15 @@ class KeyboardTest {
         val field = start()
         layoutKeyboard(1280, 800)
         fun toolbarItem(name: String) = view.descendants().first { it.contentDescription == name }
-        val shortcuts = listOf("Open Emoji", "Open numpad", "လက်ရေး")
         val anchors = listOf("Keyboard tools", "Saved Text", "Read Aloud", "Translate Draft")
         val slot = toolbarItem("Keyboard tools").width
         assertTrue(slot > 0)
-        for (key in anchors + shortcuts) assertTrue(kotlin.math.abs(slot - toolbarItem(key).width) <= 1)
-        val positions = anchors.map { toolbarItem(it).left }
+        for (key in anchors + "လက်ရေး") assertTrue(kotlin.math.abs(slot - toolbarItem(key).width) <= 1)
         tap("H", "e", "l")
         awaitSuggestion("Hello")
         layoutKeyboard(1280, 800)
-        assertEquals(positions, anchors.map { toolbarItem(it).left })
+        assertTrue(toolbarItem("Saved Text").right <= toolbarItem("Hello").left)
+        assertTrue(toolbarItem("Hello").right <= toolbarItem("Read Aloud").left)
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         for (width in listOf(1280, 679, 680)) {
             layoutKeyboard(width, 800)

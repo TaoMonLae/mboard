@@ -1108,6 +1108,7 @@ private struct TranscriptBody: View {
     @Binding var preferredTarget: TranslationTarget
     let defaultTarget: TranslationTarget
     @ScaledMetric(relativeTo: .title3) private var leading: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var longPreviewSpacing: CGFloat = 8
     @State private var truncated = false
     @State private var reading = false
     @State private var transient = NoteTranslationState()
@@ -1207,9 +1208,9 @@ private struct TranscriptBody: View {
         let compact = preview && entry.isLongNote
         NoteText(text: entry.displayedText, preview: preview && (!detail || compact), limit: compact ? 7 : 5)
             .accessibilityIdentifier(preview ? "transcript" : "fullTranscript")
-            .font(compact ? .subheadline : (preview && latest ? .title2.weight(.medium) : .body))
-            .lineSpacing(compact ? leading / 3 : leading)
-            .padding(.vertical, compact ? 2 : leading / 2)
+            .font(preview && latest && !compact ? .title2.weight(.medium) : .body)
+            .lineSpacing(compact ? longPreviewSpacing : leading)
+            .padding(.vertical, (compact ? longPreviewSpacing : leading) / 2)
         if saved && !compact { NotePlayback(source: .note(entry.id)) }
         if preview && saved && !entry.alternatives.isEmpty {
             TranscriptModelMenu(session: session, entry: entry)

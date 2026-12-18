@@ -73,7 +73,7 @@ xcodebuild test -scheme MBoard -destination "id=$device" -parallel-testing-enabl
 - Run `swift test` for the 458 reference sequences, composition, host edits, Undo and persistence. Use `testBurmeseEditingInSafari` for real web fields and `testBackspaceDeletesASelectionAndPreservesItsNeighbors` for selection safety.
 - Run `testAutomaticTextReplacementInteractions` on an English-language simulator. It adds temporary Settings entries and restores them and the keyboard preferences. Check a length-limited Safari field, Space, Undo and neighboring text.
 - For paste and Saved Text, run `testQuickPasteToolbarAndUndo`, `testSaveInAppAndInsertTwiceFromKeyboard` and the provider and review cases in `DirectTranslationTests`. Try permission denial and a host change during paste.
-- Check compact and tablet sizing with `KeyboardSizingTests`, `testKeyboardHeightAcrossLayersSearchRotationAndRelaunch` and `testTabletTypingSizeSurvivesLayersSearchAndRotation`. Use `testTabletShortcutsAndCursorKeys` for tablet actions. Check Burmese marks and alternate choices at narrow widths and with accessibility settings enabled.
+- Check compact and tablet sizing with `KeyboardSizingTests`, `testKeyboardHeightAcrossLayersSearchRotationAndRelaunch` and `testTabletTypingSizeSurvivesLayersSearchAndRotation`. Use `testTabletToolbarAndSpace` for tablet actions. Check Burmese marks and alternate choices at narrow widths and with accessibility settings enabled.
 - For themes, run `testThemesSyncBetweenAppAndKeyboard` for selection across app, extension and relaunch. Inspect changed artwork or wording during development. Keep only functional assertions.
 
 ### MSpeech Lite

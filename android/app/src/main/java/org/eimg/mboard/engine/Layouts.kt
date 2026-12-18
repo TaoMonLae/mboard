@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 internal enum class Layer { LETTERS, SYMBOLS, MORE, NUMPAD }
 internal enum class Shift { OFF, AUTO, ONCE, LOCKED }
-internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE, LETTERS, NUMPAD, DIGITS, CURSOR_LEFT, CURSOR_RIGHT }
+internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBOLS, MORE, LETTERS, NUMPAD, DIGITS }
 internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
@@ -14,7 +14,7 @@ internal data class Key(
 internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
     val numberRow: Boolean, val action: String, val decimalMark: String = ".",
-    val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false, val cursorKeys: Boolean = false
+    val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false
 ) {
     val numeric get() = field.numeric
     fun rows(): List<List<Key>> = Layouts.rows(this)
@@ -237,7 +237,6 @@ internal object Layouts {
             else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/",
                 "&", "%", "+", "\"", "-", "'", "(", ")"))
         }
-        val arrows = cursorKeys && field.prose
         val spaceWeight = if (languageSwitch) 3.8f else 5f
         rows += listOfNotNull(
             if (letters) Key("?123", command = Command.SYMBOLS, name = "Symbols", weight = 1.5f, numpadShortcut = true)
@@ -245,9 +244,7 @@ internal object Layouts {
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
             Key(if (my) "Switch to English" else "Switch to Burmese",
                 command = Command.LANGUAGE, weight = 1.2f, active = true).takeIf { languageSwitch },
-            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", if (arrows) spaceWeight - 1.6f else spaceWeight),
-            if (arrows) command(Command.CURSOR_LEFT, "←", "Move cursor left", .8f) else null,
-            if (arrows) command(Command.CURSOR_RIGHT, "→", "Move cursor right", .8f) else null,
+            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", spaceWeight),
             end, enter(action)
         )
         rows
