@@ -100,7 +100,7 @@ internal class LongNoteReader(
         dialog.window?.setLayout(-1, -1)
     }
 
-    private fun display(text: String, speak: Boolean): Unit = with(host) {
+    private fun display(text: String, speak: Boolean, language: String? = null): Unit = with(host) {
         if (text != displayed) playback.stop()
         displayed = text
         actions.removeAllViews()
@@ -118,7 +118,7 @@ internal class LongNoteReader(
             }
             weighted(Space(host))
             if (review == null) addView(playback.listen(audio, note, ::highlight), dp(48), dp(48))
-            else if (speak) addView(playback.speaker(audio, displayed, "Read translation aloud"), dp(48), dp(48))
+            else if (speak) addView(playback.speaker(audio, displayed, "Read translation aloud", language), dp(48), dp(48))
             addView(noteCopyButton("Copy note", displayed), dp(48), dp(48))
         }
         render()
@@ -136,7 +136,7 @@ internal class LongNoteReader(
         playback.stop()
         review = NoteReview(host, note.id, languages, translator, inlineSource = note.body, playback = playback,
             onDisplay = { result, direction ->
-                display(result?.text ?: note.body, result != null && (direction.incoming || direction.language == "en"))
+                display(result?.text ?: note.body, result != null, direction.systemVoice)
             })
         display(note.body, false)
         review?.start()

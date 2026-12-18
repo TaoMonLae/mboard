@@ -490,7 +490,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 option(R.drawable.ic_clipboard, "Read in Burmese", "ကူးထားသောစာ → မြန်မာဘာသာ", ::readInBurmese)
             }
             if (rules.assist && listening == null) {
-                option(R.drawable.ic_read_aloud, "Read Aloud", "စာကို အသံထွက်ဖတ်ပြရန်") {
+                option(R.drawable.ic_read_aloud, "Read Aloud", "ရေးထားသောစာကို ဖတ်ပြရန်") {
                     speechPanel()
                 }
             }
@@ -641,11 +641,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
             text = value
             view.show(value, count)
-            if (autoplay) voice.play(value) else voice.preview(value)
+            if (autoplay) voice.play(value) else if (view.language == null) voice.preview(value)
         }
         view.bindVoices { choice ->
-            voice.changeVoice(choice)
-            if (text.isNotBlank()) voice.preview(text)
+            if (choice == null) voice.stop() else voice.changeVoice(choice)
+            if (text.isNotBlank() && view.language == null) voice.preview(text)
         }
         view.bind(onPaste = {
             var oversized = false
@@ -657,7 +657,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 display(pasted)
             }
         }, onPlayPause = {
-            if (voice.playing) voice.toggle() else if (text.isNotBlank()) voice.play(text)
+            if (voice.playing) voice.toggle() else if (text.isNotBlank()) voice.play(text, view.language)
         }, onStop = { voice.stop() }, onSpeed = { voice.speed = it })
         val initial = preview ?: draft?.let { it.left + it.right }.orEmpty()
         if (initial.isNotBlank()) display(initial, autoplay = preview != null) else voice.prepare()
@@ -678,27 +678,24 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun translateDraft() {
         if (!active || !rules.assist || listening != null) return
-        val panel = showPanel(TranslationPanel(this, getString(R.string.translate_title), ::dismiss))
-        BurmeseVoice.releaseWarmVoice()
+        session.finish()
         val at = editor.reviewDraft()
-        if (at == null || !at.collapsed) {
-            panel.notice("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
+        if (at != null && at.collapsed && at.left.isBlank()) {
+            clearInteractions()
+            showVoiceNotice("ဘာသာပြန်ရန် စာအရင်ရေးပါ။")
+            val notice = voiceNotice
+            main.postDelayed({
+                if (active && voiceNotice === notice) {
+                    voiceNotice = null
+                    toolbar()
+                }
+            }, 4000)
             return
         }
-        if (at.left.isBlank()) {
-            panel.body.apply {
-                item(label("ဘာသာပြန်ရန် စာရေးပါ။", 18f).apply { gravity = android.view.Gravity.CENTER }, 8)
-                item(label("(သို့မဟုတ်)", 14f, colors.muted).apply { gravity = android.view.Gravity.CENTER })
-                item(action("ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်") {
-                    if (tray === panel) {
-                        panel.tapFeedback()
-                        readInBurmese()
-                    }
-                }.apply {
-                    background = ripple(0)
-                    contentDescription = "Read in Burmese"
-                }, 0)
-            }
+        val panel = showPanel(TranslationPanel(this, getString(R.string.translate_title), ::dismiss))
+        BurmeseVoice.releaseWarmVoice()
+        if (at == null || !at.collapsed) {
+            panel.notice("စာမရွေးဘဲ စာအဆုံးတွင် တစ်ချက်တို့ပါ။ စာရိုက်ကွက်က စာအပြည့်အစုံ ဖတ်ခွင့်ပြုရန် လိုပါသည်။")
             return
         }
         anchored = at

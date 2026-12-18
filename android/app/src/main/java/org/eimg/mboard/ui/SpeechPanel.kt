@@ -12,6 +12,8 @@ import android.widget.ProgressBar
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoice
 import org.eimg.mboard.speech.ReadingVoices
+import org.eimg.mboard.speech.SystemReading
+import org.eimg.mboard.translation.Languages
 import org.eimg.mboard.R
 
 internal fun Context.speechProgress() = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
@@ -33,7 +35,7 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     private val prefs = Prefs(context)
     private val count = context.label("", 12f, palette.muted)
     private val passage = context.label("", 17f)
-    private val notice = context.label("", 14f, palette.muted)
+    private val notice = SpeechStatus(context)
     private val speeds = context.row()
     private val rates = listOf(0.8f, 1f, 1.2f)
     private val play = context.iconButton(R.drawable.ic_speech_play, "Play", palette.onAccent) {}
@@ -41,8 +43,7 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
     private val paste = context.iconButton(R.drawable.ic_clipboard, "Paste") {}
     private val progress = context.speechProgress()
     private val save = SaveAudioButton(context, ::tapFeedback) {
-        notice.text = it
-        notice.visibility = VISIBLE
+        notice.show(it)
         scroll.scrollTo(0, 0)
     }
     private var currentText = ""
@@ -68,7 +69,6 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         scroll.isVerticalFadingEdgeEnabled = true
         scroll.setFadingEdgeLength(context.dp(12))
         body.setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(10))
-        notice.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         body.item(notice, 0)
         body.item(passage, 0)
         buttons.setPadding(0, context.dp(4), 0, context.dp(4))
@@ -126,19 +126,32 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         }
     }
 
-    fun bindVoices(choose: (ReadingVoice) -> Unit) {
-        if (voices.installed().size < 2) return
+    private var selection: String? = null
+    val language get() = (selection ?: SystemReading.detect(currentText)).takeUnless { it == "my" }
+
+    fun bindVoices(choose: (ReadingVoice?) -> Unit) {
         heading.setOnClickListener {
             if (!live) return@setOnClickListener
             tapFeedback()
             val choices = voices.installed()
             PopupMenu(context, heading).apply {
+                menu.add(1, 0, 0, "Automatic")
                 choices.forEachIndexed { index, voice ->
-                    menu.add(0, index, index, voice.title).isChecked = voice == voices.selected
+                    menu.add(0, index, index + 1, voice.title).isChecked = language == null && voice == voices.selected
                 }
                 menu.setGroupCheckable(0, true, true)
+                val system = menu.addSubMenu("System Voices")
+                Languages.choices.forEachIndexed { index, code -> system.add(2, index, index, Languages.title(code)) }
                 setOnMenuItemClickListener { item ->
-                    if (live) { choose(choices[item.itemId]); updateSave() }
+                    if (!live || item.hasSubMenu()) return@setOnMenuItemClickListener false
+                    selection = when (item.groupId) {
+                        0 -> "my"
+                        1 -> null
+                        else -> Languages.choices[item.itemId]
+                    }
+                    choose(if (item.groupId == 0) choices[item.itemId] else null)
+                    updateSave()
+                    playback("", false, false)
                     true
                 }
                 show()
@@ -163,6 +176,7 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         count.text = String.format(java.util.Locale.US, "%,d / 2,000", units)
         val compact = units > 48 || text.count { it == '\n' } >= 2
         currentText = text
+        playback("", false, false)
         updateSave()
         val empty = text.isBlank()
         passage.text = if (empty) "အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။" else text
@@ -181,12 +195,11 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         val preparing = active && !paused && status == BurmeseVoice.PREPARING
         progress.visibility = if (preparing) VISIBLE else GONE
         heading.setTextColor(if (preparing) palette.accent else palette.ink)
-        val menu = voices.installed().size > 1
-        val title = if (active) status else if (menu) voices.selected.title else "Read Aloud"
-        heading.text = if (menu) context.getString(R.string.speech_voice_menu, title) else title
+        val title = if (active) status else language?.let(Languages::name) ?: voices.selected.title
+        heading.text = context.getString(R.string.speech_voice_menu, title)
+        save.button.visibility = if (language == null) VISIBLE else GONE
         val error = !active && status.isNotEmpty()
-        notice.visibility = if (error) VISIBLE else GONE
-        notice.text = if (error) status else ""
+        notice.show(if (error) status else "", language)
         if (error) scroll.scrollTo(0, 0)
         passage.visibility = if (error && !play.isEnabled) GONE else VISIBLE
         stop.visibility = if (active) VISIBLE else GONE

@@ -152,6 +152,8 @@ Recognition runs on the device. See [privacy](PRIVACY.md#handwriting) for ML Kit
 
 ## Read Aloud
 
+Tap the speaker on a translation to hear the result in its own language. In Read Aloud, tap the voice name to switch between **Automatic**, a Burmese voice and system languages. Thai, Chinese, Japanese and Korean text can be recognized automatically. For ambiguous text, choose a language yourself. One voice reads the entire passage. Install additional offline voices in device settings. System voices support playback only; use Nara for Save Audio.
+
 For the Burmese guide, open **စာကို နားထောင်နည်း** below the voice list or in **Help & Info**.
 
 Open **MBoard → အသံထွက်ဖတ်ပြခြင်း** above Translation. Tap ▶ to hear any voice offline. Htet Myat is included. Download Shoon, Thazin or Ko Banyar (about 58 MB each), then tap a name to select it. Use **⋯ → Remove Voice** to free space. Standalone MSpeech can reuse installed voices. Removing a voice affects both apps and restores Htet Myat if needed. With more than one voice installed, tap the name in the Read Aloud header to switch. The same voice reads Burmese translations. [Nara Mini v1](https://huggingface.co/YeeNyunn/nara-mini-v1) by Nara contributors, [optimized for MBoard](https://github.com/eimg/mboard/releases/tag/voices-v1).
@@ -160,7 +162,7 @@ Tap the speaker icon on the keyboard or choose **MBoard → Read Aloud**. The pr
 
 ## Read copied text in Burmese
 
-Download the model under **MBoard → Translation** and enable **Allow Full Access** for the keyboard. Copy a message, tap the MBoard logo and choose **Read in Burmese**. You can also hold **Translate Draft** or tap **Translate Draft** in an empty field and choose **ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်**. If prompted, allow pasting. If iOS withholds the text, tap **Paste** inside the reader. If there’s no text to paste, close the reader, copy a message and open it again.
+Download the model under **MBoard → Translation** and enable **Allow Full Access** for the keyboard. Copy a message, tap the MBoard logo and choose **Read in Burmese** or hold **Translate Draft**. If prompted, allow pasting. If iOS withholds the text, tap **Paste** inside the reader. If there’s no text to paste, close the reader, copy a message and open it again.
 
 If you copy a different message while a read is pending, tap **Paste** to read the new message. Read the Burmese translation above the original. Tap the detected language to correct it. Choose **Burmese** to show the original without translating it. Close with **×** to resume typing. English works with the existing model. Other supported languages use Apple Translation on iOS 18 or later and may need a one-time language download.
 

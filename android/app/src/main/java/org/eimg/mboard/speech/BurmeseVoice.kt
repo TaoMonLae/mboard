@@ -47,6 +47,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     private var cachedText: String? = null
     private var replay: List<Sentence>? = null
     private var player: AudioTrack? = null
+    private var system: SystemReading? = null
     private var routeReceiver: BroadcastReceiver? = null
     private val closed = AtomicBoolean()
     // Only the serial worker creates, accesses and releases the model.
@@ -89,6 +90,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     var speed = 1f
         set(value) {
             field = value
+            system?.update(paused, value)
             player?.playbackRate = (24000 * value).toInt()
         }
 
@@ -177,11 +179,35 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         }
     }
 
-    fun play(text: String) {
+    fun play(text: String, language: String? = null, translation: Boolean = false) {
         if (selected != voices.selected) changeVoice(voices.selected)
         if (closed.get() || request?.started == true) return
         try { Passage.validate(text) } catch (e: Passage.Problem) {
             stop(if (e.oversized) LIMIT_MESSAGE else e.explanation)
+            return
+        }
+        if (language != null) {
+            stopPlayback()
+            val job = SpeechQueue(text, false)
+            request = job
+            job.start()
+            report(PREPARING, true)
+            var started = false
+            fun finish(message: String) {
+                if (request !== job) return
+                if (translation && language == "en" && !started && message.isNotEmpty()) {
+                    val wasPaused = paused
+                    stopPlayback()
+                    play(text)
+                    if (wasPaused && playing) toggle()
+                } else stop(message)
+            }
+            try {
+                observeRoute(job)
+                val reader = SystemReading(text, language, { started = true; report(READING, true) }, ::finish)
+                system = reader
+                reader.start(app, speed)
+            } catch (_: RuntimeException) { finish(SystemReading.UNAVAILABLE) }
             return
         }
         if (request?.text != text) stopPlayback()
@@ -302,6 +328,11 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     fun toggle() {
         val job = request?.takeIf { it.started } ?: return
         paused = !paused
+        system?.let {
+            report(if (paused) "Paused" else PREPARING, true)
+            it.update(paused, speed)
+            return
+        }
         main.removeCallbacksAndMessages(job)
         if (paused) player?.pause() else player?.play()
         report(if (paused) "Paused" else if (player == null) PREPARING else READING, true)
@@ -309,6 +340,8 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     }
 
     private fun stopPlayback() {
+        system?.close()
+        system = null
         main.removeCallbacks(pronunciationTimeout)
         routeReceiver?.let { app.unregisterReceiver(it) }
         routeReceiver = null

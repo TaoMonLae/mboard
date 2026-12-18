@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 /** One end is always Burmese. For an incoming translation the picker corrects the source. */
 internal data class Direction(val incoming: Boolean, val language: String = "en") {
     val extra get() = language != "en" && language != "my"
+    val systemVoice get() = language.takeIf { !incoming && it != "my" }
     val name get() = Languages.name(language)
     val label get() = when {
         language == "my" -> "မြန်မာ"

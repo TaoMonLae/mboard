@@ -37,6 +37,7 @@ internal class TranslationReview(
     fun dispose() {
         generation++
         job?.cancel()
+        panel.stopSpeech()
         job = null
     }
 
@@ -176,6 +177,7 @@ internal class TranslationReview(
             panel.button("အသံထွက်ဖတ်ပြပါ", true) { if (token == generation) speak.invoke(result.text) }
         }
         val edit = apply ?: return
+        panel.offerSpeech(result.text, direction?.systemVoice)
         fun use(before: Int, value: String) {
             if (token != generation) return
             dispose()

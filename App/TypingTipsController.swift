@@ -48,7 +48,7 @@ final class TypingTipsController: UIViewController, UITableViewDataSource {
             examples: [],
             identifier: "typingTips.readInBurmese"),
         Tip(title: "Read Aloud",
-            detail: "ရေးထားသောစာကို နားထောင်ရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို နားထောင်လိုပါက ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး Read Aloud ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။",
+            detail: "ရေးထားသောစာကို ဖတ်ပြရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို ဖတ်ပြရန် ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး Read Aloud ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။",
             examples: [],
             identifier: "typingTips.readAloud")
     ]

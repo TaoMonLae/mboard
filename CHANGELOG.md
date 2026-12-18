@@ -5,10 +5,11 @@
 ### Both platforms
 
 - Hold the symbols key or tap the **3×3 grid** key on the first symbols page to open the numpad. Tap **!?#** to return to symbols. Choose English or Myanmar digits, type amounts with **00** and **ကျပ်**, and enter calculations. Find `\` and `|` on the second symbols page.
-
-### iOS and iPadOS
-
-- Save a reading from Read Aloud, Read in Burmese or MSpeech Lite. A checkmark confirms that the text, voice and speed are saved. Keep MBoard open to prepare the audio offline. Find it in **သိမ်းထားသောအသံများ** or **MSpeech → More → Saved Audio** to listen or share.
+- Try Burmese handwriting from **လက်ရေး** in the keyboard menu. Download the model in MBoard, then write offline with a finger or stylus and tap a suggestion to insert it. Feedback on letters and syllables the keyboard misses is welcome.
+- On wide tablets, use the pen shortcut, browse Saved Text in two columns and compare a draft with its translation side by side. In MSpeech Lite, select a note on the left to read it on the right.
+- Save a reading from Read Aloud, Read in Burmese or MSpeech Lite. A checkmark confirms the text, voice and speed are saved. Keep MBoard open to prepare the audio offline. Open **သိမ်းထားသောအသံများ** or **MSpeech → Menu → Saved Audio** to listen or share an M4A file.
+- Find note actions under **…**. Long-note previews skip blank lines without changing the saved transcript.
+- New English translation downloads use the smaller 266 MB pack. Existing installations keep working.
 
 ### Android
 

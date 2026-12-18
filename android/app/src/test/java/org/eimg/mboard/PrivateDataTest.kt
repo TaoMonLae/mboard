@@ -212,7 +212,8 @@ class PrivateDataTest {
             assertEquals(2001, field().length())
             views().single { it.contentDescription == "Voice, Htet Myat" }.performClick()
             val picker = ShadowAlertDialog.getLatestAlertDialog()
-            assertEquals("Htet Myat", picker.listView.adapter.getItem(0))
+            assertEquals("Automatic", picker.listView.adapter.getItem(0))
+            assertEquals("Htet Myat", picker.listView.adapter.getItem(1))
             picker.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("org.eimg.mboard.ui.ReadingVoicesActivity",
@@ -550,6 +551,19 @@ class PrivateDataTest {
         }
     }
 
+    @Test fun systemSpeechRequiresAnInstalledOfflineVoiceForTheRequestedLanguage() {
+        fun voice(tag: String, network: Boolean = false, features: Set<String> = emptySet()) =
+            android.speech.tts.Voice(tag, java.util.Locale.forLanguageTag(tag), 300, 300, network, features)
+        val invalid = listOf(voice("en-US"), voice("th-TH", true),
+            voice("th-TH", features = setOf(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)))
+        val local = voice("th-TH")
+        assertNull(org.eimg.mboard.speech.SystemReading.offline(invalid, "th"))
+        assertSame(local, org.eimg.mboard.speech.SystemReading.offline(invalid + local, "th"))
+        val uk = voice("en-GB")
+        assertSame(uk, org.eimg.mboard.speech.SystemReading.offline(listOf(uk), "en"))
+        assertSame(invalid.first(), org.eimg.mboard.speech.SystemReading.offline(listOf(uk) + invalid, "en"))
+    }
+
     @Test fun choosingAnotherSavedLanguageWorksWithoutTheModel() {
         val id = Notebook(app).use {
             val id = it.save(null, "မင်္ဂလာပါ")
@@ -562,7 +576,7 @@ class PrivateDataTest {
         Robolectric.buildActivity(Translate::class.java, intent).setup().use { controller ->
             val labels = controller.get().window.decorView.descendants().filterIsInstance<TextView>()
             await("Last saved language") { labels.any { it.text.toString() == "こんにちは" } }
-            assertFalse(controller.get().window.decorView.descendants().any { it.contentDescription == "Read translation aloud" })
+            assertTrue(controller.get().window.decorView.descendants().any { it.contentDescription == "Read translation aloud" })
             labels.single { it.contentDescription?.endsWith("Choose language") == true }.performClick()
             val list = ShadowAlertDialog.getLatestAlertDialog().listView
             assertEquals("English · Saved", list.adapter.getItem(0))

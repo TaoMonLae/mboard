@@ -42,7 +42,7 @@ struct ReadingVoicesView: View {
                 Link("Voice downloads · GitHub ↗", destination: Self.release)
                 NavigationLink("Credits and Licenses") { CreditsView() }
             } footer: {
-                Text("Previews and reading work offline. Optional voices download from GitHub.")
+                Text("Optional voices download from GitHub. For other languages, tap the voice name in Read Aloud → System Voices. Install voices in Settings → Accessibility. System voices are for playback only.")
             }
         }
         .setupColumn()
@@ -205,14 +205,16 @@ struct ReadAloudGuide: View {
 
     var body: some View {
         List {
-            BurmeseGuideStep(heading: "ရေးထားသောစာကို နားထောင်ရန်",
+            BurmeseGuideStep(heading: "ရေးထားသောစာကို ဖတ်ပြရန်",
                              detail: Text("ကီးဘုတ်ပေါ်ရှိ စပီကာပုံကို နှိပ်ပါ။ MBoard လိုဂိုမှ Read Aloud ကိုလည်း ရွေးနိုင်ပါသည်။ ဖတ်မည့်စာကို စစ်ဆေးပြီး Read Aloud ကို နှိပ်ပါ။"))
-            BurmeseGuideStep(heading: "ကူးထားသောစာကို နားထောင်ရန်",
+            BurmeseGuideStep(heading: "ကူးထားသောစာကို ဖတ်ပြရန်",
                              detail: Text("စာကို Copy လုပ်ပြီး Read Aloud ကို ဖွင့်ပါ။ ကလစ်ဘုတ်ပုံကို နှိပ်ပြီး Paste လုပ်ပါ။ ကီးဘုတ်မှ Paste လုပ်ရန် Allow Full Access လိုပါသည်။ ဖတ်မည့်စာသာ ပြောင်းသွားပြီး ရေးထားသောစာ မပြောင်းပါ။"))
             BurmeseGuideStep(heading: "ဖတ်နှုန်း ပြောင်းရန်",
                              detail: Text("ဖြည်းဖြည်းဖတ်ရန် 0.8×၊ ပုံမှန်ဖတ်ရန် 1×၊ မြန်မြန်ဖတ်ရန် 1.2× ကို ရွေးပါ။ ခဏရပ်ရန် Pause၊ ဆက်ဖတ်ရန် Resume၊ အပြီးရပ်ရန် ■ ကို နှိပ်ပါ။"))
             BurmeseGuideStep(heading: "အသံ ရွေးရန်",
                              detail: Text("MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။"))
+            BurmeseGuideStep(heading: "အခြားဘာသာစကားဖြင့် ဖတ်ပြရန်",
+                             detail: Text("Read Aloud တွင် အသံအမည်ကို နှိပ်ပြီး System Voices မှ ဘာသာစကားကို ရွေးပါ။ လိုအပ်သည့်အသံကို Settings → Accessibility တွင် ရယူပါ။ ဘာသာပြန်ရန်နှင့် ဖတ်ပြရန် သီးခြားဒေါင်းလုဒ်များ လိုအပ်နိုင်ပါသည်။ ဖုန်းတွင် ပါဝင်သော အသံများကို နားထောင်ရန်အတွက်သာ အသုံးပြုနိုင်ပါသည်။"))
             BurmeseGuideStep(heading: "MSpeech Lite တွင် နားထောင်ရန်",
                              detail: Text("မိုက်ခရိုဖုန်းပုံ၏ အပေါ်ဘက် သို့မဟုတ် ဘယ်ဘက်ရှိ စပီကာပုံကို နှိပ်ပါ။ စာရိုက်ပါ သို့မဟုတ် ကူးထည့်ပါ။ ပြီးလျှင် “အသံထွက်ဖတ်ပါ” ကို နှိပ်ပါ။ သိမ်းထားသော မှတ်စုကို နားထောင်ရန် မှတ်စုဘေးရှိ စပီကာပုံကို နှိပ်ပါ။"))
             BurmeseGuideStep(heading: "အသံ သိမ်းရန်",

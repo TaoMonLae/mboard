@@ -182,8 +182,8 @@ struct NoteTranslationResult: View {
             }
             Spacer()
             if let result, closeInline != nil {
-                if request.target == .english {
-                    NoteSpeaker(source: .translation(request.id, request.cacheKey), text: result)
+                if request.target == .english || SystemReading.voice(request.target.rawValue) != nil {
+                    NoteSpeaker(source: .translation(request.id, request.cacheKey), text: result, target: request.target.rawValue)
                 }
                 CopyTranscriptButton(text: result, inReader: !preview, translationLanguage: request.target.name)
                     .accessibilityIdentifier(preview ? "copyTranslation" : "copyFullTranslation")
@@ -201,9 +201,7 @@ struct NoteTranslationResult: View {
             if closeInline != nil {
                 NoteText(text: result, preview: preview).font(.body)
                     .accessibilityIdentifier(preview ? "translationResult" : "fullTranslation")
-                if request.target == .english {
-                    NotePlayback(source: .translation(request.id, request.cacheKey))
-                }
+                NotePlayback(source: .translation(request.id, request.cacheKey))
             }
             if transient.unsaved[request.cacheKey] != nil {
                 Text("This translation couldn’t be saved.").font(.footnote).foregroundStyle(.secondary)

@@ -1,10 +1,17 @@
 package org.eimg.mboard.ui
 
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,13 +24,44 @@ import org.eimg.mboard.speech.NoteAudio
 import org.eimg.mboard.speech.savedAudio
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoices
+import org.eimg.mboard.speech.SystemReading
+import org.eimg.mboard.translation.Languages
 import org.eimg.mboard.translation.Passage
+
+// IME contexts need a new task. Never attach the passage or clipboard contents.
+private fun Context.openSpeechSettings() {
+    for (action in listOf("com.android.settings.TTS_SETTINGS", TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA,
+                          Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
+        try {
+            val intent = Intent(action)
+            if (this !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Some manufacturers omit the speech settings shortcut.
+        } catch (_: SecurityException) {
+            // The settings activity may be private on this device.
+        }
+    }
+    Toast.makeText(this, "Search Settings for Text-to-speech and install voice data.", Toast.LENGTH_LONG).show()
+}
 
 /** The label announces state changes. The native spinner only runs during preparation. */
 internal class SpeechStatus(context: Context) : LinearLayout(context) {
     private val spinner = context.speechProgress()
     private val label = context.label("", 14f, context.colors.muted).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val setup = lazy {
+        context.action("") { context.openSpeechSettings() }.apply {
+            background = context.ripple(context.colors.soft, 14)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setSingleLine(false)
+            textSize = 14f
+            setLineSpacing(context.dp(4).toFloat(), 1f)
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            this@SpeechStatus.addView(this, LayoutParams(-2, -2))
+        }
     }
 
     init {
@@ -33,10 +71,25 @@ internal class SpeechStatus(context: Context) : LinearLayout(context) {
         addView(label)
     }
 
-    fun show(status: String) {
+    fun show(status: String, language: String? = null) {
         val preparing = status == BurmeseVoice.PREPARING
         visibility = if (status.isEmpty()) GONE else VISIBLE
         spinner.visibility = if (preparing) VISIBLE else GONE
+        if (status == SystemReading.UNAVAILABLE && language != null) {
+            label.visibility = GONE
+            background = null
+            setPadding(0, 0, 0, 0)
+            setup.value.visibility = VISIBLE
+            setup.value.text = SpannableStringBuilder().apply {
+                append("${Languages.name(language)} voice unavailable")
+                setSpan(ForegroundColorSpan(context.colors.ink), 0, length, 0)
+                setSpan(StyleSpan(android.graphics.Typeface.BOLD), 0, length, 0)
+                append("\nOpen text-to-speech settings")
+            }
+            return
+        }
+        if (setup.isInitialized()) setup.value.visibility = GONE
+        label.visibility = VISIBLE
         label.text = status
         label.setTextColor(if (preparing) context.colors.accent else context.colors.muted)
         background = if (preparing) context.tile(context.colors.soft, 22) else null
@@ -72,7 +125,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         host.savedAudio.busy(this, false)
     }
 
-    fun play(target: View, text: String, report: (String, Boolean, Boolean) -> Unit, savedNote: Boolean = false) {
+    fun play(target: View, text: String, report: (String, Boolean, Boolean) -> Unit, savedNote: Boolean = false, language: String? = null) {
         if (target === owner && engine != null) {
             engine?.toggle()
             return
@@ -97,7 +150,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         voice = BurmeseVoice(host) { status, active ->
             if (engine === voice) {
                 if (!active && status.isEmpty() && index < sections.lastIndex) {
-                    voice.play(sections[++index])
+                    voice.play(sections[++index], language, translation = savedNote && language != null)
                 } else {
                     report(status, active, voice.paused)
                     if (!active) release()
@@ -106,7 +159,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         }
         engine = voice
         voice.speed = speed
-        voice.play(sections.first())
+        voice.play(sections.first(), language, translation = savedNote && language != null)
     }
 
     private var original: android.media.MediaPlayer? = null
@@ -147,7 +200,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
 
     fun listen(slot: LinearLayout, note: Note, highlight: ((Int) -> Unit)? = null, enabled: () -> Boolean = { true }): ImageButton {
         val audio = note.audio
-        if (audio == null || audio.expired()) return speaker(slot, note.body, "Read note aloud", enabled)
+        if (audio == null || audio.expired()) return speaker(slot, note.body, "Read note aloud", enabled = enabled)
         return host.iconButton(R.drawable.ic_wave, "Play original recording", host.colors.muted) {
             if (enabled()) replay(slot, note, highlight = highlight)
         }
@@ -361,12 +414,12 @@ internal class NotePlayback(private val host: MBoardActivity) {
         paint()
     }
 
-    fun speaker(slot: LinearLayout, text: String, name: String, enabled: () -> Boolean = { true }) =
+    fun speaker(slot: LinearLayout, text: String, name: String, language: String? = null, enabled: () -> Boolean = { true }) =
         host.iconButton(R.drawable.ic_read_aloud, name) {
-            if (enabled()) playNote(slot, text)
+            if (enabled()) playNote(slot, text, language)
         }
 
-    private fun playNote(slot: LinearLayout, text: String) {
+    private fun playNote(slot: LinearLayout, text: String, language: String? = null) {
         if (slot === owner && engine != null) {
             engine?.toggle()
             return
@@ -387,12 +440,12 @@ internal class NotePlayback(private val host: MBoardActivity) {
                     slot.item(notice, 4, width = -2)
                     slot.item(controls, 10)
                 }
-                notice.show(status)
+                notice.show(status, language)
                 controls.visibility = if (active) View.VISIBLE else View.GONE
                 toggle.contentDescription = if (paused) "Resume" else "Pause"
                 toggle.setImageResource(if (paused) R.drawable.ic_speech_play else R.drawable.ic_speech_pause)
             }
-        }, savedNote = true)
+        }, savedNote = true, language = language)
     }
 }
 
@@ -425,6 +478,8 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         background = null
     }
     private val voices = ReadingVoices(host)
+    private var override: String? = null
+    private val language get() = (override ?: SystemReading.detect(field.text.toString())).takeUnless { it == "my" }
     private val voice = host.action("") { chooseVoice() }.apply {
         background = host.ripple(0, 22)
         setPadding(0, 0, 0, 0)
@@ -435,7 +490,8 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
     private fun updateSave() = save.update(field.text.toString(), voices.selected, playback.speed, play.isEnabled)
 
     fun refreshVoice() {
-        val name = voices.selected.title
+        val name = language?.let(Languages::name) ?: voices.selected.title
+        save.button.visibility = if (language == null) View.VISIBLE else View.GONE
         voice.text = host.getString(R.string.speech_voice_menu, name)
         voice.contentDescription = "Voice, $name"
         updateSave()
@@ -443,11 +499,21 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
 
     private fun chooseVoice() {
         val installed = voices.installed()
-        val names = installed.map { it.title }.toTypedArray()
+        val codes = Languages.choices
+        val names = listOf("Automatic") + installed.map { it.title } + codes.map { "System · ${Languages.title(it)}" }
+        val selected = when (override) {
+            null -> 0
+            "my" -> 1 + installed.indexOf(voices.selected)
+            else -> 1 + installed.size + codes.indexOf(override)
+        }
         AlertDialog.Builder(host).setTitle("Reading voice")
-            .setSingleChoiceItems(names, installed.indexOf(voices.selected)) { dialog, index ->
+            .setSingleChoiceItems(names.toTypedArray(), selected) { dialog, index ->
                 playback.stop()
-                voices.select(installed[index])
+                override = when {
+                    index == 0 -> null
+                    index <= installed.size -> { voices.select(installed[index - 1]); "my" }
+                    else -> codes[index - installed.size - 1]
+                }
                 refreshVoice()
                 dialog.dismiss()
             }
@@ -486,7 +552,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         isFocusable = true
         setOnClickListener {
             hideKeyboard()
-            playback.play(field, field.text.toString(), ::show)
+            playback.play(field, field.text.toString(), ::show, language = language)
         }
     }
 
@@ -529,7 +595,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
     }
 
     private fun show(status: String, active: Boolean, paused: Boolean) {
-        notice.show(status)
+        notice.show(status, language)
         stop.visibility = if (active) View.VISIBLE else View.GONE
         playTitle.text = if (!active) "အသံထွက်ဖတ်ပါ" else if (paused) "Resume" else "Pause"
         play.contentDescription = if (active) playTitle.text else "Read text aloud"
@@ -549,7 +615,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         count.text = if (units == null) "" else String.format(java.util.Locale.US, "%,d / 2,000", units)
         play.isEnabled = units != null && units > 0
         play.alpha = if (play.isEnabled) 1f else 0.45f
-        updateSave()
+        refreshVoice()
         clear.text = if (undo != null) "Undo" else "Clear"
         clear.isEnabled = undo != null || text.isNotEmpty()
     }

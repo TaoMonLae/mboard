@@ -642,6 +642,41 @@ class Smoke : Instrumentation() {
                 }
                 return@runCatching
             }
+            if (suite == "systemVoice" || suite == "missingVoice") {
+                val events = java.util.concurrent.LinkedBlockingQueue<String>()
+                lateinit var voice: org.eimg.mboard.speech.BurmeseVoice
+                fun next() = events.poll(20, java.util.concurrent.TimeUnit.SECONDS) ?: error("Missing speech event")
+                val reading = "အသံထွက်ဖတ်နေသည်"
+                runOnMainSync {
+                    voice = org.eimg.mboard.speech.BurmeseVoice(targetContext) { message, _ -> events.add(message) }
+                    voice.play("No fallback", "xx")
+                }
+                try {
+                    check(next() == org.eimg.mboard.speech.BurmeseVoice.PREPARING)
+                    check(next().contains("offline"))
+                    if (suite == "missingVoice") {
+                        runOnMainSync {
+                            check(!voice.playing)
+                            voice.play("สวัสดี", "th")
+                            voice.stop()
+                        }
+                        check(next() == org.eimg.mboard.speech.BurmeseVoice.PREPARING)
+                        check(next().isEmpty())
+                        check(events.poll(1, java.util.concurrent.TimeUnit.SECONDS) == null)
+                        return@runCatching
+                    }
+                    runOnMainSync { voice.play("The quick brown fox jumps over the lazy dog.", "en") }
+                    check(next() == org.eimg.mboard.speech.BurmeseVoice.PREPARING)
+                    val started = next()
+                    check(started == reading) { started }
+                    runOnMainSync { voice.toggle(); voice.speed = 1.2f; voice.toggle() }
+                    check(next() == "Paused")
+                    check(next() == org.eimg.mboard.speech.BurmeseVoice.PREPARING)
+                    check(next() == reading)
+                    check(next().isEmpty())
+                } finally { runOnMainSync { voice.cancel() } }
+                return@runCatching
+            }
             if (suite == "aloud") {
                 val result = java.util.concurrent.LinkedBlockingQueue<String>()
                 lateinit var voice: org.eimg.mboard.speech.BurmeseVoice
@@ -832,11 +867,10 @@ class Smoke : Instrumentation() {
                 if (suite == "assist") {
                     tap("Keyboard tools")
                     tap("Translate Draft")
-                    awaitResult("Reader shortcut in empty draft") {
+                    awaitResult("Empty translation keeps typing keys available") {
                         uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-                            ?.root?.findAccessibilityNodeInfosByText("Read in Burmese")?.any { it.isClickable } == true
+                            ?.root?.findAccessibilityNodeInfosByText("Switch to English")?.any { it.isClickable } == true
                     }
-                    tap("Close panel")
                     expect("")
                     tap("Switch to English")
                     tap("Symbols")

@@ -13,11 +13,14 @@ import android.widget.TextView
 import org.eimg.mboard.R
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.translation.Translation
+import org.eimg.mboard.speech.BurmeseVoice
 
 /** The header and draft actions stay in place while the passage scrolls. */
 @SuppressLint("ViewConstructor")
 internal class TranslationPanel(context: Context, title: String, close: () -> Unit) : Tray(context, title, close) {
     private val prefs = Prefs(context)
+    private var voice: BurmeseVoice? = null
+    private val speaker = context.iconButton(R.drawable.ic_read_aloud, "Read translation aloud") {}
     private val copy = context.iconButton(R.drawable.ic_copy, context.getString(R.string.copy_translation)) {}
     private val restoreCopy = Runnable {
         copy.setImageResource(R.drawable.ic_copy)
@@ -39,6 +42,8 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
         header.removeView(heading)
         header.addView(slot, 0, LayoutParams(0, -1, 1f))
         slot.addView(heading, -2, -1)
+        speaker.visibility = GONE
+        header.addView(speaker, header.indexOfChild(closeButton), LayoutParams(context.dp(48), -1))
         header.addView(copy, header.indexOfChild(closeButton), LayoutParams(context.dp(48), -1))
         copy.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         copy.visibility = INVISIBLE
@@ -93,11 +98,13 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
     }
 
     override fun onDetachedFromWindow() {
+        stopSpeech()
         clearConfirmation()
         super.onDetachedFromWindow()
     }
 
     fun reset() {
+        stopSpeech()
         newPassage = null
         draft = null
         originalColumn?.removeAllViews()
@@ -152,6 +159,35 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         }, 0)
         if (source != null) original(source)
+    }
+
+    fun stopSpeech() {
+        voice?.cancel()
+        voice = null
+        speaker.visibility = GONE
+        speaker.setOnClickListener(null)
+    }
+
+    fun offerSpeech(text: String, language: String?) {
+        stopSpeech()
+        val error = SpeechStatus(context).apply { visibility = GONE }
+        body.addView(error, 0)
+        fun update(active: Boolean) {
+            speaker.setImageResource(if (active) R.drawable.ic_speech_stop else R.drawable.ic_read_aloud)
+            speaker.contentDescription = if (active) "Stop" else "Read translation aloud"
+        }
+        update(false)
+        speaker.visibility = VISIBLE
+        speaker.setOnClickListener {
+            if (!live) return@setOnClickListener
+            tapFeedback()
+            val player = voice ?: BurmeseVoice(context) { status, active ->
+                update(active)
+                error.show(if (active) "" else status, language)
+                if (error.visibility == VISIBLE) scroll.scrollTo(0, 0)
+            }.also { voice = it }
+            if (player.playing) player.stop() else player.play(text, language, translation = true)
+        }
     }
 
     fun result(review: Translation, reader: Boolean, source: String?, attribution: Boolean, onCopy: () -> Boolean) {

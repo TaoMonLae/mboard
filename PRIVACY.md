@@ -50,6 +50,8 @@ The keyboard recognizes handwriting on your device. It gives ML Kit the strokes 
 
 ## Read Aloud and keyboard translation
 
+Language detection runs on your device. For system voices, tapping Play or a translation speaker passes the passage to Apple’s speech synthesizer or the selected Android speech engine. MBoard does not save or export system voice audio. On Android, MBoard requests only voices the engine identifies as installed and offline. The engine runs separately and its own privacy policy applies.
+
 **Read Aloud** includes Htet Myat and four offline voice samples. If you download Shoon, Thazin or Ko Banyar, GitHub and its delivery service receive the requested file name, your IP address and ordinary download information. Only the app downloads voice files. The keyboard and app share verified voices and the selected name on your device. Standalone MSpeech can reuse the voice files and keeps its own selection. Removing a shared voice affects both apps. You can remove downloaded voices in **အသံထွက်ဖတ်ပြခြင်း**.
 
 Speech synthesis runs offline. Opening the panel previews your draft if the keyboard can verify it. Tapping Paste with Full Access lets you replace the preview with copied text. In Read Aloud and Saved Text the keyboard checks the clipboard change count to discard a delayed paste if you copy something else. Playback starts when you tap **Read Aloud** in the preview or **အသံထွက်ဖတ်ပြပါ** in **Read in Burmese**. Ordinary playback keeps text and audio in memory for the session. MBoard never uses this content for keyboard learning or sends it to a server.
@@ -64,7 +66,7 @@ Choosing **Download Model** in MBoard contacts GitHub and its file delivery serv
 
 If you still run an older action supplied by MSpeech, the keyboard can send a verified draft to that app for on-device translation. This legacy handoff uses protected temporary files, cleared on completion or the next invocation after an interruption.
 
-With Allow Full Access, choosing **Read in Burmese**, holding **Translate Draft** or tapping **ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်** in an empty draft asks the keyboard to read the current clipboard text. iOS may ask for permission to paste. While the read is pending or Paste is visible, MBoard checks whether the clipboard changed and whether text is available. If it changes during the read, MBoard discards the pending result. Reading the new text requires another tap.
+With Allow Full Access, choosing **Read in Burmese** or holding **Translate Draft** asks the keyboard to read the current clipboard text. iOS may ask for permission to paste. While the read is pending or Paste is visible, MBoard checks whether the clipboard changed and whether text is available. If it changes during the read, MBoard discards the pending result. Reading the new text requires another tap.
 
 MBoard detects the language and translates on the device. The copied text, intermediate English and result stay in memory for the reader session. Save Audio keeps only the text selected for playback with the reading settings. MBoard does not automatically add the text to history or use it for keyboard learning. Tapping Copy in a translation preview places the complete translation on the system clipboard.
 

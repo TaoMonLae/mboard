@@ -134,6 +134,20 @@ class VisualTest {
             val rates = row.descendants().filterIsInstance<TextView>()
             assertEquals(3, rates.count())
             for (rate in rates) assertEquals(rate.text.length, rate.layout.getLineEnd(0))
+            panel.show("こんにちは", 5)
+            panel.playback(org.eimg.mboard.speech.SystemReading.UNAVAILABLE, false, false)
+            capture("ReadAloudVoiceSetup", panel, ctx.dp(280), ctx.dp(212))
+            val setup = panel.body.descendants().filterIsInstance<android.widget.Button>().single()
+            assertTrue(setup.text.contains("Japanese"))
+            assertTrue(setup.height >= ctx.dp(48) && setup.layout.height <= setup.height)
+            assertEquals(setup.text.length, setup.layout.getLineEnd(setup.lineCount - 1))
+            setup.performClick()
+            val settings = org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity
+            assertEquals("com.android.settings.TTS_SETTINGS", settings.action)
+            assertNull(settings.extras)
+            assertNull(settings.data)
+            panel.show("Hello", 5)
+            assertEquals(View.GONE, setup.visibility)
         }
     }
 
@@ -222,6 +236,9 @@ class VisualTest {
             snapshot("Translating")
             send(Status.Result(Translation(english, false, false), Direction(false)))
             snapshot("DraftReview")
+            val speaker = panel.descendants().single { it.contentDescription == "Read translation aloud" }
+            assertEquals(View.VISIBLE, speaker.visibility)
+            assertTrue(speaker.right <= copy.left && speaker.width >= ctx.dp(48))
             assertNull(panel.heading.compoundDrawables[3])
             assertEquals(2, panel.buttons.childCount)
             for (button in panel.buttons.descendants().filterIsInstance<TextView>()) {
@@ -715,7 +732,7 @@ class VisualTest {
         keys.descendants().first { it.contentDescription == "Keyboard tools" }.performClick()
         capture("Tools", keys, 720, keys.boardHeight)
         capture("ToolsNarrow", keys, 640, keys.boardHeight)
-        for (subtitle in listOf("ရေးထားသောစာ → အခြားဘာသာစကား", "ကူးထားသောစာ → မြန်မာဘာသာ", "စာကို အသံထွက်ဖတ်ပြရန်")) {
+        for (subtitle in listOf("ရေးထားသောစာ → အခြားဘာသာစကား", "ကူးထားသောစာ → မြန်မာဘာသာ", "ရေးထားသောစာကို ဖတ်ပြရန်")) {
             val label = keys.descendants().filterIsInstance<TextView>().single { it.text == subtitle }
             assertEquals(0, label.layout.getEllipsisCount(0))
             assertTrue(label.layout.height <= label.height)

@@ -1036,6 +1036,14 @@ class KeyboardTest {
         assertTrue(view.descendants().none { it.contentDescription == "Insert dictation" })
     }
 
+    @Test fun emptyTranslateKeepsTypingAvailable() {
+        val field = start()
+        tap("Keyboard tools", "Translate Draft")
+        assertFalse(view.descendants().any { it.contentDescription == "Close panel" })
+        tap("Switch to English", "A")
+        assertEquals("A", field.text.toString())
+    }
+
     @Test fun missingBaseModelOffersSetupWithoutSharingTheDraft() {
         val field = start(text = "ကျေးဇူးတင်ပါတယ်။")
         tap("Translate Draft")
@@ -1657,6 +1665,12 @@ class KeyboardTest {
         assertTrue(label("5 / 2,000"))
         tap("Playback speed 1.2×")
         assertTrue(view.descendants().single { it.contentDescription == "Playback speed 1.2×" }.isSelected)
+        for ((text, name) in listOf("สวัสดี" to "Thai", "你好" to "Chinese", "日本語です" to "Japanese")) {
+            copyText(text)
+            tap("Paste")
+            assertTrue(label(service.getString(R.string.speech_voice_menu, name)))
+            assertFalse(view.descendants().any { it.contentDescription == "Save Audio" && it.visibility == View.VISIBLE })
+        }
         copyText("မြန်".repeat(2000))
         tap("Paste")
         assertTrue(label("2,000 / 2,000"))

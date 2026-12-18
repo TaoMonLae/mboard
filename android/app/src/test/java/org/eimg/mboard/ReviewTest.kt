@@ -179,6 +179,10 @@ class ReviewTest {
             Translation("ขอบคุณ", false, false)
         })
         val inbound = Direction(true, "th")
+        assertNull(inbound.systemVoice)
+        assertNull(Direction(true).systemVoice)
+        assertEquals("en", Direction(false).systemVoice)
+        assertEquals("th", outbound.systemVoice)
         val back = inbound.translate(result.text, { source, my ->
             assertTrue(my)
             assertEquals("Thank you.", source)

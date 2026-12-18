@@ -622,6 +622,7 @@ struct AppleTranslationWait {
 }
 
 struct DirectTranslationView: View {
+    @ObservedObject var voice: ReadAloud
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: String
     let canReplace: Bool
@@ -702,8 +703,13 @@ struct DirectTranslationView: View {
         ZStack(alignment: .top) {
             if let result {
                 GeometryReader { _ in
-                    TranslationReview(source: source, result: result, canReplace: canReplace, requestExpansion: requestExpansion, apply: apply)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 0) {
+                        TranslationReview(source: source, result: result, canReplace: canReplace, requestExpansion: requestExpansion, apply: apply)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if !voice.active && !voice.status.isEmpty {
+                            Text(voice.status).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
+                        }
+                    }
                 }
             } else {
                 VStack(spacing: 6) {
@@ -769,7 +775,19 @@ struct DirectTranslationView: View {
             GeometryReader { geometry in
                 let split = result != nil && UIDevice.current.userInterfaceIdiom == .pad
                     && geometry.size.width >= KeyboardPanelLayout.wideWidth && !typeSize.isAccessibilitySize
-                languageTitle
+                HStack(spacing: 4) {
+                    languageTitle
+                    if let result, target == .english || SystemReading.voice(target.rawValue) != nil {
+                        Button {
+                            if voice.active { voice.stop() }
+                            else { voice.start(result, target: target.rawValue, current: current, prepare: releaseMemory) }
+                        } label: {
+                            Label(voice.active ? "Stop" : "Read translation aloud", systemImage: voice.active ? "stop.fill" : "speaker.wave.2.fill")
+                                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                        }.accessibilityIdentifier("readTranslation")
+                    }
+                }
+                    .onDisappear { voice.close() }
                     .padding(.horizontal, TranslationButton.titleInset)
                     .frame(width: split ? geometry.size.width / 2 : geometry.size.width,
                            height: TranslationButton.headerButtonSize)
@@ -843,6 +861,7 @@ struct DirectTranslationView: View {
     }
 
     private func select(_ language: TranslationTarget, remember: Bool = true) {
+        voice.close()
         guard current() else { return }
         appleRequest = UUID()
         finishPreparation()

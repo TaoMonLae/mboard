@@ -140,9 +140,9 @@ struct LongNoteReader: View {
                                       defaultTarget: lastTarget ?? defaultTarget, inReader: true, longNote: true)
                     Spacer()
                     if let text {
-                        if selection == nil || selection == .english {
+                        if selection == nil || selection == .english || SystemReading.voice(request.target.rawValue) != nil {
                             if selection == nil { NoteListenButton(entry: entry, session: session, inReader: true) }
-                            else { NoteSpeaker(source: source, text: text) }
+                            else { NoteSpeaker(source: source, text: text, target: request.target.rawValue) }
                             Spacer()
                         }
                         Button { searching = true } label: {

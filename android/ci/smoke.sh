@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 }
 suite=${1:-smoke}
 case "$suite" in
-    smoke|assist|editing|reader|aloud|recordings|saved) ;;
+    smoke|assist|editing|reader|aloud|systemVoice|missingVoice|recordings|saved) ;;
     voices)
         folder=$(realpath "${2:?Pass the local voices-v1 folder}")
         for voice in shoon thazin ko-banyar; do

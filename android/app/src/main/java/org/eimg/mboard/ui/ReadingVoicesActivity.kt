@@ -119,7 +119,7 @@ class ReadingVoicesActivity : MBoardActivity() {
                     startActivity(Intent(context, Help::class.java).putExtra(Help.GUIDE, Help.CREDITS))
                 }, 0)
             }
-            note("Previews and reading work offline. Optional voices download from GitHub.")
+            note("Optional voices download from GitHub. For other languages, tap the voice name in Read Aloud. Play sends text to your Android speech engine using an installed offline voice. System voices are for playback only.")
         }
     }
 

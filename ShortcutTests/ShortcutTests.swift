@@ -114,6 +114,44 @@ final class SpeechPreviewTests: XCTestCase {
         XCTAssertEqual(voice.status, ReadAloud.reading)
     }
 
+    @MainActor func testSystemPlaybackSkipsNaraAndStopsCleanly() async throws {
+        let host = UIView()
+        let voice = ReadAloud(host: host)
+        defer { voice.close() }
+        XCTAssertNil(voice.systemCode("ဒီနေ့ meeting ရှိတယ်"))
+        let english = "Your appointment is at 10:30 on Friday. Please arrive ten minutes early."
+        XCTAssertNil(voice.systemCode(english))
+        if SystemReading.voice("en") != nil {
+            voice.start(english, target: "en", current: { true }, prepare: {})
+            try await waitForPlayback(voice)
+            XCTAssertTrue(voice.systemActive)
+            XCTAssertTrue(host.subviews.isEmpty)
+            voice.stop()
+        }
+        XCTAssertEqual(voice.systemCode("日本語です"), "ja")
+        XCTAssertEqual(voice.systemCode("你好"), "zh-CN")
+        let text = String(repeating: "สวัสดีครับ วันนี้คุณเป็นอย่างไรบ้าง ", count: 6)
+        XCTAssertEqual(voice.systemCode(text), "th")
+        voice.preview(text, current: { true }, prepare: { XCTFail("Unexpected Nara setup") })
+        XCTAssertTrue(host.subviews.isEmpty)
+        voice.start(text, target: "xx-Invalid", current: { true }, prepare: {})
+        XCTAssertFalse(voice.active)
+        XCTAssertFalse(voice.status.isEmpty)
+        guard SystemReading.voice("th") != nil else { throw XCTSkip("Install the Thai system voice") }
+        voice.start(text, current: { true }, prepare: {})
+        try await waitForPlayback(voice)
+        XCTAssertTrue(voice.systemActive)
+        voice.togglePause()
+        XCTAssertTrue(voice.paused)
+        voice.rate = 1.2
+        voice.togglePause()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(voice.status, ReadAloud.reading)
+        voice.stop()
+        XCTAssertFalse(voice.active)
+        XCTAssertTrue(host.subviews.isEmpty)
+    }
+
     @MainActor func testSilentPreviewWaitsForPlayAndDiscardsReplacedAudio() async throws {
         let host = UIView()
         let voice = ReadAloud(host: host)
@@ -448,6 +486,8 @@ final class LongNoteTests: XCTestCase {
     }
 
     func testLongReadingAndTranslationSectionsKeepBurmeseStacks() throws {
+        let spaced = "က\n" + String(repeating: " \t\r\n", count: 1100) + "က္က ခ"
+        XCTAssertEqual(NoteText.excerpt(spaced, length: 4), String("က\nက္က ခ".prefix(4)))
         let line = String(repeating: "ကြည့်", count: 3500)
         for limit in [100, 1500] {
             let parts = try TranslationDraft.sections(line + "\n\n" + line, limit: limit)

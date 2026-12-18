@@ -33,6 +33,10 @@ On a disposable simulator without an installed model, run `TypingTests/testTrans
 
 ### Prepare Read Aloud
 
+Check that English translations use system speech and ordinary English reader text still uses Nara. In `testKeyboardTranslationAfterUpgrade`, verify an empty draft leaves keys available for immediate typing. `testReadCopiedTextWithEmptyFieldAndDraft` covers explicit clipboard access from the menu and long press.
+
+For system voices, use a simulator with Thai speech installed. Run `ShortcutTests/SpeechPreviewTests/testSystemPlaybackSkipsNaraAndStopsCleanly` and, with MBoard enabled, `MBoardUITests/TypingTests/testSystemVoiceReadsThaiDraftWithoutExporting`. Check missing voices and headphone disconnection on hardware before release.
+
 Both keyboards use the same Htet Myat Mixed INT4/INT8 weights. From the repository root, prepare the pinned Nara files and ONNX Runtime Web archive before the first mobile build. The last command stages generated assets in ignored directories. If Voice Lab has already prepared the Mixed pack, run just the last command.
 
 ```sh

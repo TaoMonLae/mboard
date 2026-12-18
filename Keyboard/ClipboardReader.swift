@@ -50,30 +50,6 @@ private struct ReaderPrompt<Content: View>: View {
     }
 }
 
-struct EmptyTranslationPrompt: View {
-    let read: () -> Void
-    private let readTitle = "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်"
-
-    var body: some View {
-        ReaderPrompt {
-            TranslationMessage(text: "ဘာသာပြန်ရန် စာရေးပါ။")
-                .padding(.bottom, 10)
-            TranslationMessage(text: "(သို့မဟုတ်)", style: .footnote, color: .secondaryLabel)
-            Button(action: read) {
-                TranslationMessage(text: readTitle, style: .subheadline, color: .systemBlue)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: readTitle))
-            .accessibilityIdentifier("readCopiedText")
-        }
-    }
-}
-
 /// One user-initiated paste. The provider can finish before or after the
 /// permission sheet returns control to the same keyboard and field.
 @MainActor final class ClipboardRead: ObservableObject {

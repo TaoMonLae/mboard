@@ -259,6 +259,8 @@ extension TypingTests {
         menuChoice("Read in Burmese", in: app).tap()
         let copyFirst = app.staticTexts["မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။"]
         XCTAssertTrue(copyFirst.waitForExistence(timeout: 4))
+        let close = app.buttons["cancelTranslation"]
+        let initialTop = close.frame.minY
         XCTAssertGreaterThanOrEqual(copyFirst.frame.minY, app.buttons["cancelTranslation"].frame.maxY)
         XCTAssertFalse(paste.exists)
         app.buttons["cancelTranslation"].tap()
@@ -277,14 +279,12 @@ extension TypingTests {
 
         UIPasteboard.general.string = source
         button.tap()
-        let shortcut = app.buttons["readCopiedText"]
-        XCTAssertTrue(shortcut.waitForExistence(timeout: 3))
-        XCTAssertEqual(shortcut.label, "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်")
+        XCTAssertTrue(app.buttons["speechPreview"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Space"].isHittable)
+        XCTAssertFalse(close.exists)
         XCTAssertFalse(allow.exists)
         XCTAssertFalse(paste.exists)
-        let close = app.buttons["cancelTranslation"]
-        let initialTop = close.frame.minY
-        shortcut.tap()
+        menuChoice("Read in Burmese", in: app).tap()
         finishPaste()
         let preview = app.staticTexts["translationPreview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 18), app.debugDescription)

@@ -10,6 +10,8 @@ Read Aloud and translation run locally. Save Audio stores the chosen reading and
 
 Saved Text persists only entries the user saves. Clipboard history is on by default. Users can turn it off in Keyboard Preferences. While enabled, it can read newly copied text even when the keyboard is hidden. Formatted copies contribute only their text. It keeps up to ten copies in memory for up to an hour and clears them on disable or service shutdown. Verify the notice, exclusions and deletion controls with synthetic data.
 
+For system voice playback, Android’s configured speech engine receives the passage after the user taps Play. MBoard filters out network-required and uninstalled voices. Verify engine data handling separately from Nara before submission.
+
 ### Voice notes and recovery
 
 The version 15 bundle adds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` alongside `RECORD_AUDIO`. The private microphone service is limited to explicit ∞ recording in MSpeech Lite. Keyboard dictation and quick notes do not use it. Check the [foreground service declaration](#foreground-service-declaration) separately from Data safety.

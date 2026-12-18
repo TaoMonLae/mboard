@@ -336,25 +336,23 @@ internal class NoteReview(
         with(output) {
             removeAllViews()
             val heading = if (saved) "Saved translation" else "Review translation"
-            val speaker = if (direction.incoming || direction.language == "en") {
-                playback.speaker(audio, review.text, "Read translation aloud") { active && last === review }
-            } else null
+            val speaker = playback.speaker(audio, review.text, "Read translation aloud", direction.systemVoice) { active && last === review }
             if (onDisplay != null) {
                 submit.visibility = View.GONE
             } else if (resultActions != null) {
                 submit.visibility = View.GONE
                 resultActions.removeAllViews()
-                if (speaker != null) resultActions.addView(speaker, host.dp(48), host.dp(48))
+                resultActions.addView(speaker, host.dp(48), host.dp(48))
                 resultActions.addView(host.noteCopyButton(host.getString(R.string.copy_translation), review.text),
                     host.dp(48), host.dp(48))
-            } else if (speaker != null) {
+            } else {
                 item(host.row().apply {
                     weighted(host.label(heading, 20f, host.colors.ink, true).apply {
                         if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
                     })
                     addView(speaker, host.dp(48), host.dp(48))
                 })
-            } else title(heading)
+            }
             if (onDisplay == null) item(host.privateLabel(review.text, if (inline) 18f else 19f).apply {
                 isSaveEnabled = false
                 if (inline) {

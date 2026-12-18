@@ -1,4 +1,5 @@
 import AVFoundation
+import NaturalLanguage
 import Darwin
 import os
 import SwiftUI
@@ -238,12 +239,122 @@ private struct SpeechReserve {
     }
 }
 
-@MainActor final class ReadAloud: ObservableObject {
+enum SystemReading {
+    static func detected(_ text: String) -> String? {
+        let sample = String(text.prefix(512))
+        let scalars = sample.unicodeScalars
+        if scalars.contains(where: { (0x1000...0x109f).contains($0.value) }) { return nil }
+        if scalars.contains(where: { (0xe01...0xe5b).contains($0.value) }) { return "th" }
+        if scalars.contains(where: { (0x3041...0x30ff).contains($0.value) }) { return "ja" }
+        if scalars.contains(where: { (0xac00...0xd7a3).contains($0.value) }) { return "ko" }
+        if scalars.contains(where: { (0x4e00...0x9fff).contains($0.value) }) {
+            return sample.count > 3 && NLLanguageRecognizer.dominantLanguage(for: sample) == .traditionalChinese ? "zh-TW" : "zh-CN"
+        }
+        guard sample.filter(\.isLetter).count >= 12 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(sample)
+        guard let code = recognizer.dominantLanguage, code != .english, code.rawValue != "my",
+              (recognizer.languageHypotheses(withMaximum: 1)[code] ?? 0) >= 0.85 else { return nil }
+        return code.rawValue
+    }
+
+    static func name(_ code: String) -> String { Locale.current.localizedString(forIdentifier: code) ?? code }
+    static var voices: [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices().filter { $0.identifier.hasPrefix("com.apple.") && !$0.language.hasPrefix("my") }
+    }
+    static func voice(_ code: String) -> AVSpeechSynthesisVoice? {
+        let tag = code == "zh-Hans" ? "zh-CN" : code == "zh-Hant" ? "zh-TW" : code
+        let matches = voices.filter { $0.language == tag || $0.language.hasPrefix(tag + "-") }
+        return matches.max { $0.quality.rawValue < $1.quality.rawValue }
+    }
+}
+
+@MainActor final class ReadAloud: NSObject, ObservableObject, @preconcurrency AVSpeechSynthesizerDelegate {
+    @Published var language: String?
+    private var synth: AVSpeechSynthesizer?
+    private var spoken: AVSpeechUtterance?
+    private var wordStart = 0
+    var systemActive: Bool { active && synth != nil }
+    func systemCode(_ text: String) -> String? {
+        if let language { return language == "my" ? nil : language }
+        return SystemReading.detected(text)
+    }
+    private lazy var languages = Set(SystemReading.voices.map(\.language)).sorted { SystemReading.name($0) < SystemReading.name($1) }
+    func languageOptions() -> some View {
+        Group {
+            Button("Automatic") { self.close(); self.language = nil }
+            Menu("System Voices") {
+                ForEach(languages, id: \.self) { tag in
+                    Button(SystemReading.name(tag)) { self.close(); self.language = tag }
+                }
+            }
+        }
+    }
+    private func speak(_ text: String, speaker: AVSpeechSynthesisVoice, englishTranslation: Bool,
+                       current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
+        close()
+        active = true
+        status = Self.preparing
+        observeAudioChanges()
+        task = Task {
+            await prepare()
+            guard !Task.isCancelled else { return }
+            do { try await beginSession() } catch {
+                if !Task.isCancelled { stop("Audio unavailable.") }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            guard current() else { stop(); return }
+            startSystem(text, speaker)
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, isPreparing else { return }
+            stop("System voice unavailable. Check Settings → Accessibility → Voices.")
+            if englishTranslation && current() {
+                start(text, savedNote: true, target: "my", current: current, prepare: prepare)
+            }
+        }
+    }
+    private func startSystem(_ text: String, _ speaker: AVSpeechSynthesisVoice) {
+        synth?.delegate = nil
+        synth?.stopSpeaking(at: .immediate)
+        let player = AVSpeechSynthesizer()
+        synth = player
+        player.delegate = self
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = speaker
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * rate
+        spoken = utterance
+        wordStart = 0
+        player.speak(utterance)
+    }
+
+    // AVSpeechUtterance is immutable once queued. Restart at the current word.
+    private func updateSystemRate() -> Bool {
+        guard let spoken, let speaker = spoken.voice, !paused,
+              spoken.rate != AVSpeechUtteranceDefaultSpeechRate * rate else { return false }
+        startSystem((spoken.speechString as NSString).substring(from: wordStart), speaker)
+        return true
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance) {
+        if synthesizer === synth, range.location < utterance.speechString.utf16.count { wordStart = range.location }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        guard synthesizer === synth else { return }
+        if paused { synthesizer.pauseSpeaking(at: .immediate) } else { status = Self.reading }
+    }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        if synthesizer === synth { stop() }
+    }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        if synthesizer === synth { stop() }
+    }
     @Published private(set) var selected = ReadingVoice.selected
     let choices = ReadingVoice.installed
 
     func choose(_ choice: ReadingVoice, text: String, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
-        guard selected != choice else { return }
+        language = "my"
         guard choice.select() else { stop("Couldn’t select this voice."); return }
         close()
         selected = choice
@@ -255,7 +366,7 @@ private struct SpeechReserve {
     @Published private(set) var paused = false
     @Published private(set) var sectionProgress: String?
     @Published var rate: Float = 1 {
-        didSet { output?.rate = rate }
+        didSet { output?.rate = rate; _ = updateSystemRate() }
     }
     private weak var host: UIView?
     private var renderer: SpeechRenderer?
@@ -339,6 +450,7 @@ private struct SpeechReserve {
         // A memory warning during the draft scan must not immediately trigger
         // another automatic load when the panel appears. Play can still retry.
         guard current(), !active, status.isEmpty else { return }
+        if systemCode(text) != nil { close(); return }
         if previewText == text { return }
         if previewText != nil { stop() }
         prewarm(prepare: prepare)
@@ -348,7 +460,7 @@ private struct SpeechReserve {
         render([text], current: current)
     }
 
-    func start(_ text: String, savedNote: Bool = false, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
+    func start(_ text: String, savedNote: Bool = false, target: String? = nil, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
         guard current(), !active else { return }
         let choice = ReadingVoice.selected
         // WebKit can be reclaimed while the first sentence is waiting for Play.
@@ -361,6 +473,17 @@ private struct SpeechReserve {
                   !sections.isEmpty else { status = Self.limitMessage; return }
             parts = sections
         } else { parts = [text] }
+        if let code = target ?? systemCode(text), code != "my" {
+            let preferred = target == "en" ? SystemReading.voice("en-US") : nil
+            if let speaker = preferred ?? SystemReading.voice(code) {
+                speak(text, speaker: speaker, englishTranslation: target == "en", current: current, prepare: prepare)
+                return
+            }
+            if target != "en" {
+                stop("Install a \(SystemReading.name(code)) voice in Settings → Accessibility → Read & Speak → Voices.")
+                return
+            }
+        }
         idle?.cancel()
         active = true
         status = Self.preparing
@@ -498,6 +621,11 @@ private struct SpeechReserve {
     func togglePause() {
         guard active else { return }
         paused.toggle()
+        if let synth {
+            if paused { synth.pauseSpeaking(at: .immediate) } else if !updateSystemRate() { synth.continueSpeaking() }
+            status = paused ? "Paused" : Self.reading
+            return
+        }
         output?.setPaused(paused)
         status = paused ? "Paused" : ((output?.queued ?? 0) == 0 ? Self.preparing : Self.reading)
     }
@@ -513,6 +641,10 @@ private struct SpeechReserve {
     }
 
     func stop(_ message: String = "") {
+        synth?.delegate = nil
+        synth?.stopSpeaking(at: .immediate)
+        synth = nil
+        spoken = nil
         sectionProgress = nil
         task?.cancel()
         task = nil
@@ -650,28 +782,25 @@ struct SpeechPanel: View {
         let compact = count > 48 || text.split(whereSeparator: \.isNewline).count >= 3
         VStack(spacing: 0) {
             VStack(spacing: 1) {
-                if voice.choices.count > 1 {
+                let title = voice.systemCode(text).map(SystemReading.name) ?? voice.selected.name
                     Menu {
+                        voice.languageOptions()
                         ForEach(voice.choices) { choice in
                             Button {
                                 if current() { voice.choose(choice, text: text, current: current, prepare: prepare) }
                             } label: {
-                                if choice == voice.selected { Label(choice.name, systemImage: "checkmark") }
+                                if choice.name == title { Label(choice.name, systemImage: "checkmark") }
                                 else { Text(choice.name) }
                             }
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            heading(voice.selected.name)
+                            heading(title)
                             Image(systemName: "chevron.down").font(.caption)
                         }.font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    }.accessibilityLabel("Voice, " + voice.selected.name)
+                    }.accessibilityLabel("Voice, " + title)
                         .accessibilityValue(voice.status)
                         .accessibilityIdentifier("speechVoice")
-                } else {
-                    heading("Read Aloud")
-                        .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
-                }
                 Text(verbatim: String(count.formatted()) + " / 2,000")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .accessibilityIdentifier("speechCount")
@@ -789,8 +918,10 @@ struct SpeechControls: View {
                     }.buttonStyle(SpeechIconStyle(primary: true)).accessibilityIdentifier("speechPlay")
                         .disabled(text.allSatisfy(\.isWhitespace))
                 }
-                SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
-                                current: current, error: $saveError)
+                if voice.systemCode(text) == nil {
+                    SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
+                                    current: current, error: $saveError)
+                }
             }
             .padding(.horizontal, row.inset)
             .frame(maxHeight: .infinity)

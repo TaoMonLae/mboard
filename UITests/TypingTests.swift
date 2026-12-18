@@ -1152,7 +1152,7 @@ final class TypingTests: XCTestCase {
         app.buttons["speechPaste"].tap()
         XCTAssertTrue(app.staticTexts[copied].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["speechPlay"].tap()
-        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
+        waitForReading(app, timeout: 35)
         XCTAssertTrue(app.buttons["speechPlay"].waitForExistence(timeout: 15))
         UIPasteboard.general.string = String(repeating: "မြန်", count: 2001)
         app.buttons["speechPaste"].tap()
@@ -1194,6 +1194,33 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons[text].firstMatch.waitForNonExistence(timeout: 4))
     }
 
+    private func waitForReading(_ app: XCUIApplication, timeout: TimeInterval) {
+        let status = NSPredicate(format: "value == 'အသံထွက်ဖတ်နေသည်'")
+        let playing = XCTNSPredicateExpectation(predicate: status, object: app.buttons["speechVoice"])
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: timeout), .completed, app.debugDescription)
+    }
+
+    func testSystemVoiceReadsThaiDraftWithoutExporting() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let text = String(repeating: "สวัสดีครับ วันนี้คุณเป็นอย่างไรบ้าง ", count: 6)
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+        app.buttons["toolbarReadAloud"].tap()
+        XCTAssertTrue(app.buttons["speechPlay"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["saveAudio"].exists)
+        app.buttons["speechPlay"].tap()
+        waitForReading(app, timeout: 20)
+        app.buttons["speechStop"].tap()
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, text)
+    }
+
     func testReadAloudParagraphPlayback() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1217,7 +1244,7 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["speechPause"].exists)
         play.tap()
         // A prepared sentence can start before XCTest sees the spinner.
-        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
+        waitForReading(app, timeout: 40)
         let pause = app.buttons["speechPause"], stop = app.buttons["speechStop"]
         XCTAssertEqual(pause.label, "Pause")
         XCTAssertEqual(stop.label, "Stop")
@@ -3137,9 +3164,10 @@ final class TypingTests: XCTestCase {
         let action = menuChoice("Translate Draft", in: app)
         XCTAssertTrue(action.label.contains("ရေးထားသောစာ → အခြားဘာသာစကား"))
         action.tap()
-        XCTAssertTrue(app.buttons["readCopiedText"].waitForExistence(timeout: 4))
-        app.buttons["cancelTranslation"].tap()
-        XCTAssertTrue(translate.isHittable)
+        XCTAssertTrue(app.buttons["speechPreview"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["cancelTranslation"].exists)
+        app.buttons["key.က"].tap()
+        XCTAssertEqual(app.textViews["practice"].value as? String, "က")
     }
     #endif
 

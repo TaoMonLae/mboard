@@ -654,7 +654,7 @@ struct VoiceNotesView: View {
                         if let duration = entry.duration { Text(SavedTranscript.elapsed(duration)).monospacedDigit() }
                     }
                     .font(.footnote).foregroundStyle(active ? blue : .secondary)
-                    Text(verbatim: String(entry.displayedText.prefix(240)))
+                    Text(verbatim: NoteText.excerpt(entry.displayedText, length: 240))
                         .lineLimit(3).lineSpacing(4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -949,12 +949,28 @@ struct NoteText: View {
     let preview: Bool
     var limit = 5
 
+    nonisolated static func excerpt(_ text: String, length: Int) -> String {
+        var result = ""
+        var remaining = length
+        text.enumerateLines { line, stop in
+            guard !line.allSatisfy(\.isWhitespace) else { return }
+            if !result.isEmpty {
+                result.append("\n")
+                remaining -= 1
+            }
+            let part = line.prefix(remaining)
+            result += part
+            remaining -= part.count
+            stop = remaining == 0
+        }
+        return result
+    }
+
     var body: some View {
-        let clipped = preview && text.utf8.count > 4096
-        let excerpt = clipped ? String(text.prefix(1024)) + "…" : text
-        // Compact only the bounded card excerpt. Keep the stored text intact.
-        let shown = preview ? excerpt.split(whereSeparator: \.isNewline)
-            .filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n") : excerpt
+        // Keep one extra character to detect truncation after skipping blank lines.
+        let excerpt = preview ? Self.excerpt(text, length: 1025) : text
+        let clipped = preview && excerpt.count > 1024
+        let shown = clipped ? String(excerpt.prefix(1024)) + "…" : excerpt
         Text(verbatim: shown)
             .lineLimit(preview ? limit : nil)
             .fixedSize(horizontal: false, vertical: true)

@@ -994,7 +994,7 @@ final class KeyboardViewController: UIInputViewController {
             let aloud = UIAction(title: "Read Aloud", image: aloudButton.image(for: .normal)) { [weak self] _ in
                 self?.openReadAloud()
             }
-            aloud.subtitle = "စာကို အသံထွက်ဖတ်ပြရန်"
+            aloud.subtitle = "ရေးထားသောစာကို ဖတ်ပြရန်"
             items.append(aloud)
         }
         menuButton.accessibilityHint = "Keyboard tools and settings."
@@ -3105,13 +3105,7 @@ private extension KeyboardViewController {
         if readClipboard && !hasFullAccess {
             showTranslationNotice("ကူးထားသောစာကို ဘာသာပြန်ရန် Allow Full Access ဖွင့်ပါ")
         } else if !readClipboard && fieldIsEmpty {
-            startReview(request, at: context)
-            let prompt = EmptyTranslationPrompt { [weak self] in
-                guard let self, translationRequest == request, translationEligible, translationAnchor == editHost.context else { return }
-                clearTranslation()
-                beginDirectTranslation(readClipboard: true)
-            }
-            presentLocalPanel(prompt, request: request)
+            showTranslationNotice("ဘာသာပြန်ရန် စာအရင်ရေးပါ။")
         } else if TranslationModel.shared?.installed != true {
             startReview(request, at: context)
             presentDirectTranslation("", request: request)
@@ -3278,7 +3272,9 @@ private extension KeyboardViewController {
     }
 
     func presentDirectTranslation(_ source: String, request: TranslationBridge.Request) {
-        let card = DirectTranslationView(source: source, canReplace: reviewedDraft?.canReplace == true, installing: { [weak self] busy in
+        let voice = ReadAloud(host: view)
+        readAloud = voice
+        let card = DirectTranslationView(voice: voice, source: source, canReplace: reviewedDraft?.canReplace == true, installing: { [weak self] busy in
             guard let self, translationRequest == request else { return }
             installingLanguage = busy
             if !busy {

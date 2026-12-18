@@ -71,7 +71,7 @@ final class NoteSpeech: ObservableObject {
         RecordingSession.shared.phase == .ready && !KeyboardDictation.shared.active && !KeyboardDictation.shared.starting
     }
 
-    func play(_ text: String, from source: Source) {
+    func play(_ text: String, from source: Source, target: String? = nil) {
         guard Self.canPlay else { return }
         if self.source == source && voice.active {
             voice.togglePause()
@@ -79,7 +79,7 @@ final class NoteSpeech: ObservableObject {
         }
         if self.source != source || original != nil || playbackError != nil { close() }
         self.source = source
-        voice.start(text, savedNote: source != .reader, current: { [weak self] in
+        voice.start(text, savedNote: source != .reader, target: target ?? (source == .reader ? nil : "my"), current: { [weak self] in
             self?.source == source && Self.canPlay
         }, prepare: {})
     }
@@ -298,6 +298,7 @@ struct NoteSpeaker: View {
     @EnvironmentObject private var speech: NoteSpeech
     let source: NoteSpeech.Source
     let text: String
+    var target: String? = nil
     private var translation: Bool {
         if case .translation = source { return true }
         return false
@@ -307,7 +308,7 @@ struct NoteSpeaker: View {
         TranscriptActionButton(symbol: "speaker.wave.2.fill",
                                label: translation ? "Read translation aloud" : "Read note aloud",
                                highlighted: false) {
-            speech.play(text, from: source)
+            speech.play(text, from: source, target: target)
         }
         .frame(width: 44, height: 44)
         .accessibilityIdentifier(translation ? "readTranslation" : "readNote")
@@ -406,14 +407,17 @@ struct TextReader: View {
     }
 
     private var voiceMenu: some View {
-        Menu {
+        let title = voice.systemCode(draft.text).map(SystemReading.name) ?? selected.name
+        return Menu {
+            voice.languageOptions()
             ForEach(installed) { choice in
                 Button {
                     speech.close()
+                    voice.language = "my"
                     if !choice.select() { draft.notice = "Couldn’t select this voice." }
                     refreshVoices()
                 } label: {
-                    if choice == selected { Label(choice.name, systemImage: "checkmark") }
+                    if choice == selected && title == selected.name { Label(choice.name, systemImage: "checkmark") }
                     else { Text(choice.name) }
                 }
             }
@@ -425,11 +429,11 @@ struct TextReader: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Label(selected.name, systemImage: "waveform")
+                Label(title, systemImage: "waveform").lineLimit(1)
                 Image(systemName: "chevron.down").font(.caption)
             }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
         }
-        .accessibilityLabel("Voice, " + selected.name)
+        .accessibilityLabel("Voice, " + title)
         .accessibilityValue(installed.count == 1 ? "1 installed voice" : "\(installed.count) installed voices")
         .accessibilityIdentifier("readerVoice")
         .onAppear(perform: refreshVoices)
@@ -555,7 +559,9 @@ struct TextReader: View {
                         Label("Stop", systemImage: "stop.fill")
                     }.buttonStyle(SpeechIconStyle()).accessibilityIdentifier("readerStop")
                 }
-                SaveAudioButton(text: draft.text, voice: selected, speed: voice.rate, error: $saveError)
+                if voice.systemCode(draft.text) == nil {
+                    SaveAudioButton(text: draft.text, voice: selected, speed: voice.rate, error: $saveError)
+                }
             }
             .buttonBorderShape(.capsule).controlSize(.large).font(.headline)
         }

@@ -151,15 +151,12 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
     }
 
     private let sections: [(title: String?, rows: [SetupRow])] = {
-        var instructions: [SetupRow] = [
-            .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။")
+        let instructions: [SetupRow] = [
+            .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"),
+            .instruction("အသံဖြင့် စာရေးခြင်း၊ ကူးထားသောစာကို ဘာသာပြန်ခြင်း စသည့် ဖြည့်စွက်လုပ်ဆောင်ချက်များကို အသုံးပြုနိုင်ရန် Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"),
+            .instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"),
+            .openSettings
         ]
-        var features = "Copy လုပ်ထားသည့်စာကို မြန်မာလို ဖတ်ခြင်း၊ အသံဖြင့် စာရေးခြင်း"
-        if #available(iOS 18, *) { features += "၊ MBoard ၏ Dictate နှင့် Translate Shortcuts" }
-        features += KeyboardHaptics.isSupported ? "၊ ခလုတ်နှိပ်သံ သို့မဟုတ် Haptic Feedback" : " သို့မဟုတ် ခလုတ်နှိပ်သံ"
-        instructions.append(.instruction("\(features) သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"))
-        instructions.append(.instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"))
-        instructions.append(.openSettings)
         var sections: [(title: String?, rows: [SetupRow])] = [
             ("စာရိုက်စမ်းရန်", [.practice]),
             ("Keyboard ထည့်ရန်", instructions)
