@@ -108,6 +108,11 @@ class Practice : MBoardActivity() {
                     open(ReadingVoicesActivity::class.java)
                 }
                 item(voices, 0)
+                item(settingRow(SavedAudioActivity.TITLE, icon = R.drawable.ic_wave, kind = RowKind.PAGE) {
+                    open(SavedAudioActivity::class.java)
+                }, 0)
+            }
+            group {
                 item(settingRow("Translation", icon = R.drawable.ic_translate, kind = RowKind.PAGE) {
                     open(Models::class.java)
                 }, 0)

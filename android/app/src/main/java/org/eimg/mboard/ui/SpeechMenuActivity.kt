@@ -36,6 +36,9 @@ class SpeechMenuActivity : MBoardActivity() {
                 }
             }
             group(if (reading) "Read Aloud" else "Speech & Translation") {
+                item(settingRow("Saved Audio", icon = R.drawable.ic_wave, kind = RowKind.PAGE) {
+                    startActivity(Intent(this@SpeechMenuActivity, SavedAudioActivity::class.java))
+                }, 0)
                 item(settingRow("Manage Voices", icon = R.drawable.ic_read_aloud, kind = RowKind.PAGE) {
                     startActivity(Intent(this@SpeechMenuActivity, ReadingVoicesActivity::class.java))
                 }, 0)

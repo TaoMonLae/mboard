@@ -31,21 +31,22 @@ import java.time.temporal.WeekFields
 
 @Composable
 internal fun HistoryCalendar(
-    days: Set<LocalDate>, selected: LocalDate?, dismiss: () -> Unit, select: (LocalDate) -> Unit
+    days: Set<LocalDate>, selected: LocalDate?, dismiss: () -> Unit,
+    title: String = "Notes by date", select: (LocalDate) -> Unit
 ) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(
         securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false
     )) {
         Surface(Modifier.padding(16.dp).widthIn(max = 420.dp).fillMaxWidth(),
             shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            CalendarContent(days, selected, dismiss, select)
+            CalendarContent(days, selected, dismiss, title, select)
         }
     }
 }
 
 @Composable
 private fun CalendarContent(
-    days: Set<LocalDate>, selected: LocalDate?, dismiss: () -> Unit, select: (LocalDate) -> Unit
+    days: Set<LocalDate>, selected: LocalDate?, dismiss: () -> Unit, heading: String, select: (LocalDate) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val config = LocalConfiguration.current
@@ -60,7 +61,7 @@ private fun CalendarContent(
     val full = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Notes by date", Modifier.weight(1f).padding(start = 12.dp),
+            Text(heading, Modifier.weight(1f).padding(start = 12.dp),
                 style = MaterialTheme.typography.titleLarge)
             IconButton(onClick = dismiss) {
                 Icon(painterResource(R.drawable.ic_close), "Close calendar")

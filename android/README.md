@@ -58,13 +58,19 @@ On a wide tablet with two or more notes on the page, select a note on the left t
 
 Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. In the editor, use the top bar to copy your draft or save. Back returns to the reader and asks before discarding changes. Copy and Share use the displayed language. The menu can filter history to continuous notes.
 
-Tap **…** in the header to open Menu. From Voice Notes, open Manage Voices, Translation, Original Recordings or Help & Info. Read Aloud offers voice management and help. Back from a settings page returns to Menu. Back again returns to your notes or reader draft. On an individual note, **…** opens a compact menu with Edit and Share Text above a divider. Delete Recording appears only for notes with audio. Delete Note comes last.
+Tap **…** in the header to open Menu. From Voice Notes and Read Aloud, open Saved Audio, Manage Voices or Help & Info. Voice Notes also offers Translation and Original Recordings. Back from a settings page returns to Menu. Back again returns to your notes or reader draft. On an individual note, **…** opens a compact menu with Edit and Share Text above a divider. Delete Recording appears only for notes with audio. Delete Note comes last.
 
 New quick and continuous notes keep their original audio on this device by default. In **MSpeech → Menu (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
 
 Tap the waveform to play the original, adjust the speed or seek. In **Details**, tap a timed paragraph to listen from there. **Play Original** also works while editing. Notes without recordings offer **Read Aloud**. Close an inline translation with × or use the translate icon with the left chevron to return to the original in long notes.
 
 For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It replaces each block in this temporary queue with text as recognition finishes. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
+
+## Saved Audio (development build)
+
+Tap **Save Audio** beside Play in Read Aloud, in a spoken Read in Burmese result or in the MSpeech reader. The checkmark confirms that the text, voice and speed are saved on your device. You can keep listening or typing. Open MBoard to prepare the audio offline.
+
+Open **MBoard → သိမ်းထားသောအသံများ** or **MSpeech → Menu → Saved Audio**. Each reading shows **Waiting**, **Preparing** or **Ready** with its duration. Tap Play or Share audio to prepare a reading first. Keep the app open until it’s ready. You can also copy or share the text, filter by date, and delete one or all readings. Clearing voice note history leaves Saved Audio intact.
 
 ## Listen in MSpeech Lite
 
@@ -75,6 +81,8 @@ Once you have notes on seven different days, tap the calendar in the toolbar to 
 ## Build
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
+
+Run `bash ci/smoke.sh saved` on a disposable emulator to check saving while paused, cancelling a queued Play, offline export, playback, share access, recovery from a damaged M4A and deletion.
 
 Run `bash ci/smoke.sh recordings` on a disposable emulator to verify AAC encoding, seeking, muted playback and cleanup at 16 and 48 kHz using generated samples.
 

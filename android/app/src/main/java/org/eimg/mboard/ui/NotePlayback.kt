@@ -14,6 +14,7 @@ import androidx.core.widget.doAfterTextChanged
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.NoteAudio
+import org.eimg.mboard.speech.savedAudio
 import org.eimg.mboard.speech.BurmeseVoice
 import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.translation.Passage
@@ -50,7 +51,8 @@ internal class NotePlayback(private val host: MBoardActivity) {
     private var focus: AudioFocusRequest? = null
     private var listener: ((String, Boolean, Boolean) -> Unit)? = null
     private var owner: View? = null
-    private var speed = 1f
+    var speed = 1f
+        private set
     private val audio by lazy { host.getSystemService(AudioManager::class.java) }
 
     fun stop(target: View? = null) {
@@ -67,6 +69,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         engine = null
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
+        host.savedAudio.busy(this, false)
     }
 
     fun play(target: View, text: String, report: (String, Boolean, Boolean) -> Unit, savedNote: Boolean = false) {
@@ -138,6 +141,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
             }.build()
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         focus = request
+        host.savedAudio.busy(this, true)
         return true
     }
 
@@ -161,10 +165,10 @@ internal class NotePlayback(private val host: MBoardActivity) {
         }, 0, -2)
     }
 
-    private fun failed(slot: LinearLayout, note: Note, editing: Boolean) {
+    private fun failed(slot: LinearLayout, note: Note?, editing: Boolean) {
         stop()
         host.toastPlaybackError()
-        if (!editing) {
+        if (note != null && !editing) {
             owner = slot
             listener = { _, _, _ -> slot.removeAllViews() }
             slot.item(host.action("Read Aloud") { playNote(slot, note.body) }, 4, -2)
@@ -197,7 +201,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
     }
 
     private fun MBoardActivity.toastPlaybackError() =
-        Toast.makeText(this, "Couldn’t play the recording.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Couldn’t play this audio.", Toast.LENGTH_SHORT).show()
 
     fun replay(slot: LinearLayout, note: Note, start: Int? = null,
                highlight: ((Int) -> Unit)? = null, editor: Boolean = false) {
@@ -207,6 +211,15 @@ internal class NotePlayback(private val host: MBoardActivity) {
             if (!editor) playNote(slot, note.body) else slot.removeAllViews()
             return
         }
+        playFile(slot, recording, note, start, highlight, editor)
+    }
+
+    fun playSaved(slot: LinearLayout, file: java.io.File) {
+        playFile(slot, NoteAudio(file, 0, emptyList()), null, null, null, false)
+    }
+
+    private fun playFile(slot: LinearLayout, recording: NoteAudio, note: Note?, start: Int?,
+                         highlight: ((Int) -> Unit)?, editor: Boolean) {
         val current = original
         if (current != null && owner === slot) {
             if (start == null) toggleOriginal() else {
@@ -226,10 +239,10 @@ internal class NotePlayback(private val host: MBoardActivity) {
         paragraph = highlight
         listener = { _, _, _ ->
             slot.removeAllViews()
-            if (editor) this.editor(slot, note, pendingStart)
+            if (editor && note != null) this.editor(slot, note, pendingStart)
         }
         slot.removeAllViews()
-        slot.item(host.label("Loading recording…", 14f, host.colors.muted), 0)
+        slot.item(host.label("Loading audio…", 14f, host.colors.muted), 0)
         try {
             val player = android.media.MediaPlayer()
             original = player
@@ -268,7 +281,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
         val time = label("00:00", 13f, colors.muted)
         val seek = SeekBar(host).apply {
             max = player.duration
-            contentDescription = "Recording position"
+            contentDescription = if (host is SavedAudioActivity) "Saved audio position" else "Recording position"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) {
                     if (user) time.text = durationLabel(value / 1000)
@@ -311,7 +324,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
     }
 
 
-    fun speeds() = host.row().apply {
+    fun speeds(changed: () -> Unit = {}) = host.row().apply {
         background = context.tile(context.colors.soft, 22)
         val rates = listOf(0.8f, 1f, 1.2f)
         fun paint() {
@@ -338,6 +351,7 @@ internal class NotePlayback(private val host: MBoardActivity) {
                     if (original !== player) speed = previous
                 }
                 paint()
+                changed()
             }.apply {
                 setPadding(0, 0, 0, 0)
                 minimumHeight = context.dp(44)
@@ -416,10 +430,15 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         setPadding(0, 0, 0, 0)
     }
 
+    private val save = SaveAudioButton(host) { notice.show(it) }
+
+    private fun updateSave() = save.update(field.text.toString(), voices.selected, playback.speed, play.isEnabled)
+
     fun refreshVoice() {
         val name = voices.selected.title
         voice.text = host.getString(R.string.speech_voice_menu, name)
         voice.contentDescription = "Voice, $name"
+        updateSave()
     }
 
     private fun chooseVoice() {
@@ -486,19 +505,20 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         item(notice, 12, width = -2)
         item(context.row().apply {
             weighted(voice)
-            addView(playback.speeds(), context.dp(164), -2)
+            addView(playback.speeds(::updateSave), context.dp(164), -2)
         }, 12)
         item(context.row().apply {
             weighted(play)
             addView(stop, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply { marginStart = context.dp(8) })
+            addView(save.button, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply { marginStart = context.dp(8) })
         }, 12)
+        refresh()
         refreshVoice()
         field.doAfterTextChanged {
             playback.stop(field)
             undo = null
             refresh()
         }
-        refresh()
     }
 
     fun snapshot() = Draft(field.text.toString(), undo)
@@ -529,6 +549,7 @@ internal class TextReader(private val host: VoiceNotes, private val playback: No
         count.text = if (units == null) "" else String.format(java.util.Locale.US, "%,d / 2,000", units)
         play.isEnabled = units != null && units > 0
         play.alpha = if (play.isEnabled) 1f else 0.45f
+        updateSave()
         clear.text = if (undo != null) "Undo" else "Clear"
         clear.isEnabled = undo != null || text.isNotEmpty()
     }

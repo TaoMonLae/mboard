@@ -24,6 +24,11 @@
         </provider>
         <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove"/>
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove"/>
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.readings" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_readings"/>
+        </provider>
+        <activity android:name=".ui.SavedAudioActivity" android:exported="false"/>
         <activity android:name=".ui.Learning" android:exported="false"/>
         <activity android:name=".ui.SavedTextActivity" android:exported="false"/>
         <activity android:name=".ui.PersonalWords" android:exported="false"/>

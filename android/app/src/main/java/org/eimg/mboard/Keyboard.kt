@@ -21,6 +21,7 @@ import org.eimg.mboard.ui.*
 import org.eimg.mboard.handwriting.BurmeseInk
 import org.eimg.mboard.handwriting.InkModel
 import org.eimg.mboard.speech.BurmeseVoice
+import org.eimg.mboard.speech.savedAudio
 import org.eimg.mboard.translation.Passage
 import org.eimg.mboard.speech.canRecord
 import org.eimg.mboard.speech.Listening
@@ -187,6 +188,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        savedAudio.busy(this, true)
         clearInteractions()
         active = true
         surface?.floating?.wake()
@@ -261,6 +263,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     private fun closeField(hiding: Boolean = false) {
+        savedAudio.busy(this, false)
         quickPaste.watch(false)
         if (!hiding) clearHidden()
         val phrase = pendingPhrase
