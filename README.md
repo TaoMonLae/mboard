@@ -13,7 +13,7 @@
 
 MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model. Version 0.5.1 adds [continuous voice notes](#mspeech-lite-voice-notes), offline [Read Aloud](#read-aloud) in Burmese and English, Saved Text and Quick Paste.
 
-**0.5.1** is available as a direct Android download (build 15). The iOS and iPadOS version (build 31) remains a release candidate. See the [changelog](CHANGELOG.md) for earlier releases.
+**0.6.0** is in preparation for iPhone and iPad (build 32) and Android (build 16). The current direct Android download is **0.5.1** (build 15). See the [changelog](CHANGELOG.md) for changes by version.
 
 ## Android
 
@@ -38,7 +38,7 @@ The [0.4.2 App Store submission](APP_STORE.md) (build 28) added Read in Burmese 
 </p>
 
 <details>
-<summary>0.4.2 iPhone and iPad screenshots</summary>
+<summary>0.6.0 iPhone and iPad screenshots</summary>
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>

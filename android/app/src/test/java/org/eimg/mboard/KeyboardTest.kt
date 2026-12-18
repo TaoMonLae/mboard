@@ -258,6 +258,25 @@ class KeyboardTest {
         assertEquals(0, host.deletes)
         tap("Backspace")
         assertEquals(2, host.deletes) // One pair of key down and up events.
+        val button = view.descendants().single { it.contentDescription == "Backspace" }
+        stroke()
+        button.isPressed = true
+        assertTrue(button.performLongClick())
+        assertEquals(2, host.deletes) // Remove the stroke before touching the editor.
+        clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertTrue(host.deletes >= 6)
+        val cancel = MotionEvent.obtain(0L, 1L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        try { view.descendants().filterIsInstance<InkPanel>().single().dispatchTouchEvent(cancel) }
+        finally { cancel.recycle() }
+        val released = host.deletes
+        clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(released, host.deletes)
+        button.isPressed = true
+        button.performLongClick()
+        tap("Back to keyboard")
+        val dismissed = host.deletes
+        clock.idleFor(160, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(dismissed, host.deletes)
     }
 
     @Test fun handwritingRetiredButtonsCannotWriteOrStartDownloads() {
@@ -539,8 +558,8 @@ class KeyboardTest {
     private fun checkAccentIcon(name: String) {
         val icon = view.descendants().single { it.contentDescription == name } as ImageView
         val toolbar = icon.parent as ViewGroup
-        assertSame(icon, toolbar.getChildAt(0))
-        assertEquals("Keyboard tools", toolbar.getChildAt(1).contentDescription)
+        assertEquals("Keyboard tools", toolbar.getChildAt(0).contentDescription)
+        assertSame(icon, toolbar.getChildAt(1))
         assertNotNull(icon.drawable)
         val accent = android.graphics.PorterDuffColorFilter((view as Keys).palette.accent, android.graphics.PorterDuff.Mode.SRC_ATOP)
         assertEquals(accent, icon.colorFilter)
@@ -1583,8 +1602,10 @@ class KeyboardTest {
         assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
         copyText("a.com")
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        checkAccentIcon("Quick Paste")
         tap("Quick Paste")
         assertEquals("a.com", field.text.toString())
+        checkAccentIcon("Undo paste")
         tap("Undo paste")
         assertEquals("", field.text.toString())
     }
@@ -1597,6 +1618,7 @@ class KeyboardTest {
         fun has(name: String) = view.descendants().any { it.contentDescription == name }
         for (action in listOf("Quick Paste", "Undo paste", "Symbols")) {
             layoutKeyboard(680, 800)
+            if (action != "Symbols") checkAccentIcon(action)
             for (name in listOf("Move cursor left", "Move cursor right", "Open Emoji", "Open numpad"))
                 assertFalse(name, has(name))
             assertTrue(has("လက်ရေး"))

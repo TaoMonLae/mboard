@@ -1,3 +1,4 @@
+import CryptoKit
 import Network
 import XCTest
 
@@ -465,15 +466,21 @@ final class TypingTests: XCTestCase {
             let notes = ["မနက်ဖြန် မနက်ကိုးနာရီမှာ တွေ့ကြမယ်။", "ဒီနေ့ စာကြည့်တိုက်မှာ စာအုပ်အသစ်တစ်အုပ် ဖတ်ခဲ့တယ်။",
                          "ဈေးသွားရင် သစ်သီးနဲ့ ဟင်းသီးဟင်းရွက် ဝယ်ခဲ့ပါ။", "မင်္ဂလာပါ။ ဒီနေ့ နေကောင်းလား။"]
             let newest = try XCTUnwrap(Calendar.current.date(bySettingHour: 9, minute: 40, second: 0, of: Date()))
-            let entries: [[String: Any]] = notes.enumerated().map { index, text in
+            let tablet = UIDevice.current.userInterfaceIdiom == .pad
+            var entries: [[String: Any]] = notes.prefix(tablet ? 4 : 2).enumerated().map { index, text in
                 ["id": UUID().uuidString, "text": text,
                  "created": newest.timeIntervalSinceReferenceDate - Double(index) * 86_400]
             }
+            let digest = Data(SHA256.hash(data: Data(notes[0].utf8))).base64EncodedString()
+            entries[0]["translations"] = ["en/" + digest: "Let’s meet tomorrow at nine in the morning."]
             app.launchArguments = ["-lastMBoardTab", "notes"]
             app.launchEnvironment["MSPEECH_UI_TEST_TRANSCRIPTS"] = String(
                 decoding: try JSONSerialization.data(withJSONObject: entries), as: UTF8.self)
             app.launch()
-            XCTAssertTrue(app.staticTexts["transcript"].firstMatch.waitForExistence(timeout: 5))
+            let toggle = app.buttons.matching(identifier: "toggleTranslation").firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            toggle.tap()
+            XCTAssertTrue(app.staticTexts[tablet ? "fullTranslation" : "translationResult"].firstMatch.waitForExistence(timeout: 5))
             captureStoreImage(app, "04-voice-notes")
         }
     }
@@ -481,11 +488,12 @@ final class TypingTests: XCTestCase {
     @MainActor func testCaptureStoreTranslation() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MBOARD_STORE_APPEARANCE"] == "light")
         let group = try XCTUnwrap(ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"])
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
+        let model = TranslationModel(root: URL(fileURLWithPath: group)
+            .appendingPathComponent("Library/Application Support/Translation/English"))
+        try XCTSkipUnless(model.installed, "Install the English model for the store capture.")
         continueAfterFailure = false
         let app = XCUIApplication()
-        try enableDictationAccess(in: app)
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
@@ -494,12 +502,11 @@ final class TypingTests: XCTestCase {
             app.buttons["key." + key].tap()
         }
         XCTAssertEqual(field.value as? String, "နေကောင်းလား")
-        let request = try bridge.begin(includesWholeField: true)
-        defer { bridge.finish(request) }
-        XCTAssertTrue(app.buttons["speechPreview"].waitForExistence(timeout: 5))
-        XCTAssertEqual(bridge.takeReply(request), .selected("နေကောင်းလား"))
-        try bridge.publish("How are you?", for: request)
-        XCTAssertTrue(app.buttons["replaceTranslation"].waitForExistence(timeout: 5))
+        let expand = app.buttons["expandToolbar"]
+        if expand.waitForExistence(timeout: 1.5) { expand.tap() }
+        app.buttons["toolbarTranslate"].tap()
+        XCTAssertTrue(app.staticTexts["translationPreview"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["readTranslation"].exists)
         captureStoreImage(app, "05-translation")
         app.buttons["cancelTranslation"].tap()
     }
@@ -1517,6 +1524,11 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
         app.buttons["Backspace"].tap()
         XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, " ")
+        app.buttons["Backspace"].tap()
+        for _ in 0..<3 { app.buttons["Space"].tap() }
+        app.buttons["Backspace"].press(forDuration: 0.9)
         app.buttons["Space"].tap()
         XCTAssertEqual(field.value as? String, " ")
         app.buttons["Backspace"].tap()

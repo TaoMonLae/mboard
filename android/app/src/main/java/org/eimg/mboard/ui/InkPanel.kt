@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import org.eimg.mboard.R
@@ -29,6 +30,8 @@ internal class InkPanel(
     private var queued = false
     private var disposed = false
     private val read = Runnable { recognize() }
+    private var repeatDelete: Runnable? = null
+
     private val status = context.label("", 15f, statusColor).apply {
         gravity = Gravity.CENTER
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -49,6 +52,17 @@ internal class InkPanel(
 
     fun begin() = model.observe(context, listener)
 
+    private fun stopDeleting() {
+        repeatDelete?.let { main.removeCallbacks(it) }
+        repeatDelete = null
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Cancel before the button can defer clearing its pressed state on release.
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) stopDeleting()
+        return super.dispatchTouchEvent(event)
+    }
+
     fun dispose() {
         disposed = true
         model.forget(listener)
@@ -56,6 +70,7 @@ internal class InkPanel(
     }
 
     private fun reset() {
+        stopDeleting()
         running = false
         reader?.close()
         reader = null
@@ -102,9 +117,29 @@ internal class InkPanel(
                 background = context.ripple(context.colors.card, 12)
                 setTextColor(context.colors.ink)
             }, 2f, height = context.dp(40))
-            icon(R.drawable.ic_delete, "Backspace") {
+            fun backspace() {
                 if (pad.drawing || pad.strokes.isNotEmpty()) pad.undo() else delete()
             }
+            val button = context.iconButton(R.drawable.ic_delete, "Backspace", context.colors.ink) {
+                if (live()) backspace()
+            }
+            val repeat = object : Runnable {
+                override fun run() {
+                    if (repeatDelete !== this || !button.isPressed || !live()) return
+                    backspace()
+                    if (repeatDelete === this) main.postDelayed(this, 68)
+                }
+            }
+            button.setOnLongClickListener {
+                if (!live()) return@setOnLongClickListener false
+                stopDeleting()
+                if (button.isPressed) {
+                    repeatDelete = repeat
+                    repeat.run()
+                } else backspace()
+                true
+            }
+            weighted(button, height = -1)
         }, 2, height = context.dp(48))
         changed()
     }

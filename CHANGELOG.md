@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 · Unreleased · iOS build 32 and Android build 16
 
 ### Both platforms
 
+- Listen to drafts and translations with installed system voices. Automatic keeps Burmese and English reader text on Nara. English translations prefer system speech. Choose a voice manually for ambiguous text. System voices are playback-only.
 - Hold the symbols key or tap the **3×3 grid** key on the first symbols page to open the numpad. Tap **!?#** to return to symbols. Choose English or Myanmar digits, type amounts with **00** and **ကျပ်**, and enter calculations. Find `\` and `|` on the second symbols page.
 - Try Burmese handwriting from **လက်ရေး** in the keyboard menu. Download the model in MBoard, then write offline with a finger or stylus and tap a suggestion to insert it. Feedback on letters and syllables the keyboard misses is welcome.
 - On wide tablets, use the pen shortcut, browse Saved Text in two columns and compare a draft with its translation side by side. In MSpeech Lite, select a note on the left to read it on the right.
@@ -16,7 +17,7 @@
 - Clipboard history is now on by default, including after an update if you never changed the setting. If you turned it off, it stays off. Tap the keyboard bookmark to see recent copies. Turn history off in Keyboard Preferences to clear them.
 - Quick Paste and Clipboard history now accept formatted text from web pages and other apps. Pasting keeps line breaks and drops formatting. Clipboard history also catches copies made before you tap a text field in another app.
 
-## 0.5.1 · Android APK released December 17, 2026 · iOS release candidate
+## 0.5.1 · Android APK released December 17, 2026 · superseded iOS candidate
 
 ### Both platforms
 

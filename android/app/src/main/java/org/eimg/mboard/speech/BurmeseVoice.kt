@@ -195,7 +195,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
             var started = false
             fun finish(message: String) {
                 if (request !== job) return
-                if (translation && language == "en" && !started && message.isNotEmpty()) {
+                if (translation && language == "en" && !started && message == SystemReading.UNAVAILABLE) {
                     val wasPaused = paused
                     stopPlayback()
                     play(text)

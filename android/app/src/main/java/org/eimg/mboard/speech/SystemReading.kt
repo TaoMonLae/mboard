@@ -55,7 +55,9 @@ internal class SystemReading(private val text: String, private val language: Str
             if (offset == text.length) finish("") else speak()
         }
         override fun onError(id: String?) = current(id) { finish(UNAVAILABLE) }
-        override fun onStop(id: String?, interrupted: Boolean) = current(id) { finish("") }
+        // Only onDone may advance a multi-section note. Local pauses and stops
+        // invalidate the utterance ID before calling the engine.
+        override fun onStop(id: String?, interrupted: Boolean) = current(id) { finish(INTERRUPTED) }
     }
 
     private var boundary = 0
@@ -88,13 +90,15 @@ internal class SystemReading(private val text: String, private val language: Str
 
     fun close() {
         main.removeCallbacks(timeout)
-        engine?.stop()
-        engine?.shutdown()
+        val tts = engine ?: return
         engine = null
+        tts.stop()
+        tts.shutdown()
     }
 
     companion object {
         const val UNAVAILABLE = "No offline voice available."
+        const val INTERRUPTED = "Playback interrupted."
 
         fun offline(voices: Collection<Voice>, language: String): Voice? {
             val locale = Locale.forLanguageTag(if (language == "zh") "zh-CN" else language)

@@ -1,6 +1,6 @@
 # MBoard for Android · Google Play
 
-The [0.5.1 candidate](../README.md) uses version code 15. The English and Burmese listing text, reviewer instructions and web sources in this directory target that build. The screenshots are from 0.4.2. Check them against the new toolbar and MSpeech Lite controls before submission.
+The [0.6.0 candidate](../README.md) uses version code 16. The English and Burmese listing text, reviewer instructions, web sources and all 18 screenshots target this build. Test upgrading from the public 0.5.1 APK (15), including clipboard preferences and saved notes.
 
 Build 15 was uploaded to the Play bundle library for signing the GitHub APK only. It was not submitted for review or rolled out on Play. Reserve version code 16 or higher for the next upload. Keep the signed bundle private. Prepare the [microphone foreground service declaration and demonstration](DATA-SAFETY.md#foreground-service-declaration) for continuous notes. Check the updated recovery and deletion wording in Help, the [privacy page](web/privacy.html) and the [reviewer steps](REVIEW.md).
 
@@ -51,7 +51,7 @@ Open [the visual preview](preview.html). The public support contact is **eimg@fa
 | App access and testing | [Reviewer instructions](REVIEW.md) |
 | App content | [Data safety worksheet](DATA-SAFETY.md) · [Privacy policy](web/privacy.html) · [Support](web/index.html) |
 
-The Android UI is bilingual in both locales. These are emulator captures of the real practice field and IME with invented text, MBoard Blue and the verified translation model. The final captures used airplane mode and Android demo status icons. The dark keyboard uses Night tide with a number row. The 10-inch set shows landscape typing and portrait theme settings. No user recordings or private notes were used. Review against the final build after any interface changes.
+The Android UI is bilingual in both locales. These are emulator captures of the real practice field and IME with invented text, MBoard Blue and the verified translation model. The final captures used airplane mode and Android demo status icons. The dark keyboard uses Night tide with a number row. The 10-inch set uses landscape throughout. No user recordings or private notes were used. Review against the final build after any interface changes.
 
 ## Future updates
 

@@ -6,9 +6,8 @@
 | App Store Connect | https://appstoreconnect.apple.com/apps/6839504034/distribution |
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
-| Previous release | 0.4.1 (27) |
-| Release candidate | 0.5.1 (31), app, keyboard and Live Activity extensions · unreleased |
-| Submitted version | 0.4.2 (28), app and keyboard extension |
+| Last verified store version | 0.5.0 (30), December 17, 2026 |
+| Release candidate | 0.6.0 (32), app, keyboard and Live Activity extensions · unreleased |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
 | Privacy answers for the previous build | Data Not Collected, no tracking |
@@ -17,7 +16,11 @@
 
 Recheck the archive’s combined privacy report, update App Store Connect disclosures for Google ML Kit and publish the matching policy before submission. The SDK declares unlinked device ID, product interaction, performance, other diagnostic data, other user content and other data types. Complete the [physical-device checks](CONTRIBUTING.md#check-burmese-handwriting) first.
 
-## Local candidate · December 17, 2026
+## Source candidate · December 18, 2026
+
+Build 32 supersedes local build 31. Prepare a fresh archive, export and validation after device and privacy checks. The results below belong to previous builds.
+
+## Superseded candidate · December 17, 2026
 
 Build 31 includes the original recording controls, revised translation navigation and the saved transcript selector. Keep the archive and symbols in `releases/MBoard-0.5.1-31.xcarchive`. No 0.5.1 upload, submission or release has been made. Check the previous 0.5.0 (30) upload in App Store Connect before choosing a version for review.
 
@@ -63,7 +66,17 @@ Tap the speaker on the keyboard to listen to a draft without changing it. In MSp
 Make the keyboard yours
 Type the Burmese e vowel before or after the consonant. Hold keys for stacked consonants or English accents. Adjust keyboard height and letter sizes, save reusable replies in Saved Text, search emoji in either language, turn on the number row or choose a color or photo theme. Typing, suggestions, emoji and draft translation work with Full Access off.
 
-## What’s New in 0.5.1
+Try Burmese handwriting after downloading the model in MBoard. Open လက်ရေး in the keyboard menu, write with a finger or stylus and tap a suggestion. Hold the symbols key for a calculator-style number pad with Myanmar and English digits.
+
+## What’s New in 0.6.0
+
+- Write Burmese by hand, or hold the symbols key to open the new number pad.
+- Listen to drafts and translations with installed Apple voices. Save Burmese and English readings with a Nara voice and share them as M4A files.
+- On a wide iPad, compare drafts and translations side by side, browse Saved Text in two columns and read a note beside its history.
+- Replay the original audio of a voice note and choose how long to keep recordings. Find note actions under … in MSpeech Lite.
+- The English translation download is now 266 MB. Existing installations keep working.
+
+## Previous draft · 0.5.1
 
 Record a whole conversation as one Burmese note. Tap ∞ in MSpeech Lite to keep recording through pauses, while using another app or with your screen locked. Pause and resume, then search the transcript, edit a paragraph or listen to the note offline. Quick notes now continue past 20 seconds while you speak. Replay original audio from history or while editing. Choose how long to keep it, turn recording storage off or delete just the audio.
 
@@ -79,7 +92,11 @@ Copy a message, open the MBoard logo menu and tap Read in Burmese. Check the det
 
 Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal in Keyboard Preferences under Haptic Strength for the previous feel.
 
-## App Review notes for 0.5.1
+## App Review notes for 0.6.0
+
+For handwriting, download the optional Burmese model under လက်ရေး in the app. In the practice field open the MBoard logo menu → လက်ရေး, draw a letter and tap a result to insert it. Recognition works offline after setup.
+
+To test Saved Audio without enabling the keyboard, open MSpeech → speaker, type “မင်္ဂလာပါ။ Hello.”, choose Htet Myat and tap Save Audio. Keep the app open and select Menu → Saved Audio to play or share the M4A. Saving from the keyboard requires Full Access. Apple voices are for playback only.
 
 To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. Check the save confirmation in history and tap the waveform to hear the original. Open Details to inspect the transcript. Recognition runs locally. The MSpeech menu’s Original Recordings setting controls how long new notes keep audio on this device. The default is until deletion. Delete the sample from its note menu.
 
@@ -89,9 +106,9 @@ Both optional Shortcuts actions require Full Access and a visible MBoard keyboar
 
 Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices and the translation model download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 266 MB model in MBoard → Translation.
 
-## Screenshots submitted with 0.4.2
+## Screenshots prepared for 0.6.0
 
-The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, direct translation, a translated MSpeech Lite note, dark typing and emoji in that order. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original PNG sizes are 1320 × 2868 and 2064 × 2752.
+The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, dark typing, emoji, a sample translated MSpeech Lite note and direct translation. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original opaque PNG sizes are 1320 × 2868 and 2064 × 2752.
 
 ## Physical device checks
 

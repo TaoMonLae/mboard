@@ -1,3 +1,5 @@
-Tap ∞ in MSpeech Lite to keep recording through pauses, app switches and screen lock. Stop saves one note in history. Replay the original or choose how long to keep recordings. Search long notes, tap a paragraph to play it and edit in a taller window.
+Write Burmese by hand after downloading the model. Hold the symbols key for a number pad with Myanmar and English digits.
 
-Listen to Burmese and English offline. Float or resize the keyboard, adjust letter sizes, save replies, use Quick Paste and hold Burmese keys for more Burmese and Pali combinations.
+Listen to drafts and translations with offline system voices. Save Nara readings and share M4A files. Browse notes side by side on wide tablets.
+
+Clipboard history now starts on unless you turned it off. It can read newly copied text even while the keyboard is hidden. Turn it off in Keyboard Preferences to clear recent copies.

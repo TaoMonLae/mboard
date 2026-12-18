@@ -1,4 +1,8 @@
-# MBoard 0.5.1 (15) · review notes
+# MBoard 0.6.0 (16) · review notes
+
+For handwriting, download the Burmese model under လက်ရေး in the app. Open Keyboard tools → လက်ရေး, draw a letter and select a candidate. Hold Backspace to remove strokes and then text.
+
+In Read Aloud, use Htet Myat to save a reading. Keep MBoard open while it prepares the M4A, then play or share it from Saved Audio. System voices are playback-only. Tap Play to use an installed offline Android voice. The voice installer is separate from translation downloads.
 
 No sign-in is required. Enable and select MBoard in Android keyboard settings. Microphone permission is optional. Download the translation model in MBoard → Translation.
 

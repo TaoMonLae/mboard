@@ -4,7 +4,7 @@ This document covers iOS and iPadOS. See the [Android specification](android/AND
 
 MBoard is a native, offline English and Burmese keyboard for iPhone and iPad running iOS or iPadOS 16 or later. The containing app provides keyboard setup, a practice field, Keyboard Preferences, offline MSpeech Lite voice notes and shared Help & Info. The UIKit keyboard extension handles typing in apps that permit third-party keyboards.
 
-This specification covers the iOS and iPadOS 0.5.1 release candidate (build 31). The [changelog](CHANGELOG.md) records which changes are unreleased, submitted or available on the App Store.
+This specification covers the iOS and iPadOS 0.6.0 release candidate (build 32). The [changelog](CHANGELOG.md) records which changes are unreleased, submitted or available on the App Store.
 
 The practice screen keeps the typing field, setup instructions and links in one centered column, capped at 760 points including the grouped table's side insets. On iPad, keep this same centered width when opening Read Aloud voices, Translation and လက်ရေး. Use the same limit for Saved Text management, credits and license pages. Fit the available width in smaller windows and keep the background and navigation bar full width. The list adds 12 points of space above the practice heading. Setup instructions use noneditable, nonselectable, self-sizing text views so mixed Burmese, English and emoji wrap in full and follow Dynamic Type. The practice text uses eight points of extra line spacing to give tall Burmese letters and stacked marks room between lines, including wrapped text and new paragraphs. Spacious iPad windows use a deeper practice field. Narrow and short windows retain the compact field. The column scrolls within the space above the docked keyboard and keeps the same readable width when typing or rotating.
 
@@ -178,6 +178,8 @@ Keep the existing `com.eimg.mboard.dictation-v1` URL scheme and versioned handof
 The app and keyboard exchange commands, microphone level, draft and a temporary result using protected files in the dictation App Group. During dictation the keyboard sends no host text, learns no dictated words and never opens another app.
 
 ## Burmese handwriting on iOS
+
+Hold Backspace to repeat the same stroke-first deletion until release. Dragging off the button, losing the current field or closing the panel stops the repeat.
 
 In the MBoard tab, **လက်ရေး** opens the optional **မြန်မာလက်ရေး** model download (about 12 MB, cellular allowed) and confirmed removal. The keyboard offers the logo menu item on phones and tablets, plus a pen on iPads at least 680 points wide when idle or showing Quick Paste. Limit it to ordinary prose fields and keep it separate from active dictation and translation. Show the app setup hint when the model is missing. There is no separate visibility toggle.
 

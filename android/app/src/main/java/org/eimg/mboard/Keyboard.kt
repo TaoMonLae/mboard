@@ -873,7 +873,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val showPen = !speech && (!compact || action) && rules.assist && wide
         val width = if (compact && !wideSuggestions && !action) 0f else 1f
         val tools = mutableListOf<Tool>()
-        // Keep the edit action first, including when Undo accompanies suggestions.
+        tools += Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() }
         if (paste != null) {
             val epoch = editor.epoch
             tools += Tool("", "Quick Paste", width, icon = R.drawable.ic_clipboard, accent = true, copyTime = paste) {
@@ -891,7 +891,6 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 undo()
             }
         }
-        tools += Tool("", "Keyboard tools", width, icon = R.drawable.mboard_mask) { tools() }
         val showSaved = rules.canInsertText && (!compact || action || wideSuggestions)
         if (showSaved)
             tools += Tool("", "Saved Text", width, icon = R.drawable.ic_saved_text, enabled = voice == null) { savedText() }

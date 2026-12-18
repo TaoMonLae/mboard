@@ -1,6 +1,7 @@
 Write မင်္ဂလာပါ and Hello in the same message. Tap the globe or swipe the spacebar to switch between Burmese and English. MBoard works offline for typing, suggestions, emoji and Burmese speech recognition.
 
 Type and edit
+• Download the Burmese handwriting model, then open လက်ရေး in the keyboard menu. Write with a finger or stylus and tap a suggestion. Hold the symbols key for a number pad.
 • Type ေ before or after the consonant. Hold a key for alternate letters and stacked consonants.
 • Use word suggestions, add your own shortcuts or turn on local word learning. Learning and automatic replacements start off.
 • Hold Space and drag to move the cursor. Open Text editing from the MBoard logo to select text or move by word.
@@ -9,6 +10,8 @@ Type and edit
 • Float the keyboard, resize it and adjust Burmese and English letter sizes separately.
 
 Listen offline
+Use installed offline Android voices to listen to other languages and translations. For a shareable M4A, choose a Nara voice, tap Save Audio and keep MBoard open while it prepares the file.
+
 Tap the speaker above the keys to hear a draft, or open MSpeech to listen to typed or pasted text. Read Aloud works in Burmese and English. Htet Myat is included. Preview three other voices offline and download the ones you want.
 
 Speak in Burmese

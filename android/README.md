@@ -8,6 +8,7 @@ The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep
 
 ## Keyboard tools
 
+- In 0.6.0, hold Backspace in handwriting to remove strokes, then text. `KeyboardTest.handwritingBackspaceAndClearProtectEditorTextWhileThereIsInk` checks taps, repeats, release and dismissal.
 - On a wide docked tablet, the လက်ရေး pen stays available with Quick Paste and standalone Undo. Suggestions take its place while you type. Hold Space and drag to move the cursor. Wide translation reviews let you compare the original draft and the translation side by side.
 - In the development build, tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Backspace undoes a stroke first, then deletes text when the pad is empty. Tap the top-left Back arrow to return to typing.
 - **MBoard → လက်ရေး** lets you download or remove the model. Handwriting works offline after setup. Strokes stay in memory while the pad is open. Google ML Kit may receive diagnostics and usage data.

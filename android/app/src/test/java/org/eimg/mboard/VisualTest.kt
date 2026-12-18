@@ -559,22 +559,9 @@ class VisualTest {
         measure()
         assertEquals(board.boardHeight + 48, board.height)
         assertTrue(board.height <= 440)
-        // Emoji search has no host caret. Its spacebar covers exactly the
-        // area used by Space and both arrows in normal typing.
-        val space = board.descendants().filterIsInstance<KeyCap>().indexOfFirst { it.contentDescription == "Space" }
-        assertTrue(space >= 0)
-        val search = original.toMutableList()
-        repeat(2) { search[space].union(search.removeAt(space + 1)) }
-        val actual = geometry(panel)
-        assertEquals(search.size, actual.size)
-        assertEquals(search.take(space), actual.take(space))
-        // LinearLayout rounds each weighted child to whole pixels.
-        for (i in space until search.size) {
-            assertEquals(search[i].top, actual[i].top)
-            assertEquals(search[i].bottom, actual[i].bottom)
-            assertTrue(kotlin.math.abs(search[i].left - actual[i].left) <= 1)
-            assertTrue(kotlin.math.abs(search[i].right - actual[i].right) <= 1)
-        }
+        // Both layouts now use the full spacebar without dedicated cursor keys.
+        assertTrue(panel.descendants().filterIsInstance<KeyCap>().any { it.contentDescription == "Space" })
+        assertEquals(original, geometry(panel))
         panel.descendants().single { it.contentDescription == "Back to emoji" }.performClick()
         measure()
         assertEquals(board.boardHeight, board.height)

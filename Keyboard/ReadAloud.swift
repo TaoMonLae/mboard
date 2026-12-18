@@ -241,12 +241,12 @@ private struct SpeechReserve {
 
 enum SystemReading {
     static func detected(_ text: String) -> String? {
-        let sample = String(text.prefix(512))
-        let scalars = sample.unicodeScalars
+        let scalars = text.unicodeScalars
         if scalars.contains(where: { (0x1000...0x109f).contains($0.value) }) { return nil }
         if scalars.contains(where: { (0xe01...0xe5b).contains($0.value) }) { return "th" }
         if scalars.contains(where: { (0x3041...0x30ff).contains($0.value) }) { return "ja" }
         if scalars.contains(where: { (0xac00...0xd7a3).contains($0.value) }) { return "ko" }
+        let sample = String(text.prefix(512))
         if scalars.contains(where: { (0x4e00...0x9fff).contains($0.value) }) {
             return sample.count > 3 && NLLanguageRecognizer.dominantLanguage(for: sample) == .traditionalChinese ? "zh-TW" : "zh-CN"
         }
@@ -279,7 +279,14 @@ enum SystemReading {
         if let language { return language == "my" ? nil : language }
         return SystemReading.detected(text)
     }
-    private lazy var languages = Set(SystemReading.voices.map(\.language)).sorted { SystemReading.name($0) < SystemReading.name($1) }
+    private var cachedLanguages: [String] = []
+    private var languages: [String] {
+        let tags = Set(SystemReading.voices.map(\.language))
+        if tags != Set(cachedLanguages) {
+            cachedLanguages = tags.sorted { SystemReading.name($0) < SystemReading.name($1) }
+        }
+        return cachedLanguages
+    }
     func languageOptions() -> some View {
         Group {
             Button("Automatic") { self.close(); self.language = nil }

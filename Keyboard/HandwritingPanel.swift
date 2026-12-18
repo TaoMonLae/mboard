@@ -72,6 +72,7 @@ final class HandwritingPanel: KeyboardToolPanel {
     private var queued = false
     private var live = true
     private var debounce: Task<Void, Never>?
+    private var repeatingDelete: Task<Void, Never>?
 
     init(globe: UIButton?, current: @escaping () -> Bool, edit: @escaping (String?) -> Void,
          close: @escaping () -> Void) {
@@ -104,9 +105,10 @@ final class HandwritingPanel: KeyboardToolPanel {
         action("arrow.uturn.backward", "Undo stroke") { $0.pad.undo() }
         action("trash", "Clear handwriting") { $0.pad.clear() }
         action(nil, "Space") { $0.edit(" ") }
-        action("delete.left", "Backspace") { panel in
-            if panel.pad.lines.isEmpty { panel.edit(nil) } else { panel.pad.undo() }
-        }
+        let delete = action("delete.left", "Backspace") { $0.backspace() }
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdBackspace(_:)))
+        hold.minimumPressDuration = 0.4
+        delete.addGestureRecognizer(hold)
         pad.changed = { [weak self] in self?.changed() }
     }
 
@@ -149,6 +151,7 @@ final class HandwritingPanel: KeyboardToolPanel {
 
     func retire() {
         live = false
+        repeatingDelete?.cancel()
         leading.removeAction(identifiedBy: .init("dismissPanel"), for: .touchUpInside)
         debounce?.cancel()
         pad.changed = nil
@@ -158,6 +161,7 @@ final class HandwritingPanel: KeyboardToolPanel {
     }
 
     private func setupNeeded(incompatible: Bool = false) {
+        repeatingDelete?.cancel()
         reader = nil
         pad.clear()
         pad.isUserInteractionEnabled = false
@@ -168,7 +172,29 @@ final class HandwritingPanel: KeyboardToolPanel {
         actions.arrangedSubviews.filter { $0.accessibilityIdentifier != "inkGlobe" }.forEach { $0.isHidden = true }
     }
 
-    private func action(_ symbol: String?, _ label: String, tap: @escaping (HandwritingPanel) -> Void) {
+    private var canEdit: Bool { live && current() && !pad.drawing && pad.isUserInteractionEnabled }
+
+    private func backspace() {
+        if pad.lines.isEmpty { edit(nil) } else { pad.undo() }
+    }
+
+    @objc private func holdBackspace(_ hold: UILongPressGestureRecognizer) {
+        if hold.state == .changed, let button = hold.view, button.bounds.contains(hold.location(in: button)) { return }
+        repeatingDelete?.cancel()
+        guard hold.state == .began, canEdit else { return }
+        // Recognition cancels the button's normal touch-up, so release won't delete again.
+        backspace()
+        repeatingDelete = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 85_000_000) } catch { return }
+                guard let self, self.window != nil, self.canEdit else { return }
+                self.backspace()
+            }
+        }
+    }
+
+    @discardableResult
+    private func action(_ symbol: String?, _ label: String, tap: @escaping (HandwritingPanel) -> Void) -> UIButton {
         let button = UIButton(type: .system)
         button.accessibilityLabel = label
         button.isExclusiveTouch = true
@@ -181,11 +207,11 @@ final class HandwritingPanel: KeyboardToolPanel {
             button.layer.cornerRadius = 12
         }
         button.addAction(UIAction { [weak self] _ in
-            guard let self, self.live, self.current(), !self.pad.drawing,
-                  self.pad.isUserInteractionEnabled else { return }
+            guard let self, self.canEdit else { return }
             tap(self)
         }, for: .touchUpInside)
         actions.addArrangedSubview(button)
+        return button
     }
 
     private func changed() {

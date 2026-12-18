@@ -129,6 +129,7 @@ final class SpeechPreviewTests: XCTestCase {
             voice.stop()
         }
         XCTAssertEqual(voice.systemCode("日本語です"), "ja")
+        XCTAssertEqual(voice.systemCode(String(repeating: "日", count: 512) + "です"), "ja")
         XCTAssertEqual(voice.systemCode("你好"), "zh-CN")
         let text = String(repeating: "สวัสดีครับ วันนี้คุณเป็นอย่างไรบ้าง ", count: 6)
         XCTAssertEqual(voice.systemCode(text), "th")

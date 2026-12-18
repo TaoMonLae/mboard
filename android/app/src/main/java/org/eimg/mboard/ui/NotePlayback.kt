@@ -80,7 +80,7 @@ internal class SpeechStatus(context: Context) : LinearLayout(context) {
             background = null
             setPadding(0, context.dp(4), 0, context.dp(12))
             setup.value.visibility = VISIBLE
-            setup.value.text = "Add ${Languages.name(language)} voice"
+            setup.value.text = context.getString(R.string.add_speech_voice, Languages.name(language))
             return
         }
         if (setup.isInitialized()) setup.value.visibility = GONE
