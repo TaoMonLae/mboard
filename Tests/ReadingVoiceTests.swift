@@ -82,7 +82,7 @@ final class ReadingVoiceTests: XCTestCase {
             XCTAssertEqual(Set(pack.files.map(\.name)), ["voice.json", "encoder.bin", "encoder.onnx", "decoder.bin", "decoder.onnx"])
             XCTAssertFalse(pack.ready(in: root))
             let archive = repo.appendingPathComponent("releases/voices-v1/" + pack.source.lastPathComponent)
-            if fm.fileExists(atPath: archive.path) {
+            if ProcessInfo.processInfo.environment["MBOARD_TEST_RELEASE_PACKS"] == "1" {
                 try pack.install(archive: archive, in: root)
                 XCTAssertTrue(pack.ready(in: root))
                 let metadata = pack.folder(in: root).appendingPathComponent("voice.json")

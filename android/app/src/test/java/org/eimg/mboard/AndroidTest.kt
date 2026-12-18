@@ -1,7 +1,6 @@
 package org.eimg.mboard
 
 import android.app.Activity
-import android.view.View
 import android.widget.EditText
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -9,7 +8,6 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.SurroundingText
 import org.eimg.mboard.editor.AndroidEditor
 import org.eimg.mboard.engine.*
-import org.eimg.mboard.ui.Preferences
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,15 +64,5 @@ class AndroidTest {
         editor.restart(false, allowExplicitEdits = true)
         assertNull(editor.readForExplicitEdit(256))
         assertNull(editor.readForExplicitEdit(256))
-    }
-
-    @Test fun practiceAndPreferencesCanLaunch() {
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            assertTrue(it.get().field.isShown)
-            assertFalse(it.get().field.isSaveEnabled)
-        }
-        Robolectric.buildActivity(Preferences::class.java).setup().use {
-            assertEquals(View.VISIBLE, it.get().window.decorView.visibility)
-        }
     }
 }

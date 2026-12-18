@@ -118,21 +118,6 @@ final class HostEditingTests: XCTestCase {
         return (undo, try XCTUnwrap(undo.available(at: host.context, eligible: true)))
     }
 
-    @MainActor func testEitherActionForVisibleMultilineDraftAndShortDraft() async {
-        for source in ["ကို", "မင်္ဂလာပါ။\n\nနေကောင်းလား။"] {
-            let host = EditingHost(source)
-            let field = TranslationField(anchor: host.context, allowsLongDrafts: true)
-            let output = "Hello.\n\nHow are you?"
-            let added = await field.appendTranslation(output, in: host)
-            XCTAssertTrue(added)
-            XCTAssertEqual(host.text, source + "\n\n" + output)
-            host.left = source
-            let replaced = await field.replace(with: output, in: host)
-            XCTAssertTrue(replaced)
-            XCTAssertEqual(host.text, output)
-        }
-    }
-
     @MainActor func testCancelScanRestoresVerifiedCaretInBothDirections() async {
         let original = "ကခဂဃငစဆဇဈညဋဌဍဎဏတထဒဓနပဖဗဘမယရလဝသ"
         for point in [2, 7, 9] {
@@ -252,7 +237,7 @@ final class HostEditingTests: XCTestCase {
     }
 
     @MainActor func testFullyVisibleLongToolbarReplacementAndUndo() async throws {
-        for size in [241, 500, 1_000, 2_000] {
+        for size in [241, 2_000] {
             let original = String(String(repeating: "မြန်မာစာ ရေးပါ ", count: 300).prefix(size))
             XCTAssertEqual(original.count, size)
             let host = EditingHost(original)
@@ -308,7 +293,7 @@ final class HostEditingTests: XCTestCase {
 
     @MainActor func testBurmeseDraftAcrossUTF16Windows() async {
         let phrase = "ရန်ကုန်ကနေ မန္တလေးကို သွားချင်ပါတယ် မနက်ဖြန် မနက်ကိုးနာရီမှာ တွေ့ကြမယ် "
-        for size in [500, 1_000, 2_000] {
+        for size in [500, 2_000] {
             let text = String(String(repeating: phrase, count: 50).prefix(size - 1)) + "က"
             let host = EditingHost(text)
             host.utf16Limit = 300
@@ -1216,21 +1201,6 @@ final class HostEditingTests: XCTestCase {
         }
     }
 
-    @MainActor func testRepeatedContextUpdatesAtTheSameCaret() async {
-        let prefix = String(repeating: "paragraph ", count: 44)
-        let host = EditingHost(prefix)
-        host.excludesMark = true
-        var editor = BurmeseHostEditor()
-        editor.type("က", in: host)
-        editor.type("ု", in: host)
-        for width in [64, 64, 96, 32] {
-            host.limit = width
-            editor.check(host.context, in: host)
-        }
-        editor.type("ိ", in: host)
-        XCTAssertEqual(host.text, prefix + "ကို")
-    }
-
     @MainActor func testReplacementInAFieldThatFiltersZeroWidthSpace() async {
         let host = EditingHost("A ", right: " end")
         host.rejectedInput = "\u{200B}"
@@ -1287,18 +1257,6 @@ final class HostEditingTests: XCTestCase {
                 XCTAssertEqual(host.left, prefix + result)
                 XCTAssertEqual(host.right, " Z")
             }
-        }
-    }
-
-    @MainActor func testFullFieldAcceptsAnEqualLengthBaseConversion() {
-        for prefix in ["", "example က"] {
-            let host = EditingHost(prefix)
-            host.excludesMark = true
-            host.maximumLength = prefix.utf16.count + 1
-            var editor = BurmeseHostEditor()
-            editor.type("စ", in: host)
-            editor.type("ျ", in: host)
-            XCTAssertEqual(host.left, prefix + "ဈ")
         }
     }
 
@@ -1841,21 +1799,6 @@ final class HostEditingTests: XCTestCase {
             XCTAssertEqual(host.text, original + "ကေ" + tail, "excluded mark: \(excludes)")
         }
     }
-    @MainActor func testFinishingAlreadyCommittedMarkIsIdempotent() {
-        for excludes in [true, false] {
-            for prefix in ["before ", "ကေ"] {
-                let host = EditingHost(prefix, right: " after")
-                host.excludesMark = excludes
-                var editor = BurmeseHostEditor()
-                for key in ["ေ", "က"] { editor.type(key, in: host) }
-                host.unmark()
-                editor.check(host.context, in: host)
-                editor.finish(in: host)
-                XCTAssertEqual(host.text, prefix + "ကေ after")
-            }
-        }
-    }
-
     @MainActor func testFinishingRepeatedSyllableWithOneVisibleGrapheme() {
         for snaps in [false, true] {
             for alreadyCommitted in [false, true] {

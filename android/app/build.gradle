@@ -112,6 +112,7 @@ tasks.withType(Test).configureEach {
     maxHeapSize = '1800m'
     systemProperty 'stressStart', project.findProperty('stressStart') ?: '0'
     systemProperty 'stressSeeds', project.findProperty('stressSeeds') ?: '160'
+    systemProperty 'renderPreviews', project.findProperty('renderPreviews') ?: 'false'
 }
 
 // Optional direct Kotlin + JNI verification against the separate, full model.

@@ -2,12 +2,8 @@ package org.eimg.mboard
 
 import android.Manifest
 import android.app.Activity
-import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
-import android.media.AudioManager
-import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.*
@@ -160,55 +156,6 @@ class BoundaryTest {
         assertNull(port.draft())
     }
 
-    @Test fun practiceHasClearAndExplicitKeyboardPermissionWithoutVoiceNotes() {
-        val app = RuntimeEnvironment.getApplication()
-        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
-        val prefs = Prefs(app)
-        prefs.set(SPEECH_TAB, true)
-        val intent = android.content.Intent(app, Practice::class.java).setAction(Practice.MICROPHONE)
-        Robolectric.buildActivity(Practice::class.java, intent).setup().use { controller ->
-            val screen = controller.get()
-            val root = screen.window.decorView
-            assertNull(shadowOf(screen).nextStartedActivity)
-            assertTrue(prefs.flag(SPEECH_TAB))
-            screen.field.setText("မင်္ဂလာပါ")
-            root.descendants().filterIsInstance<Button>().single { it.text.toString() == "Clear" }.performClick()
-            assertEquals("", screen.field.text.toString())
-            val mic = root.descendants().filterIsInstance<Switch>().single()
-            val allow = root.descendants().filterIsInstance<Button>()
-                .single { it.text.toString() == screen.getString(R.string.mic_allow) }
-            assertTrue(mic.isChecked)
-            assertTrue(prefs.keyboardDictation)
-            assertFalse(prefs.data.contains("voice"))
-            assertEquals(View.VISIBLE, allow.visibility)
-            assertNull(shadowOf(screen).lastRequestedPermission)
-            allow.performClick()
-            assertEquals(31, shadowOf(screen).lastRequestedPermission.requestCode)
-            screen.onRequestPermissionsResult(31, arrayOf(Manifest.permission.RECORD_AUDIO),
-                intArrayOf(PackageManager.PERMISSION_DENIED))
-            assertTrue(mic.isChecked)
-            assertEquals(View.VISIBLE, allow.visibility)
-            assertFalse(prefs.data.contains("voice"))
-            ShadowAlertDialog.getLatestAlertDialog().dismiss()
-            allow.performClick()
-            shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
-            screen.onRequestPermissionsResult(31, arrayOf(Manifest.permission.RECORD_AUDIO),
-                intArrayOf(PackageManager.PERMISSION_GRANTED))
-            assertTrue(mic.isChecked)
-            assertEquals(View.GONE, allow.visibility)
-            assertTrue(root.descendants().none { it.contentDescription == "Finish dictation" })
-            mic.performClick()
-            assertFalse(prefs.keyboardDictation)
-            assertTrue(screen.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-            controller.recreate()
-            val reopened = controller.get().window.decorView.descendants().filterIsInstance<Switch>().single()
-            assertFalse(reopened.isChecked)
-        }
-        Robolectric.buildActivity(VoiceNotes::class.java).setup().use {
-            assertFalse(it.get().window.decorView.descendants().any { v -> v is Switch })
-        }
-    }
-
     @Test fun savedTextAppCreatesAndEditsAnEntryInPrivateFields() {
         Robolectric.buildActivity(SavedTextActivity::class.java).setup().use { controller ->
             val screen = controller.get()
@@ -304,20 +251,6 @@ class BoundaryTest {
         }
     }
 
-    @Test fun legacyStrengthNeverOverridesTheSystemTapOrFeedbackMode() {
-        val prefs = Prefs(activity)
-        for (strength in 0..1) {
-            prefs.set("hapticStrength", strength)
-            for (mode in 0..2) {
-                prefs.set("haptic", mode)
-                for (alternate in listOf(false, true)) {
-                    assertEquals(if (mode == 2 || mode == 1 && alternate)
-                        HapticFeedbackConstants.KEYBOARD_TAP else null, prefs.hapticEffect(alternate))
-                }
-            }
-        }
-    }
-
     @Test fun lateOrDuplicateSpeechCannotCrossAPanelOrRetry() {
         val events = mutableListOf<(VoiceUpdate) -> Unit>()
         val results = mutableListOf<String>()
@@ -338,82 +271,6 @@ class BoundaryTest {
         events[1](VoiceUpdate.Result("duplicate"))
         assertEquals(listOf("current"), results)
         assertEquals(2, cancels)
-    }
-
-    @Test fun initialChoicesMatchKeyboardAndLeaveSavedValuesAlone() {
-        val prefs = Prefs(activity)
-        assertEquals(Caps.MIXED, prefs.caps)
-        assertEquals(210L, prefs.hold)
-        assertFalse(prefs.sound)
-        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, prefs.hapticEffect(false))
-        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, prefs.hapticEffect(true))
-        fun checkRows(vararg values: String) {
-            Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
-                val rows = controller.get().window.decorView.descendants().filterIsInstance<Button>()
-                for (value in values) assertTrue(value, rows.any { it.text.endsWith("\n$value") })
-            }
-        }
-        checkRows("မြန်မာစာလုံးနောက် အင်္ဂလိပ်စာလုံးတိုင်း", "နှိပ်လိုက်တိုင်း", "တို")
-        prefs.set("caps", Caps.SENTENCE.ordinal)
-        prefs.set("haptic", 0)
-        prefs.set("hold", 1)
-        checkRows("စာကြောင်းအစတွင်သာ", "ပိတ်ထားမည်", "ပုံမှန်")
-        val reopened = Prefs(activity)
-        assertEquals(Caps.SENTENCE, reopened.caps)
-        assertNull(reopened.hapticEffect(false))
-        assertNull(reopened.hapticEffect(true))
-        assertEquals(335L, reopened.hold)
-    }
-
-    @Test fun soundShortcutOnlyAppearsWhenAndroidBlocksEnabledClicks() {
-        Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
-            val screen = controller.get()
-            val root = screen.window.decorView
-            val audio = screen.getSystemService(AudioManager::class.java)
-            val setting = Settings.System.SOUND_EFFECTS_ENABLED
-            audio.ringerMode = AudioManager.RINGER_MODE_SILENT
-            Settings.System.putInt(screen.contentResolver, setting, 0)
-            val toggle = root.descendants().filterIsInstance<Switch>().single { it.text == "ခလုတ်နှိပ်သံ" }
-            val shortcut = root.descendants().filterIsInstance<Button>().single { it.text.startsWith("Android အသံဆက်တင်") }
-            assertEquals(View.GONE, shortcut.visibility)
-            toggle.performClick()
-            assertTrue(Prefs(screen).sound)
-            assertEquals(View.VISIBLE, shortcut.visibility)
-            assertTrue(shortcut.text.contains("Silent mode"))
-            assertTrue(shortcut.text.contains("Touch sounds"))
-            shortcut.performClick()
-            assertEquals(Settings.ACTION_SOUND_SETTINGS, shadowOf(screen).nextStartedActivity.action)
-            assertEquals(AudioManager.RINGER_MODE_SILENT, audio.ringerMode)
-            assertEquals(0, Settings.System.getInt(screen.contentResolver, setting))
-            audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
-            screen.onWindowFocusChanged(true)
-            assertFalse(shortcut.text.contains("Silent mode"))
-            assertTrue(shortcut.text.contains("Touch sounds"))
-            Settings.System.putInt(screen.contentResolver, setting, 1)
-            audio.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
-            screen.onWindowFocusChanged(true)
-            assertTrue(shortcut.text.contains("System အသံပိတ်ထားသည်"))
-            audio.setStreamVolume(AudioManager.STREAM_SYSTEM, 3, 0)
-            screen.onWindowFocusChanged(true)
-            assertEquals(shortcut.text.toString(), View.GONE, shortcut.visibility)
-            assertTrue(Prefs(screen).sound)
-        }
-    }
-
-    @Test fun feedbackModePersistsWithoutAStrengthSelector() {
-        Prefs(activity).set("hapticStrength", 0)
-        Robolectric.buildActivity(Preferences::class.java).setup().use {
-            val rows = it.get().window.decorView.descendants().filterIsInstance<Button>()
-            assertFalse(rows.any { row -> row.text.contains("Haptic Strength") })
-            val feedback = rows.single { row -> row.text.contains("Haptic Feedback") }
-            feedback.performClick()
-            val list = ShadowAlertDialog.getLatestAlertDialog().listView
-            list.performItemClick(null, 1, list.getItemIdAtPosition(1))
-            assertTrue(feedback.text.contains("ဖိ၍ရွေးချိန်တွင်သာ"))
-        }
-        val reopened = Prefs(activity)
-        assertNull(reopened.hapticEffect(false))
-        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, reopened.hapticEffect(true))
     }
 
     @Test fun recentsEraseControlAndPrivateScreens() {

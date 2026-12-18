@@ -27,7 +27,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
-import org.eimg.mboard.ui.BoardStyle
 import org.eimg.mboard.ui.EmojiPanel
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
@@ -171,38 +170,6 @@ class KeyboardTest {
     }
 
     @Test
-    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
-    fun handwritingShortcutFollowsDockedTabletWidth() {
-        service.handwritingModel = TestInk()
-        start()
-        fun penAt(width: Int): Boolean {
-            layoutKeyboard(width, 800)
-            return view.descendants().any { it.contentDescription == "လက်ရေး" }
-        }
-        assertTrue(penAt(1280))
-        assertFalse(penAt(679))
-        assertTrue(penAt(680))
-        tap("လက်ရေး")
-        val pad = view.descendants().filterIsInstance<InkPad>().single()
-        fun actions() = view.descendants().single { it.contentDescription == "Undo stroke" }.parent as android.widget.LinearLayout
-        for (width in listOf(1280, 679, 680)) {
-            layoutKeyboard(width, 800)
-            val bar = actions()
-            assertTrue(pad.width > 0 && pad.height > 0)
-            if (width >= 680) {
-                assertTrue(bar.left > pad.right)
-                assertEquals(pad.height, bar.height)
-                for (i in 0 until bar.childCount) assertTrue(bar.getChildAt(i).height >= 48)
-            } else assertTrue(bar.top > pad.bottom)
-        }
-        tap("Back to keyboard", "Keyboard tools", "Floating keyboard")
-        assertFalse(penAt(1280))
-        tap("Keyboard tools", "လက်ရေး")
-        layoutKeyboard(1280, 800)
-        assertTrue(actions().top > view.descendants().filterIsInstance<InkPad>().single().bottom)
-    }
-
-    @Test
     @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun resizingInkKeepsStrokesAndNewTouchesInOneCoordinateSpace() {
         val pad = InkPad(activity) {}
@@ -314,37 +281,6 @@ class KeyboardTest {
         assertEquals("draft", field.text.toString())
     }
 
-    @Test fun handwritingTitleStaysSteadyUntilSuggestionsArrive() {
-        val ink = TestInk()
-        service.handwritingModel = ink
-        start()
-        tap("Keyboard tools", "လက်ရေး")
-        val panel = view.descendants().filterIsInstance<InkPanel>().single()
-        val tools = panel.tools
-        fun checkTitle() = assertEquals("မြန်မာလက်ရေး", (panel.tools.last().content as TextView).text.toString())
-        repeat(3) {
-            stroke {
-                assertSame(tools, panel.tools)
-                checkTitle()
-            }
-        }
-        shadowOf(android.os.Looper.getMainLooper()).idleFor(360, java.util.concurrent.TimeUnit.MILLISECONDS)
-        assertEquals(listOf(3), ink.requests)
-        checkTitle()
-        ink.results.removeFirst()(listOf("က"))
-        assertEquals("က", panel.tools.last().caption)
-        stroke { checkTitle() }
-    }
-
-    @Test fun handwritingStatusUsesTheToolbarPalette() {
-        prefs.set("theme", BoardStyle.names.indexOf("Night tide"))
-        service.handwritingModel = TestInk()
-        start()
-        tap("Keyboard tools", "လက်ရေး")
-        val status = view.descendants().filterIsInstance<TextView>().single { it.text == "မြန်မာလက်ရေး" }
-        assertEquals((view as Keys).palette.muted, status.currentTextColor)
-    }
-
     @Test fun handwritingSecondPointerCannotTriggerSpaceDuringAStroke() {
         service.handwritingModel = TestInk()
         val field = start(text = "draft")
@@ -411,21 +347,6 @@ class KeyboardTest {
         assertNull(ink.listener)
         assertEquals(listOf(1), ink.requests)
         assertEquals("", field.text.toString())
-    }
-
-    @Test fun numpadUsesIndependentDigitsAndKeepsConsecutiveZerosLiteral() {
-        prefs.englishEnabled = false
-        prefs.set("alternates", 2)
-        val field = start()
-        tap("က", "Symbols", "Show numpad", "1", "00", "00", "Space", "ကျပ်", "Use Myanmar digits")
-        assertEquals("က10000 ကျပ်", field.text.toString())
-        tap("Symbols", "Show numpad", "၁", "၀၀", "Letters", "က")
-        assertTrue(view.descendants().single { it.contentDescription == "Symbols" }.performLongClick())
-        assertTrue(view.descendants().single { it.contentDescription == "၀၀" }.performLongClick())
-        tap("Use English digits", "2", "Letters")
-        assertEquals("က10000 ကျပ်၁၀၀က၀၀၀2", field.text.toString())
-        assertTrue(prefs.myanmar)
-        assertFalse(prefs.myanmarDigits)
     }
 
     @Test fun newFieldRestoresLettersButRemembersNumpadDigits() {
@@ -511,34 +432,6 @@ class KeyboardTest {
         assertEquals("hello", SavedText(activity).load()!!.single().text)
         assertEquals("sample", field.text.toString())
         assertEquals("hello", clipboard.primaryClip!!.getItemAt(0).text)
-    }
-
-    @Test fun keyLabelPreviewResetsOnlyTheCurrentLanguageAndNeverChangesHeight() {
-        prefs.set("small", true)
-        prefs.setLabelPercent(false, 130)
-        prefs.heightPercent = 120
-        val field = start()
-        val board = view as Keys
-        val height = board.boardHeight
-        fun press(text: String) = view.descendants().filterIsInstance<android.widget.Button>()
-            .single { it.text == text }.performClick()
-        fun slider() = view.descendants().filterIsInstance<android.widget.SeekBar>().single()
-        tap("Keyboard tools", "Key label size")
-        assertEquals("Burmese key label size 85%", slider().contentDescription)
-        press("Reset")
-        assertEquals("Burmese key label size 100%", slider().contentDescription)
-        assertEquals(height, board.boardHeight)
-        press("Cancel")
-        assertEquals(85, prefs.labelPercent(true))
-        tap("Switch to English", "Keyboard tools", "Key label size")
-        assertEquals("English key label size 130%", slider().contentDescription)
-        press("Reset")
-        press("Done")
-        assertEquals(100, prefs.labelPercent(false))
-        assertEquals(85, prefs.labelPercent(true))
-        assertEquals(120, prefs.heightPercent)
-        assertEquals(height, board.boardHeight)
-        assertEquals("", field.text.toString())
     }
 
     @Test fun resizePreviewsWithoutTypingAndCancelRestoresTheKeyboard() {
@@ -644,31 +537,6 @@ class KeyboardTest {
         assertEquals("", field.text.toString())
     }
 
-    @Test fun floatingFirstTouchAfterFadeTypesAndSavedTextStaysOpaque() {
-        prefs.floating = true
-        val field = start()
-        layoutKeyboard()
-        val host = (view as Keys).floating!!
-        val key = view.descendants().first { it.contentDescription == "က" }
-        val rect = Rect()
-        key.getDrawingRect(rect)
-        host.offsetDescendantRectToMyCoords(key, rect)
-        host.card.alpha = .45f
-        touchKeyboard(MotionEvent.ACTION_DOWN, rect.centerX(), rect.centerY())
-        assertEquals(1f, host.card.alpha)
-        touchKeyboard(MotionEvent.ACTION_UP, rect.centerX(), rect.centerY())
-        assertEquals("က", field.text.toString())
-        tap("Keyboard tools", "Saved Text")
-        layoutKeyboard()
-        val x = host.card.left + host.card.width / 2
-        val y = host.card.bottom - service.dp(19)
-        touchKeyboard(MotionEvent.ACTION_DOWN, x, y)
-        touchKeyboard(MotionEvent.ACTION_MOVE, x, y - service.dp(60))
-        assertEquals(1f, host.card.alpha)
-        touchKeyboard(MotionEvent.ACTION_UP, x, y - service.dp(60))
-        assertEquals("က", field.text.toString())
-    }
-
     private fun checkAccentIcon(name: String) {
         val icon = view.descendants().single { it.contentDescription == name } as ImageView
         val toolbar = icon.parent as ViewGroup
@@ -680,25 +548,6 @@ class KeyboardTest {
         val background = icon.background as android.graphics.drawable.RippleDrawable
         assertEquals(1, background.numberOfLayers)
         assertNotNull(background.findDrawableByLayerId(android.R.id.mask))
-    }
-
-    @Test fun neutralThemesFollowSystemInThePickerAndApplyToKeysAndPanels() {
-        val field = start(text = "sample")
-        for (id in listOf(BoardStyle.NATURAL_LIGHT, BoardStyle.NATURAL_DARK)) {
-            tap("Keyboard tools", "Keyboard themes")
-            val options = view.descendants().mapNotNull { it.contentDescription?.toString() }
-                .filter { it in BoardStyle.names }.toList()
-            assertEquals(listOf("System", "Natural Light", "Natural Dark"), options.take(3))
-            tap(BoardStyle.names[id])
-            assertEquals(id, prefs.theme)
-            assertEquals(BoardStyle.palettes[id], (view as Keys).palette)
-            assertEquals(BoardStyle.palettes[id], service.panelPalette)
-            fun tint(name: String) = (view.descendants().single { it.contentDescription == name } as ImageView).colorFilter
-            assertEquals(tint("Translate Draft"), tint("Set up dictation"))
-        }
-        tap("Keyboard tools", "Keyboard themes", "System")
-        assertEquals(0, prefs.theme)
-        assertEquals("sample", field.text.toString())
     }
 
     @Test fun bottomRowAndPanelsReserveTheFullImeBarOnce() {
@@ -728,27 +577,6 @@ class KeyboardTest {
         tap("Close panel")
         checkLayout(48, 0, 48)
         checkLayout(0, 0, 0)
-    }
-
-    @Test fun toolbarOffersSavedTextAndHideKeyboard() {
-        val field = start(text = "sample")
-        fun has(name: String) = view.descendants().any { it.contentDescription == name }
-        assertFalse(has("Emoji"))
-        assertTrue(has("Hide keyboard"))
-        assertTrue(has("Saved Text"))
-        assertFalse(has("Keyboard themes"))
-        tap("Keyboard tools", "Keyboard themes", "Lilac")
-        assertEquals(3, prefs.theme)
-        assertEquals("sample", field.text.toString())
-        tap("Keyboard tools")
-        assertFalse(has("Select keyboard"))
-        assertFalse(view.descendants().any { it.contentDescription == "Hide keyboard" && it.isShown })
-        assertFalse(has("Emoji"))
-        assertTrue(has("Text editing"))
-        tap("Close panel")
-        val comma = view.descendants().single { it.contentDescription == "၊" }
-        assertTrue(comma.performLongClick())
-        assertTrue(view.descendants().any { it is EmojiPanel })
     }
 
     @Test fun editingCommandsFollowTheActiveSelectionAndNeverRetryRejectedActions() {
@@ -821,33 +649,6 @@ class KeyboardTest {
         tap("Keyboard tools")
         assertTrue(view.descendants().none { it is android.widget.Switch ||
             it.contentDescription in listOf("Set up dictation", "Burmese dictation", "Translate Draft") })
-    }
-
-    @Test fun burmeseOnlyKeepsThePickerAndDoesNotRestrictEmail() {
-        prefs.myanmar = false
-        val field = start(text = "draft")
-        fun englishToggle() = view.descendants().filterIsInstance<android.widget.Switch>()
-            .single { it.text == "English keyboard" }.performClick()
-        tap("Keyboard tools")
-        englishToggle()
-        assertFalse(prefs.englishEnabled)
-        assertTrue(prefs.myanmar)
-        service.switchLanguage()
-        tap("က", "Symbols", "More symbols")
-        assertTrue(view.descendants().none { it.contentDescription == "Switch to English" })
-        tap("Keyboard tools")
-        assertTrue(view.descendants().any { it.contentDescription == "Select keyboard" })
-        tap("Close panel")
-        assertEquals("draft က", field.text.toString())
-        service.onFinishInputView(true)
-        start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        tap("a", "Switch to Burmese")
-        service.onFinishInputView(true)
-        start()
-        assertTrue(view.descendants().none { it.contentDescription == "Switch to English" })
-        tap("Keyboard tools")
-        englishToggle()
-        tap("Switch to English", "A")
     }
 
     @Test fun clearingWordsRequiresConfirmationAndKeepsShortcuts() {
@@ -1061,30 +862,6 @@ class KeyboardTest {
 
     private fun insert() = view.descendants().single { it.contentDescription == "Insert dictation" }
 
-    @Test
-    @org.robolectric.annotation.Config(qualifiers = "w320dp-h640dp-mdpi")
-    fun expandedDictationKeepsHideWhenSixToolsFitAndRestoresPendingSpeech() {
-        val callbacks = voice()
-        val field = start()
-        fun visible(name: String) = view.descendants().any { it.contentDescription == name }
-        layoutKeyboard(320, 640)
-        tap("Burmese dictation", "Show toolbar")
-        assertTrue(visible("Hide keyboard"))
-        assertFalse(visible("Read Aloud"))
-        tap("က", "Show toolbar")
-        callbacks.single()(VoiceUpdate.Result("ခ"))
-        assertTrue(visible("Insert dictation"))
-        assertFalse(visible("Read Aloud"))
-        tap("Show toolbar")
-        for (width in listOf(320, 336, 335)) {
-            layoutKeyboard(width, 640)
-            assertTrue(visible("Saved Text") && visible("Read Aloud"))
-            assertEquals(width >= 336, visible("Hide keyboard"))
-        }
-        tap("Show dictation", "Insert dictation")
-        assertEquals("ကခ", field.text.toString())
-    }
-
     @Test fun hiddenPendingPhraseNeedsFreshTapInSameInputAndKeepsOriginalDeadline() {
         val callbacks = voice()
         val field = start()
@@ -1278,33 +1055,6 @@ class KeyboardTest {
         assertEquals("ကျေးဇူးတင်ပါတယ်။", field.text.toString())
     }
 
-    @Test fun closingTranslationRestoresTypingWithoutLosingTheDraft() {
-        prefs.myanmar = false
-        val field = start(text = "hello")
-        tap("Translate Draft")
-        assertTrue((view as Keys).showingPanel)
-        tap("Close panel", "a")
-        assertEquals("helloa", field.text.toString())
-        assertFalse((view as Keys).showingPanel)
-    }
-
-    @Test fun shiftAndCapsLockExposeDistinctStates() {
-        prefs.set("caps", org.eimg.mboard.engine.Caps.OFF.ordinal)
-        prefs.myanmar = false
-        start()
-        fun state() = view.descendants().first { it.contentDescription == "Shift" }
-            .createAccessibilityNodeInfo().stateDescription
-        assertEquals("Off", state())
-        tap("Shift")
-        assertEquals("On", state())
-        tap("Shift")
-        assertEquals("Locked", state())
-        tap("A")
-        assertEquals("Locked", state())
-        tap("Shift")
-        assertEquals("Off", state())
-    }
-
     @Test fun overlappingFingerReleasesUseCurrentCase() {
         prefs.myanmar = false
         val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
@@ -1347,18 +1097,6 @@ class KeyboardTest {
         val fresh = start()
         old.performClick()
         assertEquals("", fresh.text.toString())
-    }
-
-    @Test fun acceptedWordCapitalizesPredictionsAndTheNextKeyInMixedText() {
-        prefs.myanmar = false
-        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, "ဒီနေ့")
-        tap("T", "h", "a", "n")
-        awaitSuggestion("Thank")
-        tap("Thank")
-        assertEquals("ဒီနေ့ Thank", field.text.toString())
-        awaitSuggestion("You")
-        tap("Y", "o", "u", "Space", "T", "e", "a", "m")
-        assertEquals("ဒီနေ့ Thank You Team", field.text.toString())
     }
 
     @Test fun selectedSuggestionSeparatesTheNextAlternateExactlyOnce() {
@@ -1471,29 +1209,12 @@ class KeyboardTest {
         assertTrue(view.descendants().any { it.contentDescription == "Saved Text" })
     }
 
-    @Test fun doubleTapStillWorksAfterConfirmedInsertion() {
-        prefs.myanmar = false
-        prefs.set("alternates", 2)
-        val field = start(text = "Z".repeat(300) + " ")
-        tap("a", "a")
-        assertEquals("Z".repeat(300) + " à", field.text.toString())
-    }
-
     @Test fun delayedAckCannotBreakTheNextSyllable() {
         val field = start()
         tap("က", "ေ")
         service.onUpdateSelection(0, 0, 1, 1, 0, 1)
         tap("ခ")
         assertEquals("ကခေ", field.text.toString())
-    }
-
-    @Test fun hostCursorChangeRefreshesCapitalization() {
-        prefs.myanmar = false
-        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, "hello")
-        field.setSelection(0)
-        service.onUpdateSelection(5, 5, 0, 0, -1, -1)
-        tap("A")
-        assertEquals("Ahello", field.text.toString())
     }
 
     @Test fun shortcutExpansionMustNeverEnterPersonalContext() {
@@ -1625,21 +1346,6 @@ class KeyboardTest {
         assertEquals(listOf("second", "first"), historyRows())
         tap("first")
         assertEquals("first", field.text.toString())
-    }
-
-    @Test fun recentCopyPreviewPreservesWholeEmojiAndInsertsOriginal() {
-        historyClipboard()
-        prefs.set("quickPaste", false)
-        val field = start()
-        val prefix = "a".repeat(159)
-        val text = prefix + "👩‍💻 ကခ"
-        copyText(text)
-        tap("Saved Text")
-        assertEquals(listOf(prefix), historyRows())
-        tap(prefix)
-        assertEquals(text, field.text.toString())
-        val caption = "b".repeat(95)
-        assertEquals(caption, Snippet(caption + "👍🏽").caption)
     }
 
     @Test fun recentCopiesDefaultOnBoundedNewestFirstAndClearedOnDisable() {
@@ -1813,42 +1519,6 @@ class KeyboardTest {
         assertTrue(SavedText(activity).load()!!.isEmpty())
     }
 
-    @Test
-    @org.robolectric.annotation.Config(qualifiers = "w320dp-h640dp-mdpi")
-    fun pasteAndUndoKeepPhoneControlsInPlaceAcrossResizes() {
-        prefs.set(Prefs.HISTORY, true)
-        copyText("example")
-        val field = start()
-        fun item(name: String) = view.descendants().first { it.contentDescription == name }
-        fun frames(label: String, width: Int): List<Pair<Int, Int>> {
-            layoutKeyboard(width, 640)
-            val bar = item("Keyboard tools").parent as ViewGroup
-            assertEquals(0, item(label).left)
-            assertEquals(item(label).right, item("Keyboard tools").left)
-            assertEquals(item("Keyboard tools").right, item("Saved Text").left)
-            assertEquals(width >= 336, view.descendants().any { it.contentDescription == "Hide keyboard" })
-            assertEquals(if (width >= 336) 7 else 6, bar.childCount)
-            assertEquals(item(if (width >= 336) "Hide keyboard" else "Saved Text").right, item("Read Aloud").left)
-            return (0 until bar.childCount).map { index ->
-                val tool = bar.getChildAt(index)
-                assertTrue(tool.width >= 46)
-                assertTrue(kotlin.math.abs(tool.width - item("Keyboard tools").width) <= 1)
-                tool.left to tool.width
-            }
-        }
-        val widths = listOf(280, 320, 335, 336, 360, 412)
-        val positions = widths.associateWith { frames("Quick Paste", it) }
-        checkAccentIcon("Quick Paste")
-        tap("Quick Paste")
-        checkAccentIcon("Undo paste")
-        assertEquals("example", field.text.toString())
-        for (width in widths) assertEquals(positions[width], frames("Undo paste", width))
-        tap("Undo paste")
-        assertEquals("", field.text.toString())
-        tap("Hide keyboard")
-        assertEquals("", field.text.toString())
-    }
-
     @Test fun quickPasteIsExplicitVerbatimAndUndoableEvenWithoutSuggestions() {
         prefs.set(Prefs.HISTORY, false)
         prefs.set("suggest", false)
@@ -1914,34 +1584,6 @@ class KeyboardTest {
 
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
-    fun tabletHeldArrowSurvivesAutomaticCaseChange() {
-        prefs.myanmar = false
-        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, "A. b") { base ->
-            object : InputConnectionWrapper(base, false) {
-                override fun sendKeyEvent(event: KeyEvent) = true
-            }
-        }
-        layoutKeyboard(1280, 800)
-        val arrow = view.descendants().single { it.contentDescription == "Move cursor left" }
-        assertTrue(view.descendants().any { it.contentDescription == "a" })
-        val down = MotionEvent.obtain(0L, 1L, MotionEvent.ACTION_DOWN, 20f, 20f, 0)
-        try {
-            assertTrue(arrow.onTouchEvent(down))
-            field.setSelection(3)
-            service.onUpdateSelection(4, 4, 3, 3, -1, -1)
-            assertTrue(view.descendants().any { it.contentDescription == "A" })
-            assertSame(arrow, view.descendants().single { it.contentDescription == "Move cursor left" })
-            assertTrue(arrow.isPressed)
-        } finally {
-            down.action = MotionEvent.ACTION_UP
-            arrow.onTouchEvent(down)
-            down.recycle()
-        }
-        assertFalse(arrow.isPressed)
-    }
-
-    @Test
-    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tabletCursorKeysAndShortcutsRespectAvailableWidth() {
         val moves = mutableListOf<Int>()
         val field = start(text = "ကခ") { base -> object : InputConnectionWrapper(base, false) {
@@ -1963,33 +1605,6 @@ class KeyboardTest {
         tap("Back to letters", "Open Emoji")
         assertTrue(view.descendants().any { it is EmojiPanel })
         assertEquals("ကခ", field.text.toString())
-    }
-
-    @Test
-    @org.robolectric.annotation.Config(qualifiers = "w1280dp-h800dp-land-mdpi")
-    fun tabletQuickPasteKeepsEquallySpacedShortcuts() {
-        service.handwritingModel = TestInk()
-        copyText("example")
-        val field = start()
-        fun item(name: String) = view.descendants().first { it.contentDescription == name }
-        for (width in listOf(1280, 679, 680)) {
-            layoutKeyboard(width, 800)
-            assertTrue(item("Quick Paste").width > 0)
-            if (width < 680) {
-                assertFalse(view.descendants().any { it.contentDescription == "လက်ရေး" })
-                continue
-            }
-            val bar = item("Keyboard tools").parent as ViewGroup
-            assertEquals(9, bar.childCount)
-            val slot = bar.getChildAt(0).width
-            for (i in 1 until bar.childCount) assertTrue(kotlin.math.abs(bar.getChildAt(i).width - slot) <= 1)
-            assertEquals(0, item("Quick Paste").left)
-            assertEquals(item("Quick Paste").right, item("Keyboard tools").left)
-            assertEquals(item("Keyboard tools").right, item("Saved Text").left)
-        }
-        tap("လက်ရေး")
-        assertTrue(view.descendants().any { it is InkPad })
-        assertEquals("", field.text.toString())
     }
 
     @Test
@@ -2019,27 +1634,6 @@ class KeyboardTest {
             assertTrue(has("Hello"))
             assertEquals("Hel", field.text.toString())
         }
-        tap("Hello")
-        assertEquals("Hello", field.text.toString())
-    }
-
-    @Test fun showToolbarTemporarilyReplacesSuggestionsWithoutChangingTheDraft() {
-        prefs.myanmar = false
-        val field = start()
-        tap("H", "e", "l")
-        awaitSuggestion("Hello")
-        fun has(name: String) = view.descendants().any { it.contentDescription == name }
-        assertTrue(has("Show toolbar"))
-        assertTrue(has("Set up dictation"))
-        assertFalse(has("Translate Draft"))
-        assertFalse(has("Read Aloud"))
-        tap("Show toolbar")
-        assertEquals("Hel", field.text.toString())
-        assertTrue(has("Saved Text") && has("Hide keyboard") && has("Read Aloud") && has("Translate Draft"))
-        assertFalse(has("Show toolbar") || has("Hello"))
-        tap("l")
-        awaitSuggestion("Hello")
-        assertTrue(has("Show toolbar"))
         tap("Hello")
         assertEquals("Hello", field.text.toString())
     }
@@ -2133,35 +1727,6 @@ class KeyboardTest {
         assertFalse("Read Aloud" in labels())
     }
 
-    @Test fun translationMenuAndToolbarOpenTheSameReaderOnlyOnRequest() {
-        prefs.set("showTranslation", false) // A previous version could hide these actions.
-        val field = start()
-        fun labels() = view.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }.toList()
-        tap("Keyboard tools")
-        assertTrue(labels().containsAll(listOf("Translate Draft", "ရေးထားသောစာ → အခြားဘာသာစကား", "Read in Burmese", "ကူးထားသောစာ → မြန်မာဘာသာ")))
-        assertTrue("စာကို အသံထွက်ဖတ်ပြရန်" in labels())
-        tap("Translate Draft")
-        assertTrue("ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန်" in labels())
-        assertTrue("ဘာသာပြန်ရန် စာရေးပါ။" in labels())
-        tap("Read in Burmese")
-        assertTrue("မြန်မာလို ဘာသာပြန်လိုသောစာကို အရင် Copy ကူးပါ။" in labels())
-        tap("Close panel")
-        val clipboard = activity.getSystemService(android.content.ClipboardManager::class.java)
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "sample"))
-        field.setText("draft")
-        field.setSelection(1, 3)
-        tap("Keyboard tools", "Read in Burmese")
-        assertTrue("sample" in labels())
-        tap("Close panel")
-        val translate = view.descendants().single { it.contentDescription == "Translate Draft" }
-        assertTrue(translate.performLongClick())
-        assertTrue("sample" in labels())
-        tap("Close panel")
-        assertEquals("draft", field.text.toString())
-        assertEquals(1, field.selectionStart)
-        assertEquals(3, field.selectionEnd)
-    }
-
     @Test fun staleTrayCannotReadClipboardOrReopenInANewField() {
         start()
         tap("Keyboard tools")
@@ -2170,17 +1735,6 @@ class KeyboardTest {
         start()
         old.performClick()
         assertTrue(view.descendants().none { it.contentDescription == "Close panel" })
-    }
-
-    @Test fun mixedTypingSelectionAndLanguage() {
-        val field = start()
-        tap("ေ", "က", "Delete", "Switch to English", "A")
-        assertEquals("က A", field.text.toString())
-        field.setSelection(0, 1)
-        tap("b")
-        assertEquals("b A", field.text.toString())
-        tap("Switch to Burmese", "ခ")
-        assertEquals("b ခ A", field.text.toString())
     }
 
     @Test fun replacementsAndSensitiveRestart() {

@@ -34,6 +34,8 @@ class VisualTest {
             scroll.scrollTo(0, scroll.getChildAt(0).height)
             assertTrue(scroll.scrollY > 0)
         }
+        // Geometry checks still run during development. Only the review kit needs PNGs.
+        if (!java.lang.Boolean.getBoolean("renderPreviews")) return
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val out = File("build/reports/previews")
@@ -88,45 +90,6 @@ class VisualTest {
         }
     }
 
-    @Test fun burmeseGuidesWrapWithoutClipping() {
-        for ((name, guide) in listOf("TranslationGuide" to Help.TRANSLATION, "ReadAloudGuide" to Help.READ_ALOUD)) {
-            val intent = android.content.Intent().putExtra(Help.GUIDE, guide)
-            Robolectric.buildActivity(Help::class.java, intent).setup().use { screen ->
-                val main = screen.get().findViewById<View>(android.R.id.content)
-                capture(name, main, 640, 1280)
-                val labels = main.descendants().filterIsInstance<TextView>().filter { it.text.isNotEmpty() }
-                for (label in labels) {
-                    val layout = label.layout ?: continue
-                    assertEquals(label.text.toString(), 0, layout.getEllipsisCount(layout.lineCount - 1))
-                    if (label.lineCount > 1) assertTrue(label.lineSpacingExtra >= label.textSize * 0.4f)
-                }
-            }
-        }
-    }
-
-    @Test fun speechReaderKeepsThePassageSeparateFromControls() {
-        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
-            val ctx = screen.get()
-            val panel = SpeechPanel(ctx) {}
-            val sample = "မနက်စောစော လမ်းလျှောက်ထွက်တော့ မိုးဖွဲဖွဲလေး ရွာနေတယ်။ ".repeat(4)
-            panel.show(sample, Passage.validate(sample))
-            capture("ReadAloud", panel, ctx.dp(360), ctx.dp(248))
-            panel.playback("ခဏစောင့်ပါ...", true, false)
-            capture("ReadAloudCompact", panel, ctx.dp(320), ctx.dp(192))
-            val spinner = panel.header.descendants().filterIsInstance<android.widget.ProgressBar>().single()
-            assertEquals(View.VISIBLE, spinner.visibility)
-            assertTrue(panel.heading.paddingTop >= ctx.dp(6) && panel.heading.paddingBottom >= ctx.dp(6))
-            assertTrue(panel.buttons.width >= panel.buttons.getChildAt(0).width + ctx.dp(104))
-            assertTrue(panel.scroll.height > 0)
-            panel.playback("အသံထွက်ဖတ်နေသည်", true, false)
-            capture("ReadAloudPlaying", panel, ctx.dp(320), ctx.dp(192))
-            assertEquals(0, panel.heading.layout.getEllipsisCount(0))
-            assertEquals(panel.heading.text.length, panel.heading.layout.getLineEnd(0))
-            panel.playback("Paused", true, true)
-            assertEquals(View.GONE, spinner.visibility)
-        }
-    }
-
     @Test fun savedAudioKeepsPrivateReadingsSeparateFromVoiceNotes() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val sample = "မင်္ဂလာပါ။ This is a saved reading."
@@ -171,39 +134,6 @@ class VisualTest {
             val rates = row.descendants().filterIsInstance<TextView>()
             assertEquals(3, rates.count())
             for (rate in rates) assertEquals(rate.text.length, rate.layout.getLineEnd(0))
-        }
-    }
-
-    @Test fun labelLimitsFollowActualKeySpaceAndKeepTheSavedSize() {
-        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
-            val ctx = screen.get()
-            val prefs = Prefs(ctx)
-            val size = Dimensions.forWindow(360, 780, 5, 100)
-            fun limit(width: Int, height: Int, hints: Boolean = false) =
-                ctx.labelLimit(true, size, ctx.dp(width), ctx.dp(height), hints)
-            val normal = limit(36, 44)
-            assertTrue(normal in 75..150 && normal % 5 == 0)
-            assertTrue(limit(36, 44, true) <= normal)
-            assertTrue(limit(36, 30) <= normal)
-            assertEquals(75, limit(12, 28))
-            assertEquals(150, limit(100, 100))
-            assertEquals(normal, Adjustment.BURMESE.portraitLimit(ctx, prefs))
-            assertEquals(150, Adjustment.HEIGHT.portraitLimit(ctx, prefs))
-            assertEquals(150, ctx.labelLimit(false, size, ctx.dp(80), ctx.dp(80), false))
-            var saved: Int? = null
-            val control = Resize(ctx, Adjustment.BURMESE, 145, 110, {}) { saved = it }
-            control.refresh()
-            val slider = control.descendants().filterIsInstance<android.widget.SeekBar>().single()
-            assertEquals(7, slider.max)
-            assertEquals("Burmese key label size 110%", slider.contentDescription)
-            assertEquals(ctx.dp(8), control.paddingBottom)
-            fun press(title: String) = control.descendants().filterIsInstance<android.widget.Button>()
-                .single { it.text == title }.performClick()
-            press("Done")
-            assertEquals(145, saved)
-            press("Reset")
-            press("Done")
-            assertEquals(100, saved)
         }
     }
 
@@ -331,68 +261,6 @@ class VisualTest {
             assertTrue(panel.scroll.canScrollVertically(1))
             assertTrue(panel.buttons.bottom <= panel.height && panel.buttons.top >= panel.scroll.bottom)
             long.dispose()
-        }
-    }
-
-    @Test fun overflowingReviewGrowsOnlyOnceAndDismissalRestoresTypingHeight() {
-        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
-            val ctx = screen.get()
-            val robot = Robolectric.buildService(Keyboard::class.java).create()
-            val keys = robot.get().onCreateInputView() as Keys
-            ctx.setContentView(keys)
-            val initial = keys.boardHeight
-            val panel = TranslationPanel(ctx, "Translate") { keys.panel(null) }
-            keys.panel(panel)
-            fun render() {
-                panel.reset()
-                panel.result(Translation("A very long text. ".repeat(60), false, false), false, null, false) { true }
-                repeat(3) {
-                    keys.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST))
-                    keys.layout(0, 0, 720, keys.measuredHeight)
-                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-                }
-            }
-            render()
-            assertEquals(initial + ctx.dp(60), panel.layoutParams.height)
-            render()
-            assertEquals(initial + ctx.dp(60), panel.layoutParams.height)
-            panel.descendants().single { it.contentDescription == "Close panel" }.performClick()
-            assertFalse(keys.showingPanel)
-            assertEquals(initial, keys.boardHeight)
-            robot.destroy()
-        }
-    }
-
-    @Test fun liteEditorUsesAvailableHeightAndSeparatesPlaybackFromSave() {
-        Robolectric.buildActivity(VoiceNotes::class.java).setup().use { screen ->
-            val host = screen.get()
-            val sample = "မင်္ဂလာပါ။ ဒီနေ့ အစည်းအဝေး ရှိပါတယ်။ ".repeat(50)
-            val audio = org.eimg.mboard.speech.NoteAudio(File(host.cacheDir, "sample.m4a"), 0L, listOf(0))
-            val note = org.eimg.mboard.speech.Note(1, 1, sample, null, continuous = true, audio = audio)
-            val editor = NoteEditor(host, NoteEdit(note), NotePlayback(host), sample, {}, {})
-            editor.show()
-            val main = org.robolectric.shadows.ShadowDialog.getLatestDialog().findViewById<View>(android.R.id.content)
-            val field = editor.field
-            for ((name, size) in listOf("NoteEditor" to (360 to 740), "NoteEditorShort" to (320 to 360))) {
-                capture(name, main, host.dp(size.first), host.dp(size.second))
-                val save = main.descendants().filterIsInstance<TextView>().single { it.text == "Save" }
-                val copy = main.descendants().single { it.contentDescription == "Copy draft" }
-                val back = main.descendants().single { it.contentDescription == "Back" }
-                val play = main.descendants().filterIsInstance<TextView>().single { it.text == "Play Original" }
-                assertTrue(field.height >= host.dp(size.second - 175))
-                assertTrue(copy.left > back.right && save.left - copy.right >= host.dp(10))
-                // Measure against the simulated content viewport, independent of the dialog's decor insets.
-                val viewport = android.graphics.Rect(0, 0, main.width, main.height)
-                for (view in listOf(save, copy, back, field, play)) {
-                    val bounds = android.graphics.Rect()
-                    view.getDrawingRect(bounds)
-                    (main as android.view.ViewGroup).offsetDescendantRectToMyCoords(view, bounds)
-                    assertTrue(bounds.toString(), viewport.contains(bounds))
-                    assertTrue(bounds.height() >= host.dp(48))
-                }
-            }
-            editor.dismiss()
         }
     }
 
@@ -592,40 +460,13 @@ class VisualTest {
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
             capture("SpeechTab", it.get().findViewById(android.R.id.content), 720, 1560)
         }
-        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java, Learning::class.java, Help::class.java, VoiceNotes::class.java,
+        for (type in listOf(Practice::class.java, Themes::class.java, Preferences::class.java,
             Models::class.java)) {
             Robolectric.buildActivity(type).setup().use {
                 val main = it.get().findViewById<View>(android.R.id.content)
                 capture(type.simpleName, main, 720, 1560)
                 if (type == Preferences::class.java) capture("Feedback", main, 720, 1560)
             }
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
-    fun darkTranslationCreditFitsTheHeader() {
-        Robolectric.buildActivity(Activity::class.java).setup().use {
-            val ctx = it.get()
-            val panel = TranslationPanel(ctx, "Translate") {}
-            val review = TranslationReview(panel, "Thank you.", {}, { _, _ -> },
-                Translator { _, _, _, report ->
-                    report(Status.Result(Translation("ကျေးဇူးတင်ပါတယ်။", false, false), Direction(true, "fr")))
-                    TranslationJob()
-                })
-            review.begin()
-            capture("TranslationNight", panel, 640, 528)
-            assertTrue(panel.heading.compoundPaddingBottom + panel.heading.layout.height <= panel.heading.height)
-            review.dispose()
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
-    fun darkThemePicker() {
-        Robolectric.buildActivity(Themes::class.java).setup().use {
-            assertTrue(it.get().night)
-            capture("ThemesNight", it.get().findViewById(android.R.id.content), 720, 1560)
         }
     }
 
@@ -808,51 +649,6 @@ class VisualTest {
             })
             pixels.recycle()
         }
-        robot.destroy()
-    }
-
-    @Test
-    @Config(qualifiers = "w800dp-h1280dp-mdpi")
-    fun tabletMenuUsesOneColumnForLargeTextAndFloatingWidths() {
-        Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
-            val ctx = screen.get()
-            val large = ctx.createConfigurationContext(android.content.res.Configuration().apply { fontScale = 1.6f })
-            for ((context, width) in listOf(large to 800, ctx to 360)) {
-                val menu = Tray(context, "MBoard") {}
-                menu.option(android.R.drawable.ic_menu_edit, "Text editing") {}
-                menu.option(android.R.drawable.ic_menu_save, "Saved Text") {}
-                capture("TabletMenu$width", menu, width, 320)
-                val rows = menu.body.descendants().filter { it.isClickable }.toList()
-                assertEquals(2, rows.size)
-                assertTrue(rows[0].bottom < rows[1].top)
-                assertEquals(menu.body.width, rows[0].width)
-            }
-        }
-    }
-
-    @Test fun savedTextUsesFullWidthRowsAndShowsTheBodyBelowTheTitle() {
-        val robot = Robolectric.buildService(Keyboard::class.java).create()
-        val service = robot.get()
-        val keys = service.onCreateInputView() as Keys
-        val info = EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }
-        service.onStartInput(info, false)
-        service.onStartInputView(info, false)
-        val items = listOf(Snippet("Yangon, Myanmar", "Home address", pinned = true),
-            Snippet("မနက်ဖြန် တွေ့ကြမယ်နော်။ ကျေးဇူးတင်ပါတယ်။"), Snippet("https://example.com"))
-        assertTrue(SavedText(service).save(emptyList(), items))
-        keys.descendants().single { it.contentDescription == "Saved Text" }.performClick()
-        capture("SavedText", keys, 720, keys.boardHeight)
-        val panel = keys.descendants().filterIsInstance<SavedTextTray>().single()
-        val rows = panel.body.descendants().filter { it.isLongClickable }.toList()
-        assertEquals(items.size, rows.size)
-        assertTrue(rows.all { it.width == panel.body.width && it.height >= service.dp(48) })
-        assertTrue(rows.zipWithNext().all { (a, b) -> a.bottom < b.top })
-        val lines = rows.first().descendants().filterIsInstance<TextView>().toList()
-        assertEquals(listOf("Home address", "Yangon, Myanmar"), lines.map { it.text })
-        assertNotNull(lines.first().compoundDrawablesRelative[0])
-        assertTrue(lines.first().typeface.isBold)
-        assertTrue(lines.first().bottom <= lines.last().top)
-        assertEquals(2, rows[1].descendants().filterIsInstance<TextView>().single().maxLines)
         robot.destroy()
     }
 

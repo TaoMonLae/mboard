@@ -9,3 +9,11 @@ Use a simulator or disposable Android emulator for routine validation. Install o
 On iOS, WebKit microphone capture is a required part of direct keyboard dictation. Preserve and test this path when changing dictation; keep the offline embedded model and in-keyboard experience working. MSpeech is an additional supported workflow.
 
 Finish commit-and-push work on `main` with a clean working tree and verify that `origin/main` matches.
+
+## Keeping tests focused
+
+- Run affected core tests and a small smoke check for routine changes. Add the relevant integration flow for a feature change. Reserve the broader device, download, stress and export checks for releases or changes to those paths.
+- Identify the failure a permanent test would catch. Extend a nearby fixture or table first. Add a separate case when a distinct risk needs its own setup or diagnosis.
+- Keep independent coverage for Burmese composition, host edits and Undo, privacy boundaries, microphone ownership, offline inference, migrations and recovery of recordings and notes.
+- Keep UI tests for platform integration and representative workflows. MBoard owns keyboard, shortcut and tab interactions. Standalone MSpeech covers its full recorder and model selection. Verify both apps when changing shared formats.
+- Retire superseded cases and temporary screenshots with the change. Avoid freezing incidental wording, colors or exact frames. Keep assertions for accessibility, meaningful limits and safety prompts. Keep store and export images opt-in. Update the test guides when changing coverage.

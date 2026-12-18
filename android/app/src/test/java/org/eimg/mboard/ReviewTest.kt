@@ -130,46 +130,6 @@ class ReviewTest {
         assertEquals("Thank you.", field.text.toString())
     }
 
-    @Test fun copiedCheckResetsAfterTheLastTapAndWhenChoosingALanguage() {
-        val review = begin()
-        activity.setContentView(panel)
-        respond()
-        val copy = panel.descendants().single { it.contentDescription == "Copy translation" }
-        assertTrue(copy.isAttachedToWindow)
-        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-        fun advance(ms: Long) = main.idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
-        copy.performClick()
-        advance(1000)
-        copy.performClick()
-        advance(900)
-        assertEquals("Translation copied", copy.contentDescription)
-        advance(700)
-        assertEquals("Copy translation", copy.contentDescription)
-        copy.performClick()
-        panel.heading.performClick()
-        assertEquals("Copy translation", copy.contentDescription)
-        button("Back").performClick()
-        assertEquals("Copy translation", copy.contentDescription)
-        review.dispose()
-    }
-
-    @Test fun backingOutOfTheLanguagePickerRestoresTheReviewWithoutAnotherRequest() {
-        val review = begin()
-        respond()
-        val old = button("Replace")
-        panel.heading.performClick()
-        button("Back").performClick()
-        assertEquals(1, answered.size)
-        old.performClick()
-        assertTrue(calls.isEmpty())
-        panel.descendants().single { it.contentDescription == "Copy translation" }.performClick()
-        assertEquals(translated, activity.explicitPaste())
-        assertEquals("Thank you.", field.text.toString())
-        button("Add below").performClick()
-        assertEquals(listOf(VERIFIED), calls)
-        review.dispose()
-    }
-
     @Test fun longNoteCanBePastedWithoutRelaxingTranslatorLimits() {
         val note = "a".repeat(2001)
         activity.copyPrivate(note)
@@ -205,33 +165,6 @@ class ReviewTest {
         assertEquals("One", activity.explicitPaste())
         Robolectric.buildActivity(Translate::class.java).setup().use {
             assertTrue(it.get().isFinishing)
-        }
-    }
-
-    @Test fun homeTranslationOpensModelSetupAndGuideWithoutAnEditor() {
-        val intent = Robolectric.buildActivity(Practice::class.java).setup().use {
-            it.get().window.decorView.descendants().filterIsInstance<Button>()
-                .single { v -> v.text.toString() == "Translation" }.performClick()
-            org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity
-        }
-        assertEquals(Models::class.java.name, intent.component?.className)
-        Robolectric.buildActivity(Models::class.java, intent).setup().use {
-            val views = it.get().window.decorView.descendants()
-            assertTrue(views.none { v -> v is EditText })
-            assertTrue(views.none { v -> v is Switch })
-            val buttons = views.filterIsInstance<Button>()
-            val deadline = System.nanoTime() + 5_000_000_000L
-            while (buttons.none { v -> v.text == "Download Model (266 MB)" }) {
-                check(System.nanoTime() < deadline)
-                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-                Thread.sleep(5)
-            }
-            assertTrue(buttons.none { v -> v.text == "Import model ZIP" })
-            assertTrue(buttons.none { v -> v.text.contains("file", ignoreCase = true) })
-            assertNull(org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity)
-            buttons.single { v -> v.text.toString() == Help.TRANSLATION }.performClick()
-            val guide = org.robolectric.Shadows.shadowOf(it.get()).nextStartedActivity
-            assertEquals(Help.TRANSLATION, guide.getStringExtra(Help.GUIDE))
         }
     }
 

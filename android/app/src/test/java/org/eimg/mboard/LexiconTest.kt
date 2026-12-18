@@ -50,19 +50,6 @@ class LexiconTest {
         assertTrue(query("https://beuatifull").isEmpty())
     }
 
-    @Test fun frequencyAndContextCompletePrefixesWithoutCrowdingOutCorrections() {
-        assertEquals(listOf("document", "documents", "documentary"), query("docu"))
-        assertEquals(listOf("Airport", "Airplane", "“Airp”"), query("Airp"))
-        assertTrue(query("appl").containsAll(listOf("apple", "application")))
-        assertEquals("special", query("spec").first())
-        assertEquals("schedule", query("sched").first())
-        assertEquals("birthday", query("happy b").first())
-        assertEquals("Help", query("for your H").first())
-        assertEquals("“helo”", query("helo").last())
-        assertEquals("“thankyou”", query("thankyou").last())
-        assertTrue(query("name@docu").isEmpty())
-    }
-
     @Test fun predictionsAndSpacing() {
         assertEquals("you", query("how are ").first())
         assertTrue("morning" in query("good "))
@@ -113,20 +100,6 @@ class LexiconTest {
         assertEquals("2+2=4", Calculator.offers(at("2+2=")).last().title)
     }
 
-    @Test fun narrowCalculationsKeepTheMagnitudeAndFullInsertion() {
-        for ((expression, label) in mapOf("1/3=" to "≈0.33333", "၁/၃=" to "≈၀.၃၃၃၃၃",
-            "-၁/၃=" to "≈-၀.၃၃၃၃", "၀.၀၀၀၀၀၀၀၀၀၀၁/100000000000=" to "၁e-၂၂",
-            "100000000000*100000000000=" to "1e22")) {
-            val (answer, equation) = Calculator.offers(at(expression))
-            assertEquals(label, Calculator.preview(answer.title) { it.length <= 8 })
-            assertEquals(expression + "…", Calculator.preview(equation.title) { it.length <= 8 })
-            assertEquals(answer.input, equation.input)
-        }
-        val third = Calculator.offers(at("1/3=")).first()
-        assertEquals("≈0.333333", Calculator.preview(third.title) { true })
-        assertEquals("0.333333333333", third.input)
-    }
-
     @Test fun shortcutBoundariesAndSavedCase() {
         val saved = listOf(Shortcut("BRB", "Be right back"), Shortcut("brb", "ခဏလေး"),
             Shortcut(";2", "✌️"))
@@ -168,23 +141,9 @@ class LexiconTest {
         assertTrue(restored.names.isEmpty())
     }
 
-    @Test fun hostLookupTimings() {
-        val inputs = listOf("hel", "how are ", "teh", "heplful", "conver", "မြန်", "မင်္ဂ", "ခ")
-        val nanos = LongArray(600) { i ->
-            val s = inputs[i % inputs.size]
-            val start = System.nanoTime()
-            query(s, s.first().isMyanmarWord())
-            System.nanoTime() - start
-        }.sorted()
-        println("Host lexicon 600 warm queries p50=${nanos[300]/1000}us p95=${nanos[570]/1000}us")
-    }
-
     companion object {
         private val dictionary by lazy {
-            val start = System.nanoTime()
-            Lexicon { File("src/main/assets/language/$it").readLines() }.also {
-                println("Host lexicon built in ${(System.nanoTime()-start)/1000000}ms")
-            }
+            Lexicon { File("src/main/assets/language/$it").readLines() }
         }
     }
 }

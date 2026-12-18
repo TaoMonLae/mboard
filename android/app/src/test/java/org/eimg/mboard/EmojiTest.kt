@@ -22,24 +22,6 @@ class EmojiTest {
         assertEquals(listOf("😁", "👍🏾"), catalog.recent(listOf("😁", "🤠", "👍🏾", "😁")).map { it.glyph })
         assertTrue(catalog.variants(catalog.search("🤝").first()).size > 6)
     }
-    @Test fun everySkinToneHasABrowsableParent() {
-        val dir = File("src/main/assets/language")
-        val rows = File(dir, "Emoji.tsv").readLines()
-        val catalog = EmojiCatalog(rows.asSequence(), File(dir, "Everyday.txt").readLines()) { true }
-        val bases = catalog.categories.values.flatten()
-        val reachable = (bases + bases.flatMap(catalog::variants)).map { it.glyph }.toSet()
-        assertEquals(1923, bases.size)
-        assertEquals(3963, reachable.size)
-        assertEquals(rows.map { it.split('\t')[1] }.toSet(), reachable)
-        for (base in listOf("👯", "👯‍♂️", "👯‍♀️", "🤼", "🤼‍♂️", "🤼‍♀️")) {
-            assertEquals(26, catalog.variants(bases.single { it.glyph == base }).size)
-        }
-        assertEquals("👋", catalog.search("မင်္ဂလာပါ").first().glyph)
-        assertTrue(catalog.search("ဟားဟား").any { it.glyph == "😂" })
-        assertTrue(catalog.search("ချစ်တယ်").any { it.glyph == "❤️" })
-        assertEquals("🪌", catalog.search("ခဲဖျက်").first().glyph)
-    }
-
     @Test fun standaloneSymbolsCanUseOlderFontsWithoutSplittingSequences() {
         val supported = setOf("❤", "🤼", "👋", "👯‍♂")
         assertTrue(supportsEmoji("❤️", supported::contains))

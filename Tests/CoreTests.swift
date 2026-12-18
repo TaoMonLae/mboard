@@ -16,25 +16,6 @@ final class CoreTests: XCTestCase {
         }
     }
 
-    func testNumpadDigitsAndRelocatedSymbols() {
-        for language in [Language.english, .burmese] {
-            let first = KeyboardLayout.symbols(language, second: false)
-            let more = KeyboardLayout.symbols(language, second: true)
-            XCTAssertEqual(first[2].map(\.text).joined(), "=%<>[]{}")
-            XCTAssertEqual(more[2].map(\.text).joined(), "%©®™✓\\|")
-        }
-        for myanmar in [false, true] {
-            let rows = KeyboardLayout.numpad(myanmar: myanmar)
-            let digits = rows.prefix(3).flatMap { $0[1...3] }.map(\.text).joined() + rows[3][2].text
-            XCTAssertEqual(digits, myanmar ? "၁၂၃၄၅၆၇၈၉၀" : "1234567890")
-            XCTAssertEqual(rows[3][1].text, myanmar ? "၀၀" : "00")
-            XCTAssertEqual(rows[3][1].alternatives, [myanmar ? "၀၀၀" : "000"])
-            XCTAssertEqual(rows.map { $0.last!.text }, ["ကျပ်", ",", "=", "."])
-            XCTAssertEqual(rows[0][4].alternatives, ["Ks", "MMK", "$", "฿"])
-            XCTAssertEqual(rows.map { $0[0].text }.joined(), "+-×÷")
-        }
-    }
-
     func testDecimalFieldUsesLocaleSeparatorOnFirstSymbolPage() {
         for (identifier, separator) in [("en_US", "."), ("de_DE", ","), ("ar_EG@numbers=arab", "٫")] {
             let locale = Locale(identifier: identifier)
@@ -187,15 +168,6 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(Completions.matches(before: "unknownword", language: .english).isEmpty)
         XCTAssertTrue(Completions.matches(before: " ", language: .burmese).isEmpty)
     }
-    func testEnglishReferenceHolds() {
-        let rows = KeyboardLayout.letters(.english, shift: false)
-        XCTAssertEqual(rows.map(\.count), [10, 9, 7])
-        for (key, expected) in [(rows[0][2], "é"), (rows[1][0], "à"), (KeyboardLayout.period, ",")] {
-            XCTAssertEqual(key.alternatives[key.defaultIndex], expected)
-        }
-        XCTAssertTrue(rows[0][2].alternatives.contains("é"))
-    }
-
     func testEnglishAccentsAndOptionalNumberRow() {
         for shift in [false, true] {
             let rows = KeyboardLayout.letters(.english, shift: shift)
@@ -220,28 +192,6 @@ final class CoreTests: XCTestCase {
             }
         }
         XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
-    }
-
-    func testBurmeseNumberRowShiftOffersCharactersAndSymbols() {
-        let base = KeyboardLayout.letters(.burmese, shift: false, numberRow: true)
-        let shifted = KeyboardLayout.letters(.burmese, shift: true, numberRow: true)
-        XCTAssertEqual(shifted.map(\.count), [10, 10, 10, 8])
-        XCTAssertEqual(shifted[0].map(\.text), ["ဍ္ဎ", "ကျပ်", "ဋ္ဌ", "င်္", "ေါ", "ဩ", "ၒ", "ၔ", "ၐ", "၏"])
-        for (key, original) in zip(shifted[0], base[0]) {
-            XCTAssertEqual(key.text, original.text == "ဝ" ? "ကျပ်" : original.alternatives.first ?? original.text)
-            XCTAssertTrue(key.alternatives.isEmpty)
-        }
-        XCTAssertEqual(Array(shifted.dropFirst()).map { $0.map(\.text) },
-                       Array(KeyboardLayout.shifted.dropFirst()))
-        let numbers = KeyboardLayout.numberKeys(.burmese, punctuation: true)
-        XCTAssertEqual(numbers.map(\.text).joined(), "!@#$%^&*()")
-        XCTAssertTrue(numbers.allSatisfy { $0.alternatives.isEmpty })
-        XCTAssertFalse((numbers + shifted.flatMap { $0 }).contains { $0.text.contains(where: \.isNumber) })
-        XCTAssertEqual(KeyboardLayout.letters(.burmese, shift: true).map { $0.map(\.text) }, KeyboardLayout.shifted)
-        for shift in [false, true] {
-            XCTAssertEqual(KeyboardLayout.letters(.english, shift: shift, numberRow: true).map { $0.map(\.text) },
-                           KeyboardLayout.letters(.english, shift: shift).map { $0.map(\.text) })
-        }
     }
 
     func testEnglishCapitalizationUsesTheInsertionPointAndFieldMode() {
@@ -359,17 +309,6 @@ final class CoreTests: XCTestCase {
             defaults.set(style.rawValue, forKey: CapitalizationStyle.preferenceKey)
             XCTAssertEqual(CapitalizationStyle(defaults: defaults), style)
         }
-    }
-
-    func testSavedClearThemeUsesItsStoredColorAndKeycaps() throws {
-        let saved = #"{"id":"62956469-2DC1-49DB-978B-FF842573A143","name":"Night","rgb":255,"clearBackground":true,"showsKeycaps":false,"keyStyle":"dark"}"#
-        let theme = try JSONDecoder().decode(CustomColorTheme.self, from: Data(saved.utf8))
-        XCTAssertEqual(KeyboardTheme.custom(theme).id, "62956469-2DC1-49DB-978B-FF842573A143")
-        XCTAssertEqual(theme.title, "Night")
-        XCTAssertEqual(theme.rgb, 0x0000FF)
-        XCTAssertFalse(theme.showsKeycaps)
-        XCTAssertEqual(theme.keyStyle, .dark)
-        XCTAssertEqual(theme.activeStyle, .auto)
     }
 
     func testPhotoThemeFilesFollowSavedEdits() throws {

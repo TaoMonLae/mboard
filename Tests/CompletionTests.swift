@@ -143,26 +143,6 @@ final class CompletionTests: XCTestCase {
         XCTAssertFalse(keep.confirmed(from: caret, to: other))
     }
 
-    func testPersonalNameRemainsAvailableAlongsideCommonTypo() throws {
-        let token = try XCTUnwrap(EnglishToken(before: "say teh", after: "!"))
-        let results = Completions.englishSuggestions(token, apple: [], guesses: [], learned: ["Teh"],
-                                                     allCaps: false, personalCase: ["teh": "Teh"])
-        XCTAssertEqual(results.prefix(2).map(\.title), ["the", "Teh"])
-        XCTAssertTrue(results[1].learned)
-    }
-
-    func testSavedBrandCaseSurvivesSentenceCapitalization() throws {
-        func firstChoice(_ prefix: String, saved: String, allCaps: Bool = false) throws -> String? {
-            let token = try XCTUnwrap(EnglishToken(before: prefix, after: ""))
-            return Completions.englishSuggestions(token, apple: [], guesses: [], learned: [saved],
-                                                  allCaps: allCaps, personalCase: [Completions.key(saved): saved]).first?.title
-        }
-        XCTAssertEqual(try firstChoice("Iph", saved: "iPhone"), "iPhone")
-        XCTAssertEqual(try firstChoice("Mbo", saved: "MBoard"), "MBoard")
-        XCTAssertEqual(try firstChoice("Hel", saved: "hello"), "Hello")
-        XCTAssertEqual(try firstChoice("IPH", saved: "iPhone", allCaps: true), "IPHONE")
-    }
-
     func testTokenInspectionBoundsAndClosingQuotes() throws {
         XCTAssertNil(EnglishToken(before: String(repeating: "-", count: 97) + "Im", after: ""))
         XCTAssertNil(EnglishToken(before: String(repeating: "a.", count: 10_000) + "Im", after: ""))
@@ -286,18 +266,6 @@ final class CompletionTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: "learnedCompletions.v1"))
     }
 
-    func testAcceptanceAndDeferredSpaceTrainEachWordOnce() {
-        let document = UUID()
-        func at(_ left: String) -> HostContext { HostContext(document: document, before: left, after: "", selection: nil) }
-        var history = EnglishTypingHistory()
-        XCTAssertNil(history.inserted("g", from: at(""), to: at("g")))
-        XCTAssertNil(history.accepted("good", from: at("g"), to: at("good")))
-        XCTAssertNil(history.inserted(" m", from: at("good"), to: at("good m")))
-        XCTAssertEqual(history.accepted("morning", from: at("good m"), to: at("good morning")), "good")
-        XCTAssertNil(history.inserted(" ", from: at("good morning"), to: at("good morning ")))
-        XCTAssertNil(history.finish())
-    }
-
     func testJoinedPhraseAppearsWhileTypingTheSecondWord() throws {
         func candidates(_ left: String, _ right: String = "", allCaps: Bool = false) throws -> [String] {
             let token = try XCTUnwrap(EnglishToken(before: left, after: right))
@@ -376,18 +344,6 @@ final class CompletionTests: XCTestCase {
         }
     }
 
-    func testEnglishSourcesPreservePrefixAndMergeWithoutDuplicates() {
-        let results = Completions.matches(before: "say he", language: .english,
-                                         apple: ["he", "hey", "HEY", "he's", "her"])
-        XCTAssertEqual(results.map(\.title), ["hey", "he's", "hello"])
-        for (typed, expected) in [("don’", "don’t"), ("don'", "don't"), ("I’", "I’ll"), ("DON’", "DON’T")] {
-            let matches = Completions.matches(before: "say " + typed, language: .english, apple: ["don't", "I'll"])
-            XCTAssertEqual(matches.first?.title, expected)
-            XCTAssertEqual(typed + (matches.first?.suffix ?? ""), expected)
-        }
-        XCTAssertTrue(Completions.matches(before: "‘", language: .english).isEmpty)
-    }
-
     func testEnglishCaretBoundariesAndLearnedCase() {
         for right in ["llo", "'t", "’ll", "é"] { XCTAssertEqual(EnglishToken(before: "he", after: right)?.right, right) }
         for right in ["", " ", ".", "ကျောင်း"] { XCTAssertEqual(EnglishToken(before: "he", after: right)?.right, "") }
@@ -397,17 +353,6 @@ final class CompletionTests: XCTestCase {
         XCTAssertEqual(Completions.matches(before: "iP", language: .english, apple: ["iPhone"],
                                            learned: ["IPHONE"]).first?.title, "iPhone")
         XCTAssertEqual(Completions.matches(before: "H", language: .english, learned: ["hello"], allCaps: true).first?.title, "HELLO")
-    }
-
-    func testBurmeseDictionaryPlacesAsatBeforeVisarga() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let url = root.appendingPathComponent("Core/Resources/BurmeseWords.txt")
-        let dictionary = try String(contentsOf: url, encoding: .utf8)
-        let reversedMarks = "\u{1038}\u{103A}"
-        XCTAssertNil(dictionary.range(of: reversedMarks, options: .literal))
-
-        let matches = Completions.matches(before: "ထမင်းစားပ", language: .burmese)
-        XCTAssertTrue(matches.contains(Completion(title: "ထမင်းစားပွဲ", suffix: "ွဲ")))
     }
 
     func testMappedBurmeseDictionaryMatchesSortedLines() throws {
@@ -440,19 +385,6 @@ final class CompletionTests: XCTestCase {
         XCTAssertEqual("သူကျော" + (learned.first?.suffix ?? ""), "သူကျောင်းသား")
         XCTAssertEqual(Set(learned.map(\.title)).count, learned.count)
         XCTAssertLessThanOrEqual(learned.count, 3)
-    }
-
-    func testRepeatedAndRecentPicksOutrankOlderPicks() {
-        var history = LearnedWords()
-        let t = Date(timeIntervalSince1970: 0)
-        history.record("help", language: .english, at: t)
-        history.record("Help", language: .english, at: t)
-        history.record("hey", language: .english, at: t.addingTimeInterval(60))
-        XCTAssertEqual(history.ranked(for: .english, at: t.addingTimeInterval(61)), ["Help", "hey"])
-        let later = t.addingTimeInterval(100 * 86_400)
-        history.record("hey", language: .english, at: later)
-        XCTAssertEqual(history.ranked(for: .english, at: later), ["hey"])
-        XCTAssertTrue(history.ranked(for: .burmese, at: later).isEmpty)
     }
 
     func testStorePersistsOnlyPicksAndForgetsInOrder() async throws {

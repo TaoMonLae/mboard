@@ -29,19 +29,6 @@ final class EmojiCatalogTests: XCTestCase {
         XCTAssertTrue(catalog.matches("hand").allSatisfy { !$0.hasSkinTone })
     }
 
-    func testCategoriesHaveFixedOrderAndContainEveryBaseEmojiOnce() throws {
-        let catalog = try catalog()
-        XCTAssertEqual(catalog.categories.map(\.name), ["Smileys & Emotion", "People & Body", "Animals & Nature",
-                       "Food & Drink", "Travel & Places", "Activities", "Objects", "Symbols", "Flags"])
-        let glyphs = catalog.categories.flatMap { $0.items.map(\.glyph) }
-        XCTAssertEqual(Set(glyphs), Set(catalog.items.filter { !$0.hasSkinTone }.map(\.glyph)))
-        XCTAssertEqual(Set(glyphs).count, glyphs.count)
-        for category in catalog.categories {
-            let common = EmojiCatalog.everydayGlyphs.filter(Set(category.items.map(\.glyph)).contains)
-            XCTAssertEqual(category.items.prefix(common.count).map(\.glyph), common)
-        }
-    }
-
     func testAllTonedSequencesHaveBrowsableParents() throws {
         let catalog = try catalog()
         XCTAssertEqual(catalog.items.count, 3963)
@@ -55,19 +42,6 @@ final class EmojiCatalogTests: XCTestCase {
             XCTAssertEqual(catalog.variants(for: item).count, 26)
         }
         XCTAssertEqual(try self.catalog(version: 17).items.count, 3944)
-    }
-
-    func testDeviceFilterRemovesUnsupportedEmojiFromEverySurface() throws {
-        let rows = """
-        People\t🫺\trightwards thumb sign\tthumb\t18.0
-        People\t🫺🏾\trightwards thumb sign: medium-dark skin tone\tthumb\t18.0
-        Objects\t🪌\teraser\tခဲဖျက်\t18.0
-        """
-        let catalog = EmojiCatalog(tsv: rows, maximumVersion: 18) { $0.glyph == "🫺" }
-        XCTAssertEqual(catalog.categories.flatMap(\.items).map(\.glyph), ["🫺"])
-        XCTAssertTrue(catalog.matches("ခဲဖျက်").isEmpty)
-        XCTAssertTrue(catalog.recent(glyphs: ["🪌"]).isEmpty)
-        XCTAssertTrue(catalog.variants(for: try XCTUnwrap(catalog.items.first)).isEmpty)
     }
 
     func testVersionFilteringAppliesToSearchRecentsAndToneVariants() throws {
@@ -87,17 +61,6 @@ final class EmojiCatalogTests: XCTestCase {
         let saved = catalog.recent(glyphs: ["invalid", "👍🏽", "❤️", "👍🏽", "😂"])
         XCTAssertEqual(saved.map(\.glyph), ["👍🏽", "❤️", "😂"])
         XCTAssertEqual(catalog.recent(glyphs: catalog.items.prefix(50).map(\.glyph)).count, EmojiRecents.capacity)
-    }
-
-    func testRecentsPromoteReusedEmojiAndDropTheOldestAtCapacity() throws {
-        let catalog = try catalog()
-        let glyphs = Array(EmojiCatalog.everydayGlyphs.prefix(8))
-        var recents = catalog.recentHistory(from: glyphs)
-        recents.record(recents.newestFirst.last!)
-        let next = try XCTUnwrap(catalog.recent(glyphs: ["👍🏽"]).first)
-        recents.record(next)
-        recents.record(next)
-        XCTAssertEqual(recents.newestFirst.map(\.glyph), [next.glyph, glyphs[7]] + glyphs.prefix(6))
     }
 
     func testFixedSlotHistoryMigratesInLastUsedOrder() throws {

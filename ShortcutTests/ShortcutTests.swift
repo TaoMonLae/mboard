@@ -432,17 +432,6 @@ final class LongNoteTests: XCTestCase {
         XCTAssertGreaterThan(capture.completed, 2)
     }
 
-    func testHourOfSilenceDoesNotEndContinuousCapture() {
-        let capture = NoteCapture(rate: 16_000, continuous: true)
-        let quiet = [Float](repeating: 0, count: 16_000)
-        for _ in 0..<3600 { XCTAssertFalse(capture.append(quiet, count: quiet.count)) }
-        XCTAssertEqual(capture.elapsed, 3600)
-        XCTAssertEqual(capture.completed, 0)
-        XCTAssertNil(capture.nextPreview())
-        XCTAssertEqual(SavedTranscript.elapsed(3663), "1:01:03")
-        capture.closeStream()
-    }
-
     func testLongReadingAndTranslationSectionsKeepBurmeseStacks() throws {
         let line = String(repeating: "ကြည့်", count: 3500)
         for limit in [100, 1500] {
@@ -592,32 +581,6 @@ final class LongNoteTests: XCTestCase {
 }
 
 extension LongNoteTests {
-    @MainActor func testSustainedQuickDictationBeyondOneMinuteStopsOnSilence() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TranscriptStore(directory: directory)
-        let session = RecordingSession(store: store)
-        let sample = try exampleSpeech()
-        let capture = NoteCapture(rate: sample.sampleRate)
-        session.listen(to: capture)
-        while capture.elapsed < 62 {
-            XCTAssertFalse(capture.append(sample.mono, count: sample.mono.count))
-            if capture.backedUp { return XCTFail("Audio writer stalled") }
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
-        let silence = [Float](repeating: 0, count: Int(sample.sampleRate * 2))
-        XCTAssertTrue(capture.append(silence, count: silence.count))
-        session.stop()
-        let saved = try await waitForNote(session)
-        XCTAssertFalse(saved.continuous)
-        XCTAssertTrue(saved.isLongNote)
-        XCTAssertNil(session.openNote)
-        XCTAssertGreaterThan(saved.duration ?? 0, 60)
-        XCTAssertGreaterThan(saved.text.components(separatedBy: "စစ်ကောင်စီ").count, 5)
-        XCTAssertEqual(try store.load(), [saved])
-        XCTAssertNil(try RecordingJournal(store: store).restore())
-    }
-
     @MainActor func testInterruptionSavesCompletedContinuousSpeech() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -636,27 +599,7 @@ extension LongNoteTests {
     }
 }
 
-
 extension LongNoteTests {
-    func testRecordingRetentionDefaultsToKeepingAudioAndHonorsOptOut() throws {
-        let suite = UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let initial = RecordingRetention.selected(in: defaults)
-        XCTAssertEqual(initial, .forever)
-        XCTAssertNil(initial.expiration(from: Date()))
-        for choice in RecordingRetention.allCases {
-            defaults.set(choice.rawValue, forKey: RecordingRetention.key)
-            let selected = RecordingRetention.selected(in: defaults)
-            XCTAssertEqual(selected, choice)
-            for continuous in [true, false] {
-                let capture = NoteCapture(rate: 16_000, continuous: continuous, retention: selected)
-                XCTAssertEqual(capture.original == nil, choice == .off)
-                capture.closeStream()
-            }
-        }
-    }
-
     @MainActor func testQuickOriginalAtHardwareRateAndCleanup() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

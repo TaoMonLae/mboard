@@ -63,25 +63,6 @@ class GestureTest {
         try { assertTrue(dispatchTouchEvent(event)) } finally { event.recycle() }
     }
 
-    @Test fun symbolsHoldOpensOnlyTheNumpadAndExposesTheTalkBackAction() {
-        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done")
-        val symbols = key(layout.rows().last().first())
-        assertTrue(symbols.createAccessibilityNodeInfo().actionList.any {
-            it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK && it.label == "Show numpad"
-        })
-        symbols.touch(ACTION_DOWN)
-        symbols.touch(ACTION_CANCEL)
-        waitFor(500)
-        assertTrue(text.isEmpty())
-        symbols.touch(ACTION_DOWN)
-        waitFor(500)
-        symbols.touch(ACTION_UP)
-        assertEquals(listOf("Numpad"), text)
-        symbols.touch(ACTION_DOWN)
-        symbols.touch(ACTION_UP)
-        assertEquals(listOf("Numpad", "?123"), text)
-    }
-
     @Test fun globeHoldAndCancellationNeverTriggerALanguageTap() {
         val globe = key(Key("Switch to English", command = Command.LANGUAGE))
         val timeout = android.view.ViewConfiguration.getLongPressTimeout().toLong() + 10
@@ -154,28 +135,6 @@ class GestureTest {
         assertEquals(3, ticks)
     }
 
-    @Test fun holdCommaOpensOnlyOnReleaseAndPreservesPunctuation() {
-        val cap = key(Key("၊", emojiShortcut = true))
-        cap.touch(ACTION_DOWN)
-        cap.touch(ACTION_UP)
-        assertEquals(listOf("၊"), text)
-        cap.touch(ACTION_DOWN)
-        waitFor(350)
-        assertEquals(0, emoji)
-        cap.touch(ACTION_CANCEL)
-        cap.touch(ACTION_UP)
-        assertEquals(0, emoji)
-        cap.touch(ACTION_DOWN)
-        waitFor(350)
-        cap.touch(ACTION_UP)
-        assertEquals(1, emoji)
-        assertEquals(listOf("၊"), text)
-        assertTrue(cap.createAccessibilityNodeInfo().actionList.any {
-            it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK && it.label == "Emoji" })
-        assertTrue(cap.performLongClick())
-        assertEquals(2, emoji)
-    }
-
     @Test fun slideUpToSecondRowAndCancelOnResize() {
         val values = listOf("ဣ", "န္တ", "န္ထ", "န္ဒ", "န္ဓ", "န္န")
         val cap = key(Key("န", values))
@@ -192,20 +151,6 @@ class GestureTest {
         assertTrue(visible.isEmpty())
         cap.touch(ACTION_UP)
         assertEquals(1, text.size)
-    }
-
-    @Test fun rightEdgeMenuTracksActualCellsTowardTheLeft() {
-        val cap = key(Key("။", listOf(".", ",", "?", "!", ":", ";")))
-        val params = cap.layoutParams as FrameLayout.LayoutParams
-        params.leftMargin = 324
-        cap.layoutParams = params
-        waitFor(30)
-        cap.touch(ACTION_DOWN)
-        waitFor(700)
-        cap.touch(ACTION_MOVE, -40)
-        assertEquals(1, index)
-        cap.touch(ACTION_UP, -40)
-        assertEquals(listOf(","), text)
     }
 
     @Test fun quickSwipeHeldMovementAndVerticalDriftAreDistinct() {

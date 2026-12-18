@@ -95,8 +95,12 @@ Work from this directory in the repository or the top level of the standalone ZI
 ```sh
 # Run from android/ or the extracted source root.
 ./gradlew :app:assembleDebug
-bash ci/check.sh
+./gradlew :app:testDebugUnitTest --tests '*SessionTest' --tests '*EditsTest'
 ```
+
+For routine work, run the affected classes alongside the editing checks above. For feature changes, add the matching emulator flow below. Use an existing fixture or boundary case before adding a new test. Keep separate regressions for distinct risks to editor contents, privacy and saved data. Remove temporary visual checks when the layout settles.
+
+For release verification, run `bash ci/check.sh`. This enables PNG output for the review kit. Ordinary host runs still check layout and interaction. To regenerate just the preview images during design review, use `./gradlew :app:testDebugUnitTest --tests '*VisualTest' -PrenderPreviews=true`. Run the full check again before export so all host reports are present.
 
 For the extended randomized replay, run the following before the final clean check. Failure messages identify the seed. Use that seed as the start and a count of one to isolate the run.
 

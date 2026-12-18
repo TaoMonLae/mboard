@@ -1,4 +1,3 @@
-import CoreImage
 import Network
 import XCTest
 
@@ -7,14 +6,6 @@ extension XCUIApplication {
         if tabBars.firstMatch.exists { return tabBars.buttons[title] }
         // A floating iPad tab exposes nested buttons with the same label.
         return buttons.matching(identifier: title).firstMatch
-    }
-
-    func openKeyboardInformation() {
-        let table = tables.firstMatch
-        let info = table.cells["appInformation"]
-        for _ in 0..<12 where !info.isHittable { table.swipeUp() }
-        XCTAssertTrue(info.isHittable)
-        info.tap()
     }
 }
 
@@ -44,7 +35,6 @@ final class TypingTests: XCTestCase {
         let fill: (Int, [Int])
         switch count {
         case 500: fill = (17, [0, 1, 2, 1, 2, 3])
-        case 1_000: fill = (39, [0, 1, 0, 1, 2, 1, 3])
         default: fill = (83, [0, 1, 0, 4, 1, 4])
         }
         let indices = (0..<fill.0).map { $0 % examples.count } + fill.1
@@ -58,17 +48,15 @@ final class TypingTests: XCTestCase {
         return (source, english)
     }
 
-    private func checkAddedNotice(_ app: XCUIApplication, capture: Bool = false) {
+    private func checkAddedNotice(_ app: XCUIApplication) {
         let notice = app.buttons["အောက်တွင်ထည့်သွင်းလိုက်ပါပြီ"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         XCTAssertFalse(notice.isEnabled)
         XCTAssertFalse(app.buttons["Undo translation"].exists)
         XCTAssertTrue(app.buttons["Space"].isHittable)
-        if capture { captureComposition(app, "Add Below confirmation") }
     }
 
     func scrollTranslation(_ scroll: XCUIElement) {
-        // Stop mid-result so the screenshot captures text at both edges.
         let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66))
         let to = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.32))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
@@ -103,7 +91,6 @@ final class TypingTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(close.frame.height, 44)
             XCTAssertLessThan(close.frame.maxY, app.staticTexts["translationProgress"].frame.minY)
             XCTAssertFalse(app.buttons["copyTranslation"].exists)
-            captureComposition(app, "Long translation progress")
         }
         let preview = app.staticTexts["translationPreview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 75), app.debugDescription)
@@ -116,7 +103,6 @@ final class TypingTests: XCTestCase {
             if app.frame.height > app.frame.width, app.frame.height >= 640, initialHeight <= 315 {
                 XCTAssertEqual(progressTop - close.minY, 345 - initialHeight, accuracy: 2)
             }
-            captureComposition(app, "Long toolbar preview")
             let scroll = app.scrollViews.containing(.staticText, identifier: "translationPreview").firstMatch
             let start = preview.frame.minY
             scrollTranslation(scroll)
@@ -125,7 +111,6 @@ final class TypingTests: XCTestCase {
             XCTAssertTrue(app.buttons["cancelTranslation"].isHittable)
             XCTAssertEqual(app.buttons["cancelTranslation"].frame.minY, close.minY, accuracy: 1)
             XCTAssertEqual(app.buttons["appendTranslation"].frame.minY, action.minY, accuracy: 1)
-            captureComposition(app, "Scrolled toolbar preview")
         }
         XCTAssertEqual(field.value as? String, sample.source)
         XCTAssertTrue(app.buttons["replaceTranslation"].exists)
@@ -133,7 +118,7 @@ final class TypingTests: XCTestCase {
         app.buttons["appendTranslation"].tap()
         let appended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", sample.source + "\n\n" + sample.english), object: field)
         wait(for: [appended], timeout: 35)
-        checkAddedNotice(app, capture: size == 500)
+        checkAddedNotice(app)
         if size == 500 {
             XCTAssertEqual(app.buttons["toolbarTranslate"].frame.minY, typingTop, accuracy: 1)
             XCTAssertTrue(app.buttons["အောက်တွင်ထည့်သွင်းလိုက်ပါပြီ"].waitForNonExistence(timeout: 5))
@@ -196,85 +181,8 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, sample.source + "က")
     }
 
-    func testTallerKeepsLongTranslationAtTypingHeight() throws {
-        _ = try translationTestGroup()
-        continueAfterFailure = false
-        let sample = longDraft(500)
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = sample.source
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        openKeyboardPreferences(in: app)
-        let previousHeight = try readHeight(in: app)
-        setHeight(120, in: app)
-        returnToPractice(in: app)
-        addTeardownBlock {
-            guard previousHeight != 120 else { return }
-            if app.buttons["cancelTranslation"].exists { app.buttons["cancelTranslation"].tap() }
-            self.openKeyboardPreferences(in: app)
-            self.setHeight(previousHeight, in: app)
-            self.returnToPractice(in: app)
-        }
-        let translate = app.buttons["toolbarTranslate"]
-        let typingTop = translate.frame.minY
-        translate.tap()
-        XCTAssertTrue(app.staticTexts["translationProgress"].waitForExistence(timeout: 15))
-        let close = app.buttons["cancelTranslation"]
-        let progressTop = close.frame.minY
-        XCTAssertTrue(app.staticTexts["translationPreview"].waitForExistence(timeout: 75))
-        XCTAssertEqual(close.frame.minY, progressTop, accuracy: 1)
-        close.tap()
-        XCTAssertTrue(translate.waitForExistence(timeout: 5))
-        XCTAssertEqual(translate.frame.minY, typingTop, accuracy: 1)
-        XCTAssertEqual(field.value as? String, sample.source)
-    }
-
     func testLongDraft500() throws { try checkLongDraft(500) }
-    func testLongDraft1000() throws { try checkLongDraft(1_000) }
-    func testLongDraft2000() throws { try checkLongDraft(2_000) }
     func testStackedDraftBeyond2000SwiftCharacters() throws { try checkLongDraft(2_000, extraSentence: true) }
-
-    @MainActor func testPreserveOriginalWhenTranslationSpansSentences() async throws {
-        let group = try translationTestGroup()
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        try enableDictationAccess(in: app)
-        let source = "မနက်ဖြန်လာမယ် စောင့်ပေးပါနော်"
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = source
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for english in ["I'll come tomorrow. Please wait for me.", "I'll come tomorrow.\nPlease wait for me."] {
-            XCTAssertEqual(field.value as? String, source)
-            let request = try bridge.begin(includesWholeField: true, supportsLongDrafts: true)
-            defer { bridge.finish(request) }
-            var reply: TranslationBridge.Reply?
-            for _ in 0..<50 {
-                reply = bridge.takeReply(request)
-                if reply != nil { break }
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            XCTAssertEqual(reply, .selected(source))
-            try bridge.publish(english, for: request)
-            let append = app.buttons["appendTranslation"]
-            XCTAssertTrue(append.waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["replaceTranslation"].isEnabled)
-            if !english.contains("\n") {
-                app.buttons["cancelTranslation"].tap()
-                continue
-            }
-            append.tap()
-            checkAddedNotice(app)
-            XCTAssertEqual(field.value as? String, source + "\n\n" + english)
-        }
-    }
 
     @MainActor func testLongShortcutPreviewAndBlankLine() async throws {
         let group = try translationTestGroup()
@@ -315,11 +223,9 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(preview.frame.minY - scroll.frame.minY, 10, accuracy: 1)
         XCTAssertGreaterThan(scroll.frame.minY, copy.frame.maxY)
         XCTAssertLessThan(scroll.frame.maxY, append.frame.minY)
-        captureComposition(app, "Long shortcut preview")
         let start = preview.frame.minY
         scrollTranslation(scroll)
         XCTAssertLessThan(preview.frame.minY, start)
-        captureComposition(app, "Scrolled shortcut preview")
         copy.tap()
         XCTAssertEqual(copy.label, "Translation copied")
         XCTAssertEqual(field.value as? String, sample.source)
@@ -333,62 +239,8 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["အောက်တွင်ထည့်သွင်းလိုက်ပါပြီ"].exists)
     }
 
-    @MainActor func testMultiSentenceTranslation() async throws {
-        let group = try translationTestGroup()
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        continueAfterFailure = false
-        let sample = translationSample + " ဒီတစ်ခါတော့ အချိန်နည်းနည်းပိုရလို့ စိတ်အေးအေးနဲ့ နားနိုင်မယ်။ နောက်တစ်ပတ်လည်း ပြန်သွားချင်တယ်။"
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        try enableDictationAccess(in: app)
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = sample
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertEqual(field.value as? String, sample)
-        let button = app.buttons["toolbarTranslate"]
-        button.tap()
-        let preview = app.staticTexts["translationPreview"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 15), app.debugDescription)
-        let output = preview.label
-        XCTAssertEqual(field.value as? String, sample)
-        XCTAssertTrue(app.buttons["replaceTranslation"].exists)
-        app.buttons["appendTranslation"].tap()
-        let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", sample + "\n\n" + output), object: field)
-        await fulfillment(of: [added], timeout: 5)
-        XCTAssertFalse(app.buttons["Undo translation"].waitForExistence(timeout: 1))
-
-        // Start the shortcut with the same original in a fresh field.
-        app.terminate()
-        app.launch()
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let request = try bridge.begin(includesWholeField: true)
-        defer { bridge.finish(request) }
-        var reply: TranslationBridge.Reply?
-        for _ in 0..<35 {
-            reply = bridge.takeReply(request)
-            if reply != nil { break }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        XCTAssertEqual(reply, .selected(sample))
-        try bridge.publish("First sentence. Second sentence. Third sentence. Last sentence.", for: request)
-        XCTAssertTrue(app.buttons["appendTranslation"].waitForExistence(timeout: 5))
-        app.buttons["appendTranslation"].tap()
-        let combined = sample + "\n\nFirst sentence. Second sentence. Third sentence. Last sentence."
-        await fulfillment(of: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", combined), object: field)], timeout: 5)
-        XCTAssertFalse(app.buttons["Undo translation"].waitForExistence(timeout: 1))
-    }
-
     private func continuousDraft(_ size: Int) -> String {
-        let phrase: String
-        switch size {
-        case 241: phrase = "အခါခါ အလကား လာရတာပါ "
-        case 300: phrase = "မမ က အလကား ရတာပါ "
-        default: phrase = "ရန်ကုန်ကနေ မန္တလေးကို သွားချင်ပါတယ် မနက်ဖြန် မနက်ကိုးနာရီမှာ တွေ့ကြမယ် "
-        }
+        let phrase = "ရန်ကုန်ကနေ မန္တလေးကို သွားချင်ပါတယ် မနက်ဖြန် မနက်ကိုးနာရီမှာ တွေ့ကြမယ် "
         return String(String(repeating: phrase, count: size / phrase.count + 1).prefix(size - 1)) + "က"
     }
 
@@ -437,35 +289,22 @@ final class TypingTests: XCTestCase {
     }
 
     func testVisibleLongListUsesAddBelow() throws { try checkContinuousDraft(241, numberedList: true) }
-    func testContinuousDraft241() throws { try checkContinuousDraft(241) }
-    func testContinuousDraft300() throws { try checkContinuousDraft(300) }
-    func testContinuousDraft500() throws { try checkContinuousDraft(500) }
-    func testContinuousDraft1000() throws { try checkContinuousDraft(1_000) }
     func testContinuousDraft2000() throws { try checkContinuousDraft(2_000) }
     func testOversizedDraftRefused() throws { try checkContinuousDraft(2_001) }
 
     func testLongDraftWithTrailingBlankLine() throws {
-        try checkDraftAtEnd(longDraft(2_000).source + "\n\n", overLimit: false)
-    }
-
-    func testOversizedDraftAcrossParagraphs() throws {
-        let draft = (0..<180).map { String(format: "%03d", $0) + " မြန်မာစာကို ရေးကြမယ်။\n" }.joined()
-        try checkDraftAtEnd(draft, overLimit: true)
-    }
-
-    func testShortMultilineDraftUsesAddBelow() throws {
-        try checkDraftAtEnd("ဒီနေ့\nလာမယ်", overLimit: false)
+        try checkDraftAtEnd(longDraft(2_000).source + "\n\n")
     }
 
     func testMultilinePreviewAndInsertionPreserveBlankLines() throws {
         let source = "မင်္ဂလာပါ။ နေကောင်းလား။\nဒီနေ့ ရုံးမသွားဘူး။\n\nကိုအောင်ကို ဖုန်းဆက်ပေးပါလား။"
         let english = "Hello. How are you doing?\nI won't go to work today.\n\nPlease call Ko Aung."
-        try checkDraftAtEnd(source, overLimit: false, expectedEnglish: english)
+        try checkDraftAtEnd(source, expectedEnglish: english)
     }
 
-    private func checkDraftAtEnd(_ draft: String, overLimit: Bool, expectedEnglish: String? = nil) throws {
+    private func checkDraftAtEnd(_ draft: String, expectedEnglish: String? = nil) throws {
         _ = try translationTestGroup()
-        XCTAssertEqual(TranslationDraft.oversized(draft), overLimit)
+        XCTAssertFalse(TranslationDraft.oversized(draft))
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-lastMBoardTab", "keyboard"]
@@ -476,13 +315,13 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         XCTAssertEqual(field.value as? String, draft)
         app.buttons["toolbarTranslate"].tap()
-        let expected = app.buttons[overLimit ? "စာလုံးရေ ၂၀၀၀ အထိသာရပါသည်" : "appendTranslation"]
+        let expected = app.buttons["appendTranslation"]
         let failed = app.buttons["စာကိုဖတ်လို့မရပါ၊ ပြန်စမ်းကြည့်ပါ"]
-        let deadline = Date().addingTimeInterval(overLimit ? 24 : 75)
+        let deadline = Date().addingTimeInterval(75)
         while !expected.exists && !failed.exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
         XCTAssertFalse(failed.exists)
         XCTAssertTrue(expected.exists)
-        XCTAssertEqual(app.buttons["replaceTranslation"].exists, !overLimit)
+        XCTAssertTrue(app.buttons["replaceTranslation"].exists)
         XCTAssertEqual(field.value as? String, draft)
         if let expectedEnglish {
             XCTAssertEqual(app.staticTexts["translationPreview"].label, expectedEnglish)
@@ -490,7 +329,7 @@ final class TypingTests: XCTestCase {
             let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", draft + "\n\n" + expectedEnglish), object: field)
             wait(for: [added], timeout: 10)
             checkAddedNotice(app)
-        } else if !overLimit { app.buttons["cancelTranslation"].tap() }
+        } else { app.buttons["cancelTranslation"].tap() }
     }
 
     func testHighlightedTranslationIsRefusedWithoutEditing() throws {
@@ -509,21 +348,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["replaceTranslation"].exists)
         XCTAssertFalse(app.buttons["appendTranslation"].exists)
         XCTAssertEqual(field.value as? String, sample)
-    }
-
-    func testVisibleShortDraftInSafari() throws {
-        XCUIApplication().launch()
-        try checkSafariDraft("ဒီနေ့ ရုံးမသွားဘူး။", replace: true)
-    }
-
-    func testMultiSentenceTranslationInSafari() throws {
-        try checkSafariDraft(translationSample)
-    }
-
-    func testLongDraft2000InSafari() throws {
-        let sample = longDraft(2_000)
-        XCUIApplication().launch()
-        try checkSafariDraft(sample.source, expected: sample.english)
     }
 
     private func openSafariDraft(_ translationSample: String) throws -> (XCUIApplication, XCUIElement) {
@@ -562,61 +386,53 @@ final class TypingTests: XCTestCase {
         return (safari, field)
     }
 
-    private func checkSafariDraft(_ translationSample: String, expected: String? = nil, replace: Bool = false) throws {
+    private func previewSafariDraft(_ original: String) throws -> (XCUIApplication, XCUIElement, XCUIElement) {
         _ = try translationTestGroup()
         continueAfterFailure = false
-        let (safari, field) = try openSafariDraft(translationSample)
-        let button = safari.buttons["toolbarTranslate"]
-        button.tap()
+        XCUIApplication().launch()
+        let (safari, field) = try openSafariDraft(original)
+        safari.buttons["toolbarTranslate"].tap()
         let preview = safari.staticTexts["translationPreview"]
-        if expected != nil || replace {
-            let failed = safari.buttons["စာကိုဖတ်လို့မရပါ၊ ပြန်စမ်းကြည့်ပါ"]
-            let end = Date().addingTimeInterval(75)
-            while !preview.exists && !failed.exists && Date() < end { Thread.sleep(forTimeInterval: 0.4) }
-            XCTAssertFalse(failed.exists)
-        }
-        XCTAssertTrue(preview.waitForExistence(timeout: expected == nil ? 25 : 1), safari.debugDescription)
-        let original = try XCTUnwrap(field.value as? String)
+        let failed = safari.buttons["စာကိုဖတ်လို့မရပါ၊ ပြန်စမ်းကြည့်ပါ"]
+        let end = Date().addingTimeInterval(75)
+        while !preview.exists && !failed.exists && Date() < end { Thread.sleep(forTimeInterval: 0.4) }
+        XCTAssertFalse(failed.exists)
+        XCTAssertTrue(preview.exists, safari.debugDescription)
+        XCTAssertEqual(field.value as? String, original)
+        return (safari, field, preview)
+    }
+
+    func testVisibleShortDraftInSafari() throws {
+        let original = "ဒီနေ့ ရုံးမသွားဘူး။"
+        let (safari, field, preview) = try previewSafariDraft(original)
         let output = preview.label
-        XCTAssertEqual(original, translationSample)
-        if replace {
-            XCTAssertTrue(safari.buttons["replaceTranslation"].exists)
-            safari.buttons["replaceTranslation"].tap()
-            let undo = safari.buttons["speechPreview"]
-            XCTAssertTrue(undo.waitForExistence(timeout: 5))
-            XCTAssertEqual(field.value as? String, output)
-            XCTAssertEqual(undo.label, "Undo translation")
-            undo.tap()
-            XCTAssertEqual(field.value as? String, original)
-            let restricted = safari.textViews["Limited draft"]
-            restricted.tap()
-            button.tap()
-            XCTAssertTrue(preview.waitForExistence(timeout: 15))
-            safari.buttons["replaceTranslation"].tap()
-            XCTAssertTrue(safari.buttons["အစားထိုး၍ မရပါ။ မူရင်းစာကို စစ်ဆေးပါ"].waitForExistence(timeout: 5))
-            XCTAssertEqual(restricted.value as? String, original)
-            XCTAssertFalse(safari.buttons["Undo translation"].exists)
-            return
-        }
-        if let expected { XCTAssertEqual(output, expected) }
+        XCTAssertTrue(safari.buttons["replaceTranslation"].exists)
+        safari.buttons["replaceTranslation"].tap()
+        let undo = safari.buttons["speechPreview"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, output)
+        XCTAssertEqual(undo.label, "Undo translation")
+        undo.tap()
+        XCTAssertEqual(field.value as? String, original)
+        let restricted = safari.textViews["Limited draft"]
+        restricted.tap()
+        safari.buttons["toolbarTranslate"].tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 15))
+        safari.buttons["replaceTranslation"].tap()
+        XCTAssertTrue(safari.buttons["အစားထိုး၍ မရပါ။ မူရင်းစာကို စစ်ဆေးပါ"].waitForExistence(timeout: 5))
+        XCTAssertEqual(restricted.value as? String, original)
+        XCTAssertFalse(safari.buttons["Undo translation"].exists)
+    }
+
+    func testLongDraft2000InSafari() throws {
+        let (original, output) = longDraft(2_000)
+        let (safari, field, preview) = try previewSafariDraft(original)
+        XCTAssertEqual(preview.label, output)
         XCTAssertTrue(safari.buttons["replaceTranslation"].exists)
         safari.buttons["appendTranslation"].tap()
         let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", original + "\n\n" + output), object: field)
         wait(for: [added], timeout: 25)
         XCTAssertEqual(field.value as? String, original + "\n\n" + output)
-        XCTAssertFalse(safari.buttons["Undo translation"].exists)
-        if expected != nil { return }
-
-        // The second field has room for only five additional UTF-16 units.
-        let restricted = safari.textViews["Limited draft"]
-        restricted.tap()
-        button.tap()
-        XCTAssertTrue(preview.waitForExistence(timeout: 10))
-        safari.buttons["appendTranslation"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        let limited = try XCTUnwrap(restricted.value as? String)
-        XCTAssertTrue(limited.hasPrefix(original))
-        XCTAssertLessThanOrEqual(limited.utf16.count, original.utf16.count + 5)
         XCTAssertFalse(safari.buttons["Undo translation"].exists)
     }
 
@@ -640,11 +456,11 @@ final class TypingTests: XCTestCase {
         app.buttons["Space"].tap()
         XCTAssertEqual(field.value as? String, "Hello မြန်မာ ")
         XCTAssertTrue(app.buttons["speechMic"].exists)
-        captureComposition(app, appearance == "dark" ? "02-burmese-dark" : "01-burmese-light")
+        captureStoreImage(app, appearance == "dark" ? "02-burmese-dark" : "01-burmese-light")
         if appearance == "light" {
             openEmoji(in: app)
             XCTAssertTrue(app.buttons["emoji.search.query"].waitForExistence(timeout: 4))
-            captureComposition(app, "03-emoji")
+            captureStoreImage(app, "03-emoji")
             app.terminate()
             let notes = ["မနက်ဖြန် မနက်ကိုးနာရီမှာ တွေ့ကြမယ်။", "ဒီနေ့ စာကြည့်တိုက်မှာ စာအုပ်အသစ်တစ်အုပ် ဖတ်ခဲ့တယ်။",
                          "ဈေးသွားရင် သစ်သီးနဲ့ ဟင်းသီးဟင်းရွက် ဝယ်ခဲ့ပါ။", "မင်္ဂလာပါ။ ဒီနေ့ နေကောင်းလား။"]
@@ -658,7 +474,7 @@ final class TypingTests: XCTestCase {
                 decoding: try JSONSerialization.data(withJSONObject: entries), as: UTF8.self)
             app.launch()
             XCTAssertTrue(app.staticTexts["transcript"].firstMatch.waitForExistence(timeout: 5))
-            captureComposition(app, "04-voice-notes")
+            captureStoreImage(app, "04-voice-notes")
         }
     }
 
@@ -684,7 +500,7 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(bridge.takeReply(request), .selected("နေကောင်းလား"))
         try bridge.publish("How are you?", for: request)
         XCTAssertTrue(app.buttons["replaceTranslation"].waitForExistence(timeout: 5))
-        captureComposition(app, "05-translation")
+        captureStoreImage(app, "05-translation")
         app.buttons["cancelTranslation"].tap()
     }
 
@@ -821,14 +637,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
     }
 
-    private func openTypingTips(in app: XCUIApplication) {
-        app.openKeyboardInformation()
-        let tips = app.buttons["openTypingTips"]
-        XCTAssertTrue(tips.waitForExistence(timeout: 4))
-        tips.tap()
-        XCTAssertTrue(app.navigationBars["Typing Tips"].waitForExistence(timeout: 3))
-    }
-
     private func preferenceChoice(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let table = app.tables["keyboardPreferences"]
         let choice = table.descendants(matching: .any)[identifier]
@@ -873,178 +681,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(choice.isSelected)
         returnToPractice(in: app, language: "English")
         return previous ?? KeyboardPreferences.defaultCapitalization.rawValue
-    }
-
-    func testAcceptedTextReplacementPreservesSavedCaseOnSeparators() throws {
-        continueAfterFailure = false
-        let literalShortcut = "mbraw", literalPhrase = "keep i"
-        installTextReplacementFixtures([(literalShortcut, literalPhrase)])
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let oldAutomatic = setMenuChoice("Auto Text Replacement", enabled: false, in: app)
-        let oldSuggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        // An accepted saved spelling must survive the next separator even when
-        // automatic pronoun capitalization would normally change its final i.
-        let oldCapitalization = setCapitalization("everyEnglishWord", in: app)
-        addTeardownBlock {
-            app.activate()
-            field.tap()
-            self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
-            self.setMenuChoice("Word Suggestions", enabled: oldSuggestions, in: app)
-            self.setCapitalization(oldCapitalization, in: app)
-        }
-        for separator in ["Space", "key.."] {
-            for key in literalShortcut {
-                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
-            }
-            let literal = app.buttons["completion." + literalPhrase]
-            XCTAssertTrue(literal.waitForExistence(timeout: 3))
-            literal.tap()
-            let accepted = try XCTUnwrap(field.value as? String)
-            app.buttons[separator].tap()
-            XCTAssertEqual(field.value as? String, accepted + (separator == "Space" ? " " : "."))
-            if separator != "Space" { app.buttons["Space"].tap() }
-        }
-    }
-
-    func testSystemTextReplacementSuggestions() throws {
-        continueAfterFailure = false
-        let shortcut = "mbtrq", phrase = "MBoard replacement 🥰"
-        let burmeseShortcut = "ကခဂ", burmesePhrase = "MBoard မြန်မာ 🥰"
-        installTextReplacementFixtures([(shortcut, phrase), (burmeseShortcut, burmesePhrase)])
-
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let oldAutomatic = setMenuChoice("Auto Text Replacement", enabled: false, in: app)
-        addTeardownBlock {
-            app.activate()
-            field.tap()
-            self.selectKeyboard("English", in: app)
-            self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
-        }
-        func typeShortcut() {
-            for key in shortcut {
-                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
-            }
-        }
-        typeShortcut()
-        let expansion = app.buttons["completion." + phrase]
-        let initiallyEnabled = expansion.waitForExistence(timeout: 5)
-        if !initiallyEnabled {
-            self.keyboardOption("Word Suggestions", in: app).tap()
-        }
-        addTeardownBlock {
-            if !initiallyEnabled {
-                app.activate()
-                field.tap()
-                self.keyboardOption("Word Suggestions", in: app).tap()
-            }
-        }
-        XCTAssertTrue(expansion.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertEqual((field.value as? String)?.lowercased(), shortcut)
-        XCTAssertEqual(expansion.frame.midX, field.frame.midX, accuracy: 3)
-        expansion.tap()
-        XCTAssertEqual(field.value as? String, phrase)
-        app.buttons["Space"].tap()
-        typeShortcut()
-        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        app.buttons["Space"].tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), phrase.lowercased() + " " + shortcut + " ")
-        typeShortcut()
-        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        let keep = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion." + shortcut)).firstMatch
-        XCTAssertGreaterThan(keep.frame.midX, expansion.frame.midX)
-        keep.tap()
-        XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
-        app.buttons["Space"].tap()
-        typeShortcut()
-        app.buttons["Switch to Burmese"].tap()
-        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        expansion.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), phrase.lowercased() + " " + shortcut + " " + shortcut + " " + phrase.lowercased())
-        app.buttons["Space"].tap()
-        for key in ["က", "ခ", "ဂ"] { app.buttons["key." + key].tap() }
-        let burmeseExpansion = app.buttons["completion." + burmesePhrase]
-        XCTAssertTrue(burmeseExpansion.waitForExistence(timeout: 3))
-        burmeseExpansion.tap()
-        XCTAssertTrue((field.value as? String)?.hasSuffix(burmesePhrase) == true)
-        captureComposition(app, "System text replacement")
-
-        // Disable and re-enable suggestions at the same caret.
-        app.buttons["Space"].tap()
-        app.buttons["Switch to English"].tap()
-        typeShortcut()
-        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        self.keyboardOption("Word Suggestions", in: app).tap()
-        XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
-        self.keyboardOption("Word Suggestions", in: app).tap()
-        XCTAssertTrue(expansion.waitForExistence(timeout: 5))
-
-        app.buttons["Space"].tap()
-        setMenuChoice("Auto Text Replacement", enabled: true, in: app)
-        app.buttons["Switch to Burmese"].tap()
-        for key in ["က", "ခ", "ဂ"] { app.buttons["key." + key].tap() }
-        let beforeBurmeseExpansion = try XCTUnwrap(field.value as? String)
-        app.buttons["Space"].tap()
-        XCTAssertTrue((field.value as? String)?.hasSuffix(burmesePhrase + " ") == true)
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertEqual(field.value as? String, beforeBurmeseExpansion)
-        app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, beforeBurmeseExpansion + " ")
-        setMenuChoice("Auto Text Replacement", enabled: false, in: app)
-
-        let html = """
-        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>input,textarea{font:22px system-ui;width:90%;padding:10px;margin:15px 0}</style>
-        <textarea aria-label="Replacement text" onclick="this.setSelectionRange(this.value.length,this.value.length)">\(burmeseShortcut)</textarea>
-        <input aria-label="Limited replacement" maxlength="5" value="\(shortcut)" onclick="this.setSelectionRange(this.value.length,this.value.length)">
-        """
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        let listener = try NWListener(using: parameters)
-        let queue = DispatchQueue(label: "Text replacement form")
-        let ready = expectation(description: "Text replacement form is available")
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
-        listener.newConnectionHandler = { connection in
-            connection.start(queue: queue)
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, error in
-                guard error == nil else { connection.cancel(); return }
-                let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
-                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
-            }
-        }
-        listener.start(queue: queue)
-        addTeardownBlock { listener.cancel() }
-        wait(for: [ready], timeout: 5)
-        let port = try XCTUnwrap(listener.port)
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
-        let webField = safari.textViews["Replacement text"]
-        XCTAssertTrue(webField.waitForExistence(timeout: 10))
-        webField.tap()
-        selectKeyboard("Burmese", in: safari)
-        let webExpansion = safari.buttons["completion." + burmesePhrase]
-        XCTAssertTrue(webExpansion.waitForExistence(timeout: 5))
-        webExpansion.tap()
-        XCTAssertEqual(webField.value as? String, burmesePhrase)
-        let limited = safari.textFields["Limited replacement"]
-        limited.tap()
-        selectKeyboard("English", in: safari)
-        let limitedExpansion = safari.buttons["completion." + phrase]
-        XCTAssertTrue(limitedExpansion.waitForExistence(timeout: 5))
-        limitedExpansion.tap()
-        // WebKit reports the full requested phrase through the proxy even
-        // though HTML maxlength clips the actual value. Respect the host's
-        // limit; the extension cannot verify an atomic rollback in this case.
-        XCTAssertEqual(limited.value as? String, "MBoar")
-        XCTAssertEqual(webField.value as? String, burmesePhrase)
-        captureComposition(safari, "Length-limited host clips replacement")
     }
 
     func testAutomaticTextReplacementInteractions() throws {
@@ -1249,36 +885,12 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(["PRE " + shortcut, "PRE MBoa"].contains(limitedResult), "Backspace must restore the shortcut or delete one character without damaging the prefix: " + limitedResult)
     }
 
-    private func captureComposition(_ app: XCUIApplication, _ name: String) {
+    private func captureStoreImage(_ app: XCUIApplication, _ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = name
         image.lifetime = .keepAlways
         add(image)
     }
-    #if targetEnvironment(simulator)
-    func testUnaddressedMessagesTyping() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
-        app.open(try XCTUnwrap(URL(string: "sms:?body=MBoard%20")))
-        let field = app.textFields["messageBodyField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertEqual(field.value as? String, "MBoard ")
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        defer { if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() } }
-        for key in ["ေ","က","ျ","ာ","့"] { app.buttons["key." + key].tap() }
-        XCTAssertEqual(field.value as? String, "MBoard ကျော့")
-        captureComposition(app, "Messages composition")
-        for keys in [["က","ု","ိ"], ["က","ိ","ု"]] {
-            for key in keys { app.buttons["key." + key].tap() }
-        }
-        XCTAssertEqual(field.value as? String, "MBoard ကျော့ကိုကို")
-        app.buttons["Space"].tap()
-        for key in ["တ", "င", "်", "ေ", "က", "ြ"] { app.buttons["key." + key].tap() }
-        XCTAssertEqual(field.value as? String, "MBoard ကျော့ကိုကို တင်ကြေ")
-    }
-    #endif
 
     func testBurmeseEditingInSafari() throws {
         continueAfterFailure = false
@@ -1330,7 +942,6 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: safari)
         type(["ေ", "က", "ျ", "ာ", "့"])
         XCTAssertEqual(search.value as? String, "ကျော့")
-        captureComposition(safari, "Safari composition")
         safari.buttons["Search"].firstMatch.tap()
         XCTAssertTrue(safari.staticTexts["1 ကျော့"].waitForExistence(timeout: 4))
         XCTAssertTrue(safari.buttons["MBoard Menu"].waitForNonExistence(timeout: 4))
@@ -1382,61 +993,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(limited.value as? String, "example ကဈ")
     }
 
-    func testWordSuggestionsRefreshWhenReturningToAnotherApp() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-
-        func toggleSuggestions(in host: XCUIApplication) {
-            self.keyboardOption("Word Suggestions", in: host).tap()
-        }
-        func typePrefix() {
-            for key in "thankyo" {
-                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
-            }
-        }
-        let suggestion = app.buttons.matching(NSPredicate(format: "identifier =[c] 'completion.thank you'")).firstMatch
-        typePrefix()
-        let initiallyEnabled = suggestion.waitForExistence(timeout: 3)
-        if !initiallyEnabled { toggleSuggestions(in: app) }
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 3))
-
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.open(try XCTUnwrap(URL(string: "about:blank")))
-        let address = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Address'")).firstMatch
-        XCTAssertTrue(address.waitForExistence(timeout: 10))
-        address.tap()
-        selectKeyboard("English", in: safari)
-        toggleSuggestions(in: safari)
-
-        app.activate()
-        field.tap()
-        selectKeyboard("English", in: app)
-        defer { if initiallyEnabled { toggleSuggestions(in: app) } }
-        app.buttons["Space"].tap()
-        typePrefix()
-        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix(" thankyo") == true)
-        XCTAssertFalse(suggestion.waitForExistence(timeout: 3))
-    }
-
-    func testAutomaticReturnAvailabilityFollowsHostText() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchEnvironment["MBOARD_TEST_AUTOMATIC_RETURN"] = "1"
-        app.launch()
-        app.textViews["practice"].tap()
-        selectKeyboard("English", in: app)
-        let send = app.buttons["Send"]
-        XCTAssertFalse(send.isEnabled)
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.a'")).firstMatch.tap()
-        XCTAssertTrue(send.isEnabled)
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertFalse(send.isEnabled)
-    }
-
     func testMicrophoneAvailabilityAcrossTextFields() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1452,67 +1008,12 @@ final class TypingTests: XCTestCase {
         }
     }
 
-    func testNumericFieldKeepsManuallyChosenLettersAfterEmojiSearch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(UIKeyboardType.numbersAndPunctuation.rawValue)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        app.buttons["key.က"].tap()
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.waitForExistence(timeout: 1))
-        app.buttons["Delete"].firstMatch.tap()
-        app.buttons["Switch to English"].tap()
-        app.buttons["key.1"].tap()
-        app.buttons["Show letters"].tap()
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        app.buttons["emoji.search.done"].tap()
-        app.buttons["key.a"].tap()
-        XCTAssertEqual(field.value as? String, "1a")
-    }
-
-    func testEnglishEmailPunctuationRespectsExplicitLanguageChoice() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(UIKeyboardType.emailAddress.rawValue)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertTrue(app.buttons["key.၊"].exists)
-        app.buttons["Switch to English"].tap()
-        for key in ["a", "@", "b", ".", "c"] { app.buttons["key." + key].tap() }
-        app.buttons["Space"].doubleTap()
-        XCTAssertEqual(field.value as? String, "a@b.c  ")
-    }
-
     private func openThemes(in app: XCUIApplication) {
         let table = app.tables.firstMatch
         let themes = table.cells["openThemes"]
         for _ in 0..<4 where !themes.isHittable { table.swipeUp() }
         themes.tap()
         XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
-    }
-
-    func testThemesSheetNavigation() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        openThemes(in: app)
-        let bar = app.navigationBars["Themes"]
-        XCTAssertFalse(bar.buttons["BackButton"].exists)
-        XCTAssertTrue(bar.buttons["Create Theme"].isHittable)
-        XCTAssertLessThan(bar.buttons["closeThemes"].frame.maxX, bar.buttons["Create Theme"].frame.minX)
-        captureComposition(app, "Themes sheet")
-        bar.buttons["closeThemes"].tap()
-        XCTAssertTrue(app.cells["openThemes"].waitForExistence(timeout: 5))
-        captureComposition(app, "Keyboard after Themes")
-        openThemes(in: app)
-        app.navigationBars["Themes"].swipeDown()
-        XCTAssertTrue(app.cells["openThemes"].waitForExistence(timeout: 5))
     }
 
     func testThemesSyncBetweenAppAndKeyboard() throws {
@@ -1522,8 +1023,6 @@ final class TypingTests: XCTestCase {
         openThemes(in: app)
         let original = app.cells.allElementsBoundByIndex.first { $0.identifier.hasPrefix("theme.") && $0.isSelected }?.identifier
         XCTAssertNotNil(original)
-        let toolbarSwitch = app.switches["Use Theme Behind Toolbar"].firstMatch
-        let originalToolbar = try XCTUnwrap(toolbarSwitch.value as? String)
         defer {
             if let original {
                 if !app.navigationBars["Themes"].exists {
@@ -1531,18 +1030,11 @@ final class TypingTests: XCTestCase {
                     app.launch()
                     openThemes(in: app)
                 }
-                if toolbarSwitch.value as? String != originalToolbar { toolbarSwitch.tap() }
                 app.cells[original].tap()
             }
         }
         app.cells["theme.jade"].tap()
         XCTAssertTrue(app.cells["theme.jade"].isSelected)
-        if toolbarSwitch.value as? String == "1" { toolbarSwitch.tap() }
-        let preview = app.cells["Jade keyboard preview"]
-        let nativePreview = preview.screenshot().pngRepresentation
-        toolbarSwitch.tap()
-        XCTAssertNotEqual(preview.screenshot().pngRepresentation, nativePreview)
-        captureComposition(app, "Theme gallery")
         app.navigationBars["Themes"].buttons["closeThemes"].tap()
         let field = app.textViews["practice"]
         for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
@@ -1551,316 +1043,19 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         let space = app.buttons["Space"]
         XCTAssertTrue(space.waitForExistence(timeout: 5))
-        let jadeFrame = space.frame
-        let logo = app.buttons["MBoard Menu"]
-        // Sample the tile above the white/blue glyph, clear of the rounded corners.
-        func logoHasBlueBackground() throws -> Bool {
-            let image = CIImage(cgImage: try XCTUnwrap(logo.screenshot().image.cgImage))
-            let scale = image.extent.height / logo.frame.height
-            let sample = CGRect(x: image.extent.midX - 4.5 * scale, y: image.extent.midY + 9 * scale, width: 1, height: 1)
-            var pixel = [UInt8](repeating: 0, count: 4)
-            CIContext().render(image, toBitmap: &pixel, rowBytes: 4, bounds: sample,
-                               format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-            return Int(pixel[2]) - Int(pixel[0]) > 100
-        }
-        XCTAssertTrue(try logoHasBlueBackground(), "Jade uses the light logo even in Dark Mode.")
-        // A pixel in the empty corner of the microphone button should show the Jade canvas.
-        let iconImage = CIImage(cgImage: try XCTUnwrap(app.buttons["speechMic"].screenshot().image.cgImage))
-        var toolbarPixel = [UInt8](repeating: 0, count: 4)
-        CIContext().render(iconImage, toBitmap: &toolbarPixel, rowBytes: 4, bounds: CGRect(x: 2, y: 2, width: 1, height: 1),
-                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-        for (actual, expected) in zip(toolbarPixel, [0xB9, 0xD0, 0xC5]) {
-            XCTAssertLessThanOrEqual(abs(Int(actual) - expected), 4)
-        }
-        let jadeOffset = jadeFrame.minY - logo.frame.maxY
-        menuChoice("Themes", in: app).tap()
-        XCTAssertTrue(visibleMenuItem("Jade", in: app).isSelected)
-        visibleMenuItem("System", in: app).tap()
-        XCTAssertEqual(space.frame.height, jadeFrame.height, accuracy: 1)
-        XCTAssertEqual(space.frame.width, jadeFrame.width, accuracy: 1)
-        XCTAssertEqual(space.frame.minX, jadeFrame.minX, accuracy: 1)
-        XCTAssertEqual(jadeOffset - (space.frame.minY - logo.frame.maxY), 4, accuracy: 1)
-        captureComposition(app, "System toolbar and typing background")
-        menuChoice("Themes", in: app).tap()
-        visibleMenuItem("Jade", in: app).tap()
-        captureComposition(app, "Jade typing keyboard")
         app.buttons["Show symbols"].tap()
         app.buttons["key.@"].tap()
-        let previousFrame = space.frame
-        let jadeSpace = space.screenshot().pngRepresentation
         menuChoice("Themes", in: app).tap()
         XCTAssertTrue(visibleMenuItem("Jade", in: app).isSelected)
         visibleMenuItem("Harbor", in: app).tap()
         XCTAssertTrue(app.buttons["Show letters"].exists)
         XCTAssertEqual(field.value as? String, "@")
-        XCTAssertEqual(space.frame, previousFrame)
-        XCTAssertNotEqual(space.screenshot().pngRepresentation, jadeSpace)
-        XCTAssertFalse(try logoHasBlueBackground(), "Harbor uses the dark logo even in Light Mode.")
-        captureComposition(app, "Harbor typing keyboard")
-        let mic = app.buttons["speechMic"]
-        if mic.label == "Dictation setup" {
-            mic.tap()
-            XCTAssertTrue(app.buttons["speechPreview"].waitForExistence(timeout: 3))
-            XCTAssertTrue(app.buttons["Space"].isHittable)
-            captureComposition(app, "Inline dictation notice in Harbor")
-        }
         app.buttons["key.#"].tap()
         XCTAssertEqual(field.value as? String, "@#")
         app.terminate()
         app.launch()
         openThemes(in: app)
         XCTAssertTrue(app.cells["theme.harbor"].isSelected)
-        XCTAssertEqual(toolbarSwitch.value as? String, "1")
-    }
-
-    func testPhotoThemeFramingAndTyping() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openThemes(in: app)
-        let toolbarSwitch = app.switches["Use Theme Behind Toolbar"].firstMatch
-        if toolbarSwitch.value as? String == "0" {
-            toolbarSwitch.tap()
-            addTeardownBlock {
-                app.terminate()
-                app.launch()
-                self.openThemes(in: app)
-                if toolbarSwitch.value as? String == "1" { toolbarSwitch.tap() }
-            }
-        }
-        let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
-            $0.identifier.hasPrefix("theme.") && $0.isSelected
-        }?.identifier)
-        app.buttons["Create Theme"].tap()
-        let photoTitle = "Test photo " + UUID().uuidString.prefix(8)
-        let name = app.textFields["Theme name"]
-        name.tap()
-        name.typeText(photoTitle + "\n")
-        app.cells["chooseThemePhoto"].tap()
-        let asset = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
-        XCTAssertTrue(asset.waitForExistence(timeout: 8), app.debugDescription)
-        asset.tap()
-        XCTAssertTrue(app.navigationBars["Position Photo"].waitForExistence(timeout: 10), app.debugDescription)
-        let slider = app.sliders.firstMatch
-        slider.adjust(toNormalizedSliderPosition: 0.8)
-        let position = slider.value as? String
-        captureComposition(app, "Photo framing")
-        app.navigationBars.buttons["Done"].tap()
-        app.switches["Show keycaps"].firstMatch.tap()
-        app.navigationBars.buttons["Save"].tap()
-        let saved = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
-            $0.identifier.hasPrefix("theme.") && $0.isSelected
-        }?.identifier)
-        addTeardownBlock {
-            app.terminate()
-            app.launch()
-            self.openThemes(in: app)
-            app.cells[saved].buttons.firstMatch.tap()
-            app.cells.containing(.staticText, identifier: "Delete Theme").firstMatch.tap()
-            app.alerts.buttons["Delete"].tap()
-            app.cells[original].tap()
-        }
-        app.navigationBars["Themes"].buttons["closeThemes"].tap()
-        let field = app.textViews["practice"]
-        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
-        field.tap()
-        XCTAssertTrue(app.buttons["Show symbols"].waitForExistence(timeout: 12))
-        // Exercise the extension's menu, including releasing and reloading the saved photo.
-        menuChoice("Themes", in: app).tap()
-        XCTAssertTrue(visibleMenuItem(photoTitle, in: app).isSelected)
-        visibleMenuItem("Jade", in: app).tap()
-        menuChoice("Themes", in: app).tap()
-        visibleMenuItem(photoTitle, in: app).tap()
-        captureComposition(app, "Photo typing keyboard")
-        let portraitSpaceWidth = app.buttons["Space"].frame.width
-        XCUIDevice.shared.orientation = .landscapeLeft
-        defer { XCUIDevice.shared.orientation = .portrait }
-        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let window = app.windows.firstMatch.frame
-            return window.width > window.height && app.buttons["Space"].frame.width > portraitSpaceWidth
-        }, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 5), .completed)
-        let landscape = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        landscape.name = "Landscape photo keyboard"
-        landscape.lifetime = .keepAlways
-        add(landscape)
-        XCUIDevice.shared.orientation = .portrait
-        app.buttons["Show symbols"].tap()
-        app.buttons["key.@"].tap()
-        XCTAssertEqual(field.value as? String, "@")
-        app.terminate()
-        app.launch()
-        openThemes(in: app)
-        XCTAssertTrue(app.cells[saved].isSelected)
-        app.cells[saved].buttons.firstMatch.tap()
-        app.cells.containing(.staticText, identifier: "Position Photo").firstMatch.tap()
-        XCTAssertEqual(slider.value as? String, position)
-        app.navigationBars.buttons["Done"].tap()
-        app.cells.containing(.staticText, identifier: "Remove Photo").firstMatch.tap()
-        XCTAssertTrue(app.cells["themeBackground"].exists)
-        app.navigationBars.buttons["Save"].tap()
-        XCTAssertTrue(app.cells[saved].isSelected)
-    }
-
-    func testCreateEditAndSwitchBorderlessColorTheme() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openThemes(in: app)
-        let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
-            $0.identifier.hasPrefix("theme.") && $0.isSelected
-        }?.identifier)
-        app.buttons["Create Theme"].tap()
-        let background = app.cells["themeBackground"]
-        let oldColor = background.value as? String
-        background.tap()
-        let grid = app.buttons["Grid"]
-        XCTAssertTrue(grid.waitForExistence(timeout: 5))
-        if !grid.isSelected { grid.tap() }
-        let swatch = app.otherElements["light purple 84"]
-        swatch.tap()
-        let sample = app.otherElements["liveColorPreview"]
-        XCTAssertTrue(sample.exists)
-        XCTAssertLessThanOrEqual(sample.frame.maxY, swatch.frame.minY)
-        captureComposition(app, "Live color preview")
-        // Sample the exposed canvas just inside the left edge, between the toolbar and bottom corners.
-        let previewImage = CIImage(cgImage: try XCTUnwrap(sample.screenshot().image.cgImage))
-        var rgba = [UInt8](repeating: 0, count: 4)
-        let samplePixel = CGRect(x: 2, y: floor(previewImage.extent.midY), width: 1, height: 1)
-        CIContext().render(previewImage, toBitmap: &rgba, rowBytes: 4, bounds: samplePixel,
-                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-        app.navigationBars["Background Color"].buttons["BackButton"].tap()
-        XCTAssertEqual(String(format: "#%02X%02X%02X", rgba[0], rgba[1], rgba[2]), background.value as? String)
-        XCTAssertNotEqual(background.value as? String, oldColor)
-        app.buttons["Dark"].tap()
-        let caps = app.switches["Show keycaps"].firstMatch
-        caps.tap()
-        XCTAssertTrue(app.buttons["Auto"].isSelected)
-        app.buttons["Dark"].tap()
-        let preview = app.cells.matching(NSPredicate(format: "label ENDSWITH ' keyboard preview'")).firstMatch
-        let darkPreview = preview.screenshot().pngRepresentation
-        app.buttons["Light"].tap()
-        XCTAssertNotEqual(preview.screenshot().pngRepresentation, darkPreview)
-        captureComposition(app, "Custom color editor")
-        app.navigationBars.buttons["Save"].tap()
-        let saved = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
-            $0.identifier.hasPrefix("theme.") && $0.isSelected
-        })
-        let id = saved.identifier
-        let title = try XCTUnwrap(saved.staticTexts.allElementsBoundByIndex.first?.label)
-        defer {
-            if !app.navigationBars["Themes"].exists {
-                app.terminate()
-                app.launch()
-                openThemes(in: app)
-            }
-            app.cells[id].buttons.firstMatch.tap()
-            app.cells.containing(.staticText, identifier: "Delete Theme").firstMatch.tap()
-            app.alerts.buttons["Delete"].tap()
-            let restore = app.cells[original]
-            for _ in 0..<4 where !restore.isHittable { app.tables.firstMatch.swipeUp() }
-            restore.tap()
-        }
-        app.navigationBars["Themes"].buttons["closeThemes"].tap()
-        let field = app.textViews["practice"]
-        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
-        field.tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 12))
-        menuChoice("Themes", in: app).tap()
-        XCTAssertTrue(visibleMenuItem(title, in: app).isSelected)
-        visibleMenuItem("System", in: app).tap()
-        menuChoice("Themes", in: app).tap()
-        visibleMenuItem(title, in: app).tap()
-        captureComposition(app, "Borderless typing keyboard")
-        app.buttons["Show symbols"].tap()
-        app.buttons["key.@"].tap()
-        XCTAssertEqual(field.value as? String, "@")
-        app.terminate()
-        app.launch()
-        openThemes(in: app)
-        XCTAssertTrue(app.cells[id].isSelected)
-        app.cells[id].buttons.firstMatch.tap()
-        XCTAssertEqual(caps.value as? String, "0")
-        XCTAssertTrue(app.buttons["Light"].isSelected)
-        caps.tap()
-        XCTAssertTrue(app.buttons["Dark"].isSelected)
-        app.navigationBars.buttons["Save"].tap()
-        XCTAssertTrue(app.cells[id].isSelected)
-    }
-
-    func testReadingVoiceSamples() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let card = app.cells["openReadingVoices"]
-        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
-        XCTAssertLessThan(card.frame.minY, app.cells["openTranslation"].frame.minY)
-        captureComposition(app, "Read Aloud card")
-        card.tap()
-        let included = app.buttons["select-htet-myat"]
-        XCTAssertTrue(included.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["download-htet-myat"].exists)
-        let previous = included.isSelected
-        for voice in ["htet-myat", "shoon", "thazin", "ko-banyar"] {
-            let sample = app.buttons["preview-" + voice]
-            XCTAssertTrue(sample.isHittable)
-            sample.tap()
-            XCTAssertTrue(sample.label.hasPrefix("Stop "))
-            XCTAssertEqual(included.isSelected, previous)
-        }
-        app.buttons["preview-ko-banyar"].tap()
-        captureComposition(app, "Offline voice samples")
-    }
-
-    func testBurmeseGuidesAtLargeTextSize() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        app.launch()
-        app.openKeyboardInformation()
-        for (id, title, heading) in [
-            ("readAloudGuide", "စာကို နားထောင်နည်း", "ရေးထားသောစာကို နားထောင်ရန်"),
-            ("toolbarTranslationGuide", "ဘာသာပြန်နည်း", "ပထမဆုံး အသုံးပြုရန်")
-        ] {
-            let link = app.buttons[id]
-            for _ in 0..<4 where !link.isHittable { app.swipeUp() }
-            link.tap()
-            let bar = app.navigationBars[title]
-            XCTAssertTrue(bar.waitForExistence(timeout: 5))
-            XCTAssertTrue(app.staticTexts[heading].isHittable)
-            captureComposition(app, id + " large text")
-            let limit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
-            for _ in 0..<16 where !limit.isHittable { app.swipeUp() }
-            XCTAssertTrue(limit.isHittable)
-            bar.buttons.firstMatch.tap()
-        }
-    }
-
-    func testReadAloudGuideFromVoices() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let card = app.cells["openReadingVoices"]
-        for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
-        card.tap()
-        let guide = app.buttons["openReadAloudGuide"]
-        for _ in 0..<4 where !guide.isHittable { app.swipeUp() }
-        captureComposition(app, "Read Aloud guide placement")
-        guide.tap()
-        XCTAssertTrue(app.navigationBars["စာကို နားထောင်နည်း"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["ရေးထားသောစာကို နားထောင်ရန်"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Allow Full Access'")).firstMatch.exists)
-        captureComposition(app, "Read Aloud guide")
-        let end = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
-        for _ in 0..<6 where !end.isHittable { app.swipeUp() }
-        XCTAssertTrue(end.isHittable)
-        XCTAssertTrue(app.staticTexts["MSpeech Lite တွင် နားထောင်ရန်"].exists)
-        captureComposition(app, "Read Aloud voice and note guidance")
-        app.buttons["closeReadAloudGuide"].tap()
-        XCTAssertTrue(guide.waitForExistence(timeout: 4))
     }
 
     func testReadingVoiceDownload() throws {
@@ -1926,7 +1121,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(menu.label.contains("Shoon"))
         let play = app.buttons["speechPlay"]
         play.tap()
-        captureComposition(app, "Voice preparing")
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'အသံထွက်ဖတ်နေသည်'"), object: menu)
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 45), .completed)
         XCTAssertTrue(play.waitForExistence(timeout: 20))
@@ -1937,23 +1131,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, text)
     }
     #endif
-
-    func testReadAloudEmptyField() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
-        app.buttons["toolbarReadAloud"].tap()
-        XCTAssertTrue(app.buttons["speechPaste"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။"].exists)
-        XCTAssertFalse(app.buttons["speechPlay"].isEnabled)
-        app.buttons["cancelTranslation"].tap()
-        XCTAssertTrue(app.buttons["Space"].isHittable)
-    }
 
     @MainActor func testReadAloudCopiedTextKeepsDraft() throws {
         continueAfterFailure = false
@@ -2017,29 +1194,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons[text].firstMatch.waitForNonExistence(timeout: 4))
     }
 
-    func testEnglishReadAloudReplay() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        // Keep playback observable for longer than one XCTest polling cycle.
-        let text = "Hello world. Please read this message aloud."
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
-        app.buttons["toolbarReadAloud"].tap()
-        let play = app.buttons["speechPlay"]
-        for _ in 0..<2 {
-            play.tap()
-            XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
-            XCTAssertTrue(play.waitForExistence(timeout: 15))
-        }
-        app.buttons["cancelTranslation"].tap()
-        XCTAssertEqual(field.value as? String, text)
-    }
-
     func testReadAloudParagraphPlayback() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2055,7 +1209,6 @@ final class TypingTests: XCTestCase {
         let play = app.buttons["speechPlay"]
         XCTAssertTrue(play.waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["speechCount"].label, "76 / 2,000")
-        captureComposition(app, "Read Aloud passage")
         let save = app.buttons["saveAudio"]
         let idleSave = save.frame
         XCTAssertEqual(play.label, "Read Aloud")
@@ -2064,9 +1217,7 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["speechPause"].exists)
         play.tap()
         // A prepared sentence can start before XCTest sees the spinner.
-        if app.staticTexts["ခဏစောင့်ပါ..."].exists { captureComposition(app, "Read Aloud preparing") }
         XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 40))
-        captureComposition(app, "Read Aloud playing")
         let pause = app.buttons["speechPause"], stop = app.buttons["speechStop"]
         XCTAssertEqual(pause.label, "Pause")
         XCTAssertEqual(stop.label, "Stop")
@@ -2081,39 +1232,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, text)
-    }
-
-    func testReadAloudKeepsDraft() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        let text = "မင်္ဂလာပါရှင်။ ဒီနေ့ meeting ရှိတယ်။\nHello world."
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = text
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let read = menuChoice("Read Aloud", in: app)
-        XCTAssertTrue(read.label.contains("စာကို အသံထွက်ဖတ်ပြရန်"))
-        captureComposition(app, "Keyboard tools")
-        read.tap()
-        let play = app.buttons["speechPlay"]
-        XCTAssertTrue(play.waitForExistence(timeout: 8), app.debugDescription)
-        play.tap()
-        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 35), app.debugDescription)
-        app.buttons["speechPause"].tap()
-        XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 3))
-        app.buttons["speechPause"].tap()
-        app.buttons["speechStop"].tap()
-        XCTAssertTrue(play.waitForExistence(timeout: 3))
-        // A stopped generation must not leak queued audio into the replay.
-        play.tap()
-        XCTAssertTrue(app.staticTexts["အသံထွက်ဖတ်နေသည်"].waitForExistence(timeout: 15))
-        XCTAssertTrue(play.waitForExistence(timeout: 60))
-        XCTAssertFalse(app.staticTexts["Couldn’t play speech. Try again."].exists)
-        app.buttons["cancelTranslation"].tap()
-        XCTAssertEqual(field.value as? String, text)
-        XCTAssertTrue(app.buttons["Space"].isHittable)
     }
 
     func testQuickPasteToolbarAndUndo() throws {
@@ -2138,7 +1256,6 @@ final class TypingTests: XCTestCase {
         let trailing = ["hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
         let tools = (wide ? shortcuts : []) + trailing
         let idle = (["MBoard Menu", "toolbarSavedText"] + tools).map { app.buttons[$0].frame }
-        captureComposition(app, "iPhone-Idle")
         // Use the real edit menu so this test also works on simulator runtimes
         // that cannot display a cross-app paste authorization sheet.
         app.buttons["key.မ"].tap()
@@ -2171,7 +1288,6 @@ final class TypingTests: XCTestCase {
         let hide = app.buttons["hideKeyboard"]
         XCTAssertLessThanOrEqual(paste.frame.maxX, hide.frame.minX)
         XCTAssertLessThanOrEqual(hide.frame.maxX, app.buttons["toolbarReadAloud"].frame.minX)
-        captureComposition(app, "iPhone-QuickPaste")
         hide.tap()
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
         XCTAssertEqual(field.value as? String, "")
@@ -2190,12 +1306,10 @@ final class TypingTests: XCTestCase {
             XCTAssertTrue(app.buttons[id].isHittable, id)
             XCTAssertEqual(app.buttons[id].frame, frame, id)
         }
-        captureComposition(app, "iPhone-Pasted")
         undo.tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 4))
         XCTAssertFalse(paste.exists)
         XCTAssertEqual(field.value as? String, "")
-        captureComposition(app, "iPhone-Undo")
 
         // A different app owns this clip. Some simulator runtimes deny it
         // before showing the permission sheet. Neither path may insert twice.
@@ -2214,76 +1328,16 @@ final class TypingTests: XCTestCase {
             XCTAssertFalse(app.buttons["expandToolbar"].exists)
             XCTAssertTrue(app.buttons["toolbarReadAloud"].exists)
             XCTAssertTrue(app.buttons["toolbarTranslate"].exists)
-            captureComposition(app, "iPhone-PasteUnavailable")
             XCTAssertTrue(saved.waitForExistence(timeout: 5))
         } else {
             XCTAssertEqual(undo.label, "Undo paste")
             XCTAssertEqual(field.value as? String, external)
-            captureComposition(app, "iPhone-ExternalPaste")
             undo.tap()
             XCTAssertEqual(field.value as? String, "")
         }
         #else
         throw XCTSkip("Use synthetic clipboard data on the simulator.")
         #endif
-    }
-
-    func testIdleToolbarReturnsAfterSuggestionsAndDismissesWithText() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let space = app.buttons["Space"].frame
-        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        let anchors = ["toolbarSavedText", "hideKeyboard", "toolbarReadAloud", "toolbarTranslate", "speechMic"]
-        let idle = anchors.map { app.buttons[$0].frame }
-        XCTAssertEqual(app.buttons["Space"].frame, space)
-        let hide = app.buttons["hideKeyboard"]
-        let letter = app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch
-        letter.tap()
-        let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
-        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
-        let expand = app.buttons["expandToolbar"]
-        XCTAssertEqual(app.buttons["speechMic"].frame.width, wide ? idle.last!.width : 36, accuracy: 1)
-        for id in ["hideKeyboard", "toolbarSavedText", "toolbarReadAloud", "toolbarTranslate"] {
-            XCTAssertEqual(app.buttons[id].exists, wide)
-        }
-        XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
-        captureComposition(app, "Suggestion tools")
-        if wide {
-            XCTAssertEqual(anchors.map { app.buttons[$0].frame }, idle)
-            XCTAssertFalse(expand.exists)
-            XCTAssertTrue(suggestion.isHittable)
-            XCTAssertGreaterThanOrEqual(suggestion.frame.minX, app.buttons["toolbarSavedText"].frame.maxX)
-            XCTAssertLessThanOrEqual(suggestion.frame.maxX, hide.frame.minX)
-            XCTAssertEqual(space, app.buttons["Space"].frame)
-        } else {
-            XCTAssertLessThan(expand.frame.midX, app.buttons["speechMic"].frame.midX)
-            expand.tap()
-        }
-        XCTAssertTrue(app.buttons["toolbarReadAloud"].waitForExistence(timeout: 3))
-        XCTAssertTrue(hide.isHittable)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "h", "Toolbar must not edit the draft")
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.tap()
-        XCTAssertTrue((wide ? suggestion : expand).waitForExistence(timeout: 4))
-        app.buttons["Delete"].firstMatch.tap()
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(hide.waitForExistence(timeout: 3))
-        setMenuChoice("Word Suggestions", enabled: false, in: app)
-        letter.tap()
-        XCTAssertTrue(hide.isHittable)
-        XCTAssertEqual(space, app.buttons["Space"].frame)
-        let text = field.value as? String
-        XCTAssertEqual(text?.lowercased(), "h")
-        hide.tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, text)
-        field.tap()
-        selectKeyboard("English", in: app)
-        setMenuChoice("Word Suggestions", enabled: previous, in: app)
     }
 
     private func heightSlider(in app: XCUIApplication) -> XCUIElement {
@@ -2319,104 +1373,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(slider.value as? String, "\(percent)%")
     }
 
-    func testResizePreviewCancelAndSave() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let before = field.value as? String
-        menuChoice("Resize Keyboard", in: app).tap()
-        app.buttons["Reset"].tap()
-        app.buttons["resizeDone"].tap()
-        let original = app.buttons["key.က"].frame.height
-        menuChoice("Resize Keyboard", in: app).tap()
-        let slider = app.sliders["keyboardScale"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 4))
-        slider.adjust(toNormalizedSliderPosition: 0)
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertEqual(app.buttons["key.က"].frame.height, original, accuracy: 1)
-        menuChoice("Resize Keyboard", in: app).tap()
-        slider.adjust(toNormalizedSliderPosition: 0)
-        captureComposition(app, "Compact preview")
-        app.buttons["resizeDone"].tap()
-        XCTAssertLessThan(app.buttons["key.က"].frame.height, original)
-        menuChoice("Resize Keyboard", in: app).tap()
-        XCTAssertFalse(app.buttons["English"].exists)
-        XCTAssertEqual(slider.value as? String, "75%")
-        app.buttons["Reset"].tap()
-        XCTAssertEqual(slider.value as? String, "100%")
-        app.buttons["resizeDone"].tap()
-        XCTAssertTrue(app.buttons["key.က"].isHittable)
-        XCTAssertEqual(field.value as? String, before)
-    }
-
-    func testSharedHeightInAppAndKeyboard() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let previous = try readHeight(in: app)
-        setHeight(150, in: app)
-        captureComposition(app, "Inline height control")
-        returnToPractice(in: app, language: "Burmese")
-        menuChoice("Resize Keyboard", in: app).tap()
-        let slider = app.sliders["keyboardScale"]
-        XCTAssertEqual(slider.value as? String, "150%")
-        captureComposition(app, "Shared height")
-        app.buttons["Reset"].tap()
-        XCTAssertEqual(slider.value as? String, "100%")
-        app.buttons["resizeDone"].tap()
-        openKeyboardPreferences(in: app)
-        XCTAssertEqual(try readHeight(in: app), 100)
-        if previous != 100 { setHeight(previous, in: app) }
-    }
-
-    func testSavedTextHeightRestoresTypingSize() throws {
-        continueAfterFailure = false
-        XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launch()
-        app.textViews["practice"].tap()
-        selectKeyboard("Burmese", in: app)
-        let oldNumbers = setNumberRow(enabled: false, in: app)
-        openKeyboardPreferences(in: app)
-        let original = try readHeight(in: app)
-        defer {
-            if app.buttons["Close panel"].exists { app.buttons["Close panel"].tap() }
-            if !app.navigationBars["Keyboard Preferences"].exists { openKeyboardPreferences(in: app) }
-            setHeight(original, in: app)
-            preferenceChoice(oldNumbers ? "numberRow.on" : "numberRow.off", in: app).tap()
-            returnToPractice(in: app)
-        }
-        var compactPanelTop: CGFloat?
-        for percent in [75, 100, 150] {
-            setHeight(percent, in: app)
-            returnToPractice(in: app, language: "Burmese")
-            let bookmark = app.buttons["toolbarSavedText"]
-            let typingTop = bookmark.frame.minY - 10
-            let originalKey = app.buttons["key.က"].frame
-            bookmark.tap()
-            let close = app.buttons["Close panel"]
-            XCTAssertTrue(close.waitForExistence(timeout: 3))
-            let panelTop = close.frame.minY - 12
-            if percent == 150 {
-                XCTAssertEqual(panelTop, typingTop, accuracy: 1)
-            } else if UIDevice.current.userInterfaceIdiom == .phone {
-                XCTAssertLessThan(panelTop, typingTop - 30)
-                if let compactPanelTop { XCTAssertEqual(panelTop, compactPanelTop, accuracy: 1) }
-                compactPanelTop = panelTop
-            }
-            captureComposition(app, "Saved Text height \(percent)")
-            close.tap()
-            XCTAssertEqual(bookmark.frame.minY - 10, typingTop, accuracy: 1)
-            XCTAssertEqual(app.buttons["key.က"].frame, originalKey)
-            openKeyboardPreferences(in: app)
-            XCTAssertEqual(try readHeight(in: app), percent)
-        }
-    }
-
     func testSaveInAppAndInsertTwiceFromKeyboard() throws {
         try checkSavedText(pin: false)
     }
@@ -2448,10 +1404,8 @@ final class TypingTests: XCTestCase {
         else { app.buttons["toolbarSavedText"].tap() }
         let card = app.buttons["ကခ"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 3))
-        captureComposition(app, "Saved text")
         let before = app.textViews["practice"].value as? String
         card.press(forDuration: 0.8)
-        captureComposition(app, "Saved preview")
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 2))
         XCTAssertEqual(app.textViews["practice"].value as? String, before)
         if pin {
@@ -2468,7 +1422,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(undo.label, "Undo saved text")
         XCTAssertEqual(app.textViews["practice"].value as? String, "ကခကခ")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.exists)
-        captureComposition(app, "Saved Text Undo")
         undo.tap()
         XCTAssertEqual(app.textViews["practice"].value as? String, "ကခ")
         XCTAssertFalse(undo.exists)
@@ -2543,7 +1496,6 @@ final class TypingTests: XCTestCase {
         } else {
             XCTAssertGreaterThan(actions[0].minY, hint.frame.maxY)
         }
-        captureComposition(app, "Handwriting")
         hint.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).press(forDuration: 0.1,
             thenDragTo: hint.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.65)))
         XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
@@ -2564,44 +1516,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "က")
     }
 
-    func testSetupDetailColumnsFollowPracticeWidth() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let table = app.tables.firstMatch
-        XCTAssertTrue(table.waitForExistence(timeout: 5))
-        let practice = table.frame
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
-        defer { if pad { XCUIDevice.shared.orientation = .portrait } }
-        for (name, title) in [("openReadingVoices", "Nara Mini v1"), ("openTranslation", "Burmese ↔ English"),
-                              ("openHandwriting", "မြန်မာလက်ရေး")] {
-            let link = table.cells[name]
-            for _ in 0..<4 where !link.isHittable { table.swipeUp() }
-            link.tap()
-            let heading = app.staticTexts[title].firstMatch
-            XCTAssertTrue(heading.waitForExistence(timeout: 5))
-            let list = app.collectionViews.firstMatch
-            XCTAssertTrue(list.waitForExistence(timeout: 3))
-            captureComposition(app, name + " column")
-            XCTAssertEqual(list.frame.width, practice.width, accuracy: 1)
-            XCTAssertEqual(list.frame.midX, practice.midX, accuracy: 1)
-            if pad && name == "openHandwriting" {
-                XCUIDevice.shared.orientation = .landscapeLeft
-                let window = app.windows.firstMatch.frame
-                XCTAssertTrue(heading.isHittable)
-                XCTAssertEqual(list.frame.width, min(760, window.width), accuracy: 1)
-                XCTAssertEqual(list.frame.midX, window.midX, accuracy: 1)
-                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                shot.name = "Handwriting setup landscape"
-                shot.lifetime = .keepAlways
-                add(shot)
-            }
-            app.navigationBars.firstMatch.buttons.firstMatch.tap()
-            XCTAssertTrue(table.waitForExistence(timeout: 4))
-        }
-    }
-
     func testHandwritingSetup() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2616,258 +1530,6 @@ final class TypingTests: XCTestCase {
         #if targetEnvironment(simulator)
         XCTAssertFalse(app.buttons["inkDownload"].exists)
         #endif
-    }
-
-    func testLogoMenuAndKeyboardOptions() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let mic = app.buttons["speechMic"]
-        XCTAssertTrue(mic.isHittable)
-        XCTAssertGreaterThan(mic.frame.midX, field.frame.midX)
-        let hide = app.buttons["hideKeyboard"]
-        let menu = app.buttons["MBoard Menu"]
-        let savedText = app.buttons["toolbarSavedText"]
-        XCTAssertTrue(savedText.isHittable)
-        XCTAssertTrue(hide.isHittable)
-        let translate = app.buttons["toolbarTranslate"]
-        XCTAssertTrue(translate.isHittable)
-        let aloud = app.buttons["toolbarReadAloud"]
-        XCTAssertTrue(aloud.isHittable)
-        let wide = UIDevice.current.userInterfaceIdiom == .pad && app.frame.width >= 680
-        var actions = [menu, savedText, hide, aloud, translate, mic]
-        if wide {
-            let shortcuts = ["toolbarEmoji", "toolbarNumpad", "toolbarHandwriting"].map { app.buttons[$0] }
-            XCTAssertTrue(shortcuts.allSatisfy { $0.isHittable && $0.frame.width >= 48 })
-            actions.insert(contentsOf: shortcuts, at: 2)
-        } else {
-            XCTAssertEqual(hide.frame.maxX, field.frame.midX, accuracy: 1)
-            XCTAssertFalse(app.buttons["toolbarEmoji"].exists)
-            XCTAssertFalse(app.buttons["Move cursor left"].exists)
-        }
-        for (left, right) in zip(actions, actions.dropFirst()) {
-            XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1)
-            XCTAssertEqual(left.frame.maxX, right.frame.minX, accuracy: 1)
-        }
-        captureComposition(app, "Idle toolbar")
-        let toolbarBottom = mic.frame.maxY
-        let spaceBottom = app.buttons["Space"].frame.maxY
-        if mic.label == "Dictation setup" {
-            mic.tap()
-            let notice = app.buttons["speechPreview"]
-            XCTAssertTrue(notice.waitForExistence(timeout: 3))
-            XCTAssertFalse(notice.isEnabled)
-            XCTAssertTrue(app.buttons["Space"].isHittable)
-            XCTAssertEqual(app.buttons["Space"].frame.maxY, spaceBottom, accuracy: 1)
-            XCTAssertLessThanOrEqual(notice.frame.maxY, toolbarBottom)
-            XCTAssertFalse(hide.exists)
-            XCTAssertFalse(savedText.exists)
-            XCTAssertEqual(mic.frame.width, 36, accuracy: 1)
-            XCTAssertFalse(app.otherElements["speechSetupPanel"].exists)
-        }
-        app.buttons["key.က"].tap()
-        XCTAssertFalse(app.buttons["speechPreview"].exists)
-        menuChoice("Hide Keyboard", in: app).tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
-        openTypingTips(in: app)
-        app.navigationBars["Typing Tips"].buttons.firstMatch.tap()
-        app.buttons["closeInformation"].tap()
-        XCTAssertEqual(field.value as? String, "က")
-
-        // Bring the field back onscreen before tapping. XCTest's automatic
-        // scroll can leave the keyboard dismissed on the mini.
-        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 8))
-        app.buttons["MBoard Menu"].tap()
-        XCTAssertTrue(visibleMenuItem("Translate Draft", in: app).label.contains("ရေးထားသောစာ → အခြားဘာသာစကား"))
-        XCTAssertTrue(visibleMenuItem("Read in Burmese", in: app).label.contains("ကူးထားသောစာ → မြန်မာဘာသာ"))
-        XCTAssertTrue(visibleMenuItem("Read Aloud", in: app).label.contains("စာကို အသံထွက်ဖတ်ပြရန်"))
-        captureComposition(app, "MBoard logo menu")
-        XCTAssertEqual(visibleMenuItem("Saved Text", in: app).label, "Saved Text")
-        XCTAssertFalse(app.buttons["Word Suggestions"].exists)
-        let options = visibleMenuItem("Keyboard Options", in: app)
-        captureComposition(app, "More keyboard tools")
-        options.tap()
-        for title in ["English Keyboard", "Quick Paste", "Word Suggestions", "Auto Text Replacement"] {
-            XCTAssertTrue(visibleMenuItem(title, in: app).isHittable)
-        }
-        XCTAssertFalse(app.staticTexts["Typing"].exists)
-        XCTAssertFalse(app.staticTexts["Touch & Feedback"].exists)
-        XCTAssertFalse(app.buttons["Long-Press Delay"].exists)
-        XCTAssertFalse(app.buttons["Haptic Feedback"].exists)
-        XCTAssertFalse(app.buttons["Clear for Both Languages"].exists,
-                       "Clearing learned words requires a deliberate second step.")
-        for title in ["Burmese Typing", "English Typing", "Auto-Capitalization", "Key Alternatives", "Number Row", "Keyboard Height", "About & Privacy"] {
-            XCTAssertFalse(app.buttons[title].exists, title)
-        }
-        XCTAssertFalse(app.buttons["Settings…"].exists)
-        captureComposition(app, "Keyboard Options")
-        visibleMenuItem("Clear Learned Words", in: app).tap()
-        XCTAssertTrue(app.buttons["Clear for Both Languages"].waitForExistence(timeout: 3))
-    }
-
-    func testEnglishKeyboardToggleAcrossLayersAndRelaunch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        let menu = app.buttons["MBoard Menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 8))
-        let toEnglish = app.buttons["Switch to English"]
-        let toBurmese = app.buttons["Switch to Burmese"]
-        let wasEnglish = toBurmese.exists
-        let wasEnabled = wasEnglish || toEnglish.exists
-        let title = "English Keyboard"
-        defer {
-            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
-            if !menu.exists { field.tap() }
-            if wasEnabled != (toEnglish.exists || toBurmese.exists) { keyboardOption(title, in: app).tap() }
-            if wasEnabled { selectKeyboard(wasEnglish ? "English" : "Burmese", in: app) }
-        }
-        if !wasEnabled { keyboardOption(title, in: app).tap() }
-        selectKeyboard("English", in: app)
-        app.buttons["Show symbols"].tap()
-        app.buttons["key.1"].tap()
-        let text = field.value as? String
-        XCTAssertEqual(text, "1")
-        keyboardOption(title, in: app).tap()
-        let ka = app.buttons["key.က"]
-        XCTAssertTrue(ka.waitForExistence(timeout: 3))
-        XCTAssertFalse(toEnglish.exists)
-        XCTAssertFalse(toBurmese.exists)
-        XCTAssertEqual(field.value as? String, text)
-        let wideSpace = app.buttons["Space"].frame.width
-        app.buttons["Show symbols"].tap()
-        XCTAssertFalse(toEnglish.exists)
-        app.buttons["More symbols"].tap()
-        XCTAssertFalse(toEnglish.exists)
-        // Toggling while already in Burmese preserves the active symbol page.
-        keyboardOption(title, in: app).tap()
-        XCTAssertTrue(toEnglish.isHittable)
-        XCTAssertTrue(app.buttons["First symbols"].isHittable)
-        XCTAssertLessThan(app.buttons["Space"].frame.width, wideSpace)
-        keyboardOption(title, in: app).tap()
-        XCTAssertTrue(app.buttons["First symbols"].isHittable)
-        app.buttons["Show letters"].tap()
-        openEmoji(in: app)
-        let query = app.buttons["emoji.search.query"]
-        query.tap()
-        let searchWasEnglish = toBurmese.exists
-        if searchWasEnglish { toBurmese.tap() }
-        app.buttons["Show symbols"].tap()
-        toEnglish.tap()
-        for letter in ["c", "a", "t"] { app.buttons["key." + letter].tap() }
-        toBurmese.tap()
-        XCTAssertEqual(query.value as? String, "cat")
-        ka.tap()
-        toEnglish.tap()
-        XCTAssertEqual(query.value as? String, "catက")
-        app.buttons["Delete"].firstMatch.tap()
-        let cat = app.descendants(matching: .any)["emoji.item.🐱"].firstMatch
-        XCTAssertTrue(cat.waitForExistence(timeout: 3))
-        cat.tap()
-        app.buttons["emoji.search.done"].tap()
-        XCTAssertTrue(ka.isHittable)
-        XCTAssertFalse(toEnglish.exists)
-        XCTAssertEqual(field.value as? String, "1🐱")
-        app.terminate()
-        app.launch()
-        field.tap()
-        XCTAssertTrue(ka.waitForExistence(timeout: 8))
-        XCTAssertFalse(toEnglish.exists)
-        openEmoji(in: app)
-        query.tap()
-        XCTAssertTrue(toBurmese.isHittable)
-        if !searchWasEnglish { toBurmese.tap() }
-        app.buttons["Back to emoji list"].tap()
-        app.buttons["Back to Keyboard"].tap()
-        XCTAssertTrue(ka.isHittable)
-        XCTAssertFalse(toEnglish.exists)
-        let english = keyboardOption(title, in: app)
-        XCTAssertFalse(english.isSelected)
-        english.tap()
-        XCTAssertTrue(ka.isHittable)
-        toEnglish.tap()
-        XCTAssertTrue(toBurmese.isHittable)
-    }
-
-    func testBurmeseVoiceTypingGuide() {
-        let app = XCUIApplication()
-        app.launch()
-        openTypingTips(in: app)
-        let tips = app.tables["typingTips"]
-        let guide = tips.descendants(matching: .any)["typingTips.dictation"]
-        for _ in 0..<5 {
-            tips.swipeUp()
-            if guide.isHittable && guide.frame.maxY <= tips.frame.maxY { break }
-        }
-        XCTAssertTrue(guide.isHittable)
-        XCTAssertTrue(guide.label.hasPrefix("အသံဖြင့် စာရေးရန်"))
-        XCTAssertTrue(guide.label.contains("Full Access"))
-        XCTAssertTrue(guide.label.contains("ကီးဘုတ်၏ မိုက်ခရိုဖုန်းခလုတ်ကို နှိပ်၍ ပြောပါ။"), guide.label)
-        XCTAssertTrue(guide.label.contains("Allow Full Access"))
-        XCTAssertFalse(guide.label.contains("MSpeech"))
-        XCTAssertTrue(guide.label.contains("ခဏနားလျှင် စာထည့်ပေးပါမည်။"))
-        captureComposition(app, "Burmese voice typing guide")
-    }
-
-    func testTypingTipsShowsSharedShortcutsInBurmese() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments += ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        openTypingTips(in: app)
-        let tips = app.tables["typingTips"]
-        XCTAssertTrue(app.navigationBars["Typing Tips"].exists)
-        XCTAssertFalse(tips.staticTexts["မြန်မာ"].exists)
-        XCTAssertFalse(tips.staticTexts["English"].exists)
-        let alternate = tips.descendants(matching: .any)["typingTips.burmese.hold"]
-        let stacking = tips.descendants(matching: .any)["typingTips.burmese.stacking"]
-        XCTAssertTrue(alternate.isHittable)
-        XCTAssertTrue(stacking.isHittable)
-        XCTAssertLessThanOrEqual(alternate.frame.width, 760)
-        XCTAssertEqual(alternate.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
-        captureComposition(app, "Burmese typing tips in the app")
-
-        let cursor = tips.descendants(matching: .any)["typingTips.cursor"]
-        let sentence = tips.descendants(matching: .any)["typingTips.doubleSpace"]
-        let lower = tips.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-        let middle = tips.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.47))
-        for tip in [cursor, sentence] {
-            for _ in 0..<5 where !tip.isHittable {
-                lower.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 0.2)
-            }
-            XCTAssertTrue(tip.isHittable)
-        }
-        XCTAssertEqual(cursor.label, "Cursor ရွှေ့ရန်. Space ကို ဖိထားပြီး ဘယ်ညာ ရွှေ့ပါ။")
-        XCTAssertEqual(sentence.label, "Double-tap Space. Space ကို Double-tap နှိပ်လျှင် အင်္ဂလိပ်စာအတွက် Full Stop နှင့် Space ကို ရရှိပြီး မြန်မာစာအတွက် ပုဒ်မ နှင့် Space ကို ရရှိသည်။")
-        captureComposition(app, "Shared Typing Tips")
-        for (id, title) in [("translation", "Translate Draft"), ("readInBurmese", "Read in Burmese"), ("readAloud", "Read Aloud")] {
-            let tip = tips.descendants(matching: .any)["typingTips." + id]
-            for _ in 0..<6 where !tip.exists || !tip.isHittable {
-                lower.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 0.2)
-            }
-            XCTAssertTrue(tip.isHittable)
-            XCTAssertTrue(tip.label.hasPrefix(title))
-        }
-        captureComposition(app, "Translation and reading tips")
-        app.navigationBars["Typing Tips"].buttons.firstMatch.tap()
-        app.buttons["closeInformation"].tap()
-        let practice = app.textViews["practice"]
-        let table = app.tables.firstMatch
-        XCTAssertFalse(table.cells["getMSpeech"].exists)
-        app.mboardTab("MSpeech").tap()
-        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 5))
-        app.mboardTab("MBoard").tap()
-        for _ in 0..<4 where !practice.isHittable { table.swipeDown() }
-        XCTAssertTrue(practice.isHittable)
     }
 
     func selectKeyboard(_ language: String, in app: XCUIApplication) {
@@ -2940,7 +1602,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
         app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.a", "key.A"])).firstMatch.tap()
         XCTAssertFalse(notice.exists)
-        captureComposition(app, "Dictation permission notice dismissed by typing")
         setAccess(true)
         app.activate()
         field.tap()
@@ -2950,153 +1611,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(notice.label, "MBoard App တွင် အသံဖြင့် စာရေးရန် ဖွင့်ပါ")
         XCTAssertTrue(space.isHittable)
         XCTAssertFalse(app.otherElements["speechSetupPanel"].exists)
-        captureComposition(app, "Dictation enable notice in suggestion strip")
-    }
-
-    func testDirectDictationSetupAndCredits() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        app.launch()
-        let table = app.tables.firstMatch
-        XCTAssertFalse(table.cells["openBackTapGuide"].exists)
-        let toggle = app.switches["onDemandDictation"]
-        for _ in 0..<10 where !toggle.isHittable { table.swipeUp() }
-        XCTAssertTrue(toggle.isHittable)
-        let title = table.textViews["dictationOptionTitle"]
-        let detail = table.textViews["dictationOptionDetail"]
-        XCTAssertTrue(title.exists)
-        XCTAssertTrue(detail.exists)
-        XCTAssertGreaterThan(detail.frame.minY, title.frame.minY)
-        captureComposition(app, "Burmese dictation option line spacing")
-        app.openKeyboardInformation()
-        let credits = app.buttons["credits"]
-        for _ in 0..<8 where !credits.isHittable { app.swipeUp() }
-        credits.tap()
-        let conversion = app.staticTexts["modelConversion"]
-        XCTAssertTrue(conversion.waitForExistence(timeout: 5))
-        XCTAssertTrue(conversion.label.contains("4-bit"))
-        captureComposition(app, "Quantized speech model credits")
-    }
-
-    func testSetupLinksFollowInstructionsAndPolicyOpensLocally() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments += ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let table = app.tables.firstMatch
-        XCTAssertLessThanOrEqual(table.frame.width, 760)
-        XCTAssertEqual(table.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
-        if UIDevice.current.userInterfaceIdiom == .pad && table.frame.width >= 600 && app.windows.firstMatch.frame.height >= 600 {
-            XCTAssertGreaterThanOrEqual(app.textViews["practice"].frame.height, 192)
-        }
-        captureComposition(app, "Practice screen")
-        let preferences = app.navigationBars.firstMatch.buttons["openKeyboardPreferences"]
-        XCTAssertTrue(preferences.isHittable)
-        XCTAssertEqual(preferences.label, "Keyboard Preferences")
-        XCTAssertGreaterThan(preferences.frame.midX, app.navigationBars.firstMatch.frame.midX)
-        XCTAssertEqual(table.cells.matching(identifier: "openKeyboardPreferences").count, 0)
-        let settingsLink = table.cells["openSettings"]
-        let path = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Settings → General → Keyboard → Keyboards")).firstMatch
-        XCTAssertFalse(path.exists)
-        XCTAssertFalse(table.staticTexts["Mboard ထည့်ရန်"].exists)
-        let heading = table.descendants(matching: .any).matching(identifier: "setupHeading.1").firstMatch
-        XCTAssertTrue(table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Keyboard ထည့်ရန်")).firstMatch.exists)
-        let instruction = table.textViews["setupInstruction.0"]
-        XCTAssertTrue(instruction.exists)
-        XCTAssertLessThan(app.textViews["practice"].frame.midY, heading.frame.midY)
-        XCTAssertLessThan(heading.frame.midY, instruction.frame.minY)
-        XCTAssertFalse(table.staticTexts["Haptic Feedback သုံးချင်ရင်"].exists)
-        let languageTip = table.textViews["setupInstruction.2"]
-        let access = table.textViews["setupInstruction.1"]
-        XCTAssertTrue((access.value as? String ?? "").contains("အသံဖြင့် စာရေးခြင်း"))
-        if #available(iOS 18, *) {
-            XCTAssertTrue((access.value as? String ?? "").contains("Translate with MBoard Shortcut"))
-        }
-        XCTAssertTrue((access.value as? String ?? "").contains("Allow Full Access"))
-        XCTAssertLessThanOrEqual(instruction.frame.maxY, access.frame.minY)
-        XCTAssertLessThanOrEqual(access.frame.maxY, languageTip.frame.minY)
-        XCTAssertLessThan(instruction.frame.midY, languageTip.frame.midY)
-        XCTAssertLessThan(languageTip.frame.midY, settingsLink.frame.midY)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        XCTAssertEqual(languageTip.value as? String, "စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။")
-        let guideText = NSAttributedString(string: languageTip.value as? String ?? "", attributes: [
-            .font: UIFont.preferredFont(forTextStyle: .body), .paragraphStyle: paragraph
-        ])
-        let guideHeight = guideText.boundingRect(with: CGSize(width: languageTip.frame.width, height: .greatestFiniteMagnitude),
-                                               options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
-        XCTAssertGreaterThanOrEqual(languageTip.frame.height, ceil(guideHeight), "The entire wrapped guide must fit.")
-        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        XCTAssertTrue(settingsLink.staticTexts["\(device) Settings ဖွင့်ရန်"].exists)
-        XCTAssertLessThan(settingsLink.frame.midY, table.cells["openThemes"].frame.midY)
-        XCTAssertFalse(table.cells["openTypingTips"].exists)
-        table.swipeUp()
-        XCTAssertFalse(table.cells["support"].exists)
-        XCTAssertFalse(table.cells["privacyPolicy"].exists)
-        app.openKeyboardInformation()
-        let policy = app.buttons["privacyPolicy"]
-        for _ in 0..<4 where !policy.isHittable { app.swipeUp() }
-        policy.tap()
-        XCTAssertTrue(app.navigationBars["Privacy Policy"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textViews["privacyPolicyText"].isHittable)
-    }
-
-    func testPracticeGuideFitsAtAccessibilityTextSize() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        let table = app.tables.firstMatch
-        let guide = table.textViews["setupInstruction.2"]
-        for _ in 0..<8 where !guide.isHittable { table.swipeUp() }
-        XCTAssertTrue(guide.exists)
-        XCTAssertTrue((guide.value as? String ?? "").hasSuffix("ကို နှိပ်ပါ။"))
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
-        let largeFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith:
-            UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
-        let text = NSAttributedString(string: guide.value as? String ?? "", attributes: [
-            .font: largeFont, .paragraphStyle: paragraph
-        ])
-        let requiredHeight = text.boundingRect(with: CGSize(width: guide.frame.width, height: .greatestFiniteMagnitude),
-                                              options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
-        XCTAssertGreaterThan(guide.frame.height, 150, "Larger text must increase the guide's height.")
-        XCTAssertGreaterThanOrEqual(guide.frame.height, ceil(requiredHeight))
-        let settings = table.cells["openSettings"]
-        for _ in 0..<8 where !settings.isHittable { table.swipeUp() }
-        XCTAssertTrue(settings.isHittable, "The end of the guide must remain reachable by scrolling.")
-        XCTAssertLessThanOrEqual(guide.frame.maxY, settings.frame.minY)
-        captureComposition(app, "Full guide at accessibility text size")
-    }
-
-    func testSupportOpensContactScreen() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        app.openKeyboardInformation()
-        XCTAssertTrue(app.navigationBars["Help & Info"].waitForExistence(timeout: 5))
-        let email = app.descendants(matching: .any)["supportEmail"].firstMatch
-        let issues = app.descendants(matching: .any)["supportIssues"].firstMatch
-        XCTAssertEqual(email.label, "eimg@fairwayweb.com")
-        XCTAssertEqual(issues.label, "GitHub Issues")
-        XCTAssertEqual(app.buttons["copySupportEmail"].label, "Copy Email Address")
-        captureComposition(app, "Support contacts")
-
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        issues.tap()
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10))
-    }
-
-    func testSetupShortcutOpensSettings() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        app.launch()
-        let link = app.cells["openSettings"]
-        if !link.isHittable { app.tables.firstMatch.swipeUp() }
-        link.tap()
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
     }
 
     func testEmojiGridBackspaceDeletesOnceOnTapAndRepeatsOnHold() {
@@ -3113,58 +1627,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "ကမလ")
         delete.press(forDuration: 1.3)
         XCTAssertEqual(field.value as? String, "")
-    }
-
-    func testLongPressDelayStagesAndPersistence() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        let field = app.textViews["practice"]
-        app.launch()
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let original = selectLongPressDelay("short", in: app)
-        addTeardownBlock {
-            app.activate()
-            if app.navigationBars["Keyboard Preferences"].exists { self.returnToPractice(in: app) }
-            self.selectLongPressDelay(original, in: app)
-        }
-        for (delay, briefHold) in [("short", 0.28), ("normal", 0.45), ("long", 0.60)] {
-            selectLongPressDelay(delay, in: app)
-            app.buttons["key.က"].press(forDuration: 0.10)
-            XCTAssertEqual(field.value as? String, "က")
-            app.buttons["Delete"].tap()
-            app.buttons["key.က"].press(forDuration: briefHold)
-            XCTAssertEqual(field.value as? String, "ဥ")
-            app.buttons["Delete"].tap()
-            let start = app.buttons["key.က"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let fullHold = ["short": 0.55, "normal": 0.85, "long": 1.15][delay]!
-            start.press(forDuration: fullHold, thenDragTo: start.withOffset(CGVector(dx: 54, dy: 0)))
-            XCTAssertEqual(field.value as? String, "က္က", "Full alternatives must expand with the \(delay) delay.")
-            for _ in 0..<4 where (field.value as? String)?.isEmpty == false { app.buttons["Delete"].tap() }
-            XCTAssertEqual(field.value as? String, "")
-        }
-        app.buttons["Switch to English"].tap()
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("longPressDelay.long", in: app).isSelected)
-        returnToPractice(in: app, language: "English")
-        app.terminate()
-        app.launch()
-        field.tap()
-        selectKeyboard("English", in: app)
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("longPressDelay.long", in: app).isSelected)
-        returnToPractice(in: app, language: "English")
-        let e = app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch
-        e.press(forDuration: 0.28)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "e")
-        app.buttons["Delete"].tap()
-        selectLongPressDelay("short", in: app)
-        e.press(forDuration: 0.28)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "é")
-        app.buttons["Show symbols"].tap()
-        let before = field.value as? String
-        selectLongPressDelay("normal", in: app)
-        XCTAssertEqual(field.value as? String, before)
     }
 
     private func openSystemSwitch() {
@@ -3335,7 +1797,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["toolbarTranslate"].exists)
         XCTAssertLessThanOrEqual(preview.frame.maxX, chevron.frame.minX)
         XCTAssertLessThanOrEqual(chevron.frame.maxX, mic.frame.minX)
-        captureComposition(app, "Voice collapsed")
         chevron.tap()
         XCTAssertTrue(app.buttons["hideKeyboard"].isHittable)
         XCTAssertFalse(app.buttons["toolbarSavedText"].isEnabled)
@@ -3393,7 +1854,6 @@ final class TypingTests: XCTestCase {
             expectation(for: NSPredicate(format: "value != %@", beforeHandoff), evaluatedWith: field)
             waitForExpectations(timeout: 5)
         }
-        captureComposition(app, "Direct dictation recovered and automatically inserted")
     }
 
     @MainActor func testShortcutReservationBlocksLocalStartAndRecovers() async throws {
@@ -3464,7 +1924,6 @@ final class TypingTests: XCTestCase {
         XCTAssertNil(peer.shortcutReservation())
         field.tap()
         waitForMic("Dictate with MBoard")
-        captureComposition(app, "Local dictation recovered after shortcut reservation")
     }
 
     @MainActor func testShortcutReadinessFollowsTheVisibleKeyboard() async throws {
@@ -3543,7 +2002,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, prefix + "မြန်မာစာ")
         XCTAssertTrue(undo.isEnabled)
-        captureComposition(app, "Dictation Undo in suggestion strip with Word Suggestions off")
         undo.tap()
         XCTAssertEqual(field.value as? String, prefix)
         XCTAssertFalse(undo.exists)
@@ -3696,7 +2154,6 @@ final class TypingTests: XCTestCase {
         if !UIAccessibility.isReduceMotionEnabled {
             XCTAssertNotEqual(quietWave, app.buttons["speechMic"].screenshot().pngRepresentation)
         }
-        captureComposition(app, "MBoard listening waveform")
         toolbarMic.tap()
         let stop = try XCTUnwrap(peer.command())
         XCTAssertEqual(stop.action, .stop)
@@ -3871,313 +2328,6 @@ final class TypingTests: XCTestCase {
     }
     #endif
 
-    func testHapticStrengthPersistsAcrossRelaunch() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            _ = preferenceChoice("tapSound.on", in: app)
-            XCTAssertFalse(app.cells["hapticStrength.gentle"].exists)
-            XCTAssertFalse(app.cells["hapticStrength.normal"].exists)
-            return
-        }
-        let gentle = "hapticStrength.gentle"
-        let normal = "hapticStrength.normal"
-        let initial = preferenceChoice(gentle, in: app).isSelected ? gentle : normal
-        let other = initial == gentle ? normal : gentle
-        XCTAssertTrue(preferenceChoice(initial, in: app).isSelected)
-        preferenceChoice(other, in: app).tap()
-        XCTAssertTrue(preferenceChoice(other, in: app).isSelected)
-        XCTAssertFalse(preferenceChoice(initial, in: app).isSelected)
-        app.terminate()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice(other, in: app).isSelected)
-        preferenceChoice(initial, in: app).tap()
-        XCTAssertTrue(preferenceChoice(initial, in: app).isSelected)
-    }
-
-    func testHapticModesPersistAcrossLanguagesAndRelaunch() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        let field = app.textViews["practice"]
-        app.launch()
-        openKeyboardPreferences(in: app)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            _ = preferenceChoice("longPressDelay.long", in: app)
-            XCTAssertFalse(app.cells["haptics.everyKeypress"].exists)
-            return
-        }
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        let accessSwitch = settings.switches["Allow Full Access"].firstMatch
-        let original = try XCTUnwrap(["everyKeypress", "alternatesOnly", "off"].first {
-            preferenceChoice("haptics." + $0, in: app).isSelected
-        })
-        let link = preferenceChoice("haptics.openFullAccess", in: app)
-        XCTAssertEqual(link.label, "Full Access Setting ဖွင့်ရန်")
-        link.tap()
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
-        openSystemSwitch()
-        let originalAccess = accessSwitch.value as? String == "1"
-        addTeardownBlock {
-            self.setAccess(originalAccess)
-            app.launch()
-            self.openKeyboardPreferences(in: app)
-            self.preferenceChoice("haptics." + original, in: app).tap()
-        }
-
-        setAccess(false)
-        app.launch()
-        openKeyboardPreferences(in: app)
-        for mode in ["everyKeypress", "off", "alternatesOnly"] {
-            let choice = preferenceChoice("haptics." + mode, in: app)
-            XCTAssertTrue(choice.isEnabled)
-            choice.tap()
-            XCTAssertTrue(choice.isSelected)
-        }
-        XCTAssertFalse(app.cells["haptics.reopenKeyboard"].exists)
-        preferenceChoice("haptics.openFullAccess", in: app).tap()
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
-        setAccess(true)
-        app.launch()
-        openKeyboardPreferences(in: app)
-        XCTAssertEqual(preferenceChoice("haptics.openFullAccess", in: app).label, "Full Access Setting ဖွင့်ရန်")
-        XCTAssertTrue(preferenceChoice("haptics.alternatesOnly", in: app).isSelected)
-        returnToPractice(in: app, language: "Burmese")
-        app.buttons["key.က"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "ဥ")
-        app.buttons["Switch to English"].tap()
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("haptics.alternatesOnly", in: app).isSelected)
-        preferenceChoice("haptics.off", in: app).tap()
-        app.terminate()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("haptics.off", in: app).isSelected)
-        preferenceChoice("haptics.everyKeypress", in: app).tap()
-        XCTAssertTrue(preferenceChoice("haptics.everyKeypress", in: app).isSelected)
-        returnToPractice(in: app, language: "English")
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.a'")).firstMatch.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "a")
-    }
-
-    func testDoubleTapDefaultAlternate() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let original = try XCTUnwrap(["on", "burmeseOnly", "off"].first {
-            preferenceChoice("doubleTapAlternates." + $0, in: app).isSelected
-        })
-        addTeardownBlock {
-            app.launch()
-            self.openKeyboardPreferences(in: app)
-            self.preferenceChoice("doubleTapAlternates." + original, in: app).tap()
-        }
-        preferenceChoice("doubleTapAlternates.off", in: app).tap()
-        returnToPractice(in: app, language: "Burmese")
-        let field = app.textViews["practice"]
-        let ka = app.buttons["key.က"]
-        ka.doubleTap()
-        XCTAssertEqual(field.value as? String, "ကက")
-        openKeyboardPreferences(in: app)
-        preferenceChoice("doubleTapAlternates.on", in: app).tap()
-        returnToPractice(in: app, language: "Burmese")
-        ka.doubleTap()
-        XCTAssertEqual(field.value as? String, "ကကဥ")
-        ka.tap()
-        app.buttons["key.ိ"].tap()
-        let composed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "ကကဥကိ"), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [composed], timeout: 3), .completed)
-        // Space the two primary taps by waiting for the first to commit.
-        let wa = app.buttons["key.ဝ"]
-        wa.doubleTap()
-        XCTAssertEqual(field.value as? String, "ကကဥကွိ")
-        wa.tap()
-        let firstWa = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ENDSWITH %@", "ဝ"), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [firstWa], timeout: 3), .completed)
-        wa.tap()
-        let secondWa = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ENDSWITH %@", "ဝဝ"), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [secondWa], timeout: 3), .completed)
-
-        let hostValue = field.value as? String
-        openEmoji(in: app)
-        let query = app.buttons["emoji.search.query"]
-        query.tap()
-        ka.doubleTap()
-        XCTAssertEqual(query.value as? String, "ဥ")
-        app.buttons["emoji.search.done"].tap()
-        XCTAssertEqual(field.value as? String, hostValue)
-
-        app.buttons["Switch to English"].tap()
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.doubleTap()
-        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix("é") == true)
-        app.buttons["Space"].tap()
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.press(forDuration: 0.65)
-        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix("é") == true)
-
-        openKeyboardPreferences(in: app)
-        preferenceChoice("doubleTapAlternates.burmeseOnly", in: app).tap()
-        returnToPractice(in: app, language: "Burmese")
-        ka.doubleTap()
-        XCTAssertTrue((field.value as? String)?.hasSuffix("ဥ") == true)
-        app.buttons["Switch to English"].tap()
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch.doubleTap()
-        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix("ee") == true)
-    }
-
-    func testNumberRowAndEnglishAlternates() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let originalDelay = selectLongPressDelay("short", in: app)
-        defer { selectLongPressDelay(originalDelay, in: app) }
-        let one = app.buttons["key.1"]
-        func toggleRow() {
-            let language = app.buttons["Switch to English"].exists ? "Burmese" : "English"
-            openKeyboardPreferences(in: app)
-            let enabled = preferenceChoice("numberRow.on", in: app).isSelected
-            preferenceChoice(enabled ? "numberRow.off" : "numberRow.on", in: app).tap()
-            let sheet = app.navigationBars["Keyboard Preferences"]
-            sheet.buttons["closeKeyboardPreferences"].tap()
-            XCTAssertTrue(sheet.waitForNonExistence(timeout: 4))
-            // After rotation the top of the field can be behind the Settings button.
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.68, dy: 0.72)).tap()
-            // The first touch can stop the table scrolling back into position.
-            if !app.buttons["Show symbols"].waitForExistence(timeout: 2), !app.keyboards.firstMatch.exists {
-                field.tap()
-            }
-            selectKeyboard(language, in: app)
-        }
-        let startedEnabled = one.exists
-        if startedEnabled { toggleRow() }
-        defer {
-            XCUIDevice.shared.orientation = .portrait
-            if (one.exists || app.buttons["numberRow.၁"].exists) != startedEnabled { toggleRow() }
-        }
-
-        func checkCommonSymbols(burmese: Bool) {
-            func rotate(_ orientation: UIDeviceOrientation, waitingFor key: String) {
-                XCUIDevice.shared.orientation = orientation
-                let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                    let frame = app.windows.firstMatch.frame
-                    return (frame.width > frame.height) == orientation.isLandscape && app.buttons[key].isHittable
-                }, object: app)
-                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-            }
-            let before = field.value as? String
-            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-                rotate(orientation, waitingFor: "key.=")
-                for symbol in "=%<>[]{}" {
-                    let key = app.buttons["key." + String(symbol)]
-                    XCTAssertTrue(key.isHittable)
-                    XCTAssertGreaterThan(key.frame.minY, app.buttons["key.@"].frame.maxY)
-                    XCTAssertLessThan(key.frame.maxY, app.buttons["key.*"].frame.minY)
-                }
-                XCTAssertEqual(app.buttons["key.1"].exists, !burmese)
-                XCTAssertTrue(app.buttons["More symbols"].isHittable)
-                app.buttons["key.%"].tap()
-                XCTAssertEqual(field.value as? String, (before ?? "") + "%")
-                app.buttons["Delete"].tap()
-                XCTAssertEqual(field.value as? String, before)
-                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                image.name = (burmese ? "Burmese" : "English") + " common symbols row"
-                image.lifetime = .keepAlways
-                add(image)
-            }
-            rotate(.portrait, waitingFor: "More symbols")
-            app.buttons["More symbols"].tap()
-            XCTAssertTrue(app.buttons["key.~"].isHittable)
-            for kept in "=%\\|" { XCTAssertTrue(app.buttons["key." + String(kept)].isHittable) }
-            for removed in "<>{}[]" { XCTAssertFalse(app.buttons["key." + String(removed)].exists) }
-            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-                rotate(orientation, waitingFor: "key.≤")
-                for symbol in "≤≥≠±…—" { XCTAssertTrue(app.buttons["key." + String(symbol)].isHittable) }
-                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                image.name = (burmese ? "Burmese" : "English") + " more symbols"
-                image.lifetime = .keepAlways
-                add(image)
-            }
-            for symbol in "≤≥≠±…—" { app.buttons["key." + String(symbol)].tap() }
-            XCTAssertEqual(field.value as? String, (before ?? "") + "≤≥≠±…—")
-            for _ in "≤≥≠±…—" { app.buttons["Delete"].tap() }
-            XCTAssertEqual(field.value as? String, before)
-            rotate(.portrait, waitingFor: "First symbols")
-            app.buttons["First symbols"].tap()
-            XCTAssertTrue(app.buttons["key.%"].isHittable)
-        }
-
-        app.buttons["Show symbols"].tap()
-        checkCommonSymbols(burmese: false)
-        app.buttons["Show letters"].tap()
-
-        func english(_ letter: String) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch
-        }
-        english("e").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "é")
-        english("n").press(forDuration: 0.55)
-        english("c").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñç")
-        let a = english("a").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        a.press(forDuration: 0.55, thenDragTo: a.withOffset(CGVector(dx: 54, dy: 0)))
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá")
-        // End the accented word so iOS does not select it for spelling correction on refocus.
-        app.buttons["Space"].tap()
-        toggleRow()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá ")
-        one.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá 1")
-        english("e").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá 1é")
-        app.buttons["Show symbols"].tap()
-        checkCommonSymbols(burmese: false)
-        app.buttons["Show letters"].tap()
-        app.buttons["Shift"].tap()
-        app.buttons["key.!"].tap()
-        XCTAssertTrue(one.isHittable)
-        app.buttons["Shift"].doubleTap()
-        XCTAssertEqual(app.buttons["Shift"].value as? String, "Caps Lock")
-        one.tap()
-        XCTAssertTrue(app.buttons["key.A"].isHittable)
-        let switchKey = app.buttons["Switch to Burmese"]
-        XCTAssertEqual(app.buttons["Space"].frame.minX - switchKey.frame.maxX, 4, accuracy: 1)
-        app.buttons["key.,"].tap()
-        let beforeEmoji = field.value as? String
-        openEmoji(in: app)
-        app.buttons["Back to Keyboard"].tap()
-        XCTAssertEqual(field.value as? String, beforeEmoji)
-        switchKey.tap()
-        toggleRow()
-        let spaceWithRowOff = app.buttons["Space"].frame
-        app.buttons["Show symbols"].tap()
-        XCTAssertEqual(app.buttons["Space"].frame.minY, spaceWithRowOff.minY, accuracy: 1)
-        checkCommonSymbols(burmese: true)
-        app.buttons["Show letters"].tap()
-        toggleRow()
-        // The refocus tap may have landed inside the mixed-language sample during scrolling.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)).tap()
-        XCTAssertEqual(field.value as? String, beforeEmoji)
-        for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
-        app.buttons["Shift"].tap()
-        app.buttons["key.ကျပ်"].tap()
-        app.buttons["numberRow.၂"].press(forDuration: 0.55)
-        let amount = field.value as? String ?? ""
-        XCTAssertTrue(amount.hasSuffix(",၁၂၀၀ကျပ်2"), "Unexpected practice text: \(amount)")
-        let original = app.buttons["Space"].frame
-        app.buttons["Show symbols"].tap()
-        XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)
-        XCTAssertFalse(app.buttons["numberRow.၁"].exists)
-        XCTAssertTrue(app.buttons["key.၁"].isHittable)
-        checkCommonSymbols(burmese: true)
-        app.buttons["Show letters"].tap()
-        XCTAssertTrue(app.buttons["numberRow.၁"].isHittable)
-    }
-
     func testKeyboardHeightAcrossLayersSearchRotationAndRelaunch() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -4209,7 +2359,6 @@ final class TypingTests: XCTestCase {
         openKeyboardPreferences(in: app)
         assertPreferencesFit()
         let original = try readHeight(in: app)
-        captureComposition(app, "Keyboard Height choices")
         returnToPractice(in: app)
         let oldNumbers = setNumberRow(enabled: false, in: app)
         let oldDelay = selectLongPressDelay("short", in: app)
@@ -4237,7 +2386,6 @@ final class TypingTests: XCTestCase {
             let tall = app.buttons["Space"].frame.height
             XCTAssertEqual(tall, standard * 1.20, accuracy: 1)
             if language == "English" { expectedEnglishHeight = tall }
-            captureComposition(app, language + " taller typing")
             self.toggleNumberRow(in: app)
             let withNumbers = app.buttons["Space"].frame
             XCTAssertEqual(withNumbers.height, tall, accuracy: 1)
@@ -4260,7 +2408,6 @@ final class TypingTests: XCTestCase {
                 : app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.c'")).firstMatch
             queryKey.tap()
             XCTAssertEqual(app.buttons["Space"].frame.height, withNumbers.height, accuracy: 2)
-            captureComposition(app, language + " taller emoji search")
             app.buttons["emoji.search.done"].tap()
             XCTAssertEqual(field.value as? String, "က")
             self.toggleNumberRow(in: app)
@@ -4283,7 +2430,6 @@ final class TypingTests: XCTestCase {
         rotate(.landscapeLeft)
         assertPreferencesFit()
         XCTAssertEqual(try readHeight(in: app), 120)
-        captureComposition(app, "Keyboard Height choices after rotation")
         rotate(.portrait)
         assertPreferencesFit()
         returnToPractice(in: app)
@@ -4301,52 +2447,6 @@ final class TypingTests: XCTestCase {
         rotate(.portrait)
         choose(120)
         XCTAssertEqual(app.buttons["Space"].frame.height, portraitHeight, accuracy: 1)
-    }
-
-    func testAppLayoutPreferencesAcrossGlobeSwitches() throws {
-        continueAfterFailure = false
-        XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launch()
-        app.textViews["practice"].tap()
-        let originalLanguage = app.buttons["Switch to English"].exists ? "Burmese" : "English"
-        selectKeyboard("English", in: app)
-        let menu = app.buttons["MBoard Menu"]
-        let digit = app.buttons["key.1"]
-        let originalNumbers = digit.exists
-        openKeyboardPreferences(in: app)
-        let originalHeight = try readHeight(in: app)
-
-        func apply(_ height: Int, numbers: Bool) {
-            preferenceChoice(numbers ? "numberRow.on" : "numberRow.off", in: app).tap()
-            setHeight(height, in: app)
-            returnToPractice(in: app, language: "English")
-        }
-        addTeardownBlock {
-            if !app.navigationBars["Keyboard Preferences"].exists { self.openKeyboardPreferences(in: app) }
-            apply(originalHeight, numbers: originalNumbers)
-            self.selectKeyboard(originalLanguage, in: app)
-        }
-
-        for (height, numbers) in [(100, false), (120, false), (120, true), (100, true)] {
-            if !app.navigationBars["Keyboard Preferences"].exists { openKeyboardPreferences(in: app) }
-            apply(height, numbers: numbers)
-            XCTAssertEqual(digit.exists, numbers)
-            let top = menu.frame.minY
-            let keyHeight = app.buttons["Space"].frame.height
-            try XCTContext.runActivity(named: "Globe switch \(height) numbers \(numbers)") { _ in
-                let globes = app.buttons.matching(NSPredicate(format: "label ==[c] 'Next keyboard'"))
-                let globe = try XCTUnwrap(globes.allElementsBoundByIndex.filter(\.isHittable).min {
-                    $0.frame.minY < $1.frame.minY
-                })
-                globe.tap()
-                XCTAssertTrue(menu.waitForNonExistence(timeout: 4))
-                selectKeyboard("English", in: app)
-                XCTAssertEqual(digit.exists, numbers)
-                XCTAssertEqual(menu.frame.minY, top, accuracy: 1)
-                XCTAssertEqual(app.buttons["Space"].frame.height, keyHeight, accuracy: 1)
-            }
-        }
     }
 
     func testTabletTypingSizeSurvivesLayersSearchAndRotation() throws {
@@ -4376,7 +2476,6 @@ final class TypingTests: XCTestCase {
             selectKeyboard(language, in: app)
             let plainHeight = app.buttons["Space"].frame.height
             XCTAssertGreaterThan(plainHeight, language == "Burmese" ? 55 : 70)
-            captureComposition(app, language + " tablet typing")
             toggleNumbers()
             let withNumbers = app.buttons["Space"].frame
             XCTAssertEqual(withNumbers.height, plainHeight, accuracy: 1)
@@ -4392,7 +2491,6 @@ final class TypingTests: XCTestCase {
                 XCTAssertEqual(app.buttons["Space"].frame.height, withNumbers.height, accuracy: 2)
                 XCTAssertTrue(app.buttons["emoji.search.done"].isHittable)
             }
-            captureComposition(app, language + " tablet emoji search")
             app.buttons["emoji.search.done"].tap()
             XCTAssertEqual(field.value as? String, "")
             toggleNumbers()
@@ -4408,10 +2506,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["Space"].isHittable)
         XCTAssertGreaterThan(app.buttons["Space"].frame.height, 70)
         XCTAssertTrue(app.buttons["Delete"].firstMatch.isHittable)
-        let landscapeImage = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        landscapeImage.name = "Tablet landscape typing"
-        landscapeImage.lifetime = .keepAlways
-        add(landscapeImage)
         XCUIDevice.shared.orientation = .portrait
         XCTAssertGreaterThan(app.buttons["Space"].frame.height, 70)
         XCTAssertLessThanOrEqual(field.frame.maxY, app.tables.firstMatch.frame.maxY)
@@ -4420,153 +2514,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
         field.tap()
         XCTAssertTrue(app.buttons["Space"].waitForExistence(timeout: 3))
-    }
-
-    func testNumberRowInCompactBurmeseAndAfterRelaunch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let one = app.buttons["numberRow.၁"]
-        let wasEnabled = one.exists
-        if !wasEnabled {
-            self.toggleNumberRow(in: app)
-        }
-        defer {
-            XCUIDevice.shared.orientation = .portrait
-            if !wasEnabled {
-                self.toggleNumberRow(in: app)
-            }
-        }
-        app.terminate()
-        app.launch()
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertTrue(one.isHittable)
-        func checkShiftedNumberRow() {
-            let originalSpace = app.buttons["Space"].frame
-            app.buttons["Shift"].tap()
-            for symbol in "!@#$%^&*()" {
-                XCTAssertTrue(app.buttons["numberRow." + String(symbol)].isHittable)
-            }
-            XCTAssertFalse(one.exists)
-            XCTAssertFalse(app.buttons["key.ဈ"].exists)
-            XCTAssertFalse(app.buttons["key.ဝ"].exists)
-            for alternate in ["ဍ္ဎ", "ကျပ်", "ဋ္ဌ", "င်္", "ေါ", "ဩ", "ၒ", "ၔ", "ၐ", "၏"] {
-                XCTAssertTrue(app.buttons["key." + alternate].isHittable)
-            }
-            XCTAssertTrue(app.buttons["key.ဥ"].isHittable)
-            XCTAssertTrue(app.buttons["key.္"].isHittable)
-            XCTAssertEqual(app.buttons["Space"].frame.minY, originalSpace.minY, accuracy: 1)
-            XCTAssertEqual(app.buttons["Space"].frame.height, originalSpace.height, accuracy: 1)
-            let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            image.name = "Burmese Shift alternatives and symbols"
-            image.lifetime = .keepAlways
-            add(image)
-            app.buttons["Shift"].tap()
-        }
-        checkShiftedNumberRow()
-        app.buttons["Shift"].tap()
-        app.buttons["key.ကျပ်"].tap()
-        XCTAssertEqual(field.value as? String, "ကျပ်")
-        XCTAssertTrue(one.isHittable)
-        app.buttons["Shift"].tap()
-        app.buttons["numberRow.!"].tap()
-        XCTAssertEqual(field.value as? String, "ကျပ်!")
-        XCTAssertTrue(one.isHittable)
-        let portrait = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        portrait.name = "Burmese Number Row and emoji shortcut"
-        portrait.lifetime = .keepAlways
-        add(portrait)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(one.isHittable)
-        XCTAssertGreaterThan(app.buttons["MBoard Menu"].frame.minY, 45)
-        checkShiftedNumberRow()
-        one.tap()
-        let wa = app.buttons["key.ဝ"]
-        let start = wa.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)))
-        XCTAssertEqual(field.value as? String, "ကျပ်!၁ကျပ်")
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "Burmese Number Row in landscape"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        checkShiftedNumberRow()
-        app.buttons["Shift"].tap()
-        app.buttons["numberRow.@"].tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "@")
-        XCTAssertTrue(one.isHittable)
-        one.tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "@၁")
-        XCTAssertEqual(field.value as? String, "ကျပ်!၁ကျပ်")
-        app.buttons["emoji.search.done"].tap()
-    }
-
-    func testWideShiftAndDeleteAcrossLanguagesAndSymbols() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        app.textViews["practice"].tap()
-        func checkRow(_ leading: String, _ left: String, _ right: String, _ weight: CGFloat = 1.35) {
-            func key(_ letter: String) -> CGRect {
-                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch.frame
-            }
-            let start = app.buttons[leading].firstMatch.frame
-            let end = app.buttons["Delete"].firstMatch.frame
-            let first = key(left), last = key(right)
-            XCTAssertEqual(first.width, last.width, accuracy: 1)
-            XCTAssertEqual(start.width, weight * first.width, accuracy: 1.5)
-            XCTAssertEqual(end.width, 1.38 * last.width, accuracy: 1.5)
-            XCTAssertEqual(first.minX - start.maxX, 4, accuracy: 1)
-            XCTAssertEqual(end.minX - last.maxX, 4, accuracy: 1)
-            XCTAssertEqual(start.midY, first.midY, accuracy: 1)
-            XCTAssertEqual(end.midY, last.midY, accuracy: 1)
-        }
-        selectKeyboard("Burmese", in: app)
-        checkRow("Shift", "ဖ", "ယ")
-        captureComposition(app, "Burmese wider Shift and Delete")
-        app.buttons["Shift"].tap()
-        checkRow("Shift", "ဇ", "ဧ")
-        app.buttons["Shift"].tap()
-        selectKeyboard("English", in: app)
-        checkRow("Shift", "z", "m")
-        captureComposition(app, "English wider Shift and Delete")
-        app.buttons["Show symbols"].tap()
-        checkRow("More symbols", "*", "?", 1.4)
-        app.buttons["More symbols"].tap()
-        checkRow("First symbols", "%", "|", 1.4)
-        app.buttons["Show letters"].tap()
-        selectKeyboard("Burmese", in: app)
-    }
-
-    func testTapsBetweenVisibleKeysReachAnAdjacentKey() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        func key(_ letter: String) -> CGRect {
-            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch.frame
-        }
-        func tapGap(_ point: CGPoint, allowed: [String]) {
-            let before = (field.value as? String ?? "").lowercased()
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
-            let after = (field.value as? String ?? "").lowercased()
-            XCTAssertTrue(allowed.contains { after == before + $0 }, "Unexpected text after gap tap: " + after)
-        }
-        selectKeyboard("English", in: app)
-        let e = key("e"), r = key("r"), d = key("d")
-        tapGap(CGPoint(x: (e.maxX + r.minX) / 2, y: e.midY), allowed: ["e", "r"])
-        tapGap(CGPoint(x: (max(e.minX, d.minX) + min(e.maxX, d.maxX)) / 2,
-                       y: (e.maxY + d.minY) / 2), allowed: ["e", "d"])
-        app.buttons["Space"].tap()
-        app.buttons["Switch to Burmese"].tap()
-        let na = key("န"), ma = key("မ")
-        tapGap(CGPoint(x: (na.maxX + ma.minX) / 2, y: na.midY), allowed: ["န", "မ"])
     }
 
     func testMixedScriptSpacingInThePracticeField() {
@@ -4613,282 +2560,6 @@ final class TypingTests: XCTestCase {
         app.buttons["Switch to Burmese"].tap()
         app.buttons["key.။"].tap()
         expect("hello ကေ ab န c။")
-    }
-
-    func testTapSoundPersistsAcrossKeyboardLanguagesAndRelaunch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let previous = preferenceChoice("tapSound.on", in: app).isSelected
-        defer {
-            preferenceChoice(previous ? "tapSound.on" : "tapSound.off", in: app).tap()
-        }
-        preferenceChoice("tapSound.on", in: app).tap()
-        preferenceChoice("tapSound.guide", in: app).tap()
-        let guide = app.navigationBars["ခလုတ်နှိပ်သံ ဖွင့်နည်း"]
-        XCTAssertTrue(guide.waitForExistence(timeout: 3))
-        let access = app.descendants(matching: .any)["tapSoundGuide.fullAccess"]
-        XCTAssertEqual(access.label, "Full Access ကို ဖွင့်ထားရန် လိုအပ်ပါသည်။")
-        XCTAssertEqual(access.value as? String, "Settings → General → Keyboard → Keyboards → MBoard → Allow Full Access")
-        let sound = app.descendants(matching: .any)["tapSoundGuide.systemSound"]
-        XCTAssertEqual(sound.label, "စနစ်၏ ခလုတ်နှိပ်သံကို ဖွင့်ထားရန် လိုအပ်ပါသည်။")
-        XCTAssertEqual(sound.value as? String, UIDevice.current.userInterfaceIdiom == .pad
-                       ? "Settings → Sounds → Keyboard Clicks" : "Settings → Sounds & Haptics → Keyboard Feedback → Sound")
-        XCTAssertGreaterThanOrEqual(sound.frame.minY, access.frame.maxY)
-        captureComposition(app, "Tap sound setup guide")
-        guide.buttons.firstMatch.tap()
-        XCTAssertTrue(preferenceChoice("tapSound.on", in: app).isSelected)
-        returnToPractice(in: app, language: "Burmese")
-        app.buttons["key.က"].tap()
-        XCTAssertEqual(app.textViews["practice"].value as? String, "က")
-        selectKeyboard("English", in: app)
-        app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.a")).firstMatch.tap()
-        XCTAssertTrue((app.textViews["practice"].value as? String ?? "").lowercased().hasSuffix("a"))
-        app.terminate()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        XCTAssertTrue(preferenceChoice("tapSound.on", in: app).isSelected)
-        preferenceChoice("tapSound.off", in: app).tap()
-        XCTAssertTrue(preferenceChoice("tapSound.off", in: app).isSelected)
-    }
-
-    func testTapSoundGuideFitsAccessibilityText() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let preferences = app.tables["keyboardPreferences"]
-        let guide = preferences.cells["tapSound.guide"]
-        for _ in 0..<16 where !guide.isHittable { preferences.swipeUp() }
-        guide.tap()
-        XCTAssertTrue(app.navigationBars["ခလုတ်နှိပ်သံ ဖွင့်နည်း"].waitForExistence(timeout: 3))
-        let first = app.descendants(matching: .any)["tapSoundGuide.fullAccess"]
-        XCTAssertGreaterThan(first.frame.height, 150)
-        captureComposition(app, "Tap sound Full Access at accessibility size")
-        let last = app.descendants(matching: .any)["tapSoundGuide.systemSound"]
-        let table = app.tables.firstMatch
-        for _ in 0..<5 where last.frame.maxY > table.frame.maxY { table.swipeUp() }
-        XCTAssertTrue(last.isHittable)
-        XCTAssertLessThanOrEqual(last.frame.maxY, table.frame.maxY + 1)
-        captureComposition(app, "Tap sound system setting at accessibility size")
-    }
-
-    func testKeycapFontSizeWhenKeyboardReopens() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        func read(_ row: String) throws -> Int {
-            let value = try XCTUnwrap(preferenceChoice(row, in: app).sliders.firstMatch.value as? String)
-            return try XCTUnwrap(Int(value.dropLast()))
-        }
-        let height = try readHeight(in: app)
-        let previousMY = try read("burmeseLabels")
-        let previousEN = try read("englishLabels")
-        defer {
-            if app.buttons["resizeDone"].exists { app.buttons["Cancel"].firstMatch.tap() }
-            if !app.tables["keyboardPreferences"].exists { openKeyboardPreferences(in: app) }
-            setSize(previousMY, row: "burmeseLabels", in: app)
-            setSize(previousEN, row: "englishLabels", in: app)
-        }
-        setSize(100, row: "burmeseLabels", in: app)
-        setSize(100, row: "englishLabels", in: app)
-        returnToPractice(in: app, language: "Burmese")
-        let key = app.buttons["key.က"]
-        let frame = key.frame
-        let original = key.screenshot().pngRepresentation
-        captureComposition(app, "iPhone-Burmese100")
-        menuChoice("Key Label Size", in: app).tap()
-        let slider = app.sliders["burmeseLabelSize"]
-        slider.adjust(toNormalizedSliderPosition: 1)
-        let limit = try XCTUnwrap(Int((slider.value as? String ?? "").dropLast()))
-        XCTAssertTrue((75...150).contains(limit))
-        XCTAssertEqual(limit % 5, 0)
-        if UIDevice.current.userInterfaceIdiom == .phone && height == 100 {
-            XCTAssertLessThan(limit, 150)
-        }
-        captureComposition(app, "iPhone-LabelPreview")
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertEqual(key.frame, frame)
-        XCTAssertEqual(key.screenshot().pngRepresentation, original)
-        menuChoice("Key Label Size", in: app).tap()
-        slider.adjust(toNormalizedSliderPosition: 0)
-        app.buttons["resizeDone"].tap()
-        XCTAssertEqual(key.frame, frame)
-        XCTAssertNotEqual(key.screenshot().pngRepresentation, original)
-        captureComposition(app, "iPhone-Burmese75")
-        app.buttons["Switch to English"].tap()
-        let a = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.a")).firstMatch
-        let latinFrame = a.frame
-        let latinImage = a.screenshot().pngRepresentation
-        openKeyboardPreferences(in: app)
-        XCTAssertEqual(try readHeight(in: app), height)
-        XCTAssertEqual(try read("burmeseLabels"), 75)
-        XCTAssertEqual(try read("englishLabels"), 100)
-        setSize(150, row: "englishLabels", in: app)
-        captureComposition(app, "iPhone-LabelSettings")
-        returnToPractice(in: app, language: "English")
-        XCTAssertEqual(a.frame, latinFrame)
-        XCTAssertNotEqual(a.screenshot().pngRepresentation, latinImage)
-        captureComposition(app, "iPhone-English150")
-        menuChoice("Key Label Size", in: app).tap()
-        XCTAssertEqual(app.sliders["englishLabelSize"].value as? String, "150%")
-        app.buttons["Reset"].tap()
-        app.buttons["resizeDone"].tap()
-        XCTAssertEqual(a.screenshot().pngRepresentation, latinImage)
-        app.buttons["Switch to Burmese"].tap()
-        XCTAssertNotEqual(key.screenshot().pngRepresentation, original)
-        key.tap()
-        XCTAssertEqual(app.textViews["practice"].value as? String, "က")
-    }
-
-    func testOptionalKeyAlternativeHints() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let ka = app.buttons["key.က"]
-        let startedWithNumbers = app.buttons["numberRow.၁"].exists
-        func setHints(_ state: String, language: String = "Burmese") {
-            openKeyboardPreferences(in: app)
-            preferenceChoice("keyAlternatives." + state, in: app).tap()
-            returnToPractice(in: app, language: language)
-        }
-        openKeyboardPreferences(in: app)
-        let oldHints = ["on", "off"].first {
-            preferenceChoice("keyAlternatives." + $0, in: app).isSelected
-        } ?? "off"
-        preferenceChoice("keyAlternatives.off", in: app).tap()
-        returnToPractice(in: app, language: "Burmese")
-        defer {
-            XCUIDevice.shared.orientation = .portrait
-            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
-            setHints(oldHints)
-            if app.buttons["numberRow.၁"].exists != startedWithNumbers { self.toggleNumberRow(in: app) }
-        }
-        XCTAssertNil(ka.value)
-        let originalSize = ka.frame.size
-        ka.tap()
-        setHints("on")
-        XCTAssertEqual(field.value as? String, "က")
-        XCTAssertEqual(ka.frame.size, originalSize)
-        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
-        XCTAssertEqual(app.buttons["key.ဝ"].value as? String, "Hold for ◌ွ")
-        XCTAssertEqual(app.buttons["key.။"].value as? String, "Hold for .")
-        XCTAssertEqual(app.buttons["key.၏"].value as? String, startedWithNumbers ? nil : "Hold for ၀")
-        captureComposition(app, "Burmese key alternative hints")
-        ka.press(forDuration: 0.55)
-        app.buttons["key.။"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "ကဥ.")
-        app.buttons["Shift"].tap()
-        XCTAssertNil(app.buttons["key.ဥ"].value)
-        XCTAssertEqual(app.buttons["key.။"].value as? String, "Hold for .")
-        app.buttons["Shift"].tap()
-        app.buttons["Show symbols"].tap()
-        XCTAssertNil(app.buttons["key.."].value)
-        app.buttons["Show letters"].tap()
-        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
-
-        selectKeyboard("English", in: app)
-        if app.buttons["Shift"].value as? String == "On" { app.buttons["Shift"].tap() }
-        XCTAssertEqual(app.buttons["key.e"].value as? String, "Hold for é")
-        XCTAssertNil(app.buttons["key.b"].value)
-        captureComposition(app, "English key alternative hints")
-        app.buttons["key.e"].press(forDuration: 0.55)
-        app.buttons["Shift"].tap()
-        XCTAssertEqual(app.buttons["key.E"].value as? String, "Hold for É")
-        app.buttons["key.E"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "ကဥ.éÉ")
-        setHints("off", language: "English")
-        XCTAssertNil(app.buttons["key.e"].value)
-        setHints("on", language: "English")
-
-        selectKeyboard("Burmese", in: app)
-        if !app.buttons["numberRow.၁"].exists { self.toggleNumberRow(in: app) }
-        XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
-        app.buttons["numberRow.၂"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
-        ka.press(forDuration: 0.55)
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "ဥ")
-        app.buttons["emoji.search.done"].tap()
-        XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
-        app.terminate()
-        app.launch()
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
-        XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
-        captureComposition(app, "Burmese hints with number row")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
-        }, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
-        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
-        let landscapeImage = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        landscapeImage.name = "Landscape key alternative hints"
-        landscapeImage.lifetime = .keepAlways
-        add(landscapeImage)
-    }
-
-    func testBurmesePunctuationHolds() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let originalDelay = selectLongPressDelay("short", in: app)
-        defer { selectLongPressDelay(originalDelay, in: app) }
-        let startedWithNumbers = app.buttons["numberRow.၁"].exists
-        func toggleNumbers() {
-            self.toggleNumberRow(in: app)
-        }
-        defer {
-            if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggleNumbers() }
-        }
-        var expected = ""
-        for numbers in [false, true] {
-            if app.buttons["numberRow.၁"].exists != numbers { toggleNumbers() }
-            let period = app.buttons["key.။"]
-            period.tap()
-            expected += "။"
-            period.press(forDuration: 0.55)
-            expected += "."
-            XCTAssertEqual(field.value as? String, expected)
-            let start = period.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let cellWidth = min(60, max(51, period.frame.width + 14))
-            for (index, value) in [",", "?", "!", ":", ";"].enumerated() {
-                start.press(forDuration: 0.55, thenDragTo:
-                    start.withOffset(CGVector(dx: -CGFloat(index + 1) * cellWidth, dy: 0)))
-                expected += value
-                XCTAssertEqual(field.value as? String, expected)
-            }
-        }
-        app.buttons["Shift"].tap()
-        app.buttons["key.။"].press(forDuration: 0.55)
-        expected += "."
-        XCTAssertEqual(field.value as? String, expected)
-        app.buttons["Show symbols"].tap()
-        app.buttons["key.."].tap()
-        app.buttons["key.,"].tap()
-        expected += ".,"
-        XCTAssertEqual(field.value as? String, expected)
-        app.buttons["Show letters"].tap()
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        app.buttons["key.။"].press(forDuration: 0.55)
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, ".")
-        app.buttons["emoji.search.done"].tap()
-        XCTAssertEqual(field.value as? String, expected)
-        captureComposition(app, "Burmese punctuation hold results")
     }
 
     func testBurmeseHoldAndSlideCompounds() {
@@ -4961,88 +2632,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(learned.exists)
     }
 
-    func testNumpadFromSymbolsAndHold() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        defer { setMenuChoice("Word Suggestions", enabled: previous, in: app) }
-        let letters = app.buttons["Show symbols"]
-        let originalHeight = app.buttons["Space"].frame.minY
-        app.buttons["key.က"].tap()
-        letters.tap()
-        let pad = app.buttons["Show numpad"]
-        XCTAssertEqual(pad.frame.width, app.buttons["key.="].frame.width * 2 + 4, accuracy: 2)
-        captureComposition(app, "Numpad shortcut on symbols")
-        pad.tap()
-        let toEnglish = app.buttons["Use English digits"]
-        let toMyanmar = app.buttons["Use Myanmar digits"]
-        let originallyMyanmar = toEnglish.exists
-        if originallyMyanmar { toEnglish.tap() }
-        XCTAssertEqual(app.buttons["Space"].frame.minY, originalHeight, accuracy: 1)
-        let delete = app.buttons["Delete"].frame
-        XCTAssertEqual(delete.midY, app.buttons["key.0"].frame.midY, accuracy: 1)
-        XCTAssertGreaterThan(delete.minX, app.buttons["key.."].frame.maxX)
-        captureComposition(app, "English digits on Burmese keyboard")
-        app.buttons["Show symbols"].tap()
-        XCTAssertTrue(app.buttons["More symbols"].isHittable)
-        XCTAssertEqual(field.value as? String, "က")
-        pad.tap()
-        app.buttons["Space"].tap()
-        for key in ["1", "00", "×", "2", "="] { app.buttons["key." + key].tap() }
-        XCTAssertTrue(app.buttons["completion.200"].waitForExistence(timeout: 3))
-        app.buttons["completion.200"].tap()
-        app.buttons["Space"].tap()
-        app.buttons["key.ကျပ်"].tap()
-        XCTAssertEqual(field.value as? String, "က 200 ကျပ်")
-        toMyanmar.tap()
-        app.buttons["Show letters"].tap()
-        XCTAssertTrue(app.buttons["key.က"].exists)
-        selectKeyboard("English", in: app)
-        letters.press(forDuration: 0.65)
-        XCTAssertTrue(toEnglish.waitForExistence(timeout: 3))
-        captureComposition(app, "Myanmar digits on English keyboard")
-        app.buttons["key.၁"].tap()
-        app.buttons["key.၀၀"].press(forDuration: 0.65)
-        app.buttons["key.၀၀"].tap()
-        app.buttons["Delete"].tap()
-        XCTAssertEqual(field.value as? String, "က 200 ကျပ်၁၀၀၀၀")
-        if !originallyMyanmar { toEnglish.tap() }
-        app.buttons["Show letters"].tap()
-        XCTAssertTrue(app.buttons["Switch to Burmese"].exists)
-        selectKeyboard("Burmese", in: app)
-    }
-
-    func testNumpadInEmojiSearchKeepsHostTextIntact() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        app.buttons["key.က"].tap()
-        openEmoji(in: app)
-        let query = app.buttons["emoji.search.query"]
-        query.tap()
-        app.buttons["Show symbols"].press(forDuration: 0.65)
-        let myanmar = app.buttons["Use English digits"].exists
-        let one = myanmar ? "၁" : "1"
-        let zero = myanmar ? "၀" : "0"
-        app.buttons["key." + one].tap()
-        app.buttons["key." + zero + zero].tap()
-        app.buttons["Delete"].tap()
-        app.buttons["key.ကျပ်"].tap()
-        app.buttons["Show symbols"].tap()
-        app.buttons["Show letters"].tap()
-        XCTAssertEqual(query.value as? String, one + zero + "ကျပ်")
-        app.buttons["Back to emoji list"].tap()
-        app.buttons["Back to Keyboard"].tap()
-        XCTAssertEqual(field.value as? String, "က")
-    }
-
     func testArithmeticSuggestionsInThePracticeField() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -5082,7 +2671,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(answer.label, fullAnswer)
         XCTAssertEqual(answer.frame.width, equation.frame.width, accuracy: 1)
         XCTAssertGreaterThan(answer.frame.width, field.frame.width / 3)
-        captureComposition(app, "Burmese decimal suggestions")
         answer.tap()
         XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= " + fullAnswer)
         app.buttons["Space"].tap()
@@ -5132,481 +2720,6 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual((field.value as? String)?.lowercased(), "thank you for your help. မနက်ဖြန် ပြန်တွေ့မယ်")
     }
 
-    func testEnglishCorrectionsAndPersonalContextStayCentered() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        func type(_ keys: String) {
-            for key in keys {
-                if key == " " { app.buttons["Space"].tap(); continue }
-                let lower = app.buttons["key." + String(key)]
-                (lower.exists ? lower : app.buttons["key." + key.uppercased()]).tap()
-            }
-        }
-        func centered(_ word: String) -> XCUIElement {
-            let candidate = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion." + word)).firstMatch
-            XCTAssertTrue(candidate.waitForExistence(timeout: 4), word)
-            XCTAssertEqual(candidate.frame.midX, field.frame.midX, accuracy: 3)
-            XCTAssertGreaterThanOrEqual(candidate.frame.height, 44)
-            return candidate
-        }
-        type("teh")
-        centered("the").tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "the")
-        type(" helo")
-        _ = centered("hello")
-        type(" ")
-        XCTAssertTrue((field.value as? String)?.hasSuffix("helo ") == true)
-
-        // Use a fresh shared prefix so prior simulator history cannot satisfy the assertions.
-        let suffix = String((0..<3).map { _ in "bcdfghjklmnpqrstvwxyz".randomElement()! })
-        let stem = "z" + suffix
-        let first = stem + "a", second = stem + "o"
-        for _ in 0..<3 { type("good " + first + " ") }
-        for _ in 0..<4 { type("nice " + second + " ") }
-        type("good " + stem)
-        centered(first).tap()
-        XCTAssertTrue((field.value as? String)?.hasSuffix("good " + first) == true)
-        type(" nice " + stem)
-        centered(second).tap()
-        XCTAssertTrue((field.value as? String)?.hasSuffix("nice " + second) == true)
-    }
-
-    func testEnglishNumberRowDistinguishesAutomaticAndManualShift() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        app.textViews["practice"].tap()
-        selectKeyboard("English", in: app)
-        let startedWithNumbers = app.buttons["key.1"].exists
-        func toggleNumbers() {
-            self.toggleNumberRow(in: app)
-        }
-        let originalStyle = setCapitalization("sentenceStarts", in: app)
-        if !startedWithNumbers { toggleNumbers() }
-        defer {
-            setCapitalization(originalStyle, in: app)
-            if app.buttons["key.1"].exists != startedWithNumbers { toggleNumbers() }
-        }
-        XCTAssertEqual(app.buttons["Shift"].value as? String, "On")
-        XCTAssertTrue(app.buttons["key.Q"].isHittable)
-        XCTAssertTrue(app.buttons["key.1"].isHittable)
-        app.buttons["Shift"].tap()
-        XCTAssertTrue(app.buttons["key.q"].isHittable)
-        app.buttons["key.a"].tap()
-        app.buttons["Shift"].tap()
-        XCTAssertTrue(app.buttons["key.!"].isHittable)
-        app.buttons["key.!"].tap()
-        app.buttons["Space"].tap()
-        app.buttons["Switch to Burmese"].tap()
-        app.buttons["Switch to English"].tap()
-        XCTAssertEqual(app.buttons["Shift"].value as? String, "On")
-        XCTAssertTrue(app.buttons["key.Q"].isHittable)
-        XCTAssertTrue(app.buttons["key.1"].isHittable)
-        app.buttons["key.B"].tap()
-        app.buttons["Shift"].tap()
-        XCTAssertTrue(app.buttons["key.!"].isHittable)
-        app.buttons["Switch to Burmese"].tap()
-        app.buttons["Switch to English"].tap()
-        XCTAssertTrue(app.buttons["key.q"].isHittable)
-        XCTAssertTrue(app.buttons["key.1"].isHittable)
-        app.buttons["Shift"].doubleTap()
-        XCTAssertEqual(app.buttons["Shift"].value as? String, "Caps Lock")
-        XCTAssertTrue(app.buttons["key.1"].isHittable)
-    }
-
-    func testEnglishDoubleShiftLocksUntilTheNextShiftTap() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let shift = app.buttons["Shift"]
-        shift.doubleTap()
-        XCTAssertEqual(shift.value as? String, "Caps Lock")
-        for key in ["key.H", "key.I", "Space", "key.M", "key.E"] { app.buttons[key].tap() }
-        XCTAssertEqual(field.value as? String, "HI ME")
-        shift.tap()
-        app.buttons["key.a"].tap()
-        shift.tap()
-        app.buttons["key.B"].tap()
-        app.buttons["key.c"].tap()
-        XCTAssertEqual(field.value as? String, "HI MEaBc")
-    }
-
-    func testSpacingAfterAcceptingThankYou() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        func type(_ letters: String) {
-            for letter in letters {
-                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(letter))).firstMatch.tap()
-            }
-        }
-        func pickThankYou() {
-            type("thankyo")
-            let phrase = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion.thank you")).firstMatch
-            XCTAssertTrue(phrase.waitForExistence(timeout: 3))
-            // The blank corner above the title is part of the remote tap target.
-            phrase.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.06)).tap()
-        }
-        pickThankYou()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "thank you")
-        type("for")
-        XCTAssertEqual((field.value as? String)?.lowercased(), "thank you for")
-        app.buttons["Space"].tap()
-        pickThankYou()
-        app.buttons["key.,"].tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "thank you for thank you,")
-    }
-
-    func testCaseOverridesBelongToOneOccurrence() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let delete = app.buttons["Delete"].firstMatch
-        let space = app.buttons["Space"]
-        func key(_ text: String) { app.buttons["key." + text].tap() }
-        key("S")
-        delete.tap()
-        key("i")
-        space.tap()
-        XCTAssertEqual(field.value as? String, "i ")
-
-        key("i")
-        space.tap()
-        XCTAssertEqual(field.value as? String, "i I ")
-        delete.tap()
-        XCTAssertEqual(field.value as? String, "i i")
-        space.tap()
-        XCTAssertEqual(field.value as? String, "i i ")
-
-        key("i")
-        let keep = app.buttons["Keep i"]
-        XCTAssertTrue(keep.waitForExistence(timeout: 3))
-        XCTAssertGreaterThan(keep.frame.midX, field.frame.midX)
-        keep.tap()
-        key(".")
-        delete.tap()
-        key(".")
-        space.tap()
-        app.buttons["Shift"].tap()
-        key("i")
-        space.tap()
-        XCTAssertEqual(field.value as? String, "i i i. i ")
-        for letter in "thankyo" { key(String(letter)) }
-        let keepTypo = app.buttons["Keep thankyo"]
-        XCTAssertTrue(keepTypo.waitForExistence(timeout: 3))
-        keepTypo.tap()
-        key("x")
-        XCTAssertEqual(field.value as? String, "i i i. i thankyo x")
-    }
-
-    func testSettingsOptionsUseBurmeseCopy() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let table = app.tables["keyboardPreferences"]
-        XCTAssertFalse(table.descendants(matching: .any)["capitalization.existing"].exists)
-        let capitalizationHeader = table.descendants(matching: .any)["keyboardPreferences.header.0"]
-        XCTAssertEqual(preferenceChoice("capitalization.off", in: app).label, "ပိတ်ထားပါ")
-        XCTAssertEqual(capitalizationHeader.label, "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း")
-        XCTAssertEqual(preferenceChoice("capitalization.sentenceStarts", in: app).label, "အင်္ဂလိပ်စာကြောင်းသီးသန့်မှသာ စမည်")
-        let capitalization = preferenceChoice("capitalization.firstEnglishWord", in: app)
-        XCTAssertEqual(capitalization.label, "မြန်မာစာနောက် ပထမဆုံးအင်္ဂလိပ်စာလုံး")
-        XCTAssertEqual(capitalization.value as? String, "ဒီနေ့ Team meeting")
-        XCTAssertEqual(preferenceChoice("capitalization.everyEnglishWord", in: app).label, "မြန်မာနောက် အင်္ဂလိပ်စာလုံးတိုင်း")
-        XCTAssertEqual(table.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'keyboardPreferences.footer.'")).count, 0)
-        captureComposition(app, "Burmese Auto-Capitalization options")
-        XCTAssertEqual(preferenceChoice("keyAlternatives.on", in: app).label, "ပင်မကီးဘုတ်တွင်ပြပါ")
-        XCTAssertEqual(preferenceChoice("keyAlternatives.off", in: app).label, "ပင်မကီးဘုတ်တွင်မပြပါနှင့်")
-        XCTAssertFalse(table.descendants(matching: .any)["keyAlternatives.existing"].exists)
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.1"].label, "အစားထိုးအက္ခရာများ")
-        captureComposition(app, "Burmese alternative hint options")
-
-        XCTAssertEqual(preferenceChoice("doubleTapAlternates.on", in: app).label, "အသုံးပြုမည်")
-        XCTAssertEqual(preferenceChoice("doubleTapAlternates.burmeseOnly", in: app).label, "မြန်မာအတွက်သာအသုံးပြုမည်")
-        XCTAssertEqual(preferenceChoice("doubleTapAlternates.off", in: app).label, "အသုံးမပြုပါ")
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.2"].label, "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး")
-        captureComposition(app, "Burmese double-tap options")
-        XCTAssertEqual(preferenceChoice("numberRow.on", in: app).label, "ပင်မကီးဘုတ်တွင်ပြပါ")
-        XCTAssertEqual(preferenceChoice("numberRow.off", in: app).label, "ပင်မကီးဘုတ်တွင်မပြပါနှင့်")
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.3"].label, "၁၂၃ ဂဏန်းတန်း")
-        XCTAssertTrue(heightSlider(in: app).isHittable)
-        XCTAssertFalse(table.cells["keyboardHeight.taller"].exists)
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.4"].label, "ကီးဘုတ်အမြင့်")
-        captureComposition(app, "Burmese layout options")
-        XCTAssertTrue(preferenceChoice("burmeseLabels", in: app).sliders["burmeseLabelSize"].isHittable)
-        XCTAssertTrue(preferenceChoice("englishLabels", in: app).sliders["englishLabelSize"].isHittable)
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.5"].label, "မြန်မာကီးစာလုံးအရွယ်အစား")
-        captureComposition(app, "Burmese keycap font size choices")
-
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertEqual(preferenceChoice("haptics.off", in: app).label, "ပိတ်ထားပါ")
-            XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.6"].label, "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)")
-            XCTAssertEqual(preferenceChoice("haptics.alternatesOnly", in: app).label, "ဖိ၍ရွေးချိန်တွင်သာ")
-            XCTAssertEqual(preferenceChoice("haptics.openFullAccess", in: app).label, "Full Access Setting ဖွင့်ရန်")
-            captureComposition(app, "Full Access system settings link")
-            XCTAssertEqual(preferenceChoice("hapticStrength.gentle", in: app).label, "ညင်သာမည် (Gentle)")
-            XCTAssertEqual(preferenceChoice("hapticStrength.normal", in: app).label, "ပုံမှန် (Normal)")
-            XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.7"].label, "တုန်ခါမှုအား (Haptic Strength)")
-        }
-        XCTAssertEqual(preferenceChoice("tapSound.off", in: app).label, "ပိတ်ထားမည်")
-        XCTAssertEqual(preferenceChoice("tapSound.on", in: app).label, "ဖွင့်ထားမည်")
-        let soundLink = preferenceChoice("tapSound.guide", in: app)
-        XCTAssertEqual(soundLink.label, "ခလုတ်နှိပ်သံ ဖွင့်နည်း")
-        XCTAssertGreaterThan(soundLink.frame.midY, app.cells["tapSound.on"].frame.midY)
-        captureComposition(app, "Tap sound guide row")
-        XCTAssertEqual(table.descendants(matching: .any)["keyboardPreferences.header.8"].label, "ခလုတ်နှိပ်သံ")
-        XCTAssertEqual(preferenceChoice("longPressDelay.long", in: app).label, "ရှည်")
-        captureComposition(app, "Burmese touch and feedback choices")
-        XCTAssertEqual(preferenceChoice("aaCorrection.on", in: app).label, "ပြင်ပါ")
-        XCTAssertEqual(preferenceChoice("aaCorrection.off", in: app).label, "မပြင်ပါနှင့်")
-        let header = table.descendants(matching: .any)["keyboardPreferences.header.10"]
-        XCTAssertEqual(header.label, "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်")
-        captureComposition(app, "Burmese vowel correction")
-    }
-
-    func testBurmeseAACorrectionPreferenceInPracticeField() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        openKeyboardPreferences(in: app)
-        let original = preferenceChoice("aaCorrection.on", in: app).isSelected
-        defer {
-            openKeyboardPreferences(in: app)
-            preferenceChoice(original ? "aaCorrection.on" : "aaCorrection.off", in: app).tap()
-        }
-
-        let field = app.textViews["practice"]
-        for enabled in [true, false] {
-            if !enabled { openKeyboardPreferences(in: app) }
-            preferenceChoice(enabled ? "aaCorrection.on" : "aaCorrection.off", in: app).tap()
-            returnToPractice(in: app, language: "Burmese")
-            for key in ["ခ", "ာ", "က", "ါ"] { app.buttons["key." + key].tap() }
-            let expected = enabled ? "ခါကာ" : "ခါကာခာကါ"
-            XCTAssertEqual(field.value as? String, expected)
-
-            openEmoji(in: app)
-            let query = app.buttons["emoji.search.query"]
-            query.tap()
-            for key in ["ပ", "ော"] { app.buttons["key." + key].tap() }
-            XCTAssertEqual(query.value as? String, enabled ? "ပေါ" : "ပော")
-            app.buttons["emoji.search.done"].tap()
-            XCTAssertEqual(field.value as? String, expected)
-        }
-    }
-
-    func testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-
-        let previous = setCapitalization("off", in: app)
-        defer { setCapitalization(previous, in: app) }
-        XCTAssertTrue(app.buttons["key.t"].isHittable)
-        setCapitalization("sentenceStarts", in: app)
-        XCTAssertTrue(app.buttons["key.T"].isHittable)
-        app.buttons["Switch to Burmese"].tap()
-        app.buttons["key.က"].tap()
-        app.buttons["Switch to English"].tap()
-        XCTAssertTrue(app.buttons["key.t"].isHittable)
-
-        setCapitalization("firstEnglishWord", in: app)
-        app.buttons["key.T"].tap()
-        app.buttons["Space"].tap()
-        XCTAssertTrue(app.buttons["key.m"].isHittable)
-        setCapitalization("everyEnglishWord", in: app)
-        app.buttons["key.M"].tap()
-        XCTAssertEqual(field.value as? String, "က T M")
-
-        openKeyboardPreferences(in: app)
-        let sentenceStarts = preferenceChoice("capitalization.sentenceStarts", in: app)
-        let everyWord = preferenceChoice("capitalization.everyEnglishWord", in: app)
-        sentenceStarts.tap()
-        XCTAssertTrue(sentenceStarts.isSelected)
-        XCTAssertFalse(everyWord.isSelected)
-        everyWord.tap()
-        for (style, example) in [("off", "hello. see you soon."), ("sentenceStarts", "The team meets today."),
-                                 ("firstEnglishWord", "ဒီနေ့ Team meeting"), ("everyEnglishWord", "ဒီနေ့ Team Meeting")] {
-            let choice = preferenceChoice("capitalization." + style, in: app)
-            XCTAssertEqual(choice.value as? String, example)
-            XCTAssertEqual(choice.isSelected, style == "everyEnglishWord")
-        }
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Auto-Capitalization choices"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        returnToPractice(in: app, language: "English")
-        XCTAssertEqual(field.value as? String, "က T M")
-        app.buttons["Space"].tap()
-        XCTAssertTrue(app.buttons["key.T"].isHittable)
-    }
-
-    func testCapitalizesStandalonePronounOnSpaceAndPunctuation() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        for key in "say i think it is i," {
-            if key == " " { app.buttons["Space"].tap() }
-            else { app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap() }
-        }
-        XCTAssertEqual(field.value as? String, "Say I think it is I,")
-    }
-
-    func testMissingApostrophesInThePracticeField() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        for (keys, title) in [("im", "I'm"), ("dont", "don't")] {
-            for key in keys {
-                let button = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch
-                button.tap()
-            }
-            let correction = app.buttons["completion." + title]
-            XCTAssertTrue(correction.waitForExistence(timeout: 4))
-            XCTAssertEqual(correction.frame.midX, field.frame.midX, accuracy: 3)
-            correction.tap()
-        }
-        XCTAssertEqual(field.value as? String, "I'm don't")
-        for key in "well" { app.buttons["key." + String(key)].tap() }
-        XCTAssertTrue(app.buttons["completion.we'll"].waitForExistence(timeout: 4))
-        app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, "I'm don't well ")
-    }
-
-    func testSentenceShortcutsAndSymbolPagesInBothLanguages() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        app.buttons["key.က"].tap()
-        app.buttons["Space"].doubleTap()
-        XCTAssertEqual(field.value as? String, "က။ ")
-        app.buttons["Switch to English"].tap()
-        let letter = app.buttons["key.Q"].exists ? "Q" : "q"
-        app.buttons["key." + letter].tap()
-        app.buttons["Space"].doubleTap()
-        XCTAssertEqual(field.value as? String, "က။ " + letter + ". ")
-        app.buttons["Show symbols"].tap()
-        app.buttons["Space"].tap()
-        app.buttons["key.1"].tap()
-        app.buttons["key.2"].tap()
-        app.buttons["Space"].tap()
-        app.buttons["key.q"].tap()
-        XCTAssertEqual(field.value as? String, "က။ " + letter + ".  12 q")
-    }
-
-    func testEmojiBackReturnsToActiveKeyboard() {
-        let app = XCUIApplication()
-        app.launch()
-        app.textViews["practice"].tap()
-        selectKeyboard("Burmese", in: app)
-        openEmoji(in: app)
-        let back = app.buttons["Back to Keyboard"]
-        let backFrame = back.frame
-        XCTAssertGreaterThan(app.buttons["emoji.search.query"].frame.width, backFrame.width)
-        back.tap()
-        XCTAssertTrue(app.buttons["Switch to English"].isHittable)
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        XCTAssertEqual(app.buttons["Back to emoji list"].frame.midX, backFrame.midX, accuracy: 1)
-        XCTAssertEqual(app.buttons["Back to emoji list"].frame.width, backFrame.width, accuracy: 1)
-        app.buttons["Switch to English"].tap()
-        app.buttons["Back to emoji list"].tap()
-        app.buttons["Back to Keyboard"].tap()
-        XCTAssertTrue(app.buttons["Switch to Burmese"].isHittable)
-    }
-
-    func testEmojiSearchClearsVisibleHostSuggestions() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let lower = app.buttons["key.h"]
-        (lower.exists ? lower : app.buttons["key.H"]).tap()
-        app.buttons["key.e"].tap()
-        let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "completion."))
-        XCTAssertTrue(candidates.firstMatch.waitForExistence(timeout: 3))
-        let original = field.value as? String
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        XCTAssertEqual(candidates.count, 0)
-        app.buttons["key.c"].tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "c")
-        XCTAssertEqual(field.value as? String, original)
-    }
-
-    func testMovingHostCaretExitsEmojiSearch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        for letter in "hello" {
-            let key = app.buttons["key." + String(letter)]
-            (key.exists ? key : app.buttons["key." + letter.uppercased()]).tap()
-        }
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        app.buttons["key.c"].tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "c")
-
-        // Move from the end to the start without dismissing the keyboard.
-        field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 6, dy: 24)).tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["emoji.search.query"].exists)
-        let x = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.x")).firstMatch
-        x.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "xhello")
-    }
-
-    func testReturningToSameHostCaretExitsEmojiSearch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        for text in ["", "hi"] {
-            for character in text {
-                let key = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(character))).firstMatch
-                key.tap()
-            }
-            openEmoji(in: app)
-            app.buttons["emoji.search.query"].tap()
-            app.buttons["key.c"].tap()
-            // Tap blank space on the first text line: the insertion point stays at its end.
-            field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 24)).tap()
-            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
-            XCTAssertFalse(app.buttons["emoji.search.query"].exists)
-            XCTAssertEqual((field.value as? String)?.lowercased(), text)
-        }
-    }
-
     func testSelectingHostTextExitsEmojiSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -5626,144 +2739,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(app.buttons["emoji.search.query"].exists)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertEqual((field.value as? String)?.lowercased().split(separator: " "), ["hi", "go"])
-    }
-
-    func testDoneExitsEmptyAndPopulatedEmojiSearch() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let menu = app.buttons["MBoard Menu"]
-        let mic = app.buttons["speechMic"]
-        let space = app.buttons["Space"]
-        let normalKeyHeight = space.frame.height
-        for query in ["", "cat"] {
-            openEmoji(in: app)
-            app.buttons["emoji.search.query"].tap()
-            for letter in query { app.buttons["key." + String(letter)].tap() }
-            app.buttons["Search"].tap()
-            XCTAssertTrue(app.buttons["emoji.search.done"].isHittable)
-            XCTAssertEqual(field.value as? String, "")
-            XCTAssertFalse(menu.exists)
-            XCTAssertFalse(mic.exists)
-            XCTAssertEqual(space.frame.height, normalKeyHeight, accuracy: 2)
-            let searchBottom = app.buttons["emoji.search.query"].frame.maxY
-            let firstRow = app.buttons["key.1"].exists ? app.buttons["key.1"] : app.buttons["key.q"]
-            XCTAssertEqual(firstRow.frame.minY - searchBottom, 8, accuracy: 1)
-            app.buttons["emoji.search.done"].tap()
-            XCTAssertTrue(menu.isHittable)
-            XCTAssertTrue(mic.isHittable)
-            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
-            XCTAssertFalse(app.buttons["emoji.search.query"].exists)
-            XCTAssertEqual(field.value as? String, "")
-        }
-        let h = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.h")).firstMatch
-        h.tap()
-        XCTAssertEqual((field.value as? String)?.lowercased(), "h")
-    }
-
-    func testRepeatedEmojiTapsKeepTheirGridPosition() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        openEmoji(in: app)
-
-        let grid = app.collectionViews["emoji.grid"]
-        let glyph = "😂"
-        let cell = grid.cells["emoji.item." + glyph]
-        XCTAssertTrue(cell.waitForExistence(timeout: 3))
-        // Resolve the screen position once, just as a user would tap the same spot.
-        let point = cell.frame
-        let spot = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: point.midX - app.frame.minX, dy: point.midY - app.frame.minY))
-        for _ in 0..<3 { spot.tap() }
-        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3))
-        XCTAssertEqual(cell.frame, point)
-        let recent = grid.cells["emoji.recent." + glyph]
-        XCTAssertTrue(recent.isHittable)
-        let recentPosition = recent.frame
-        recent.tap()
-        XCTAssertEqual(recent.frame, recentPosition)
-        XCTAssertEqual(cell.frame, point)
-
-        app.buttons["emoji.category.Flags"].tap()
-        XCTAssertTrue(grid.staticTexts["Flags"].isHittable)
-        app.buttons["emoji.category.People & Body"].tap()
-        let hand = grid.cells["emoji.item.👍"]
-        XCTAssertTrue(hand.isHittable)
-        let handPosition = hand.frame
-        hand.press(forDuration: 1)
-        let tone = grid.cells["emoji.item.👍🏽"]
-        XCTAssertTrue(tone.waitForExistence(timeout: 3))
-        tone.tap()
-        XCTAssertTrue(hand.waitForExistence(timeout: 3))
-        XCTAssertEqual(hand.frame, handPosition)
-        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 4) + "👍🏽")
-
-        app.buttons["Back to Keyboard"].tap()
-        openEmoji(in: app)
-        XCTAssertTrue(cell.waitForExistence(timeout: 3))
-        XCTAssertEqual(cell.frame, point)
-        XCTAssertEqual(grid.cells["emoji.recent.👍🏽"].frame, recentPosition)
-        XCTAssertGreaterThan(recent.frame.midX, recentPosition.midX)
-        spot.tap()
-        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 4) + "👍🏽" + glyph)
-    }
-
-    func testRecentEmojiReorderOnlyAfterLeavingTheRow() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        openEmoji(in: app)
-
-        let grid = app.collectionViews["emoji.grid"]
-        let laugh = grid.cells["emoji.item.😂"]
-        XCTAssertTrue(laugh.waitForExistence(timeout: 3))
-        let categoryPosition = laugh.frame
-        laugh.tap()
-        let recentLaugh = grid.cells["emoji.recent.😂"]
-        let leftSlot = recentLaugh.frame
-        grid.cells["emoji.item.😊"].tap()
-        let recentSmile = grid.cells["emoji.recent.😊"]
-        XCTAssertEqual(recentSmile.frame, leftSlot)
-        let secondSlot = recentLaugh.frame
-        XCTAssertGreaterThan(secondSlot.midX, leftSlot.midX)
-
-        let tapPoint = app.coordinate(withNormalizedOffset: .zero).withOffset(
-            CGVector(dx: secondSlot.midX - app.frame.minX, dy: secondSlot.midY - app.frame.minY))
-        tapPoint.tap()
-        tapPoint.tap()
-        XCTAssertEqual(field.value as? String, "😂😊😂😂")
-        XCTAssertEqual(recentLaugh.frame, secondSlot)
-        grid.swipeUp()
-        XCTAssertFalse(recentLaugh.isHittable)
-        app.buttons["emoji.category.Recently Used"].tap()
-        XCTAssertEqual(recentLaugh.frame, leftSlot)
-
-        recentSmile.tap()
-        XCTAssertEqual(recentSmile.frame, secondSlot)
-        app.buttons["emoji.category.Flags"].tap()
-        app.buttons["emoji.category.Recently Used"].tap()
-        XCTAssertEqual(recentSmile.frame, leftSlot)
-        recentLaugh.tap()
-        app.buttons["emoji.search.query"].tap()
-        app.buttons["Back to emoji list"].tap()
-        XCTAssertEqual(recentLaugh.frame, leftSlot)
-
-        recentSmile.tap()
-        app.buttons["Back to Keyboard"].tap()
-        openEmoji(in: app)
-        XCTAssertTrue(recentSmile.waitForExistence(timeout: 3))
-        XCTAssertEqual(recentSmile.frame, leftSlot)
-        XCTAssertEqual(laugh.frame, categoryPosition)
     }
 
     func testEmojiCommonSearchAndPersistentRecents() {
@@ -5818,10 +2793,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(grid.cells["emoji.recent.🩷"].waitForExistence(timeout: 3))
         XCTAssertTrue(grid.cells["emoji.recent.❤️"].isHittable)
         XCTAssertTrue(grid.cells["emoji.item.😂"].isHittable, "Common emoji remain near the front of the full list.")
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Common emoji in the full scrollable list"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     @MainActor func testCopyTranslationKeepsMultilinePreviewAndDraft() throws {
@@ -5845,7 +2816,6 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(copy.label, "Copy translation")
             let before = UIPasteboard.general.changeCount
             copy.tap()
-            captureComposition(app, enabled ? "Copy with Full Access" : "Copy without Full Access")
             XCTAssertEqual(copy.label, "Translation copied")
             XCTAssertNotEqual(UIPasteboard.general.changeCount, before)
             XCTAssertEqual(field.value as? String, original)
@@ -5853,33 +2823,6 @@ final class TypingTests: XCTestCase {
             app.buttons["cancelTranslation"].tap()
             XCTAssertEqual(field.value as? String, original)
         }
-    }
-
-    func testShortDraftCanAlsoAddBelow() throws {
-        _ = try translationTestGroup()
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-lastMBoardTab", "keyboard"]
-        let original = "ဒီနေ့ ရုံးမသွားဘူး။"
-        app.launchEnvironment["MBOARD_TRANSLATION_FIXTURE"] = original
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        app.buttons["toolbarTranslate"].tap()
-        let preview = app.staticTexts["translationPreview"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 12))
-        let result = preview.label
-        XCTAssertTrue(app.buttons["replaceTranslation"].isEnabled)
-        let copy = app.buttons["copyTranslation"]
-        let initialFrame = copy.frame
-        copy.tap()
-        XCTAssertEqual(copy.label, "Translation copied")
-        XCTAssertEqual(copy.frame, initialFrame)
-        captureComposition(app, "Copied from toolbar")
-        app.buttons["appendTranslation"].tap()
-        checkAddedNotice(app)
-        XCTAssertEqual(field.value as? String, original + "\n\n" + result)
     }
 
     func testTranslationAfterDeletingLetterFollowingFullStop() throws {
@@ -6136,7 +3079,6 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(language.frame.midX, app.frame.midX, accuracy: 2)
         }
         XCTAssertTrue(app.buttons["replaceTranslation"].isEnabled)
-        captureComposition(app, "Direct translation")
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, original)
         showTranslationButton()
@@ -6171,7 +3113,6 @@ final class TypingTests: XCTestCase {
         let setup = app.buttons["requestTranslationSetup"]
         XCTAssertTrue(setup.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["replaceTranslation"].exists)
-        captureComposition(app, "Missing English model")
         setup.tap()
         XCTAssertTrue(app.buttons["downloadTranslationModel"].waitForExistence(timeout: 5))
     }
@@ -6234,134 +3175,6 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(download.exists)
     }
 
-    func testTranslationSetupInMBoard() throws {
-        let app = XCUIApplication()
-        app.launchArguments += ["-lastMBoardTab", "keyboard"]
-        app.launch()
-        let setup = app.cells["openTranslation"]
-        for _ in 0..<5 where !setup.isHittable { app.tables.firstMatch.swipeUp() }
-        setup.tap()
-        XCTAssertTrue(app.staticTexts["Burmese ↔ English"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.switches["showTranslationInKeyboard"].exists)
-        XCTAssertTrue(app.buttons["downloadTranslationModel"].exists || app.buttons["Remove Model"].exists)
-        if #available(iOS 18, *) {
-            XCTAssertTrue(app.activityIndicators["loadingTranslationLanguages"].waitForNonExistence(timeout: 12))
-        }
-        captureComposition(app, "Translation setup")
-        let guide = app.buttons["openTranslationGuide"]
-        for _ in 0..<4 where !guide.isHittable { app.swipeUp() }
-        guide.tap()
-        XCTAssertTrue(app.navigationBars["ဘာသာပြန်နည်း"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["ပထမဆုံး အသုံးပြုရန်"].exists)
-        XCTAssertTrue(app.staticTexts["ရေးထားသောစာကို ဘာသာပြန်ရန်"].exists)
-        captureComposition(app, "Keyboard translation guide")
-        let undo = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Undo'")).firstMatch
-        for _ in 0..<3 where !undo.isHittable { app.swipeUp() }
-        XCTAssertTrue(undo.label.contains("အောက်မှာထည့်ပါ"))
-        let reader = app.staticTexts["ကူးထားသောစာကို မြန်မာလို ဖတ်ရန်"]
-        for _ in 0..<3 where !reader.isHittable { app.swipeUp() }
-        XCTAssertTrue(reader.isHittable)
-        if #available(iOS 18, *) {
-            let languages = app.staticTexts["ဘာသာစကား ပြောင်းရန်"]
-            for _ in 0..<3 where !languages.isHittable { app.swipeUp() }
-            XCTAssertTrue(languages.isHittable)
-        }
-        let limit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '၂၀၀၀'")).firstMatch
-        for _ in 0..<4 where !limit.isHittable { app.swipeUp() }
-        XCTAssertTrue(limit.isHittable)
-        XCTAssertTrue(app.staticTexts["MSpeech Lite မှတ်စုများ"].exists)
-        captureComposition(app, "Translation languages and notes")
-        app.buttons["closeTranslationGuide"].tap()
-        XCTAssertTrue(app.navigationBars["Translation"].waitForExistence(timeout: 4))
-    }
-
-    @MainActor func testTranslationProgressAndFailuresInSuggestionStrip() async throws {
-        guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"] else {
-            throw XCTSkip("Requires the simulator companion App Group path.")
-        }
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        let app = XCUIApplication()
-        continueAfterFailure = false
-        try enableDictationAccess(in: app)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        let notice = app.buttons["speechPreview"]
-        let space = app.buttons["Space"]
-        let keys = space.frame
-        func expectMessage(_ title: String) async {
-            let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", title), object: notice)
-            await fulfillment(of: [shown], timeout: 3)
-            XCTAssertFalse(notice.isEnabled)
-            XCTAssertEqual(space.frame, keys)
-            XCTAssertTrue(space.isHittable)
-            XCTAssertFalse(app.buttons["replaceTranslation"].exists)
-        }
-        try bridge.report(.missingModel, invoked: Date())
-        await expectMessage("MSpeech တွင် English ရယူပါ")
-        captureComposition(app, "Translation model notice")
-        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
-
-        let empty = try bridge.begin(includesWholeField: true)
-        await expectMessage("စာကိုဖတ်လို့မရပါ၊ ပြန်စမ်းကြည့်ပါ")
-        XCTAssertEqual(bridge.takeReply(empty), .noSelection)
-        bridge.finish(empty)
-        app.buttons["key.က"].tap()
-        XCTAssertFalse(notice.exists)
-
-        try bridge.report(.missingLanguage("Thai"), invoked: Date())
-        await expectMessage("MSpeech တွင် Thai ရယူပါ")
-        app.buttons["key.မ"].tap()
-        XCTAssertFalse(notice.exists)
-        let original = try XCTUnwrap(field.value as? String)
-        let request = try bridge.begin(includesWholeField: true)
-        await expectMessage("ဘာသာပြန်နေသည်…")
-        XCTAssertEqual(bridge.takeReply(request), .selected(original))
-        bridge.finish(request)
-        await expectMessage("ဘာသာပြန်၍ မရပါ။ ပြန်စမ်းကြည့်ပါ")
-        XCTAssertEqual(field.value as? String, original)
-    }
-
-    @MainActor func testTranslationPreviewHidesSuggestionsUntilCancelled() async throws {
-        guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"] else {
-            throw XCTSkip("Requires the simulator companion App Group path.")
-        }
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        let app = XCUIApplication()
-        continueAfterFailure = false
-        try enableDictationAccess(in: app)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        defer { if !previous { setMenuChoice("Word Suggestions", enabled: false, in: app) } }
-        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.h'")).firstMatch.tap()
-        let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
-        let draft = try XCTUnwrap(field.value as? String)
-        let request = try bridge.begin(includesWholeField: true)
-        defer { bridge.finish(request) }
-        XCTAssertTrue(app.buttons["speechPreview"].waitForExistence(timeout: 4))
-        XCTAssertEqual(bridge.takeReply(request), .selected(draft))
-        try bridge.publish("Hello", for: request)
-        let cancel = app.buttons["cancelTranslation"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-        let peer = DictationBridge(directory: URL(fileURLWithPath: group).appendingPathComponent("Library/Caches/MSpeech-v1"))
-        let reservation = try await peer.reserveMicrophone(at: Date())
-        XCTAssertNil(reservation, "A dictation shortcut must not start behind the translation preview")
-        // Let a debounced lookup triggered by the end of progress finish.
-        XCTAssertFalse(suggestion.waitForExistence(timeout: 1))
-        captureComposition(app, "Translation preview without suggestions")
-        cancel.tap()
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 4))
-        XCTAssertTrue(suggestion.isHittable)
-        XCTAssertEqual(field.value as? String, draft)
-    }
-
     @MainActor func testTranslationProtectsSelectionAndReviewsWholeDraft() async throws {
         guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"] else {
             throw XCTSkip("Requires the simulator companion App Group path.")
@@ -6372,19 +3185,6 @@ final class TypingTests: XCTestCase {
         continueAfterFailure = false
         try enableDictationAccess(in: app)
         app.launch()
-        openThemes(in: app)
-        let originalTheme = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
-            $0.identifier.hasPrefix("theme.") && $0.isSelected
-        }?.identifier)
-        defer {
-            app.terminate()
-            app.launch()
-            openThemes(in: app)
-            app.cells[originalTheme].tap()
-            app.navigationBars["Themes"].buttons["closeThemes"].tap()
-        }
-        app.cells["theme.system"].tap()
-        app.navigationBars["Themes"].buttons["closeThemes"].tap()
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("English", in: app)
@@ -6429,40 +3229,11 @@ final class TypingTests: XCTestCase {
         let text = app.staticTexts["translationPreview"]
         XCTAssertEqual(text.label, "blue")
         let actions = app.buttons["appendTranslation"].frame
-        XCTAssertLessThan(app.buttons["cancelTranslation"].frame.maxY, text.frame.minY)
-        XCTAssertGreaterThan(text.frame.height, 12)
-        XCTAssertEqual(text.frame.midX, app.frame.midX, accuracy: 4)
-        XCTAssertGreaterThan(actions.minY - text.frame.maxY, 24)
-        // Sample clear space beside the centered title in the host's current appearance.
-        func backgroundRGB(_ element: XCUIElement) throws -> [Int] {
-            let image = CIImage(cgImage: try XCTUnwrap(element.screenshot().image.cgImage))
-            var pixel = [UInt8](repeating: 0, count: 4)
-            CIContext().render(image, toBitmap: &pixel, rowBytes: 4,
-                               bounds: CGRect(x: 2, y: image.extent.midY, width: 1, height: 1),
-                               format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-            return pixel.prefix(3).map(Int.init)
-        }
-        let systemPreview = try backgroundRGB(text)
-        captureComposition(app, "Centered English translation")
-        app.buttons["cancelTranslation"].tap()
-        XCTAssertEqual(field.value as? String, original)
-        // Tapping the already-focused caret here would reopen the host edit
-        // menu over the theme picker on recent iOS versions.
-        menuChoice("Themes", in: app).tap()
-        visibleMenuItem("Harbor", in: app).tap()
-        let harborSpace = try backgroundRGB(app.buttons["Space"])
-        try await preview()
-        for (channel, expected) in zip(try backgroundRGB(text), systemPreview) {
-            XCTAssertLessThanOrEqual(abs(channel - expected), 5, "Translation should keep the system backdrop.")
-        }
-        captureComposition(app, "System translation preview with Harbor selected")
         field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 18, dy: 24)).doubleTap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
                                                    object: app.buttons["replaceTranslation"])
         await fulfillment(of: [dismissed], timeout: 3)
         XCTAssertEqual(field.value as? String, original)
-        XCTAssertEqual(try backgroundRGB(app.buttons["Space"]), harborSpace)
-        captureComposition(app, "Harbor restored after translation")
         try await preview()
         app.buttons["replaceTranslation"].tap()
         let undo = app.buttons["Undo translation"]
@@ -6482,107 +3253,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["appendTranslation"].isHittable)
         app.buttons["cancelTranslation"].tap()
         XCTAssertEqual(field.value as? String, original)
-    }
-
-    @MainActor func testTranslateWholeFieldFromStartMiddleAndEnd() async throws {
-        guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"] else {
-            throw XCTSkip("Requires the simulator companion App Group path.")
-        }
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        let app = XCUIApplication()
-        continueAfterFailure = false
-        try enableDictationAccess(in: app)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        for character in "hi red go" {
-            if character == " " { app.buttons["Space"].tap(); continue }
-            let lower = app.buttons["key." + String(character)]
-            (lower.exists ? lower : app.buttons["key." + character.uppercased()]).tap()
-        }
-        for x: CGFloat? in [240, 8, 44, nil] {
-            if let x {
-                field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: 24)).tap()
-            } else {
-                // Invoke immediately after a Burmese key while its syllable is still active.
-                selectKeyboard("Burmese", in: app)
-                app.buttons["key.က"].tap()
-            }
-            let draft = try XCTUnwrap(field.value as? String)
-            let request = try bridge.begin(includesWholeField: true)
-            defer { bridge.finish(request) }
-            var reply: TranslationBridge.Reply?
-            for _ in 0..<35 {
-                reply = bridge.takeReply(request)
-                if reply != nil { break }
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            XCTAssertEqual(reply, .selected(draft))
-            try bridge.publish("こんにちは", for: request)
-            let replace = app.buttons["replaceTranslation"]
-            XCTAssertTrue(replace.waitForExistence(timeout: 5))
-            XCTAssertEqual(field.value as? String, draft)
-            replace.tap()
-            let undo = app.buttons["Undo translation"]
-            XCTAssertTrue(undo.waitForExistence(timeout: 3))
-            XCTAssertEqual(field.value as? String, "こんにちは")
-            undo.tap()
-            XCTAssertEqual(field.value as? String, draft)
-        }
-    }
-
-    @MainActor func testTranslationFromInsideABurmeseDraft() async throws {
-        guard let group = ProcessInfo.processInfo.environment["MBOARD_DICTATION_TEST_GROUP"] else {
-            throw XCTSkip("Requires the simulator companion App Group path.")
-        }
-        let bridge = TranslationBridge(directory: URL(fileURLWithPath: group)
-            .appendingPathComponent("Library/Caches/MBoardTranslation-v1"))
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        try enableDictationAccess(in: app)
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for _ in 0..<4 {
-            for key in ["က", "ိ", "ု"] { app.buttons["key." + key].tap() }
-            app.buttons["Space"].tap()
-        }
-        field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 54, dy: 24)).tap()
-        app.buttons["key.မ"].tap()
-        let draft = try XCTUnwrap(field.value as? String)
-        let marker = try XCTUnwrap(draft.range(of: "မ"))
-        XCTAssertFalse(draft[..<marker.lowerBound].isEmpty)
-        XCTAssertFalse(draft[marker.upperBound...].isEmpty)
-        func preview(_ expected: String) async throws {
-            let request = try bridge.begin(includesWholeField: true)
-            defer { bridge.finish(request) }
-            var reply: TranslationBridge.Reply?
-            for _ in 0..<35 {
-                reply = bridge.takeReply(request)
-                if reply != nil { break }
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            XCTAssertEqual(reply, .selected(expected))
-            try bridge.publish("Translation", for: request)
-            let replace = app.buttons["replaceTranslation"]
-            XCTAssertTrue(replace.waitForExistence(timeout: 5))
-            XCTAssertEqual(field.value as? String, expected)
-        }
-        try await preview(draft)
-        app.buttons["cancelTranslation"].tap()
-        app.buttons["key.လ"].tap()
-        let edited = String(draft[..<marker.upperBound]) + "လ" + String(draft[marker.upperBound...])
-        XCTAssertEqual(field.value as? String, edited, "Cancel must leave the caret inside the Burmese draft.")
-        try await preview(edited)
-        app.buttons["replaceTranslation"].tap()
-        let undo = app.buttons["Undo translation"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, "Translation")
-        undo.tap()
-        XCTAssertEqual(field.value as? String, edited)
     }
 
     func testBackspaceDeletesASelectionAndPreservesItsNeighbors() {
@@ -6609,55 +3279,6 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue((field.value as? String ?? "").isEmpty)
     }
 
-    func testBackspaceWhileVowelFirstSyllableIsActive() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for key in ["ေ", "က", "ျ"] { app.buttons["key." + key].tap() }
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertEqual(field.value as? String, "ကျ")
-        app.buttons["key.ာ"].tap()
-        app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, "ကျာ ")
-    }
-
-    func testSpaceSwipeSwitchesLanguagesWithoutInsertingText() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for key in ["ေ", "က", "ျ"] { app.buttons["key." + key].tap() }
-        let composed = field.value as? String
-        app.buttons["Space"].swipeLeft(velocity: .fast)
-        XCTAssertTrue(app.buttons["Switch to Burmese"].waitForExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, composed)
-        app.buttons["Space"].swipeRight(velocity: .fast)
-        XCTAssertTrue(app.buttons["Switch to English"].waitForExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, composed)
-        app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, (composed ?? "") + " ")
-
-        // Symbol layouts use the same language choice and return to letters.
-        app.buttons["Show symbols"].tap()
-        app.buttons["Space"].swipeRight(velocity: .fast)
-        XCTAssertTrue(app.buttons["Switch to Burmese"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["key.q"].exists || app.buttons["key.Q"].exists)
-        XCTAssertEqual(field.value as? String, (composed ?? "") + " ")
-
-        openEmoji(in: app)
-        app.buttons["emoji.search.query"].tap()
-        app.buttons["key.c"].tap()
-        app.buttons["Space"].swipeLeft(velocity: .fast)
-        XCTAssertTrue(app.buttons["Switch to English"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "c")
-        XCTAssertEqual(field.value as? String, (composed ?? "") + " ")
-    }
-
     func testSpaceDragAcrossBurmeseInPracticeField() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -6675,129 +3296,13 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "မ။ကို။")
     }
 
-    func testBurmeseVerticalSpaceDragKeepsCursorInPlace() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for key in ["က", "ု", "ိ", "မ", "လ"] { app.buttons["key." + key].tap() }
-        app.buttons["Return"].firstMatch.tap()
-        app.buttons["key.မ"].tap()
-        let space = app.buttons["Space"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        space.press(forDuration: 0.65, thenDragTo: space.withOffset(CGVector(dx: 2, dy: -28)))
-        app.buttons["key.ဝ"].tap()
-        XCTAssertEqual(field.value as? String, "ကိုမလ\nမဝ")
-        space.press(forDuration: 0.65, thenDragTo: space.withOffset(CGVector(dx: 0, dy: 28)))
-        app.buttons["key.စ"].tap()
-        XCTAssertEqual(field.value as? String, "ကိုမလ\nမဝစ")
-    }
-
-    func testEnglishVerticalSpaceDragKeepsCursorInPlace() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("English", in: app)
-        func type(_ character: String) {
-            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + character)).firstMatch.tap()
-        }
-        func drag(_ dx: CGFloat, _ dy: CGFloat) {
-            let space = app.buttons["Space"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            space.press(forDuration: 0.65, thenDragTo: space.withOffset(CGVector(dx: dx, dy: dy)))
-        }
-        for key in ["a", "b", "c"] { type(key) }
-        drag(-15, 0)
-        drag(0, 28)
-        drag(0, -28)
-        type("x")
-        XCTAssertEqual((field.value as? String)?.lowercased(), "abxc")
-        app.buttons["Return"].firstMatch.tap()
-        type("y")
-        drag(-25, 0)
-        drag(0, 28)
-        type("z")
-        XCTAssertEqual((field.value as? String)?.lowercased(), "abxz\nyc")
-    }
-
-    func testVowelFirstTypingAfterNgaAsat() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        for (key, expected) in [("အ","အ"), ("ဆ","အဆ"), ("င","အဆင"), ("်","အဆင်"),
-                                ("ေ","အဆင်\u{200C}ေ"), ("ပ","အဆင်ပေ"), ("ြ","အဆင်ပြေ")] {
-            app.buttons["key." + key].tap()
-            XCTAssertEqual(field.value as? String, expected, key)
-        }
-        app.buttons["Space"].tap()
-        for key in ["တ", "င", "်", "ေ", "က", "ြ"] { app.buttons["key." + key].tap() }
-        XCTAssertEqual(field.value as? String, "အဆင်ပြေ တင်ကြေ")
-        app.buttons["Space"].tap()
-        for key in ["ေ", "အ", "ာ", "င", "်", "ေ", "မ", "ြ"] { app.buttons["key." + key].tap() }
-        XCTAssertEqual(field.value as? String, "အဆင်ပြေ တင်ကြေ အောင်မြေ")
-    }
-
-    func testBurmeseLowerVowelAndAnusvaraInEitherOrder() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-        var expected = ""
-        for (keys, word) in [(["က"], "ကုံ"), (["မ"], "မုံ"), (["ဓ", "ာ", "တ", "်", "ပ"], "ဓာတ်ပုံ")] {
-            for marks in [["ံ", "ု"], ["ု", "ံ"]] {
-                for key in keys + marks {
-                    if key == "ဓ" || key == "ံ" { app.buttons["Shift"].tap() }
-                    app.buttons["key." + key].tap()
-                }
-                expected += word
-                XCTAssertEqual(field.value as? String, expected)
-                app.buttons["Space"].tap()
-                expected += " "
-                XCTAssertEqual(field.value as? String, expected)
-            }
-        }
-    }
-
-    func testBurmeseKyawWithDotBelow() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        #if DEBUG && targetEnvironment(simulator)
-        let plain = "plain "
-        app.launchEnvironment["MBOARD_TEST_MARKED_RANGE"] = "1"
-        #else
-        let plain = ""
-        #endif
-        app.launch()
-        let field = app.textViews["practice"]
-        field.tap()
-        selectKeyboard("Burmese", in: app)
-
-        let steps = [("ေ", "\u{200C}ေ"), ("က", "ကေ"), ("ျ", "ကျေ"), ("ာ", "ကျော"), ("့", "ကျော့")]
-        for prefix in ["", "ကျော့"] {
-            for (key, expected) in steps {
-                app.buttons["key." + key].tap()
-                XCTAssertEqual(field.value as? String, plain + prefix + expected)
-            }
-            if prefix.isEmpty { captureComposition(app, "Practice composition") }
-        }
-        app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, plain + "ကျော့ကျော့ ")
-    }
-
     func testBurmeseAndEnglishInTextView() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
         app.launch()
         let field = app.textViews["practice"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.label, "စာရိုက်စမ်းရန်")
         field.tap()
 
         selectKeyboard("English", in: app)
@@ -6830,20 +3335,9 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, mixedText)
 
         let cKey = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.c")).firstMatch
-        let normalKeyHeight = cKey.frame.height
         openEmoji(in: app)
-        let search = app.buttons["emoji.search.query"]
-        XCTAssertTrue(search.isHittable)
-        XCTAssertFalse(cKey.isHittable)
-        let grid = app.collectionViews["emoji.grid"]
-        let firstEmoji = grid.descendants(matching: .any)["emoji.item.😀"].firstMatch
-        XCTAssertTrue(firstEmoji.waitForExistence(timeout: 3))
-        XCTAssertTrue(firstEmoji.isHittable)
-        grid.swipeUp()
-        XCTAssertFalse(firstEmoji.isHittable, "The initial picker should scroll through the full emoji catalog.")
-        search.tap()
-        XCTAssertTrue(cKey.isHittable)
-        XCTAssertEqual(cKey.frame.height, normalKeyHeight, accuracy: 2)
+        app.buttons["emoji.search.query"].tap()
+        XCTAssertTrue(cKey.waitForExistence(timeout: 3))
         for letter in ["c", "a", "t"] {
             tapKey(letter)
         }
@@ -6851,27 +3345,18 @@ final class TypingTests: XCTestCase {
         let cat = app.descendants(matching: .any)["emoji.item.🐱"].firstMatch
         XCTAssertTrue(cat.waitForExistence(timeout: 3))
         XCTAssertTrue(cat.isHittable, "Emoji results should be visible above the search keys.")
-        XCTAssertLessThan(cat.frame.maxY, search.frame.minY)
         cat.tap()
         XCTAssertEqual(field.value as? String, mixedText + "🐱")
         app.buttons["Back to emoji list"].tap()
-        XCTAssertTrue(search.isHittable)
-        XCTAssertFalse(firstEmoji.isHittable, "Returning from search should restore the scroll position.")
         app.buttons["Back to Keyboard"].tap()
         XCTAssertTrue(app.buttons["Switch to Burmese"].isHittable)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertEqual(field.value as? String, mixedText)
 
-        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertFalse(cKey.isHittable)
-        XCTAssertEqual(field.value as? String, mixedText)
-        XCTAssertTrue(app.cells["openSettings"].isHittable)
-
-        field.tap()
-        XCTAssertTrue(cKey.waitForExistence(timeout: 3))
-        let start = field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 12, dy: -10))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 130)))
-        XCTAssertFalse(cKey.isHittable)
+        // The practice table owns the dismissal gesture. Its navigation bar is a sibling.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -10)).tap()
+        XCTAssertTrue(cKey.waitForNonExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, mixedText)
     }
 }

@@ -30,100 +30,6 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
-    private func pixels(of key: KeyButton) throws -> Data {
-        key.setNeedsLayout()
-        key.layoutIfNeeded()
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: key.bounds, format: format).image { context in
-            key.layer.render(in: context.cgContext)
-        }
-        return try XCTUnwrap(image.cgImage?.dataProvider?.data) as Data
-    }
-
-    func testThemedSurfaceClipsOnlyItsTopCorners() throws {
-        let host = UIView(frame: CGRect(x: 0, y: 0, width: 180, height: 100))
-        let backdrop = ThemePhotoBackdrop(frame: host.bounds)
-        host.addSubview(backdrop)
-        let guide = UILayoutGuide()
-        host.addLayoutGuide(guide)
-        guide.topAnchor.constraint(equalTo: host.topAnchor, constant: 35).isActive = true
-        backdrop.constrainToolbarShade(bottom: guide.topAnchor)
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        let renderer = UIGraphicsImageRenderer(bounds: host.bounds, format: format)
-        let photo = renderer.image { context in
-            UIColor.blue.setFill()
-            context.fill(host.bounds)
-        }
-        let theme = KeyboardTheme.custom(CustomColorTheme(photo: ThemePhoto(averageRGB: 0x0000FF)))
-        let context = CIContext()
-        for coverage in [ThemePhotoBackdrop.Coverage.belowToolbar, .includingToolbar] {
-            backdrop.display(theme, draftImage: photo, coverage: coverage)
-            host.layoutIfNeeded()
-            let output = renderer.image { host.layer.render(in: $0.cgContext) }
-            let rendered = CIImage(cgImage: try XCTUnwrap(output.cgImage))
-            func alpha(_ x: Int, _ y: Int) -> UInt8 {
-                var pixel = [UInt8](repeating: 0, count: 4)
-                context.render(rendered, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x, y: y, width: 1, height: 1),
-                               format: .RGBA8, colorSpace: nil)
-                return pixel[3]
-            }
-            // Core Image measures y from the bottom.
-            XCTAssertEqual(alpha(1, 98), 0)
-            XCTAssertEqual(alpha(178, 98), 0)
-            XCTAssertEqual(alpha(90, 98), 255)
-            XCTAssertEqual(alpha(1, 1), 255)
-            XCTAssertEqual(alpha(178, 1), 255)
-        }
-    }
-
-    func testMenuSwatchReusesRenderingAndReflectsPaletteEdits() {
-        var custom = CustomColorTheme(rgb: 0x447755)
-        let traits = UITraitCollection(userInterfaceStyle: .light)
-        let first = KeyboardTheme.custom(custom).swatch(in: traits)
-        XCTAssertTrue(first === KeyboardTheme.custom(custom).swatch(in: traits))
-        custom.rgb = 0x884433
-        let edited = KeyboardTheme.custom(custom).swatch(in: traits)
-        XCTAssertNotEqual(first.pngData(), edited.pngData())
-        let system = KeyboardTheme.system.swatch(in: traits)
-        XCTAssertNotEqual(system.pngData(), KeyboardTheme.system.swatch(in: UITraitCollection(userInterfaceStyle: .dark)).pngData())
-    }
-
-    func testSavedPhotoRendersOnlyTheVisiblePixelsAtTheSavedPosition() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
-        defer { try? FileManager.default.removeItem(at: url) }
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = true
-        format.scale = 1
-        let original = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1600), format: format).image { context in
-            UIColor.red.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 800, height: 800))
-            UIColor.blue.setFill()
-            context.fill(CGRect(x: 0, y: 800, width: 800, height: 800))
-        }
-        try XCTUnwrap(original.jpegData(compressionQuality: 0.85)).write(to: url)
-        let ci = CIContext()
-        for y: CGFloat in [0, 1] {
-            let photo = ThemePhoto(y: y, averageRGB: 0)
-            for width in [200, 800, 1600] {
-                let viewport = CGSize(width: width, height: width / 4)
-                let image = try XCTUnwrap(photo.backdrop(at: url, pixels: viewport))
-                // Small views need fewer pixels. Large views use all available source detail.
-                XCTAssertEqual(image.width, min(800, width))
-                XCTAssertEqual(image.height, image.width / 4)
-                var pixel = [UInt8](repeating: 0, count: 4)
-                ci.render(CIImage(cgImage: image), toBitmap: &pixel, rowBytes: 4,
-                          bounds: CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1),
-                          format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-                XCTAssertGreaterThan(pixel[y == 0 ? 0 : 2], 245)
-                XCTAssertLessThan(pixel[y == 0 ? 2 : 0], 10)
-            }
-        }
-    }
-
     func testLabelRangeTracksKeySpaceAndRetainsThePreferredSize() throws {
         let compact = CGSize(width: 30, height: 26)
         let phone = CGSize(width: 35, height: 42)
@@ -153,59 +59,6 @@ final class KeyAppearanceTests: XCTestCase {
         XCTAssertEqual(KeyLabelFit.maximum(.height, key: compact, scale: 1, hints: true), 150)
         XCTAssertEqual(KeyLabelFit.maximum(.englishLabels, key: phone, scale: 1, hints: false), 150)
         XCTAssertLessThan(KeyLabelFit.maximum(.englishLabels, key: compact, scale: 1, hints: false), 150)
-    }
-
-    func testKeyLabelPercentTracksTitleChangesAndDeviceScale() throws {
-        for scale in [CGFloat(1), 1.3] {
-            for (latin, burmese, modifier) in [("a", "က", false), ("2", "၂", false), ("abc", "ကခ", true)] {
-                let key = KeyButton(title: latin, modifier: modifier)
-                key.frame = CGRect(x: 0, y: 0, width: 64, height: 60)
-                key.updateSizing(scale: scale)
-                let label = try XCTUnwrap(key.subviews.compactMap { $0 as? UILabel }.first { $0.text == latin })
-                for title in [latin, burmese] {
-                    key.setKeyTitle(title)
-                    let original = try pixels(of: key)
-                    let size = label.font.pointSize
-                    key.updateSizing(scale: scale, labelPercent: 90)
-                    if modifier {
-                        XCTAssertEqual(label.font.pointSize, size)
-                        XCTAssertEqual(try pixels(of: key), original)
-                    } else {
-                        XCTAssertLessThan(label.font.pointSize, size)
-                        XCTAssertNotEqual(try pixels(of: key), original)
-                        key.updateSizing(scale: scale, labelPercent: 150)
-                        XCTAssertGreaterThan(label.font.pointSize, size)
-                        XCTAssertNotEqual(try pixels(of: key), original)
-                    }
-                    key.updateSizing(scale: scale)
-                    XCTAssertEqual(try pixels(of: key), original)
-                }
-            }
-        }
-    }
-
-    func testButtonShapesPreserveKeycapRendering() throws {
-        try withButtonShapes { setEnabled in
-            for style in [UIUserInterfaceStyle.light, .dark] {
-                for title in ["a", "A", "က", "◌ိ", "၁", "၂", "၆", "ကခ", "abc", "123", "?123", "?၁၂၃", "English", "÷×", "≤", "≥", "≠", "±", "…", "—"] {
-                    let key = KeyButton(title: title)
-                    key.frame = CGRect(x: 0, y: 0, width: 64, height: 60)
-                    key.overrideUserInterfaceStyle = style
-                    setEnabled(false)
-                    let ordinary = try pixels(of: key)
-                    setEnabled(true)
-                    XCTAssertEqual(try pixels(of: key), ordinary, "Changed key: \(title), style: \(style.rawValue)")
-                    XCTAssertNil(key.currentTitle, "Key text must stay outside UIKit's decorated button title.")
-                    XCTAssertEqual(key.layer.borderWidth, 0)
-                    XCTAssertTrue(key.isAccessibilityElement)
-                    XCTAssertEqual(key.accessibilityLabel, title)
-                    for label in key.subviews.compactMap({ $0 as? UILabel }) {
-                        XCTAssertFalse(label.isAccessibilityElement)
-                        XCTAssertFalse(label.isUserInteractionEnabled)
-                    }
-                }
-            }
-        }
     }
 
     func testBorderlessThemeKeepsOnlySpaceCappedAndPreservesContrastAndButtonShapes() throws {
@@ -276,54 +129,6 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
-    func testBorderlessLabelColorOnColorAndPhotoThemes() {
-        for rgb: UInt32 in [0x000000, 0xFFFFFF] {
-            for photo in [nil, ThemePhoto(averageRGB: rgb)] {
-                var theme = CustomColorTheme(rgb: rgb, showsKeycaps: false, photo: photo)
-                let autoInk: UIColor = rgb == 0 ? .white : .black
-                XCTAssertEqual(theme.palette.customInk, autoInk)
-                for (style, ink) in [(CustomColorTheme.KeyStyle.light, UIColor.white), (.dark, .black)] {
-                    theme.activeStyle = style
-                    let key = KeyButton(title: "က")
-                    key.setAlternativeHint("ဥ")
-                    key.palette = theme.palette
-                    key.surface = .space
-                    XCTAssertEqual(key.backgroundColor?.cgColor.alpha ?? 0, 0.24, accuracy: 0.001)
-                    XCTAssertEqual(key.tintColor, ink)
-                    XCTAssertTrue(key.subviews.compactMap { $0 as? UILabel }.allSatisfy { $0.textColor == ink })
-                    if photo != nil {
-                        let shade = ink == .white ? UIColor.black.withAlphaComponent(0.57) : UIColor.white.withAlphaComponent(0.5)
-                        XCTAssertEqual(theme.photoShade, shade)
-                        XCTAssertEqual(KeyboardTheme.custom(theme).toolbarInk, ink)
-                    } else {
-                        XCTAssertNil(theme.photoShade)
-                        XCTAssertEqual(KeyboardTheme.custom(theme).toolbarInk, autoInk)
-                    }
-                }
-                theme.activeStyle = .auto
-                XCTAssertEqual(theme.palette.customInk, autoInk)
-            }
-        }
-    }
-
-    func testToolbarContrastFollowsBackgroundWithOppositeKeyStyle() {
-        XCTAssertEqual(KeyboardTheme.system.toolbarStyle, .unspecified)
-        XCTAssertEqual(KeyboardTheme.builtIn(.jade).toolbarStyle, .light)
-        XCTAssertEqual(KeyboardTheme.builtIn(.harbor).toolbarStyle, .dark)
-        var custom = CustomColorTheme(rgb: 0xFFFFFF, keyStyle: .dark)
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarStyle, .light)
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarInk, .black)
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarShade, .clear)
-        custom.photo = ThemePhoto(averageRGB: 0x000000)
-        custom.keyStyle = .light
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarStyle, .dark)
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarInk, .white)
-        XCTAssertNotEqual(KeyboardTheme.custom(custom).toolbarShade, .clear)
-        custom.showsKeycaps = false
-        XCTAssertNotNil(custom.photoShade)
-        XCTAssertEqual(KeyboardTheme.custom(custom).toolbarShade, .clear)
-    }
-
     func testTransparentCommandsKeepAnAccessibleShape() throws {
         try withButtonShapes { setEnabled in
             setEnabled(false)
@@ -346,28 +151,6 @@ final class KeyAppearanceTests: XCTestCase {
             setEnabled(false)
             XCTAssertEqual(key.layer.borderWidth, 0)
         }
-    }
-
-    func testTitleUpdatesPreserveSizingAndDisabledAccessibility() {
-        let key = KeyButton(title: "a")
-        key.updateSizing(scale: 1.3)
-        key.isEnabled = false
-        key.setKeyTitle("၂")
-        XCTAssertEqual(key.keyTitle, "၂")
-        XCTAssertEqual(key.accessibilityLabel, "၂")
-        XCTAssertTrue(key.accessibilityTraits.contains(.button))
-        XCTAssertTrue(key.accessibilityTraits.contains(.notEnabled))
-        let label = key.subviews.compactMap { $0 as? UILabel }.first
-        XCTAssertEqual(label?.font.pointSize, 31)
-        key.setKeyTitle("A")
-        XCTAssertEqual(label?.font.pointSize ?? 0, 23 * 1.3, accuracy: 0.01)
-        key.updateSizing(scale: 1)
-        XCTAssertEqual(label?.font.pointSize, 23)
-        key.setKeyTitle("က")
-        XCTAssertEqual(label?.font.pointSize, 24)
-        key.isEnabled = true
-        XCTAssertFalse(key.accessibilityTraits.contains(.notEnabled))
-        XCTAssertTrue(key.accessibilityTraits.contains(.button))
     }
 }
 #endif

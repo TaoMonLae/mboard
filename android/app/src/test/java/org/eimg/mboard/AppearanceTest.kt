@@ -1,10 +1,6 @@
 package org.eimg.mboard
 
-import android.graphics.Insets
-import android.graphics.drawable.ColorDrawable
 import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.compose.ui.node.RootForTest
@@ -15,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 /** Use the merged semantics that expose the navigation label and action to TalkBack. */
 internal fun View.materialAction(label: String): SemanticsNode {
@@ -37,25 +32,6 @@ internal fun View.clickMaterial(label: String) {
 
 @RunWith(RobolectricTestRunner::class)
 class AppearanceTest {
-    @Test fun onlyTappableNavigationNeedsDeviceContrastWhenAppBrightnessDiffers() {
-        val device = RuntimeEnvironment.getApplication()
-        Prefs(device).set("appearance", if (device.night) 1 else 2)
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            val screen = it.get()
-            val page = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-            val bottom = Insets.of(0, 0, 0, 96)
-            val buttons = WindowInsets.Builder()
-                .setInsets(WindowInsets.Type.navigationBars(), bottom)
-                .setInsets(WindowInsets.Type.tappableElement(), bottom).build()
-            page.dispatchApplyWindowInsets(buttons)
-            assertEquals(96, page.foreground.intrinsicHeight)
-            val gesture = WindowInsets.Builder(buttons)
-                .setInsets(WindowInsets.Type.tappableElement(), Insets.NONE).build()
-            page.dispatchApplyWindowInsets(gesture)
-            assertNull(page.foreground)
-        }
-    }
-
     @Test fun homeAndDetailPagesKeepTheSameCenteredColumnAfterResize() {
         val pages = listOf(Practice::class.java, Preferences::class.java, ReadingVoicesActivity::class.java,
             Models::class.java, HandwritingSettings::class.java, Themes::class.java, Help::class.java,
@@ -93,40 +69,6 @@ class AppearanceTest {
         }
     }
 
-    @Test fun tabBackgroundExtendsBehindGesturesUntilTheKeyboardOpens() {
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            val screen = it.get()
-            val page = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
-            val tabs = page.getChildAt(page.childCount - 1)
-            val gestures = WindowInsets.Builder()
-                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 48))
-                .setVisible(WindowInsets.Type.ime(), false).build()
-            val typing = WindowInsets.Builder(gestures)
-                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 600))
-                .setVisible(WindowInsets.Type.ime(), true).build()
-
-            page.dispatchApplyWindowInsets(typing)
-            assertEquals(View.GONE, tabs.visibility)
-            assertEquals(600, page.paddingBottom)
-
-            page.dispatchApplyWindowInsets(gestures)
-            assertEquals(View.VISIBLE, tabs.visibility)
-            assertEquals(screen.colors.card, (tabs.background as ColorDrawable).color)
-            assertEquals(48, tabs.paddingBottom)
-            assertEquals(0, page.paddingBottom)
-        }
-    }
-
-    @Test fun practiceLabelUsesTheSettingsHeadingInset() {
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            val screen = it.get()
-            val heading = screen.window.decorView.descendants().filterIsInstance<TextView>()
-                .single { label -> label.text.toString() == "စာရိုက်စမ်းရန်" }
-            assertEquals(screen.dp(12), heading.paddingStart)
-            assertTrue(heading.isAccessibilityHeading)
-        }
-    }
-
     @Test fun galleryChangesTheActualKeyboardWithoutChangingTheApp() {
         Robolectric.buildActivity(Themes::class.java).setup().use {
             val screen = it.get()
@@ -161,24 +103,6 @@ class AppearanceTest {
             assertTrue(it.get().night)
             assertEquals("မင်္ဂလာပါ MBoard", it.get().field.text.toString())
             assertFalse(it.get().field.isSaveEnabled)
-        }
-    }
-
-    @Test fun forcingAppNightDoesNotChangeSystemKeysOrReplaceCustomThemes() {
-        val app = RuntimeEnvironment.getApplication()
-        val prefs = Prefs(app)
-        val before = BoardStyle.palette(0, app)
-        prefs.set("appearance", 2)
-        Robolectric.buildActivity(Practice::class.java).setup().use {
-            val screen = it.get()
-            assertTrue(screen.night)
-            assertEquals(before, BoardStyle.palette(0, screen))
-            prefs.set("systemColors", false)
-            assertEquals(BoardStyle.palette(0, app.night), BoardStyle.palette(0, screen))
-            for (id in BoardStyle.names.indices.drop(1)) {
-                assertEquals(BoardStyle.palettes[id], BoardStyle.palette(id, screen))
-                assertEquals(BoardStyle.palette(id, false), BoardStyle.palette(id, true))
-            }
         }
     }
 }

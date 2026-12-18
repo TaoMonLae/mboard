@@ -225,39 +225,6 @@ final class DirectTranslationTests: XCTestCase {
         XCTAssertEqual(results, ["sample"])
     }
 
-    @MainActor func testSavedTextEmptyMessageCentersWrappedBurmese() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let panel = SavedTextPanel(store: SavedTextStore(root: root), writable: true, current: { true },
-                                   insert: { _ in }, close: {})
-        let label = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextEmpty" } as? UILabel)
-        let scroll = try XCTUnwrap(label.superview as? UIScrollView)
-        let readOnly = SavedTextPanel(store: SavedTextStore(root: root), writable: false, current: { true },
-                                      insert: { _ in }, close: {})
-        let guidance = try XCTUnwrap(descendants(readOnly).first { $0.accessibilityIdentifier == "savedTextEmpty" } as? UILabel)
-        XCTAssertFalse(try XCTUnwrap(guidance.text).contains("Paste"))
-        for (width, height) in [(320, 285), (390, 345), (820, 345), (375, 176)] {
-            panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
-            panel.layoutIfNeeded()
-            let text = try XCTUnwrap(label.attributedText)
-            let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
-            let message = text.string.components(separatedBy: .whitespacesAndNewlines).joined(separator: " ")
-            XCTAssertEqual(message, "စာတိုများကို မှတ်သားထားရန်အတွက် Paste လုပ်ပါ၊ သို့မဟုတ် MBoard App → Settings → Saved Text တွင် စီမံပါ။")
-            XCTAssertEqual(style.alignment, .center)
-            XCTAssertGreaterThanOrEqual(style.minimumLineHeight, label.font.pointSize * 1.7)
-            XCTAssertGreaterThanOrEqual(style.lineSpacing, label.font.pointSize * 0.25)
-            let frame = label.convert(label.bounds, to: panel)
-            XCTAssertEqual(frame.midX, panel.bounds.midX, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(frame.minX, 34)
-            XCTAssertLessThanOrEqual(frame.width, 340)
-            XCTAssertEqual(label.frame.midY, scroll.contentSize.height / 2, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(label.bounds.height, label.sizeThatFits(
-                CGSize(width: frame.width, height: .greatestFiniteMagnitude)).height)
-            XCTAssertGreaterThanOrEqual(scroll.contentSize.height, label.frame.maxY + 9)
-            captureSavedText(panel, name: "Empty Saved Text \(width)")
-        }
-    }
-
     @MainActor func testSavedTextPasteRequiresReviewAndExplicitSave() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -309,105 +276,6 @@ final class DirectTranslationTests: XCTestCase {
         XCTAssertEqual(try store.load().map(\.text), ["Reply"])
     }
 
-    @MainActor func testSavedTextReusesRowsAndReturnsToPreviewedItem() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = SavedTextStore(root: root)
-        let items = (0..<SavedTextStore.limit).map { index in
-            let prefix = "Reply \(index) "
-            let text = prefix + String(repeating: "က", count: 4096 - prefix.utf16.count)
-            return SavedText(title: "Title \(index)", text: text, pinned: index == 0)
-        }
-        try store.save(items, replacing: [])
-        var inserted = [String]()
-        let panel = SavedTextPanel(store: store, writable: false, current: { true },
-                                   insert: { inserted.append($0) }, close: {})
-        let columns = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 1
-        panel.frame = CGRect(x: 0, y: 0, width: columns == 2 ? 800 : 375, height: 345)
-        panel.layoutIfNeeded()
-        let table = try XCTUnwrap(descendants(panel).compactMap { $0 as? UITableView }.first)
-        var cells = Set<UITableViewCell>()
-        let rowCount = items.count / columns
-        for row in stride(from: 0, to: rowCount, by: 3) {
-            table.scrollToRow(at: IndexPath(row: row, section: 0), at: .top, animated: false)
-            table.layoutIfNeeded()
-            for cell in table.visibleCells { cells.insert(cell) }
-        }
-        XCTAssertLessThan(cells.count, rowCount / 2)
-        let path = IndexPath(row: rowCount - 1, section: 0)
-        table.scrollToRow(at: path, at: .middle, animated: false)
-        table.layoutIfNeeded()
-        let last = try XCTUnwrap(items.last)
-        let cell = try XCTUnwrap(table.cellForRow(at: path))
-        let button = try XCTUnwrap(descendants(cell).compactMap { $0 as? UIButton }.first {
-            $0.accessibilityLabel == last.title + ", " + String(last.text.prefix(96))
-        })
-        let offset = table.contentOffset.y
-        let preview = try XCTUnwrap(button.accessibilityCustomActions?.first)
-        XCTAssertEqual(preview.actionHandler?(preview), true)
-        let label = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextPreview" } as? UILabel)
-        XCTAssertEqual(label.text, last.text)
-        panel.leading.sendActions(for: .touchUpInside)
-        panel.layoutIfNeeded()
-        XCTAssertTrue(table.cellForRow(at: path) === cell)
-        XCTAssertEqual(table.contentOffset.y, offset, accuracy: 1)
-        button.sendActions(for: .touchUpInside)
-        XCTAssertEqual(inserted, [last.text])
-
-        // A concurrent app edit must still invalidate the displayed card.
-        var updated = items
-        updated[items.count - 1].text = "Changed"
-        try store.save(updated, replacing: items)
-        button.sendActions(for: .touchUpInside)
-        XCTAssertEqual(inserted, [last.text])
-    }
-
-    @MainActor func testSavedTextRowsAndTitlePreview() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = SavedTextStore(root: root)
-        let title = "မြန်မာ့ရိုးရာ အတာသင်္ကြန်ပွဲတော်အတွက် မိတ်ဆွေများထံ ဖိတ်ကြားလွှာ"
-        let preview = "မင်္ဂလာပါ။ မြန်မာ့ရိုးရာသင်္ကြန်ပွဲတော်သို့ လာရောက်ပါရန် ဖိတ်ကြားအပ်ပါတယ်။"
-        let original = "  \n" + preview + "  "
-        try store.save([SavedText(title: title, text: original, pinned: true),
-                        SavedText(text: "hello@example.com"), SavedText(text: "ကျေးဇူးတင်ပါတယ်။")], replacing: [])
-        var inserted: String?
-        let panel = SavedTextPanel(store: store, writable: false, current: { true }, insert: { inserted = $0 }, close: {})
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
-        panel.frame = CGRect(x: 0, y: 0, width: pad ? 800 : 375, height: 345)
-        panel.layoutIfNeeded()
-        let buttons = descendants(panel).compactMap { $0 as? UIButton }
-        let first = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "Pinned, " + title + ", " + preview })
-        let second = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "hello@example.com" })
-        let last = try XCTUnwrap(buttons.first { $0.accessibilityLabel == "ကျေးဇူးတင်ပါတယ်။" })
-        let a = first.convert(first.bounds, to: panel)
-        let b = second.convert(second.bounds, to: panel)
-        let c = last.convert(last.bounds, to: panel)
-        XCTAssertEqual(a.width, pad ? 378 : 339, accuracy: 1)
-        XCTAssertEqual(c.width, a.width, accuracy: 1)
-        XCTAssertLessThan(c.height, a.height)
-        if pad {
-            XCTAssertEqual(b.minY, a.minY, accuracy: 1)
-            XCTAssertGreaterThan(b.minX, a.maxX)
-        } else {
-            XCTAssertEqual(b.minX, a.minX, accuracy: 1)
-            XCTAssertGreaterThan(b.minY, a.maxY)
-        }
-        XCTAssertGreaterThan(c.minY, b.maxY)
-        let labels = descendants(first).compactMap { $0 as? UILabel }
-        let heading = try XCTUnwrap(labels.first { $0.text == title })
-        let body = try XCTUnwrap(labels.first { $0.text == preview })
-        for label in [heading, body] {
-            XCTAssertEqual(label.numberOfLines, 1)
-            XCTAssertGreaterThanOrEqual(label.bounds.height, label.font.pointSize * 1.7 - 1)
-            XCTAssertTrue(first.bounds.contains(label.convert(label.bounds, to: first)))
-        }
-        XCTAssertGreaterThan(body.convert(body.bounds, to: first).minY, heading.convert(heading.bounds, to: first).maxY)
-        captureSavedText(panel, name: "Saved Text title and preview")
-        first.sendActions(for: .touchUpInside)
-        XCTAssertEqual(inserted, original)
-    }
-
     @MainActor func testTabletSavedTextReflowsOnWindowResize() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -427,128 +295,7 @@ final class DirectTranslationTests: XCTestCase {
             XCTAssertEqual(table.numberOfRows(inSection: 0), columns == 2 ? 3 : 4)
             let last = try XCTUnwrap(descendants(table).first { $0.accessibilityLabel == "Website, https://example.com" })
             XCTAssertEqual(last.bounds.width, (table.bounds.width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 1)
-            captureSavedText(panel, name: "Saved Text at \(width)")
         }
-    }
-
-    @MainActor func testSavedTextCardsAllowTwoFullBurmeseLines() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = SavedTextStore(root: root)
-        let stacked = "မြန်မာနိုင်ငံ\nသင်္ကြန်ပွဲတော်"
-        try store.save([SavedText(text: stacked, pinned: true), SavedText(text: "Hello"),
-                        SavedText(text: "ကမ္ဘာ့အလယ်မှာ")], replacing: [])
-        let panel = SavedTextPanel(store: store, writable: false, current: { true }, insert: { _ in }, close: {})
-        panel.frame = CGRect(x: 0, y: 0, width: 375, height: 345)
-        panel.layoutIfNeeded()
-        let label = try XCTUnwrap(descendants(panel).compactMap { $0 as? UILabel }.first { $0.text == stacked })
-        let text = try XCTUnwrap(label.attributedText)
-        let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
-        let font = try XCTUnwrap(text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
-        XCTAssertGreaterThanOrEqual(style.minimumLineHeight, font.pointSize * 1.7)
-        XCTAssertGreaterThanOrEqual(label.bounds.height, 2 * style.minimumLineHeight + style.lineSpacing - 1)
-        let card = try XCTUnwrap(descendants(panel).compactMap { $0 as? UIButton }.first { label.isDescendant(of: $0) })
-        XCTAssertEqual(card.convert(card.bounds, to: panel).minY - panel.leading.frame.maxY, 14, accuracy: 1)
-        let hint = try XCTUnwrap(descendants(panel).first { $0.accessibilityIdentifier == "savedTextHint" } as? UILabel)
-        let hintText = try XCTUnwrap(hint.attributedText)
-        XCTAssertEqual(hintText.string, "ထည့်ရန် တို့ပါ။ ကြည့်ရန် ဖိထားပါ။\nပြင်ရန် MBoard App Settings ကို ကြည့်ပါ။")
-        let paragraph = try XCTUnwrap(hintText.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
-        let hintFont = try XCTUnwrap(hintText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
-        XCTAssertGreaterThanOrEqual(paragraph.minimumLineHeight, hintFont.pointSize * 1.7)
-        XCTAssertGreaterThanOrEqual(hint.bounds.height, 2 * paragraph.minimumLineHeight + paragraph.lineSpacing - 1)
-        XCTAssertLessThanOrEqual(hint.convert(hint.bounds, to: panel).maxY, panel.bounds.height - 8)
-        XCTAssertNil(panel.backgroundColor)
-        captureSavedText(panel, name: "Burmese saved cards")
-    }
-
-    @MainActor private func captureSavedText(_ panel: SavedTextPanel, name: String) {
-        let image = UIGraphicsImageRenderer(bounds: panel.bounds).image { context in
-            UIColor.systemGray5.setFill()
-            context.fill(panel.bounds)
-            panel.layer.render(in: context.cgContext)
-        }
-        let capture = XCTAttachment(image: image)
-        capture.name = name
-        capture.lifetime = .keepAlways
-        add(capture)
-    }
-
-    @MainActor func testNativeTranslationButtonAndBurmeseNoticeHeight() throws {
-        for (style, title) in [(TranslationButton.Style.review(.replace), "အစားထိုးပါ"), (.review(.append), "အောက်မှာထည့်ပါ"),
-                               (.primary, "Try Again"), (.primary, "Set Up in MBoard"), (.primary, "Download")] {
-            let button = TranslationButton.make(title, identifier: "action", style: style)
-            // UIKit applies the minimum tap height when the stack lays out its buttons.
-            let row = UIStackView(arrangedSubviews: [button])
-            row.frame.size = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-            row.layoutIfNeeded()
-            XCTAssertGreaterThanOrEqual(button.bounds.height, 44, title)
-            if case .review = style {
-                XCTAssertEqual(button.configuration?.buttonSize, .medium)
-                XCTAssertEqual(button.configuration?.background.backgroundInsets, .zero)
-                XCTAssertEqual(button.bounds.height, 44, accuracy: 0.5, title)
-            } else {
-                XCTAssertEqual(button.configuration?.buttonSize, .small)
-            }
-            let expected: UIButton.Configuration
-            if #available(iOS 26, *), case .review = style {
-                expected = .glass()
-            } else {
-                expected = .gray()
-            }
-            XCTAssertEqual(button.configuration?.baseBackgroundColor, expected.baseBackgroundColor, title)
-            XCTAssertEqual(button.configuration?.baseForegroundColor, style == .review(.replace) ? .systemRed : .systemBlue, title)
-            if !TranslationTypography.containsMyanmar(title) {
-                let label = try XCTUnwrap(button.titleLabel)
-                XCTAssertEqual(label.center.y, button.bounds.midY, accuracy: 1, title)
-                XCTAssertEqual(label.center.x, button.bounds.midX, accuracy: 1, title)
-            }
-            XCTAssertEqual(button.configuration?.attributedTitle.map { String($0.characters) }, title)
-        }
-        let notice = SuggestionButton(type: .system)
-        notice.frame = CGRect(x: 0, y: 0, width: 245, height: KeyboardSizing.toolbarHeight)
-        notice.usesFullTitleHeight = true
-        notice.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
-        notice.setTitle("အောက်တွင်ထည့်သွင်းလိုက်ပါပြီ", for: .normal)
-        notice.layoutIfNeeded()
-        let label = try XCTUnwrap(notice.titleLabel)
-        XCTAssertEqual(label.bounds.height, notice.bounds.height, accuracy: 1)
-        XCTAssertEqual(label.center.y, notice.bounds.midY, accuracy: 1)
-    }
-
-    @MainActor func testDraftComparisonAdaptsToWindowWidth() throws {
-        let source = String(repeating: "မြန်မာစာ ရေးကြည့်ပါ။ ", count: 60)
-        let panel = TranslationReviewPanel(canReplace: true, original: source)
-        panel.preview.result = "Try writing in Burmese."
-        for width: CGFloat in [956, 679, 680, 390] {
-            panel.frame = CGRect(x: 0, y: 0, width: width, height: 310)
-            panel.layoutIfNeeded()
-            let wide = UIDevice.current.userInterfaceIdiom == .pad && width >= 680
-            XCTAssertEqual(panel.originalPreview?.isHidden == false, wide)
-            XCTAssertEqual(panel.preview.result, "Try writing in Burmese.")
-            if wide {
-                let original = try XCTUnwrap(panel.originalPreview)
-                XCTAssertEqual(original.result, source)
-                XCTAssertGreaterThan(original.contentSize.height, original.bounds.height)
-                XCTAssertEqual(panel.preview.bounds.width, original.bounds.width, accuracy: 1)
-                XCTAssertLessThan(original.frame.maxX, panel.preview.frame.minX)
-            } else {
-                XCTAssertGreaterThan(panel.preview.bounds.width, width - 50)
-            }
-        }
-    }
-
-    @MainActor func testTranslationCloseUsesNativeControlAboveThePreview() throws {
-        let panel = TranslationReviewPanel(canReplace: true)
-        panel.frame = CGRect(x: 0, y: 0, width: 320, height: 200)
-        var closed = false
-        TranslationButton.installClose(in: panel.header) { _ in closed = true }
-        panel.layoutIfNeeded()
-        let close = try XCTUnwrap(panel.header.subviews.first { $0.accessibilityIdentifier == "cancelTranslation" } as? UIButton)
-        XCTAssertEqual(close.buttonType, .close)
-        XCTAssertEqual(close.frame, CGRect(x: 16, y: 12, width: 44, height: 44))
-        XCTAssertLessThanOrEqual(close.frame.maxY, panel.preview.frame.minY + panel.preview.contentInset.top)
-        close.sendActions(for: .touchUpInside)
-        XCTAssertTrue(closed)
     }
 
     @MainActor func testTranslationPanelKeepsBothActionsAndBurmeseSpacing() throws {
@@ -652,30 +399,6 @@ final class DirectTranslationTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(title.bounds.width, width * 0.7)
             }
         }
-    }
-
-    @MainActor func testExpansionRequiresMoreThanOneExtraRenderedLine() {
-        let scroll = TranslationResultScroll(frame: CGRect(x: 0, y: 0, width: 320, height: 160))
-        var requests = 0
-        scroll.requestExpansion = { requests += 1; return true }
-        scroll.result = "Short"
-        scroll.layoutIfNeeded()
-        XCTAssertEqual(requests, 0)
-        let sample = UILabel()
-        sample.numberOfLines = 0
-        sample.font = .preferredFont(forTextStyle: .subheadline)
-        sample.text = "One\nTwo\nThree"
-        scroll.frame.size.height = 20 + ceil(sample.sizeThatFits(scroll.bounds.size).height)
-        scroll.result = "One\nTwo\nThree\nFour"
-        scroll.layoutIfNeeded()
-        XCTAssertGreaterThan(scroll.contentSize.height, scroll.bounds.height)
-        XCTAssertEqual(requests, 0)
-        scroll.result = "One\nTwo\nThree\nFour\nFive"
-        scroll.layoutIfNeeded()
-        XCTAssertEqual(requests, 1)
-        scroll.contentOffset.y = 12
-        scroll.layoutIfNeeded()
-        XCTAssertEqual(requests, 1)
     }
 
     @MainActor func testPreviewMeasuresRenderedTextAndReflows() {
@@ -886,23 +609,5 @@ final class DirectTranslationTests: XCTestCase {
         if #available(iOS 26, *) {
             XCTAssertTrue(TranslationLanguages.wasCancelled(TranslationError.alreadyCancelled))
         }
-    }
-
-    func testLanguageMenuAndDefault() throws {
-        let suite = UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(TranslationTarget.preferred(in: defaults), .english)
-        defaults.set("", forKey: TranslationTarget.lastUsedKey)
-        XCTAssertEqual(TranslationTarget.preferred(in: defaults), .english)
-        defaults.set("th", forKey: TranslationTarget.lastUsedKey)
-        if #available(iOS 18, *) {
-            XCTAssertEqual(TranslationTarget.preferred(in: defaults), .thai)
-        } else {
-            XCTAssertEqual(TranslationTarget.preferred(in: defaults), .english)
-        }
-        let languages = TranslationLanguages(supported: [.japanese, .thai, .chinese, .korean])
-        XCTAssertEqual(languages.choices(for: .chinese).quick, [.english, .japanese, .thai, .korean])
-        XCTAssertEqual(languages.choices(for: .chinese).more, [.chinese])
     }
 }

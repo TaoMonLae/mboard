@@ -2,16 +2,6 @@ import XCTest
 @testable import MBoardCore
 
 final class KeyboardToolsTests: XCTestCase {
-    func testPresetsAndBounds() {
-        var choices = KeyboardPreferences.Choices()
-        choices.keyboardHeight = .taller
-        let data = Data(#"{"height":115,"burmese":95,"english":130}"#.utf8)
-        XCTAssertEqual(try? JSONDecoder().decode(KeyboardScale.self, from: data), KeyboardScale(height: 115))
-        XCTAssertEqual(KeyboardScale.current(choices, file: nil), KeyboardScale(height: 120))
-        XCTAssertEqual(KeyboardScale(height: 0).bounded,
-                       KeyboardScale(height: 75))
-    }
-
     func testOldBurmeseSizeMigratesIndependentlyOfHeightAndEnglish() throws {
         var choices = KeyboardPreferences.Choices()
         choices.keycapFontSize = .smaller

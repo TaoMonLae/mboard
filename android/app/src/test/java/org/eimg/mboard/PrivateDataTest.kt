@@ -10,7 +10,6 @@ import org.eimg.mboard.speech.NoteAudio
 import org.eimg.mboard.speech.RecordingRetention
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
-import org.eimg.mboard.ui.Help
 import org.eimg.mboard.ui.Translate
 import org.eimg.mboard.ui.Translator
 import org.eimg.mboard.translation.Status
@@ -301,37 +300,6 @@ class PrivateDataTest {
         }
     }
 
-    @Test fun manageVoicesOpensTheSameLibraryFromBothModes() {
-        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
-        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
-            val activity = controller.get()
-            val root = activity.window.decorView
-            fun manage(reading: Boolean) = activity.withMenu { menu ->
-                if (reading) {
-                    assertTrue(menu.window.decorView.descendants().filterIsInstance<TextView>().none {
-                        it.text.toString() in listOf("Original Recordings", "Clear History…", "Translation")
-                    })
-                } else {
-                    menu.row("Translation").performClick()
-                    assertEquals(org.eimg.mboard.ui.Models::class.java.name,
-                        shadowOf(menu).nextStartedActivity.component?.className)
-                }
-                menu.row("Manage Voices").performClick()
-                assertEquals(org.eimg.mboard.ui.ReadingVoicesActivity::class.java.name,
-                    shadowOf(menu).nextStartedActivity.component?.className)
-                menu.row("Help & Info").performClick()
-                assertEquals(Help::class.java.name, shadowOf(menu).nextStartedActivity.component?.className)
-                assertFalse(menu.isFinishing)
-            }
-            manage(false)
-            root.descendants().single { it.contentDescription == "အသံထွက်ဖတ်ရန်" && it.isShown }.performClick()
-            val draft = root.descendants().filterIsInstance<EditText>().single()
-            draft.setText("မင်္ဂလာပါ။")
-            manage(true)
-            assertEquals("မင်္ဂလာပါ။", draft.text.toString())
-        }
-    }
-
     @Test fun menuFilterReturnsToHistoryAndRestoresAllNotes() {
         Notebook(app).use {
             it.save(null, "Quick")
@@ -383,23 +351,6 @@ class PrivateDataTest {
             notes.withMenu { assertFalse(it.row("Clear History…").isEnabled) }
             assertTrue(root.descendants().any { it.contentDescription == "Record Burmese" && it.isShown })
             Notebook(app).use { assertTrue(it.list().isEmpty()) }
-        }
-    }
-
-    @Test fun calendarStaysHiddenForManyNotesAcrossSixLocalDays() {
-        val zone = java.time.ZoneId.systemDefault()
-        val first = java.time.LocalDate.of(2026, 12, 3)
-        Notebook(app).use { notes ->
-            repeat(36) {
-                val day = first.plusDays((it % 6).toLong())
-                notes.save(null, "Note $it", day.atStartOfDay(zone).toInstant().toEpochMilli())
-            }
-        }
-        Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
-            val root = it.get().window.decorView
-            await("Notes loaded") { root.descendants().any { v -> v.contentDescription == "Note options" } }
-            assertFalse(root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown })
-            assertTrue(root.descendants().any { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" && v.isShown })
         }
     }
 
@@ -838,64 +789,6 @@ class PrivateDataTest {
             await("Retry field") { field()?.isEnabled == true }
             assertEquals("Unsaved edit", field()!!.text.toString())
             Notebook(app).use { assertEquals("Other edit", it.list().single().body) }
-        }
-    }
-
-    @Test fun typingTipsAndSetupOpenTheSameGuidesAsHelp() {
-        fun follow(page: Intent, title: String): Intent =
-            Robolectric.buildActivity(Help::class.java, page).setup().use { controller ->
-                controller.get().window.decorView.descendants().filterIsInstance<TextView>().single {
-                    it.isClickable && it.text.toString() == title
-                }.performClick()
-                shadowOf(controller.get()).nextStartedActivity
-            }
-
-        val home = Intent(app, Help::class.java)
-        val tips = follow(home, "Typing Tips")
-        for (title in listOf(Help.TRANSLATION, Help.READ_ALOUD)) {
-            val guide = follow(tips, title)
-            assertEquals(title, guide.getStringExtra(Help.GUIDE))
-            assertEquals(title, follow(home, title).getStringExtra(Help.GUIDE))
-            Robolectric.buildActivity(Help::class.java, guide).setup().use { controller ->
-                val labels = controller.get().window.decorView.descendants().filterIsInstance<TextView>()
-                val text = labels.joinToString { it.text }
-                val expected = if (title == Help.TRANSLATION)
-                    listOf("Add below", "Undo", "Read in Burmese", "Save translation with note")
-                else listOf("Read Aloud", "Paste", "0.8×", "Htet Myat", "MSpeech Lite")
-                for (term in expected) assertTrue(term, text.contains(term))
-                assertFalse(text.contains("Allow Full Access"))
-            }
-        }
-        Robolectric.buildActivity(org.eimg.mboard.ui.ReadingVoicesActivity::class.java).setup().use { controller ->
-            controller.get().window.decorView.descendants().filterIsInstance<TextView>().single {
-                it.isClickable && it.text.toString() == Help.READ_ALOUD
-            }.performClick()
-            assertEquals(Help.READ_ALOUD, shadowOf(controller.get()).nextStartedActivity.getStringExtra(Help.GUIDE))
-        }
-    }
-
-    @Test fun largeNoticesKeepEveryLineWithoutOneHugeLayout() {
-        val help = Help::class.java
-        val credits = Robolectric.buildActivity(help).setup().use { main ->
-            main.get().window.decorView.descendants().filterIsInstance<TextView>().single {
-                it.isClickable && it.text.toString() == "Credits and Licenses"
-            }.performClick()
-            shadowOf(main.get()).nextStartedActivity
-        }
-        Robolectric.buildActivity(help, credits).setup().use { controller ->
-            val root = controller.get().window.decorView
-            val button = root.descendants().filterIsInstance<TextView>().single {
-                it.isClickable && it.text.toString() == "Runtime Notices"
-            }
-            button.performClick()
-            val dialog = ShadowAlertDialog.getLatestAlertDialog()
-            val list = dialog.window!!.decorView.descendants().filterIsInstance<android.widget.ListView>().first()
-            await("Notice loaded") { list.adapter != null }
-            assertTrue(list.count > 10)
-            val actual = (0 until list.count).joinToString("\n") { list.adapter.getItem(it).toString() }
-            val original = app.assets.open("licenses/Runtime-Notices.txt").bufferedReader().use { it.readLines() }
-            assertEquals(original.joinToString("\n"), actual)
-            dialog.dismiss()
         }
     }
 

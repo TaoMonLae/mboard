@@ -64,10 +64,11 @@ final class TranslationPackTests: XCTestCase {
     }
 
     func testReleaseInstall() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MBOARD_TEST_RELEASE_PACKS"] == "1",
+                          "Opt in to installing the full translation pack")
         let dir = try scratch()
         let assets = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("releases/translation-v1")
-        guard FileManager.default.fileExists(atPath: assets.path) else { throw XCTSkip("Local translation assets unavailable") }
         let cache = dir.appendingPathComponent("cache")
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         for asset in TranslationPack.assets {
