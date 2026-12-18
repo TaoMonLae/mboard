@@ -889,7 +889,8 @@ class VoiceNotes : MBoardActivity() {
                 val duration = if (record.isLong) " · " + durationLabel(record.seconds) else ""
                 val kind = if (record.continuous) "∞  " else ""
                 item(label(kind + clock.format(record.created) + duration, 14f, colors.muted), 0)
-                item(privateLabel(record.body.take(240), 16f).apply {
+                val summaryText = if (record.isLong) record.preview(240) else record.body.take(240)
+                item(privateLabel(summaryText, 16f).apply {
                     maxLines = 3
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }, 6)
@@ -923,6 +924,15 @@ class VoiceNotes : MBoardActivity() {
         detail.scrollTo(0, 0)
     }
 
+    private fun Note.preview(limit: Int) = buildString {
+        for (line in body.lineSequence().filterNot { it.isBlank() }) {
+            if (isNotEmpty()) append('\n')
+            append(line, 0, minOf(line.length, limit - length))
+            if (length == limit) break
+        }
+        if (lastOrNull()?.isHighSurrogate() == true) setLength(length - 1)
+    }
+
     private fun card(record: Note, full: Boolean = false): View = column().apply {
         val stamp = if (full) day.format(record.created) + " · " + clock.format(record.created)
             else clock.format(record.created)
@@ -939,8 +949,7 @@ class VoiceNotes : MBoardActivity() {
                 }, dp(48), dp(48))
                 addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
             }, 0)
-            val preview = record.body.take(1200).lineSequence().filterNot { it.isBlank() }.joinToString("\n")
-            item(privateLabel(preview, 18f).apply {
+            item(privateLabel(record.preview(1200), 18f).apply {
                 maxLines = 7
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setLineSpacing(dp(6).toFloat(), 1f)

@@ -30,6 +30,8 @@ class SavedAudioActivity : MBoardActivity() {
     private lateinit var scroll: ScrollView
     private var filter: LocalDate? = null
     private var page = 0
+    private data class Navigation(val filter: LocalDate?, val page: Int, val hasOlder: Boolean)
+    private var navigation: Navigation? = null
     private var request: Pair<UUID, Action>? = null
     private enum class Action { PLAY, SHARE }
     private val route = object : BroadcastReceiver() {
@@ -114,7 +116,10 @@ class SavedAudioActivity : MBoardActivity() {
         val visible = matches.drop(page * 30).take(30)
         val ids = visible.map { it.reading.id }
         if (request?.first !in ids) cancelRequest()
-        if (cards.keys.toList() != ids || ids.isEmpty()) {
+        // A day filter can match exactly the same 30 readings as the current page.
+        val controls = Navigation(filter, page, (page + 1) * 30 < matches.size)
+        if (cards.keys.toList() != ids || navigation != controls) {
+            navigation = controls
             body.removeAllViews()
             val previous = cards.toMap()
             cards.clear()
@@ -134,7 +139,7 @@ class SavedAudioActivity : MBoardActivity() {
                 cards[item.id] = card
                 body.item(card.view, 12)
             }
-            if ((page + 1) * 30 < matches.size) body.item(action("Older readings") { showPage(page + 1, filter) })
+            if (controls.hasOlder) body.item(action("Older readings") { showPage(page + 1, filter) })
         }
         for (entry in visible) cards[entry.reading.id]?.update(entry)
         savedAudio.problem?.let { message(it); savedAudio.problem = null }

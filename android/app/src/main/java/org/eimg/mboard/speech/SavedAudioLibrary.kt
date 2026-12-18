@@ -139,8 +139,10 @@ internal class SavedAudioLibrary(private val app: Context) {
 
     fun prioritize(id: UUID) {
         priority = id
-        if (rendering != id) interrupt()
+        // Interrupt publishes a change synchronously. Observers would cancel
+        // a queued Play or Share if they still saw the previous failure.
         update(id, AudioState.WAITING, onlyFailed = true)
+        if (rendering != id) interrupt()
         schedule()
     }
 

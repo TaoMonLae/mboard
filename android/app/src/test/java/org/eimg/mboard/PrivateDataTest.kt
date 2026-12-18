@@ -8,6 +8,8 @@ import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.speech.Notebook
 import org.eimg.mboard.speech.NoteAudio
 import org.eimg.mboard.speech.RecordingRetention
+import org.eimg.mboard.speech.ReadingVoice
+import org.eimg.mboard.speech.SavedReading
 import org.eimg.mboard.speech.Recording
 import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.ui.Translate
@@ -32,6 +34,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import org.eimg.mboard.ui.SpeechMenuActivity
+import org.eimg.mboard.ui.SavedAudioActivity
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -114,6 +117,34 @@ class PrivateDataTest {
             activity.window.decorView.descendants().filterIsInstance<TextView>()
                 .single { it.text.toString() == org.eimg.mboard.ui.SavedAudioActivity.TITLE }.performClick()
             assertEquals(target, shadowOf(activity).nextStartedActivity.component?.className)
+        }
+    }
+
+    @Test fun savedAudioDateMatchingTheWholeFirstPageCanBeCleared() {
+        val zone = java.time.ZoneId.systemDefault()
+        val latest = java.time.LocalDate.of(2026, 12, 12)
+        repeat(36) { index ->
+            val date = latest.minusDays((index - 29L).coerceAtLeast(0))
+            SavedReading("Reading $index", ReadingVoice.SHOON, 1f,
+                created = date.atStartOfDay(zone).toInstant().toEpochMilli()).save(app)
+        }
+        Robolectric.buildActivity(SavedAudioActivity::class.java).setup().use {
+            val root = it.get().window.decorView
+            fun action(text: String) = root.descendants().filterIsInstance<TextView>()
+                .singleOrNull { view -> view.text.toString() == text }
+            await("First page") { action("Older readings") != null }
+            root.descendants().single { view -> view.contentDescription == "Choose date" }.performClick()
+            await("Calendar") {
+                shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
+                WindowInspector.getGlobalWindowViews().any { view -> view !== root }
+            }
+            WindowInspector.getGlobalWindowViews().single { view -> view !== root }.clickMaterial("12")
+            await("Date filter") { action("Show all") != null }
+            assertNull(action("Older readings"))
+            action("Show all")!!.performClick()
+            action("Older readings")!!.performClick()
+            assertNotNull(action("Newer readings"))
+            assertEquals(6, root.descendants().count { view -> view.contentDescription == "Reading options" })
         }
     }
 
@@ -301,9 +332,10 @@ class PrivateDataTest {
     }
 
     @Test fun menuFilterReturnsToHistoryAndRestoresAllNotes() {
+        val original = " \n".repeat(610) + "First  line\n \t\nSecond"
         Notebook(app).use {
             it.save(null, "Quick")
-            it.save(null, "Long", continuous = true, seconds = 70)
+            it.save(null, original, continuous = true, seconds = 70)
         }
         val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
@@ -317,6 +349,9 @@ class PrivateDataTest {
                 filter.performClick()
             }
             await("Just continuous") { count() == 1 }
+            assertTrue(notes.window.decorView.descendants().filterIsInstance<TextView>()
+                .any { it.text.toString() == "First  line\nSecond" })
+            Notebook(app).use { assertEquals(original, it.list().single { note -> note.continuous }.body) }
             notes.withMenu {
                 val filter = it.row("Continuous Notes Only")
                 assertTrue(filter.isSelected)
