@@ -171,7 +171,7 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
     fun offerSpeech(text: String, language: String?) {
         stopSpeech()
         val error = SpeechStatus(context).apply { visibility = GONE }
-        body.addView(error, 0)
+        body.addView(error, 0, LayoutParams(-1, -2))
         fun update(active: Boolean) {
             speaker.setImageResource(if (active) R.drawable.ic_speech_stop else R.drawable.ic_read_aloud)
             speaker.contentDescription = if (active) "Stop" else "Read translation aloud"

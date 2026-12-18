@@ -76,7 +76,7 @@ Open **MBoard → သိမ်းထားသောအသံများ** or **
 
 Tap a translation speaker to hear the result. Tap the voice name in Read Aloud for **Automatic** or a language override. Automatic recognizes Thai, Japanese kana, Korean Hangul and Chinese characters. Other languages may need manual selection. Play sends the passage to your Android speech engine using an installed offline voice. Manage these voices in Android text-to-speech settings. System voices are for playback only.
 
-Translation packs and speech voices are separate. If a voice is unavailable, tap **Open text-to-speech settings**. For Google’s speech engine, tap the gear beside the engine, choose **Install voice data**, download your language and return to Play.
+Translation packs and speech voices are separate. Tap **Add Korean voice** (or the language shown), choose the language in the Android voice list and download it. If Android opens text-to-speech settings instead, tap the gear beside the engine and choose **Install voice data**. Return to MBoard and tap the speaker again.
 
 On the **MSpeech** tab, tap the speaker above the microphone on the empty screen or to its left in history to open **အသံထွက်ဖတ်ရန်** (Read Aloud). Type or paste Burmese, English or a mix of both. Tap **အသံထွက်ဖတ်ပါ** to listen offline. Pause, resume, stop or choose 0.8×, 1× or 1.2×. Tap the voice name to switch installed voices or open **Manage Voices**. Clear offers Undo. Tap **Back** to return to your notes. Playback stops and your draft stays in memory. Reader text never becomes a saved note. Playback needs no microphone permission, keyboard setup or translation download.
 
@@ -141,7 +141,7 @@ Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first co
 
 ## Verify speech
 
-`VisualTest.floatingReaderFitsAllControlsAtMinimumWidth` checks that the Japanese voice setup action fits a narrow keyboard, opens speech settings without sending any text and disappears when the passage changes.
+`VisualTest.floatingReaderFitsAllControlsAtMinimumWidth` checks that the Japanese voice setup action fits a narrow keyboard, opens the voice installer without sending any text and disappears when the passage changes.
 
 Build `:app:assembleDebug :app:assembleDebugAndroidTest` and set `ANDROID_SERIAL` to a disposable emulator. `bash ci/smoke.sh missingVoice` checks refusal and cancellation during initialization. `bash ci/smoke.sh systemVoice` requires a functioning offline English system voice for playback, pause, speed and resume. Both reset MBoard data and enable its keyboard.
 

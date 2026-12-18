@@ -9,9 +9,6 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import android.text.SpannableStringBuilder
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -30,10 +27,11 @@ import org.eimg.mboard.translation.Passage
 
 // IME contexts need a new task. Never attach the passage or clipboard contents.
 private fun Context.openSpeechSettings() {
-    for (action in listOf("com.android.settings.TTS_SETTINGS", TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA,
-                          Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
+    val engine = Settings.Secure.getString(contentResolver, Settings.Secure.TTS_DEFAULT_SYNTH)
+    val installer = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(engine)
+    for (intent in listOf(installer, Intent("com.android.settings.TTS_SETTINGS"),
+                          Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) {
         try {
-            val intent = Intent(action)
             if (this !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
             return
@@ -53,14 +51,16 @@ internal class SpeechStatus(context: Context) : LinearLayout(context) {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val setup = lazy {
-        context.action("") { context.openSpeechSettings() }.apply {
+        context.settingRow("", icon = R.drawable.ic_read_aloud, kind = RowKind.PAGE) {
+            context.openSpeechSettings()
+        }.apply {
             background = context.ripple(context.colors.soft, 14)
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setSingleLine(false)
-            textSize = 14f
-            setLineSpacing(context.dp(4).toFloat(), 1f)
+            setTextColor(context.colors.accent)
+            minimumHeight = context.dp(48)
+            textSize = 15f
+            setPaddingRelative(context.dp(14), context.dp(8), context.dp(12), context.dp(8))
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
-            this@SpeechStatus.addView(this, LayoutParams(-2, -2))
+            this@SpeechStatus.addView(this, LayoutParams(-1, -2))
         }
     }
 
@@ -78,14 +78,9 @@ internal class SpeechStatus(context: Context) : LinearLayout(context) {
         if (status == SystemReading.UNAVAILABLE && language != null) {
             label.visibility = GONE
             background = null
-            setPadding(0, 0, 0, 0)
+            setPadding(0, context.dp(4), 0, context.dp(12))
             setup.value.visibility = VISIBLE
-            setup.value.text = SpannableStringBuilder().apply {
-                append("${Languages.name(language)} voice unavailable")
-                setSpan(ForegroundColorSpan(context.colors.ink), 0, length, 0)
-                setSpan(StyleSpan(android.graphics.Typeface.BOLD), 0, length, 0)
-                append("\nOpen text-to-speech settings")
-            }
+            setup.value.text = "Add ${Languages.name(language)} voice"
             return
         }
         if (setup.isInitialized()) setup.value.visibility = GONE

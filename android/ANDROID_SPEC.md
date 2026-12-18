@@ -57,7 +57,7 @@ English translations prefer offline US English, then another offline English voi
 
 **System voices.** In keyboard and MSpeech Lite Read Aloud, Automatic recognizes Thai, Japanese kana, Hangul and Han (Mandarin) locally. Keep English and Burmese-English on Nara. The voice menu also offers a manual language for the whole passage without changing the Nara preference. Translate Draft, inline translations and long-note translations use the output language directly, including for saved results. The draft speaker toggles Play/Stop without leaving review.
 
-When a system voice is unavailable, show the language and a separate **Open text-to-speech settings** line as a single tappable control. Open Android speech settings only on tap, without passing the passage. Fall back to the voice data installer or Accessibility settings if needed. The Read Aloud guide distinguishes offline speech voices from translation packs.
+When a system voice is unavailable, show one **Add Korean voice** style action with the requested language, separated from the header and passage. Open the configured speech engine’s voice data installer only on tap, without passing the passage. Fall back to text-to-speech or Accessibility settings if needed. The Read Aloud guide distinguishes offline speech voices from translation packs.
 
 Only Play may pass text to Android TextToSpeech. Check for an installed offline voice matching the language and report setup guidance if unavailable. Never retry with a network voice. Pause or speed changes can repeat the current word or chunk when the engine supplies no word offsets. Stop and disconnect invalidate pending callbacks. Only Nara supports silent preparation, Save Audio and export.
 

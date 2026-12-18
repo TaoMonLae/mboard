@@ -143,7 +143,7 @@ class VisualTest {
             assertEquals(setup.text.length, setup.layout.getLineEnd(setup.lineCount - 1))
             setup.performClick()
             val settings = org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity
-            assertEquals("com.android.settings.TTS_SETTINGS", settings.action)
+            assertEquals(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA, settings.action)
             assertNull(settings.extras)
             assertNull(settings.data)
             panel.show("Hello", 5)
