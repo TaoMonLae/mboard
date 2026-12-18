@@ -49,7 +49,7 @@ class SavedAudioActivity : MBoardActivity() {
             addView(choose, dp(48), dp(48))
             addView(speechMenu("Saved Audio options", colors.ink) {
                 listOf(SpeechAction("Manage Voices", R.drawable.ic_read_aloud) { voices() },
-                    SpeechAction("Clear Saved Audio…", R.drawable.ic_trash, enabled = savedAudio.items.isNotEmpty(),
+                    SpeechAction("Clear Saved Audio", R.drawable.ic_trash, enabled = savedAudio.items.isNotEmpty(),
                         destructive = true) { confirm(savedAudio.items, all = true) })
             }, dp(48), dp(48))
         }, 0)
@@ -187,7 +187,7 @@ class SavedAudioActivity : MBoardActivity() {
                 send.type = "text/plain"
                 send.putExtra(Intent.EXTRA_TEXT, item.text)
             }
-            startActivity(Intent.createChooser(send, if (audio) "Share audio" else "Share text"))
+            startActivity(Intent.createChooser(send, if (audio) "Share Audio" else "Share Text"))
         } catch (_: RuntimeException) { message("Couldn’t share this reading.") }
     }
 
@@ -238,8 +238,8 @@ class SavedAudioActivity : MBoardActivity() {
                 addView(noteCopyButton("Copy reading", reading.text), dp(48), dp(48))
                 addView(speechMenu("Reading options", colors.muted) {
                     listOf(
-                        SpeechAction("Share audio", R.drawable.ic_wave) { perform(reading, Action.SHARE) },
-                        SpeechAction("Share text", R.drawable.ic_share) { share(reading, audio = false) },
+                        SpeechAction("Share Audio", R.drawable.ic_wave) { perform(reading, Action.SHARE) },
+                        SpeechAction("Share Text", R.drawable.ic_share) { share(reading, audio = false) },
                         SpeechAction("Delete", R.drawable.ic_trash, destructive = true) {
                             savedAudio.items.firstOrNull { it.reading.id == reading.id }?.let { confirm(listOf(it)) }
                         }

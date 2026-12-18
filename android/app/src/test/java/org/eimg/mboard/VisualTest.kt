@@ -576,8 +576,11 @@ class VisualTest {
                 val main = it.get().findViewById<View>(android.R.id.content)
                 capture(if (reading) "ReaderMenu" else "SpeechMenu", main, 720, 1560)
                 val rows = main.descendants().filterIsInstance<android.widget.Button>().toList()
-                assertEquals(if (reading) 3 else 7, rows.size)
-                assertTrue(rows.any { row -> row.text.toString() == "Saved Audio" })
+                val expected = if (reading) listOf("Library", "Saved Audio", "Read Aloud", "Manage Voices")
+                    else listOf("Library", "Saved Audio", "Continuous Notes Only", "Speech & Translation",
+                        "Manage Voices", "Translation", "Data & Storage", "Original Recordings", "Clear History…")
+                val labels = main.descendants().filterIsInstance<TextView>().map { view -> view.text.toString() }
+                assertEquals(expected + listOf("About MSpeech", "Help & Info"), labels.filter { label -> label != "Menu" }.toList())
                 assertTrue(rows.all { row -> row.height >= row.context.dp(48) && row.layout.lineCount == 1 })
                 assertFalse(main.descendants().filterIsInstance<android.widget.ScrollView>().single().canScrollVertically(1))
             }

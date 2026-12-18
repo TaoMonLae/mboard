@@ -27,18 +27,24 @@ class SpeechMenuActivity : MBoardActivity() {
         val reading = intent.getBooleanExtra(READER, false)
         val filtered = intent.getBooleanExtra(CONTINUOUS_ONLY, false)
         page("Menu") {
-            if (!reading && intent.getBooleanExtra(HAS_CONTINUOUS, false)) {
-                group("History") {
-                    item(settingRow(if (filtered) "Show all notes" else "Continuous notes",
-                        icon = R.drawable.ic_infinity) {
+            group("Library") {
+                item(settingRow("Saved Audio", icon = R.drawable.ic_wave, kind = RowKind.PAGE) {
+                    startActivity(Intent(this@SpeechMenuActivity, SavedAudioActivity::class.java))
+                }, 0)
+                if (!reading && intent.getBooleanExtra(HAS_CONTINUOUS, false)) {
+                    item(settingRow("Continuous Notes Only", icon = R.drawable.ic_infinity) {
                         complete(if (filtered) SHOW_ALL else SHOW_CONTINUOUS)
+                    }.apply {
+                        setTextColor(colors.ink)
+                        isSelected = filtered
+                        if (filtered) {
+                            val check = context.getDrawable(R.drawable.ic_check)?.mutate()?.apply { setTint(colors.accent) }
+                            setCompoundDrawablesRelativeWithIntrinsicBounds(compoundDrawablesRelative[0], null, check, null)
+                        }
                     }, 0)
                 }
             }
             group(if (reading) "Read Aloud" else "Speech & Translation") {
-                item(settingRow("Saved Audio", icon = R.drawable.ic_wave, kind = RowKind.PAGE) {
-                    startActivity(Intent(this@SpeechMenuActivity, SavedAudioActivity::class.java))
-                }, 0)
                 item(settingRow("Manage Voices", icon = R.drawable.ic_read_aloud, kind = RowKind.PAGE) {
                     startActivity(Intent(this@SpeechMenuActivity, ReadingVoicesActivity::class.java))
                 }, 0)
@@ -61,6 +67,7 @@ class SpeechMenuActivity : MBoardActivity() {
                 }, 0)
             }
             group {
+                guideRow(Help.ABOUT_MSPEECH, R.drawable.ic_wave)
                 item(settingRow("Help & Info", icon = R.drawable.ic_help, kind = RowKind.PAGE) {
                     startActivity(Intent(this@SpeechMenuActivity, Help::class.java))
                 }, 0)

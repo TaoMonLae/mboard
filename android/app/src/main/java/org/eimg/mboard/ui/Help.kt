@@ -26,6 +26,11 @@ class Help : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         when (intent.getStringExtra(GUIDE)) {
+            ABOUT_MSPEECH -> page(ABOUT_MSPEECH) {
+                step("MSpeech Lite",
+                    "MSpeech မြန်မာအသံစာပြောင်းစနစ်မှ အခြေခံလုပ်ဆောင်ချက်များကို MBoard တွင် ပူးတွဲထည့်သွင်းပေးထားခြင်း ဖြစ်ပါသည်။ " +
+                        "အင်တာနက်မလိုဘဲ မြန်မာစကားကို စာအဖြစ် ပြောင်းနိုင်ပြီး မြန်မာစာနှင့် အင်္ဂလိပ်စာကို အသံထွက်ဖတ်ခိုင်းနိုင်ပါသည်။")
+            }
             TYPING -> page(TYPING) { typingTips() }
             READ_ALOUD -> page(READ_ALOUD, titleAppearance = android.R.style.TextAppearance_Material_Title) { readAloudTips() }
             TRANSLATION -> page(TRANSLATION, titleAppearance = android.R.style.TextAppearance_Material_Title) { translationTips() }
@@ -272,6 +277,7 @@ class Help : MBoardActivity() {
 
     companion object {
         internal const val GUIDE = "guide"
+        internal const val ABOUT_MSPEECH = "About MSpeech"
         internal const val TRANSLATION = "ဘာသာပြန်နည်း"
         internal const val READ_ALOUD = "စာကို နားထောင်နည်း"
         private const val TYPING = "Typing Tips"

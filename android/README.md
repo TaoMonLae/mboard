@@ -56,9 +56,9 @@ Tap **∞** below the microphone on the empty screen or to its right in history 
 
 On a wide tablet with two or more notes on the page, select a note on the left to read it or use its actions on the right. Both sides scroll independently.
 
-Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. In the editor, use the top bar to copy your draft or save. Back returns to the reader and asks before discarding changes. Copy and Share use the displayed language. The menu can filter history to continuous notes.
+Stop returns to history and confirms when the continuous note is saved. Open **Details** on a long note to search, edit, translate, listen, copy or share. Hold a paragraph to copy it or edit the original. In the editor, use the top bar to copy your draft or save. Back returns to the reader and asks before discarding changes. Copy and Share use the displayed language. Choose **Continuous Notes Only** under **Library** to filter history. A checkmark shows when the filter is on. Tap it again to see all notes.
 
-Tap **…** in the header to open Menu. From Voice Notes and Read Aloud, open Saved Audio, Manage Voices or Help & Info. Voice Notes also offers Translation and Original Recordings. Back from a settings page returns to Menu. Back again returns to your notes or reader draft. On an individual note, **…** opens a compact menu with Edit and Share Text above a divider. Delete Recording appears only for notes with audio. Delete Note comes last.
+Tap **…** in the header to open Menu. In both Voice Notes and Read Aloud, **Saved Audio** comes first under **Library**. Both menus also offer Manage Voices, About MSpeech and Help & Info. Voice Notes also offers Translation and Original Recordings. Back from a settings page returns to Menu. Back again returns to your notes or reader draft. On an individual note, **…** opens a compact menu with Edit and Share Text above a divider. Delete Recording appears only for notes with audio. Delete Note comes last.
 
 New quick and continuous notes keep their original audio on this device by default. In **MSpeech → Menu (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
 
@@ -70,7 +70,7 @@ For continuous notes and longer dictation, the app temporarily queues unprocesse
 
 Tap **Save Audio** beside Play in Read Aloud, in a spoken Read in Burmese result or in the MSpeech reader. The checkmark confirms that the text, voice and speed are saved on your device. You can keep listening or typing. Open MBoard to prepare the audio offline.
 
-Open **MBoard → သိမ်းထားသောအသံများ** or **MSpeech → Menu → Saved Audio**. Each reading shows **Waiting**, **Preparing** or **Ready** with its duration. Tap Play or Share audio to prepare a reading first. Keep the app open until it’s ready. You can also copy or share the text, filter by date, and delete one or all readings. Clearing voice note history leaves Saved Audio intact.
+Open **MBoard → သိမ်းထားသောအသံများ** or **MSpeech → Menu → Saved Audio**. Each reading shows **Waiting**, **Preparing** or **Ready** with its duration. Tap Play or Share Audio to prepare a reading first. Keep the app open until it’s ready. You can also copy or share the text, filter by date, and delete one or all readings. Clearing voice note history leaves Saved Audio intact.
 
 ## Listen in MSpeech Lite
 

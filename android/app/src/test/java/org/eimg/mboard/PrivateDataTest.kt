@@ -342,9 +342,19 @@ class PrivateDataTest {
             val notes = controller.get()
             fun count() = notes.window.decorView.descendants().count { it.contentDescription == "Note options" }
             await("Both notes") { count() == 2 }
-            notes.withMenu { it.row("Continuous notes").performClick() }
+            notes.withMenu {
+                val filter = it.row("Continuous Notes Only")
+                assertFalse(filter.isSelected)
+                assertNull(filter.compoundDrawablesRelative[2])
+                filter.performClick()
+            }
             await("Just continuous") { count() == 1 }
-            notes.withMenu { it.row("Show all notes").performClick() }
+            notes.withMenu {
+                val filter = it.row("Continuous Notes Only")
+                assertTrue(filter.isSelected)
+                assertNotNull(filter.compoundDrawablesRelative[2])
+                filter.performClick()
+            }
             await("All notes again") { count() == 2 }
         }
     }
