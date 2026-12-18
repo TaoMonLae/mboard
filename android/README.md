@@ -4,16 +4,16 @@ MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
 
-The direct APK is **0.5.1 (build 15)**. Install it over 0.4.3 (build 13) to keep your local notes and preferences. This download includes the changes from the internal 0.5.0 (build 14) candidate. It works without the Play Store. Google Play can update this copy when a build higher than 15 is available.
+The direct APK is **0.6.0 (build 16)**. Install it over 0.5.1 (build 15) to keep your local notes and preferences. It works without the Play Store. Google Play can update this copy when a build higher than 16 is available.
 
 ## Keyboard tools
 
-- In 0.6.0, hold Backspace in handwriting to remove strokes, then text. `KeyboardTest.handwritingBackspaceAndClearProtectEditorTextWhileThereIsInk` checks taps, repeats, release and dismissal.
+- The MBoard menu stays on the far left. Quick Paste or Undo appears immediately beside it.
 - On a wide docked tablet, the လက်ရေး pen stays available with Quick Paste and standalone Undo. Suggestions take its place while you type. Hold Space and drag to move the cursor. Wide translation reviews let you compare the original draft and the translation side by side.
-- In the development build, tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Backspace undoes a stroke first, then deletes text when the pad is empty. Tap the top-left Back arrow to return to typing.
+- Tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Hold Backspace to remove strokes, then text when the pad is empty. Tap the top-left Back arrow to return to typing.
 - **MBoard → လက်ရေး** lets you download or remove the model. Handwriting works offline after setup. Strokes stay in memory while the pad is open. Google ML Kit may receive diagnostics and usage data.
 
-- In the development build, hold **?123** for the numpad or tap the **3×3 grid** key on the first symbols page. Tap **!?#** to return to symbols. Switch between **123** and **၁၂၃** without changing the letter keyboard. Hold **00** for three zeros or **ကျပ်** for more currencies.
+- Hold **?123** for the numpad or tap the **3×3 grid** key on the first symbols page. Tap **!?#** to return to symbols. Switch between **123** and **၁၂၃** without changing the letter keyboard. Hold **00** for three zeros or **ကျပ်** for more currencies.
 - Tap the MBoard logo → **Floating keyboard**. Drag the bottom bar to move the keyboard. Tap the bar or choose **Resize keyboard**, then drag a corner. The keyboard fades after three seconds of inactivity. Your first tap still types. To dock, tap the keyboard icon by the bar or drag the bar to the bottom edge. Floating size and position are remembered separately from docked height.
 - While docked, tap the MBoard logo → **Resize keyboard**. Drag the height slider. **Reset** previews 100%. **Done** saves the changes.
 - Choose **Key label size** from the logo menu to preview lettering for the current language. Keyboard Preferences has separate Burmese and English sliders. Both default to 100%. You can adjust each from 75% up to the largest size that fits typical letters, capped at 150%. The limit can change with keyboard height, key width or alternate hints. A smaller window keeps your preferred size for when more room is available. Reset restores the selected language to 100%. The old Smaller choice carries over as 85% for Burmese. Large characters shrink to fit the keys.
@@ -67,7 +67,7 @@ Tap the waveform to play the original, adjust the speed or seek. In **Details**,
 
 For continuous notes and longer dictation, the app temporarily queues unprocessed audio in private storage on the device. It replaces each block in this temporary queue with text as recognition finishes. Reopen MSpeech after an interruption to recover saved sections. The last unfinished section can be lost.
 
-## Saved Audio (development build)
+## Saved Audio
 
 Tap **Save Audio** beside Play in Read Aloud, in a spoken Read in Burmese result or in the MSpeech reader. The checkmark confirms that the text, voice and speed are saved on your device. You can keep listening or typing. Open MBoard to prepare the audio offline.
 
@@ -84,6 +84,8 @@ On the **MSpeech** tab, tap the speaker above the microphone on the empty screen
 Once you have notes on seven different days, tap the calendar in the toolbar to filter by date. For a text-only note, tap the speaker to read its full text. Opening the note keeps its playback controls. Burmese and English translation results have a separate speaker. The reader retains its draft across rotation in memory. Leaving MSpeech can discard the draft. Keep typed or pasted drafts within 2,000 written units and 32 KiB.
 
 ## Build
+
+`KeyboardTest.handwritingBackspaceAndClearProtectEditorTextWhileThereIsInk` checks taps, repeats, cancellation and dismissal.
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.
 

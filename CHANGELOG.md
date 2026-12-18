@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 · Unreleased · iOS build 32 and Android build 16
+## 0.6.0 · Android APK released December 18, 2026 · iOS build 32 in preparation
 
 ### Both platforms
 
@@ -14,6 +14,7 @@
 
 ### Android
 
+- The [GitHub APK](https://github.com/eimg/mboard/releases/tag/v0.6.0) (build 16) updates 0.5.1 in place. The MBoard menu stays at the far left, with Paste or Undo immediately beside it.
 - Clipboard history is now on by default, including after an update if you never changed the setting. If you turned it off, it stays off. Tap the keyboard bookmark to see recent copies. Turn history off in Keyboard Preferences to clear them.
 - Quick Paste and Clipboard history now accept formatted text from web pages and other apps. Pasting keeps line breaks and drops formatting. Clipboard history also catches copies made before you tap a text field in another app.
 

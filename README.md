@@ -11,13 +11,13 @@
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
-MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing and on-device translation with a downloadable model. Version 0.5.1 adds [continuous voice notes](#mspeech-lite-voice-notes), offline [Read Aloud](#read-aloud) in Burmese and English, Saved Text and Quick Paste.
+MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing, [continuous voice notes](#mspeech-lite-voice-notes), [Read Aloud](#read-aloud), Saved Text and on-device translation with a downloadable model.
 
-**0.6.0** is in preparation for iPhone and iPad (build 32) and Android (build 16). The current direct Android download is **0.5.1** (build 15). See the [changelog](CHANGELOG.md) for changes by version.
+**0.6.0** is available as a [direct Android download](https://github.com/eimg/mboard/releases/download/v0.6.0/MBoard.apk) (build 16). The iPhone and iPad update (build 32) is in preparation. See the [changelog](CHANGELOG.md) for changes by version.
 
 ## Android
 
-Version 0.5.1 also adds a [floating keyboard and optional clipboard history](android/README.md#keyboard-tools) on Android. The [0.5.1 APK](https://github.com/eimg/mboard/releases/tag/v0.5.1) updates 0.4.3 directly. Google Play can update this copy when a higher build is available. If you install the APK directly, check [GitHub Releases](https://github.com/eimg/mboard/releases) for updates and install the newer APK over your existing copy to keep your notes and settings.
+Version 0.6.0 adds Burmese handwriting, a number pad, system voices and shareable audio. [Clipboard history](android/README.md#keyboard-tools) now defaults to on unless you previously turned it off. Install the [0.6.0 APK](https://github.com/eimg/mboard/releases/tag/v0.6.0) over your existing public copy to keep your notes and settings. Google Play can update this copy when a higher build is available.
 
 [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 
@@ -144,7 +144,7 @@ Use iOS or iPadOS 18 or later. Keyboard dictation stays out of voice note histor
 
 Finish direct keyboard dictation before triggering the shortcut. It checks that MBoard’s typing keys and an eligible cursor were already active. Otherwise the microphone stays off. If you type, move the cursor or reopen the keyboard during a phrase, tap **စာထည့်ရန်** to insert the finished phrase at an eligible cursor with no selection.
 
-## Burmese handwriting (development builds)
+## Burmese handwriting (iOS candidate)
 
 On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. Tap the back arrow to resume typing.
 

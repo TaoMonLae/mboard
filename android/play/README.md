@@ -2,9 +2,9 @@
 
 The [0.6.0 candidate](../README.md) uses version code 16. The English and Burmese listing text, reviewer instructions, web sources and all 18 screenshots target this build. Test upgrading from the public 0.5.1 APK (15), including clipboard preferences and saved notes.
 
-Build 15 was uploaded to the Play bundle library for signing the GitHub APK only. It was not submitted for review or rolled out on Play. Reserve version code 16 or higher for the next upload. Keep the signed bundle private. Prepare the [microphone foreground service declaration and demonstration](DATA-SAFETY.md#foreground-service-declaration) for continuous notes. Check the updated recovery and deletion wording in Help, the [privacy page](web/privacy.html) and the [reviewer steps](REVIEW.md).
+On December 18, Play Console showed build 15 in production review. Build 16 was uploaded to the standalone bundle library for the [GitHub APK](DIRECT-APK.md) only. It remains a draft with no track release. Installer check was restored. Reserve version code 17 or higher for a new upload. Keep the signed bundle private. Recheck the [microphone foreground service declaration](DATA-SAFETY.md#foreground-service-declaration), [privacy page](web/privacy.html) and [reviewer steps](REVIEW.md) before a Play submission.
 
-The [direct APK](DIRECT-APK.md) skips 0.5.0 (14). Its previous public version was 0.4.3 (13). Before rollout, test a Play-signed upgrade from the direct 0.4.3 APK (13). Verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
+The [direct APK](DIRECT-APK.md) passed an offline upgrade from 0.5.1 (15) on an ARM64 emulator. Before rollout, verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
 
 ### Local candidate · December 17, 2026
 
