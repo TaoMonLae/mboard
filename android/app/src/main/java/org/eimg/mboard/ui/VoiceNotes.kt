@@ -939,7 +939,8 @@ class VoiceNotes : MBoardActivity() {
                 }, dp(48), dp(48))
                 addView(speechMenu("Note options", colors.muted) { noteActions(record) }, dp(48), dp(48))
             }, 0)
-            item(privateLabel(record.body.take(1200), 18f).apply {
+            val preview = record.body.take(1200).lineSequence().filterNot { it.isBlank() }.joinToString("\n")
+            item(privateLabel(preview, 18f).apply {
                 maxLines = 7
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setLineSpacing(dp(6).toFloat(), 1f)
