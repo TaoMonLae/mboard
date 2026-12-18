@@ -3,7 +3,7 @@ import SwiftUI
 
 struct SavedAudioView: View {
     static let title = "သိမ်းထားသောအသံများ"
-    @Environment(\.dismiss) private var dismiss
+    var closeMenu: (() -> Void)? = nil
     @Environment(\.calendar) private var calendar
     @ObservedObject private var library = SavedAudioLibrary.shared
     @StateObject private var speech = NoteSpeech()
@@ -17,7 +17,7 @@ struct SavedAudioView: View {
     var body: some View {
         let groups = Dictionary(grouping: library.items) { calendar.startOfDay(for: $0.created) }
         let days = groups.keys.sorted(by: >)
-        NavigationStack {
+        SpeechMenuPage(identifier: "closeSavedAudio", closeMenu: closeMenu) {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
@@ -38,7 +38,6 @@ struct SavedAudioView: View {
                 .navigationTitle(Self.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    SheetCloseItem(identifier: "closeSavedAudio") { dismiss() }
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if days.count >= HistoryDatePicker.minimumSavedDays, let newest = days.first {
                             Button { calendarStart = .init(day: newest) } label: {
@@ -49,10 +48,21 @@ struct SavedAudioView: View {
                             Button { managingVoices = true } label: {
                                 Label("Manage Voices", systemImage: "speaker.wave.2")
                             }
+                            Divider()
                             Button(role: .destructive) { deleting = library.items } label: {
                                 Label("Clear Saved Audio", systemImage: "trash")
                             }.disabled(library.items.isEmpty)
                         } label: { Label("More", systemImage: "ellipsis") }
+                        .menuOrder(.fixed)
+                        .accessibilityIdentifier("savedAudioOptions")
+                    }
+                }
+                .navigationDestination(isPresented: $managingVoices) {
+                    ReadingVoicesView().toolbar {
+                        if let closeMenu {
+                            SheetCloseItem(identifier: "closeSavedVoices", placement: .navigationBarTrailing,
+                                           action: closeMenu)
+                        }
                     }
                 }
                 .sheet(item: $calendarStart) { start in
@@ -87,13 +97,6 @@ struct SavedAudioView: View {
         }
         .sheet(item: $sharing) { item in
             if let file = library.files[item.id] { AudioShareSheet(file: file.url) }
-        }
-        .sheet(isPresented: $managingVoices) {
-            NavigationStack {
-                ReadingVoicesView().toolbar {
-                    SheetCloseItem(identifier: "closeSavedVoices") { managingVoices = false }
-                }
-            }
         }
         .onChange(of: managingVoices) { if $0 { interrupt() } }
         .onChange(of: calendarStart?.day) { if $0 != nil { cancelRequest() } }
@@ -198,12 +201,14 @@ struct SavedAudioView: View {
                         Label("Share Audio", systemImage: "square.and.arrow.up")
                     }
                     ShareLink(item: item.text) { Label("Share Text", systemImage: "text.quote") }
+                    Divider()
                     Button(role: .destructive) { deleting = [item] } label: {
                         Label("Delete", systemImage: "trash")
                     }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .menuOrder(.fixed)
                 .foregroundStyle(.secondary).accessibilityLabel("More").accessibilityIdentifier("savedAudioMenu")
             }
             status(item)

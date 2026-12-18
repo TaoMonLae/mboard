@@ -565,12 +565,13 @@ struct TextReader: View {
 struct RecordingPreferences: View {
     @ObservedObject var session: RecordingSession
     @Environment(\.dismiss) private var dismiss
+    var closeMenu: (() -> Void)? = nil
     @AppStorage(RecordingRetention.key, store: RecordingRetention.preferences) private var retention = RecordingRetention.defaultValue
     @State private var confirming = false
 
     var body: some View {
         let saved = session.entries.filter { $0.recording != nil }
-        NavigationStack {
+        SpeechMenuPage(identifier: "closeRecordings", closeMenu: closeMenu) {
             Form {
                 Section {
                     Picker("Keep Original Recordings", selection: $retention) {
@@ -591,11 +592,10 @@ struct RecordingPreferences: View {
             }
             .navigationTitle("Original Recordings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { SheetCloseItem(identifier: "closeRecordings") { dismiss() } }
             .alert("Delete all original recordings?", isPresented: $confirming) {
                 Button("Delete Recordings", role: .destructive) {
                     session.deleteRecordings(saved)
-                    dismiss()
+                    if let closeMenu { closeMenu() } else { dismiss() }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("This permanently deletes saved audio for all notes, including hidden notes. Your text and translations will stay.") }

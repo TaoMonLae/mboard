@@ -539,6 +539,23 @@ class VisualTest {
         }
     }
 
+    @Test fun speechMenuFitsACompactPhone() {
+        for (reading in listOf(false, true)) {
+            val intent = android.content.Intent()
+                .putExtra(SpeechMenuActivity.READER, reading)
+                .putExtra(SpeechMenuActivity.HAS_HISTORY, true)
+                .putExtra(SpeechMenuActivity.HAS_CONTINUOUS, true)
+            Robolectric.buildActivity(SpeechMenuActivity::class.java, intent).setup().use {
+                val main = it.get().findViewById<View>(android.R.id.content)
+                capture(if (reading) "ReaderMenu" else "SpeechMenu", main, 720, 1560)
+                val rows = main.descendants().filterIsInstance<android.widget.Button>().toList()
+                assertEquals(if (reading) 2 else 6, rows.size)
+                assertTrue(rows.all { row -> row.height >= row.context.dp(48) && row.layout.lineCount == 1 })
+                assertFalse(main.descendants().filterIsInstance<android.widget.ScrollView>().single().canScrollVertically(1))
+            }
+        }
+    }
+
     @Test fun setupAndPalettes() {
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {

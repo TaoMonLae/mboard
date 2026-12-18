@@ -32,7 +32,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import android.view.View
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
-import androidx.compose.ui.semantics.SemanticsProperties
+import org.eimg.mboard.ui.SpeechMenuActivity
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -54,14 +54,34 @@ class PrivateDataTest {
     private fun editorField() = editorRoot().descendants().filterIsInstance<EditText>().single()
     private fun saveEditor() = editorRoot().descendants().filterIsInstance<TextView>().single { it.text == "Save" }.performClick()
 
-    private fun View.openMenu(name: String): View {
+    private fun VoiceNotes.withMenu(block: (SpeechMenuActivity) -> Unit) {
+        window.decorView.descendants().single { it.contentDescription == "MSpeech options" }.performClick()
+        val request = shadowOf(this).nextStartedActivityForResult
+        assertEquals(SpeechMenuActivity::class.java.name, request.intent.component?.className)
+        Robolectric.buildActivity(SpeechMenuActivity::class.java, request.intent).setup().use { controller ->
+            val page = controller.get()
+            assertTrue(page.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            block(page)
+            if (!page.isFinishing) {
+                page.window.decorView.descendants().single { it.contentDescription == "Back" }.performClick()
+            }
+            assertTrue(page.isFinishing)
+            assertTrue(activityResultRegistry.dispatchResult(request.requestCode, shadowOf(page).resultCode, null))
+        }
+    }
+
+    private fun SpeechMenuActivity.row(caption: String) =
+        window.decorView.descendants().filterIsInstance<TextView>().single { it.text.toString() == caption }
+
+    private fun View.openNoteMenu(): View {
         // Compose polls its anchor once per frame while a popup is visible.
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
-        descendants().first { it.contentDescription == name }.performClick()
+        val previous = WindowInspector.getGlobalWindowViews().toSet()
+        descendants().first { it.contentDescription == "Note options" }.performClick()
         repeat(24) { shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS) }
-        val popup = WindowInspector.getGlobalWindowViews().single {
-            (it.layoutParams as? WindowManager.LayoutParams)?.type == WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
-        }
+        val popup = WindowInspector.getGlobalWindowViews().single { it !in previous }
+        assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL,
+            (popup.layoutParams as WindowManager.LayoutParams).type)
         assertTrue((popup.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
         return popup
     }
@@ -147,6 +167,8 @@ class PrivateDataTest {
         Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
             val root = controller.get().window.decorView
             val send = controller.get().startNote()
+            val menu = root.descendants().single { it.contentDescription == "MSpeech options" }
+            assertFalse(menu.isEnabled)
             send(VoiceUpdate.Draft("မင်္ဂလာ"))
             assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "မင်္ဂလာ" })
             Notebook(app).use { assertTrue(it.list().isEmpty()) }
@@ -155,6 +177,7 @@ class PrivateDataTest {
             send(VoiceUpdate.Result("duplicate"))
             await("Saved automatically") { root.descendants().any { it.contentDescription == "Note options" } }
             assertTrue(root.descendants().none { it is EditText })
+            assertTrue(menu.isEnabled)
             val second = controller.get().startNote()
             root.descendants().single { it.contentDescription == "Stop" }.performClick()
             second(VoiceUpdate.Result("က"))
@@ -224,7 +247,7 @@ class PrivateDataTest {
             assertTrue(root.descendants().any { v -> v.contentDescription == "Record Burmese" })
             await("History") { root.descendants().any { v -> v.contentDescription == "Note options" } }
             assertFalse(root.descendants().any { v -> v.contentDescription == "Choose date" && v.isShown })
-            root.openMenu("Note options").chooseMenu("Edit")
+            root.openNoteMenu().chooseMenu("Edit")
             assertFalse(root.descendants().any { v -> v.contentDescription == "အသံထွက်ဖတ်ရန်" && v.isShown })
             val modal = editorDialog()
             val draft = editorField()
@@ -254,41 +277,71 @@ class PrivateDataTest {
         Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
             val activity = controller.get()
             val root = activity.window.decorView
-            fun manage() {
-                root.openMenu("MSpeech options").chooseMenu("Manage Voices")
+            fun manage(reading: Boolean) = activity.withMenu { menu ->
+                if (reading) {
+                    assertTrue(menu.window.decorView.descendants().filterIsInstance<TextView>().none {
+                        it.text.toString() in listOf("Original Recordings", "Clear History…", "Translation")
+                    })
+                } else {
+                    menu.row("Translation").performClick()
+                    assertEquals(org.eimg.mboard.ui.Models::class.java.name,
+                        shadowOf(menu).nextStartedActivity.component?.className)
+                }
+                menu.row("Manage Voices").performClick()
                 assertEquals(org.eimg.mboard.ui.ReadingVoicesActivity::class.java.name,
-                    shadowOf(activity).nextStartedActivity.component?.className)
+                    shadowOf(menu).nextStartedActivity.component?.className)
+                menu.row("Help & Info").performClick()
+                assertEquals(Help::class.java.name, shadowOf(menu).nextStartedActivity.component?.className)
+                assertFalse(menu.isFinishing)
             }
-            manage()
+            manage(false)
             root.descendants().single { it.contentDescription == "အသံထွက်ဖတ်ရန်" && it.isShown }.performClick()
             val draft = root.descendants().filterIsInstance<EditText>().single()
             draft.setText("မင်္ဂလာပါ။")
-            manage()
+            manage(true)
             assertEquals("မင်္ဂလာပါ။", draft.text.toString())
+        }
+    }
+
+    @Test fun menuFilterReturnsToHistoryAndRestoresAllNotes() {
+        Notebook(app).use {
+            it.save(null, "Quick")
+            it.save(null, "Long", continuous = true, seconds = 70)
+        }
+        val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val notes = controller.get()
+            fun count() = notes.window.decorView.descendants().count { it.contentDescription == "Note options" }
+            await("Both notes") { count() == 2 }
+            notes.withMenu { it.row("Continuous notes").performClick() }
+            await("Just continuous") { count() == 1 }
+            notes.withMenu { it.row("Show all notes").performClick() }
+            await("All notes again") { count() == 2 }
         }
     }
 
     @Test fun clearHistoryIsAlwaysListedAndRequiresConfirmation() {
         Notebook(app).use { it.save(null, "Original") }
         val intent = Intent(app, VoiceNotes::class.java).putExtra(SPEECH_TAB, true)
-        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use {
-            val root = it.get().window.decorView
-            fun clearAction(enabled: Boolean) {
-                val popup = root.openMenu("MSpeech options")
-                val item = popup.materialAction("Clear History…")
-                assertEquals(enabled, SemanticsProperties.Disabled !in item.config)
-                if (enabled) popup.chooseMenu("Clear History…")
-                else popup.chooseMenu("Help & Info")
-            }
+        Robolectric.buildActivity(VoiceNotes::class.java, intent).setup().use { controller ->
+            val notes = controller.get()
+            val root = notes.window.decorView
             await("History") { root.descendants().any { it.contentDescription == "Note options" } }
-            clearAction(true)
-            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            Notebook(app).use { assertEquals("Original", it.list().single().body) }
-            clearAction(true)
-            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            notes.withMenu { menu ->
+                val clear = menu.row("Clear History…")
+                assertTrue(clear.isEnabled)
+                clear.performClick()
+                ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertFalse(menu.isFinishing)
+                Notebook(app).use { assertEquals("Original", it.list().single().body) }
+                clear.performClick()
+                ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(menu.isFinishing)
+            }
             await("Empty recorder") { root.descendants().none { it.contentDescription == "Note options" } }
-            clearAction(false)
+            notes.withMenu { assertFalse(it.row("Clear History…").isEnabled) }
             assertTrue(root.descendants().any { it.contentDescription == "Record Burmese" && it.isShown })
             Notebook(app).use { assertTrue(it.list().isEmpty()) }
         }
@@ -418,18 +471,22 @@ class PrivateDataTest {
             assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "Note saved" })
             assertTrue(root.descendants().none { it is EditText || it.contentDescription == "Read note aloud" })
             assertTrue(root.descendants().filterIsInstance<TextView>().any { it.text == "Details" })
-            root.openMenu("MSpeech options").chooseMenu("Original Recordings")
-            val choices = ShadowAlertDialog.getLatestAlertDialog()
-            assertEquals(4, choices.listView.adapter.count)
-            assertEquals("Until I delete them", choices.listView.adapter.getItem(3))
-            shadowOf(choices).clickOnItem(0)
-            assertEquals(RecordingRetention.OFF, RecordingRetention.selected(app))
-            assertTrue(audio.file.exists())
-            choices.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            val confirm = ShadowAlertDialog.getLatestAlertDialog()
-            assertTrue(audio.file.exists())
-            confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            controller.get().withMenu { menu ->
+                menu.row("Original Recordings").performClick()
+                val choices = ShadowAlertDialog.getLatestAlertDialog()
+                assertEquals(4, choices.listView.adapter.count)
+                assertEquals("Until I delete them", choices.listView.adapter.getItem(3))
+                shadowOf(choices).clickOnItem(0)
+                assertEquals(RecordingRetention.OFF, RecordingRetention.selected(app))
+                assertTrue(audio.file.exists())
+                choices.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                val confirm = ShadowAlertDialog.getLatestAlertDialog()
+                assertTrue(audio.file.exists())
+                confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(menu.isFinishing)
+            }
             await("Deleted recording") { root.descendants().none { it.contentDescription == "Play original recording" } }
             assertFalse(audio.file.exists())
             Notebook(app).use { assertEquals("Continuous", it.find(saved.id)!!.body) }
@@ -444,9 +501,9 @@ class PrivateDataTest {
         Robolectric.buildActivity(VoiceNotes::class.java, Intent().putExtra(SPEECH_TAB, true)).setup().use {
             val root = it.get().window.decorView
             await("Notes") { root.descendants().count { v -> v.contentDescription == "Note options" } == 2 }
-            val menu = root.openMenu("Note options")
-            menu.materialAction("Share text")
-            menu.chooseMenu("Delete")
+            val menu = root.openNoteMenu()
+            menu.materialAction("Share Text")
+            menu.chooseMenu("Delete Note…")
             Notebook(app).use { notes -> assertEquals(2, notes.list().size) }
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             await("Note removed") { root.descendants().count { v -> v.contentDescription == "Note options" } == 1 }
@@ -655,12 +712,12 @@ class PrivateDataTest {
             fun labels(text: String) = root.descendants().filterIsInstance<TextView>().filter { it.text == text }.toList()
             await("Latest selected") { labels("Third").size == 2 }
             (labels("Second").single().parent as View).performClick()
-            root.openMenu("Note options").chooseMenu("Edit")
+            root.openNoteMenu().chooseMenu("Edit")
             assertEquals("Second", editorField().text.toString())
             editorField().setText("Changed")
             saveEditor()
             await("Edited row and detail") { labels("Changed").size == 2 }
-            root.openMenu("Note options").chooseMenu("Delete")
+            root.openNoteMenu().chooseMenu("Delete Note…")
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             await("Return to newest") { labels("Changed").isEmpty() && labels("Third").size == 2 }
             Notebook(app).use { assertEquals(listOf("Third", "First"), it.list().map { note -> note.body }) }
@@ -674,7 +731,7 @@ class PrivateDataTest {
             val root = activity.window.decorView
             fun edit(): EditText {
                 await("Saved card") { root.descendants().any { it.contentDescription == "Note options" } }
-                root.openMenu("Note options").chooseMenu("Edit")
+                root.openNoteMenu().chooseMenu("Edit")
                 return editorField()
             }
             val draft = edit()
@@ -729,7 +786,7 @@ class PrivateDataTest {
             val reader = ShadowAlertDialog.getLatestAlertDialog()
             assertTrue(reader.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
             reader.dismiss()
-            root().openMenu("Note options").chooseMenu("Edit")
+            root().openNoteMenu().chooseMenu("Edit")
             fun field() = editorRoot().descendants().filterIsInstance<EditText>().singleOrNull()
             field()!!.setText("Unsaved edit")
             Notebook(app).use { it.save(it.list().single(), "Other edit") }

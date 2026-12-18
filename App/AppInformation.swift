@@ -56,10 +56,11 @@ struct BrandHeader: UIViewRepresentable {
 struct SheetCloseItem: ToolbarContent {
     let identifier: String
     var label: LocalizedStringKey = "Close"
+    var placement: ToolbarItemPlacement = .cancellationAction
     let action: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: placement) {
             if #available(iOS 26, *) {
                 Button(role: .close, action: action)
                     .accessibilityLabel(Text(label))
@@ -72,17 +73,37 @@ struct SheetCloseItem: ToolbarContent {
     }
 }
 
+/// Reuse the same page when opened directly or pushed inside the speech menu.
+struct SpeechMenuPage<Content: View>: View {
+    let identifier: String
+    let closeMenu: (() -> Void)?
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if let closeMenu {
+            content().toolbar {
+                SheetCloseItem(identifier: identifier, placement: .navigationBarTrailing, action: closeMenu)
+            }
+        } else {
+            NavigationStack {
+                content().toolbar { SheetCloseItem(identifier: identifier) { dismiss() } }
+            }
+        }
+    }
+}
+
 struct AppInformation: View {
     static let title = "Help & Info"
 
-    @Environment(\.dismiss) private var dismiss
+    var closeMenu: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let email = "eimg@fairwayweb.com"
     private let issues = URL(string: "https://github.com/eimg/mboard/issues")!
     @State private var copiedEmail = false
 
     var body: some View {
-        NavigationStack {
+        SpeechMenuPage(identifier: "closeInformation", closeMenu: closeMenu) {
             List {
                 VStack(spacing: 8) {
                     Image("MBoardMark").resizable().scaledToFit()
@@ -185,7 +206,6 @@ struct AppInformation: View {
                 }
             }.accessibilityIdentifier("informationList")
                 .navigationTitle(Self.title).navigationBarTitleDisplayMode(.inline)
-                .toolbar { SheetCloseItem(identifier: "closeInformation") { dismiss() } }
         }
     }
 
@@ -213,11 +233,11 @@ private struct GetMSpeechLink: View {
 }
 
 struct AboutMSpeech: View {
-    @Environment(\.dismiss) private var dismiss
+    var closeMenu: (() -> Void)? = nil
     @ScaledMetric(relativeTo: .body) private var lineSpacing: CGFloat = 10
 
     var body: some View {
-        NavigationStack {
+        SpeechMenuPage(identifier: "closeAboutMSpeech", closeMenu: closeMenu) {
             List {
                 Text("MSpeech မြန်မာအသံစာပြောင်းစနစ်မှ အခြေခံလုပ်ဆောင်ချက်များကို MBoard တွင် ပူးတွဲထည့်သွင်းပေးထားခြင်း ဖြစ်ပါသည်။ ပိုမိုပြည့်စုံသည့် မြန်မာအသံစာပြောင်း လုပ်ဆောင်ချက်များအတွက် ပင်မ MSpeech App ကို အသုံးပြုပါ။")
                     .lineSpacing(lineSpacing)
@@ -228,7 +248,6 @@ struct AboutMSpeech: View {
             }
             .navigationTitle("About MSpeech")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { SheetCloseItem(identifier: "closeAboutMSpeech") { dismiss() } }
         }
     }
 }

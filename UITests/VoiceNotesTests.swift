@@ -131,17 +131,46 @@ final class VoiceNotesTests: XCTestCase {
         XCTAssertTrue(app.textViews["practice"].waitForExistence(timeout: 5))
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func testMenuSavedAudioVoiceNavigation() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 0)
+        let menu = app.buttons["voiceNotesSettings"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        XCTAssertTrue(app.buttons["openSavedAudio"].waitForExistence(timeout: 4))
+        captureNote(app, "Speech menu")
+        app.buttons["speechTranslation"].tap()
+        let translation = app.navigationBars["Translation"]
+        XCTAssertTrue(translation.waitForExistence(timeout: 5))
+        translation.buttons.firstMatch.tap()
+        app.buttons["openSavedAudio"].tap()
+        app.buttons["savedAudioOptions"].tap()
+        app.buttons["Manage Voices"].tap()
+        XCTAssertTrue(app.buttons["select-htet-myat"].waitForExistence(timeout: 5))
+        app.buttons["closeSavedVoices"].tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertTrue(menu.isHittable)
+    }
+    #endif
+
     func testMenuExplainsMSpeechLite() {
         let app = XCUIApplication()
         app.launchArguments = ["-lastMBoardTab", "notes"]
         app.launch()
         let menu = app.buttons["voiceNotesSettings"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
-        XCTAssertEqual(menu.label, "MSpeech Lite Settings")
+        XCTAssertEqual(menu.label, "Menu")
         menu.tap()
         XCTAssertFalse(app.buttons["speechModels"].exists)
         XCTAssertTrue(app.buttons["clearHistory"].exists)
         XCTAssertTrue(app.buttons["appInformation"].exists)
+        XCTAssertTrue(app.buttons["closeSpeechMenu"].exists)
+        app.buttons["aboutMSpeech"].tap()
+        let bar = app.navigationBars["About MSpeech"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["closeSpeechMenu"].waitForExistence(timeout: 5))
         app.buttons["aboutMSpeech"].tap()
         XCTAssertTrue(app.navigationBars["About MSpeech"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["aboutMSpeechText"].label.contains("ပိုမိုပြည့်စုံသည့်"))
@@ -993,6 +1022,13 @@ final class VoiceNotesTests: XCTestCase {
         captureNote(app, "Original note")
         app.buttons["transcriptActions"].tap()
         XCTAssertTrue(app.buttons["Delete Recording…"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Share Text"].exists)
+        XCTAssertTrue(app.buttons["Delete Note…"].exists)
+        let order = ["Edit", "Share Text", "Delete Recording…", "Delete Note…"]
+        for (first, next) in zip(order, order.dropFirst()) {
+            XCTAssertLessThan(app.buttons[first].frame.midY, app.buttons[next].frame.midY)
+        }
+        captureNote(app, "Note menu")
         XCTAssertFalse(app.buttons["Read Aloud"].exists)
         app.buttons["Delete Recording…"].tap()
         app.alerts.buttons["Delete Recording"].tap()
@@ -1339,7 +1375,10 @@ final class VoiceNotesTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         app.buttons["voiceNotesSettings"].tap()
-        app.buttons["appInformation"].tap()
+        let info = app.buttons["appInformation"]
+        for _ in 0..<5 where !info.exists || !info.isHittable { app.swipeUp() }
+        XCTAssertTrue(info.isHittable)
+        info.tap()
         let copy = app.buttons["copySupportEmail"]
         for _ in 0..<5 where !copy.isHittable { app.swipeUp() }
         XCTAssertTrue(copy.isHittable)

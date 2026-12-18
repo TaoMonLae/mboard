@@ -23,12 +23,11 @@ struct VoiceNotesView: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var showingInformation = false
+    @State private var showingMenu = false
+    private enum MenuConfirmation { case clear, discard }
+    @State private var pendingConfirmation: MenuConfirmation?
     @State private var recentlySaved: UUID?
-    @State private var showingSavedAudio = false
-    @State private var showingRecordings = false
     @State private var recordingToDelete: SavedTranscript?
-    @State private var showingAbout = false
     @State private var managingVoices = false
     @State private var confirmingClear = false
     @State private var clearFailed = false
@@ -111,7 +110,7 @@ struct VoiceNotesView: View {
                             .accessibilityIdentifier("historyCalendar")
                             .disabled(session.phase != .ready)
                         }
-                        settingsMenu(forReader: false)
+                        menuButton
                     }
                 }
             }
@@ -127,7 +126,7 @@ struct VoiceNotesView: View {
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         readerPasteButton
-                        settingsMenu(forReader: true)
+                        menuButton
                     }
                 }
             }
@@ -198,8 +197,13 @@ struct VoiceNotesView: View {
         } message: {
             Text("This permanently deletes all voice notes, their translations and original recordings. Saved Audio will stay.")
         }
-        .sheet(isPresented: $showingSavedAudio) { SavedAudioView() }
-        .sheet(isPresented: $showingRecordings) { RecordingPreferences(session: session) }
+        .sheet(isPresented: $showingMenu, onDismiss: finishMenu) {
+            if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .pad {
+                speechMenu.presentationSizing(.page)
+            } else {
+                speechMenu
+            }
+        }
         .alert(item: $recordingToDelete) { entry in
             Alert(title: Text("Delete original recording?"),
                   message: Text("This permanently deletes the audio. The transcript and translations will stay."),
@@ -208,8 +212,6 @@ struct VoiceNotesView: View {
                       session.deleteRecordings([entry])
                   }, secondaryButton: .cancel())
         }
-        .sheet(isPresented: $showingInformation) { AppInformation() }
-        .sheet(isPresented: $showingAbout) { AboutMSpeech() }
         .sheet(item: $session.openNote) { entry in
             LongNoteReader(session: session, id: entry.id,
                            preferredTarget: $preferredTarget, defaultTarget: defaultTarget)
@@ -268,51 +270,119 @@ struct VoiceNotesView: View {
         .accessibilityIdentifier("readerPaste")
     }
 
-    private func settingsMenu(forReader: Bool) -> some View {
-        Menu {
-            if !forReader && session.entries.contains(where: \.continuous) {
-                Toggle(isOn: $continuousOnly) {
-                    Label("Continuous Notes Only", systemImage: "infinity")
-                }.accessibilityIdentifier("filterContinuous")
-            }
-            Button {
-                speech.close()
-                showingSavedAudio = true
-            } label: {
-                Label("Saved Audio", systemImage: "waveform.circle")
-            }.accessibilityIdentifier("openSavedAudio")
-            Button {
-                speech.close()
-                managingVoices = true
-            } label: {
-                Label("Manage Voices", systemImage: "speaker.wave.2")
-            }.accessibilityIdentifier("manageReadingVoices")
-            Button { speech.close(); showingAbout = true } label: {
-                Label("About MSpeech", systemImage: "waveform")
-            }.accessibilityIdentifier("aboutMSpeech")
-            Button { speech.close(); showingInformation = true } label: {
-                Label(AppInformation.title, systemImage: "info.circle")
-            }.accessibilityIdentifier("appInformation")
-            if !forReader {
-                Button { speech.close(); showingRecordings = true } label: {
-                    Label("Original Recordings", systemImage: "waveform")
-                }.accessibilityIdentifier("originalRecordings")
-                if session.invalidCheckpoint {
-                    Button(role: .destructive) { confirmingDiscard = true } label: {
-                        Label("Discard Unfinished Recording…", systemImage: "trash")
-                    }
-                }
-                Button(role: .destructive) { confirmingClear = true } label: {
-                    Label("Clear History…", systemImage: "trash")
-                }
-                .disabled(session.entries.isEmpty)
-                .accessibilityIdentifier("clearHistory")
-            }
+    private var menuButton: some View {
+        Button {
+            speech.close()
+            showingMenu = true
         } label: {
-            Label("MSpeech Lite Settings", systemImage: "ellipsis")
+            Label("Menu", systemImage: "ellipsis")
         }
         .accessibilityIdentifier("voiceNotesSettings")
         .disabled(session.phase != .ready)
+    }
+
+    private func closeMenu() { showingMenu = false }
+
+    // Present destructive confirmations from the recorder only after the sheet has closed.
+    private func finishMenu() {
+        switch pendingConfirmation {
+        case .clear: confirmingClear = true
+        case .discard: confirmingDiscard = true
+        case nil: break
+        }
+        pendingConfirmation = nil
+    }
+
+    private var speechMenu: some View {
+        NavigationStack {
+            List {
+                Section("Library") {
+                    NavigationLink {
+                        SavedAudioView(closeMenu: closeMenu)
+                    } label: {
+                        Label("Saved Audio", systemImage: "waveform.circle")
+                    }.accessibilityIdentifier("openSavedAudio")
+                    if !readingText && session.entries.contains(where: \.continuous) {
+                        Button {
+                            continuousOnly.toggle()
+                            closeMenu()
+                        } label: {
+                            HStack {
+                                Label("Continuous Notes Only", systemImage: "infinity")
+                                Spacer()
+                                if continuousOnly { Image(systemName: "checkmark").accessibilityHidden(true) }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(continuousOnly ? .isSelected : [])
+                        .accessibilityIdentifier("filterContinuous")
+                    }
+                }
+                Section(readingText ? "Read Aloud" : "Speech & Translation") {
+                    NavigationLink {
+                        ReadingVoicesView().toolbar {
+                            SheetCloseItem(identifier: "closeReaderVoices", placement: .navigationBarTrailing,
+                                           action: closeMenu)
+                        }
+                    } label: {
+                        Label("Manage Voices", systemImage: "speaker.wave.2")
+                    }.accessibilityIdentifier("manageReadingVoices")
+                    if !readingText {
+                        NavigationLink {
+                            TranslationSetup().toolbar {
+                                SheetCloseItem(identifier: "closeTranslation", placement: .navigationBarTrailing,
+                                               action: closeMenu)
+                            }
+                        } label: {
+                            Label("Translation", systemImage: "character.bubble")
+                        }.accessibilityIdentifier("speechTranslation")
+                    }
+                }
+                if !readingText {
+                    Section("Data & Storage") {
+                        NavigationLink {
+                            RecordingPreferences(session: session, closeMenu: closeMenu)
+                        } label: {
+                            Label("Original Recordings", systemImage: "waveform")
+                        }.accessibilityIdentifier("originalRecordings")
+                        if session.invalidCheckpoint {
+                            Button(role: .destructive) {
+                                pendingConfirmation = .discard
+                                closeMenu()
+                            } label: {
+                                Label("Discard Unfinished Recording…", systemImage: "trash")
+                                    .foregroundStyle(.red)
+                            }
+                        }
+                        Button(role: .destructive) {
+                            pendingConfirmation = .clear
+                            closeMenu()
+                        } label: {
+                            Label("Clear History…", systemImage: "trash")
+                                .foregroundStyle(session.entries.isEmpty ? Color.secondary : .red)
+                        }
+                        .disabled(session.entries.isEmpty)
+                        .accessibilityIdentifier("clearHistory")
+                    }
+                }
+                Section {
+                    NavigationLink {
+                        AboutMSpeech(closeMenu: closeMenu)
+                    } label: {
+                        Label("About MSpeech", systemImage: "waveform")
+                    }.accessibilityIdentifier("aboutMSpeech")
+                    NavigationLink {
+                        AppInformation(closeMenu: closeMenu)
+                    } label: {
+                        Label(AppInformation.title, systemImage: "info.circle")
+                    }.accessibilityIdentifier("appInformation")
+                }
+            }
+            .navigationTitle("Menu")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { SheetCloseItem(identifier: "closeSpeechMenu", action: closeMenu) }
+        }
+        .presentationDetents([.large])
     }
 
     private func recorder(days: [TranscriptDay], savedDates: Set<Date>, split: Bool) -> some View {
@@ -704,25 +774,32 @@ struct VoiceNotesView: View {
                     .id(alternate?.model)
                 if saved {
                     Menu {
-                        Button {
-                            speech.close()
-                            transcriptToEdit = entry
-                        } label: {
-                            Label("Edit", systemImage: "pencil")
-                        }
-                        if entry.recording != nil {
-                            Button(role: .destructive) { recordingToDelete = entry } label: {
-                                Label("Delete Recording…", systemImage: "waveform.slash")
+                        Section {
+                            Button {
+                                speech.close()
+                                transcriptToEdit = entry
+                            } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+                            ShareLink(item: displayedText) {
+                                Label("Share Text", systemImage: "square.and.arrow.up")
                             }
                         }
-                        ShareLink(item: displayedText)
-                        Button(role: .destructive) { transcriptToDelete = entry } label: {
-                            Label("Delete", systemImage: "trash")
+                        Section {
+                            if entry.recording != nil {
+                                Button(role: .destructive) { recordingToDelete = entry } label: {
+                                    Label("Delete Recording…", systemImage: "waveform.slash")
+                                }
+                            }
+                            Button(role: .destructive) { transcriptToDelete = entry } label: {
+                                Label("Delete Note…", systemImage: "trash")
+                            }
                         }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
+                    .menuOrder(.fixed)
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                     .accessibilityLabel("နောက်ထပ် လုပ်ဆောင်ချက်များ")
                     .accessibilityIdentifier("transcriptActions")
