@@ -138,7 +138,7 @@ class Help : MBoardActivity() {
             "အကြံပြုထားသော စာလုံးကို နှိပ်၍ ရွေးပါ။ မူလစာလုံးပေါင်းအတိုင်း ထားလိုလျှင် မျက်တောင်အတွင်းရှိ စာလုံးကို ရွေးပါ။ တွက်ချက်ရန် ညီမျှခြင်းအမှတ်အသားအထိ ရိုက်ပါ။",
             "၃×4=")
         step("ခလုတ်နှိပ်သံနှင့် တုန်ခါမှု",
-            "MBoard → Keyboard Preferences တွင် ဖွင့်ပါ။ ဖုန်း၏ အသံနှင့် တုန်ခါမှု ဆက်တင်များကိုလည်း စစ်ဆေးပါ။")
+            "MBoard → Keyboard Preferences တွင် ဖွင့်ပါ။ MBoard ခလုတ်နှိပ်သံကို ရွေးလျှင် ဖုန်း၏ Touch sounds ကို ဖွင့်ရန် မလိုပါ။ အသံအတိုးအကျယ်ကိုလည်း ရွေးနိုင်ပါသည်။ Silent Mode နှင့် Vibrate Mode တွင် အသံမမြည်ပါ။")
     }
 
     private fun LinearLayout.translationTips() {
@@ -183,7 +183,8 @@ class Help : MBoardActivity() {
                 "We use your address and message to handle support requests. GitHub issues are public.")
         step("Typing",
             "Typing and dictation work offline. MBoard has no ads and does not log keystrokes. " +
-                "It reads nearby text to compose words and suggest completions. It skips composition and suggestion reads in password and private fields. If you start dictation in a private text field, MBoard checks context for insertion and Undo.")
+                "It reads nearby text to compose words and suggest completions. Ordinary fields that disable suggestions or provide autocomplete can still show bundled dictionary suggestions without learned words or personal shortcuts. " +
+                "It skips composition and suggestion reads in password and private fields. If you start dictation in a private text field, MBoard checks context for insertion and Undo.")
         step("Data on your device",
             "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
                 "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +

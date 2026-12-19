@@ -33,6 +33,7 @@ import kotlin.math.abs
 
 internal class Keyboard : InputMethodService(), TouchTarget {
     private val prefs by lazy { Prefs(this) }
+    private val tapSounds by lazy { TapSounds(this) }
     private val editor = AndroidEditor({ currentInputConnection }) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
     private val session = Session(editor)
     private val edits = VerifiedEdits(editor)
@@ -188,6 +189,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (prefs.tapSound == TapSound.MBOARD) tapSounds.prepare() else tapSounds.release()
         savedAudio.busy(this, true)
         clearInteractions()
         active = true
@@ -209,7 +211,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         quickPaste.watch(rules.canInsertText && prefs.quickPaste)
-        writing = if (rules.assist) Writing(this, prefs, editor, edits, session, ::toolbar) else null
+        writing = if (rules.canSuggest) Writing(this, prefs, editor, edits, session,
+            dictionaryOnly = rules.hostControlled, redraw = ::toolbar) else null
         autoShift()
         render(true)
     }
@@ -314,6 +317,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun onDestroy() {
+        tapSounds.release()
         closeField()
         recentClips.stop()
         surface = null
@@ -530,11 +534,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 prefs.set("quickPaste", it)
                 quickPaste.watch(it)
             }
-            if (rules.assist) {
+            if (rules.canSuggest) {
                 toggle("Word suggestions", prefs.suggest) {
                     prefs.set("suggest", it)
                     writing?.clear()
                 }
+            }
+            if (rules.assist) {
                 toggle("Auto text replacement", prefs.autoReplace) { prefs.set("autoReplace", it) }
                 option(R.drawable.ic_trash, "Clear learned words") { confirmClearWords() }
             }
@@ -1172,8 +1178,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun feedback(alternate: Boolean) {
         prefs.hapticEffect(alternate)?.let { surface?.performHapticFeedback(it) }
-        if (prefs.sound && !alternate) {
-            getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+        if (alternate) return
+        when (prefs.tapSound) {
+            TapSound.OFF -> Unit
+            TapSound.SYSTEM -> getSystemService(AudioManager::class.java)
+                .playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+            TapSound.MBOARD -> if (listening == null) tapSounds.play(prefs.tapVolume)
         }
     }
 

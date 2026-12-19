@@ -28,8 +28,8 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
     }
     // Names, postal addresses and host-managed completion fields stay out
     // of personalization, replacement and translation. Dictation is user-initiated.
-    val hostControlled = type and (TYPE_TEXT_FLAG_NO_SUGGESTIONS or TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0 ||
-        variation == TYPE_TEXT_VARIATION_PERSON_NAME || variation == TYPE_TEXT_VARIATION_POSTAL_ADDRESS
+    val hostControlled = type and (TYPE_TEXT_FLAG_NO_SUGGESTIONS or TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0
+    val nameOrAddress = variation == TYPE_TEXT_VARIATION_PERSON_NAME || variation == TYPE_TEXT_VARIATION_POSTAL_ADDRESS
     val restricted = type and TYPE_MASK_CLASS != TYPE_CLASS_TEXT || kind == Field.PASSWORD ||
         options and IME_FLAG_NO_PERSONALIZED_LEARNING != 0
     val caps = when {
@@ -38,11 +38,11 @@ internal fun fieldRules(type: Int, options: Int): FieldRules {
         type and TYPE_TEXT_FLAG_CAP_WORDS != 0 -> CapitalRequest.WORDS
         type and TYPE_TEXT_FLAG_CAP_SENTENCES != 0 -> CapitalRequest.SENTENCE
         // Plain text fields (including Practice) often supply no capitalization hints.
-        hostControlled -> CapitalRequest.NONE
+        hostControlled || nameOrAddress -> CapitalRequest.NONE
         else -> CapitalRequest.SENTENCE
     }
     return FieldRules(kind, restricted, caps, type and TYPE_NUMBER_FLAG_DECIMAL != 0,
-        type and TYPE_NUMBER_FLAG_SIGNED != 0, hostControlled)
+        type and TYPE_NUMBER_FLAG_SIGNED != 0, hostControlled, nameOrAddress)
 }
 
 /** Commands are delegated to the active editor, including its own word and line boundaries. */

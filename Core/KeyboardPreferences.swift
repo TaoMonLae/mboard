@@ -217,6 +217,14 @@ enum HapticMode: String, CaseIterable, Codable {
     }
 }
 
+enum TapSound: String, CaseIterable, Codable {
+    case off, system, mboard
+}
+
+enum TapSoundVolume: String, CaseIterable, Codable {
+    case soft, normal, strong
+}
+
 /// The app writes explicit choices. Until then, the extension uses its own saved
 /// settings, including values from versions before the app could change them.
 struct KeyboardPreferences: Codable, Equatable {
@@ -231,7 +239,8 @@ struct KeyboardPreferences: Codable, Equatable {
         var keycapFontSize = KeycapFontSize.default
         var haptics = HapticMode.everyKeypress
         var hapticStrength = HapticStrength.gentle
-        var tapSound = false
+        var tapSound = TapSound.off
+        var tapSoundVolume = TapSoundVolume.normal
         var longPressDelay = LongPressDelay.short
         var themeBehindToolbar = false
     }
@@ -255,7 +264,9 @@ struct KeyboardPreferences: Codable, Equatable {
     var keycapFontSize: KeycapFontSize?
     var haptics: HapticMode?
     var hapticFeedbackStrength: HapticStrength?
-    var tapSound: Bool?
+    var tapSound: Bool? // Original Off/On choice.
+    var tapSoundMode: TapSound?
+    var tapSoundVolume: TapSoundVolume?
     var longPressDelay: LongPressDelay?
     var themeBehindToolbar: Bool?
 
@@ -280,7 +291,8 @@ struct KeyboardPreferences: Codable, Equatable {
                 keycapFontSize: keycapFontSize ?? .default,
                 haptics: haptics ?? legacy?.haptics ?? .everyKeypress,
                 hapticStrength: hapticFeedbackStrength ?? .gentle,
-                tapSound: tapSound ?? false,
+                tapSound: tapSoundMode ?? (tapSound == true ? .system : .off),
+                tapSoundVolume: tapSoundVolume ?? .normal,
                 longPressDelay: longPressDelay ?? legacy?.longPressDelay ?? .short,
                 themeBehindToolbar: themeBehindToolbar ?? false)
     }

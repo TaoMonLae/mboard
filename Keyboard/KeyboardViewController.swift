@@ -325,7 +325,9 @@ final class KeyboardViewController: UIInputViewController {
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
     private var hapticMode = HapticMode.everyKeypress
-    private var tapSound = false
+    private var tapSound = TapSound.off
+    private var tapSoundVolume = TapSoundVolume.normal
+    private var companionUsingMicrophone = false
     private var correctsAA = false
     private var alternateGesture = AlternateGesture.longPress
     private enum TapTarget {
@@ -648,6 +650,7 @@ final class KeyboardViewController: UIInputViewController {
         hapticMode = choices.haptics
         hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
+        tapSoundVolume = choices.tapSoundVolume
         numberRow = choices.numberRow
         keyboardScale = .current(choices)
         themeBehindToolbar = choices.themeBehindToolbar
@@ -678,6 +681,7 @@ final class KeyboardViewController: UIInputViewController {
         hapticMode = choices.haptics
         hapticStrength = choices.hapticStrength
         tapSound = choices.tapSound
+        tapSoundVolume = choices.tapSoundVolume
         let savedScale = KeyboardScale.current(choices)
         if keyboardScale != savedScale {
             cancelGestures()
@@ -1334,11 +1338,21 @@ final class KeyboardViewController: UIInputViewController {
         repeatingDelete = nil
     }
 
-    private func playKeyFeedback(for mode: HapticMode = .everyKeypress) {
-        let click = tapSound && mode == .everyKeypress
+    private func playKeyFeedback(for mode: HapticMode = .everyKeypress, startingCapture: Bool = false) {
+        let click = tapSound != .off && mode == .everyKeypress
         let vibrate = hapticMode == mode && KeyboardHaptics.isSupported
         guard click || vibrate, hasFullAccess else { return }
-        if click { UIDevice.current.playInputClick() }
+        if click {
+            switch tapSound {
+            case .off: break
+            case .system: UIDevice.current.playInputClick()
+            case .mboard:
+                if !startingCapture, localVoice.phase == .idle, !companionUsingMicrophone,
+                   pendingSpeechStart == nil {
+                    tapSoundVolume.play()
+                }
+            }
+        }
         if vibrate { keyFeedback.play(hapticStrength) }
     }
 
@@ -3679,6 +3693,7 @@ private extension KeyboardViewController {
         }
         let bridge = permitsDictation ? speechBridge : nil
         let state = bridge?.state()
+        companionUsingMicrophone = state != nil && state?.microphoneReleased != true
         let waitingForDraft = editUndo.isWaitingForNextDraft(state)
         if localVoice.phase != .idle || (state?.phase == .listening && !waitingForDraft) || state?.phase == .finishing {
             editUndo.clear()
@@ -4014,7 +4029,7 @@ private extension KeyboardViewController {
                 trackSpeechContext(context)
                 guard observesCurrentCaret else { return }
                 let phrase = directResult.begin(at: context)
-                playKeyFeedback()
+                playKeyFeedback(startingCapture: true)
                 localVoice.start(in: view, phrase: phrase)
             case .localCancel:
                 playKeyFeedback()
@@ -4053,7 +4068,7 @@ private extension KeyboardViewController {
         guard let bridge else { return }
         do {
             try bridge.send(command)
-            playKeyFeedback()
+            playKeyFeedback(startingCapture: command.action == .start)
             if command.action == .start {
                 pendingSpeechStart = command
                 refreshDictation()

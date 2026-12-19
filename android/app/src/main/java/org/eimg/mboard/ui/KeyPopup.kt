@@ -12,6 +12,7 @@ import kotlin.math.abs
 /** A non-interactive layer inside the IME. The pressed key owns the pointer until lift. */
 internal class KeyPopup(context: Context) : View(context) {
     private var source: KeyCap? = null
+    private var preview = false
     private val anchor = Rect()
     private val bounds = Rect()
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -37,13 +38,34 @@ internal class KeyPopup(context: Context) : View(context) {
 
     fun dismiss(key: KeyCap) {
         if (source !== key) return
+        animate().cancel()
         source = null
         choices = emptyList()
         invalidate()
     }
 
-    fun show(key: KeyCap, values: List<String>, face: Boolean, colors: Palette) {
-        if (source !== key) source?.cancelTouch()
+    fun release(key: KeyCap) {
+        if (source !== key || !preview) return
+        animate().alpha(0f).setDuration(90).withEndAction { dismiss(key) }.start()
+    }
+
+    fun updatePreview(key: KeyCap, label: String) {
+        if (source === key && preview) {
+            choices = listOf(label)
+            invalidate()
+        }
+    }
+
+    fun show(key: KeyCap, values: List<String>, face: Boolean, colors: Palette, tap: Boolean = false) {
+        // A new thumb may replace the visual preview without cancelling the first thumb's tap.
+        // Keep a held alternate in control until it is released.
+        if (source !== key && source != null && !preview) {
+            if (tap) return
+            source?.cancelTouch()
+        }
+        animate().cancel()
+        alpha = 1f
+        preview = tap
         source = key
         palette = colors
         choices = values
@@ -123,7 +145,7 @@ internal class KeyPopup(context: Context) : View(context) {
             }
             ink.color = if (active) palette.onAccent else palette.ink
             val text = keyFace(value)
-            ink.textSize = context.dp(27).toFloat()
+            ink.textSize = context.dp(if (preview) 32 else 27).toFloat()
             ink.getTextBounds(text, 0, text.length, bounds)
             ink.textSize *= minOf(1f, (cellW - gap * 4f) / bounds.width().coerceAtLeast(1),
                 (cellH - gap * 4f) / bounds.height().coerceAtLeast(1))

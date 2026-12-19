@@ -10,10 +10,11 @@ import org.eimg.mboard.ui.Prefs
 /** Only constructed for an eligible prose input. Retain no content beyond this field. */
 internal class Writing(
     private val context: Context, private val prefs: Prefs, private val editor: AndroidEditor,
-    private val edits: VerifiedEdits, private val session: Session, private val redraw: () -> Unit
+    private val edits: VerifiedEdits, private val session: Session,
+    private val dictionaryOnly: Boolean, private val redraw: () -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val saved = WordStore.shortcuts(prefs)
+    private val saved = if (dictionaryOnly) emptyList() else WordStore.shortcuts(prefs)
     @Volatile private var revision = 0L
     private var deferred: Window? = null
     private var keep: Window? = null
@@ -36,7 +37,7 @@ internal class Writing(
     var insertedGap = false
         private set
     private var expanded = false
-    private val learningEnabled get() = prefs.learn
+    private val learningEnabled get() = !dictionaryOnly && prefs.learn
 
     fun cursorChanged(position: Int) {
         // An acknowledgement at the expected caret is normal. Moving away and
@@ -81,7 +82,7 @@ internal class Writing(
             deleting = false
             val at = editor.read(320)
             if (revision != id) return@postDelayed
-            if (at == null || !at.collapsed || at.left.isEmpty() ||
+            if (at == null || !at.collapsed || at.left.isEmpty() || dictionaryOnly && at.left.endsWith('=') ||
                 keep?.matches(at) == true && deferred == null) {
                 if (offers.isNotEmpty()) {
                     offers = emptyList()
@@ -90,7 +91,7 @@ internal class Writing(
                 return@postDelayed
             }
             WordStore.lookup(context, at, my, shift, saved, pendingSpace(at),
-                valid = { revision == id }) { list ->
+                allowHistory = !dictionaryOnly, valid = { revision == id }) { list ->
                 offers = list.filter { letters || it.kind != Offer.NEXT }
                 shownAt = at
                 redraw()
@@ -116,7 +117,7 @@ internal class Writing(
             return false
         val result = editor.read(160)?.bounded() ?: return false
         keep = result
-        if (!candidate.keep && !my && candidate.kind != Offer.CALC && result.atEnd &&
+        if (!dictionaryOnly && !candidate.keep && !my && candidate.kind != Offer.CALC && result.atEnd &&
             result.left.lastOrNull()?.isLatinLetter() == true) deferred = result
         if (!wasShortcut && candidate.kind != Offer.CALC && learningEnabled) {
             val word = if (candidate.keep) candidate.input else candidate.title
@@ -134,6 +135,7 @@ internal class Writing(
         keep = null
         deferred = null
         expanded = false
+        if (dictionaryOnly) return false
         if (value == " " && prefs.autoReplace && !literal) {
             val shortcut = Shortcuts.replacements(at, saved).singleOrNull()
             if (shortcut != null) {

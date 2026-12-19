@@ -10,10 +10,12 @@ internal data class FieldRules(
     val capitals: CapitalRequest = CapitalRequest.NONE,
     val decimal: Boolean = false,
     val signed: Boolean = false,
-    val noSuggestions: Boolean = false
+    val hostControlled: Boolean = false,
+    val nameOrAddress: Boolean = false
 ) {
     val prose get() = !sensitive && field == Field.PROSE
-    val assist get() = prose && !noSuggestions
+    val canSuggest get() = prose && !nameOrAddress
+    val assist get() = canSuggest && !hostControlled
     // A request to disable learning still permits user-initiated offline dictation.
     val canDictate get() = field == Field.PROSE || field == Field.URL || field == Field.EMAIL
     val canInsertText get() = !sensitive && canDictate

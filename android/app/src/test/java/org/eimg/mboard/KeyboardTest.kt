@@ -1125,6 +1125,56 @@ class KeyboardTest {
         assertEquals("", fresh.text.toString())
     }
 
+    private fun learnedWords(clear: Boolean = false): List<String> {
+        var words: List<String>? = null
+        WordStore.edit(activity, clear = clear) { items, ok -> assertTrue(ok); words = items }
+        val deadline = System.nanoTime() + 15_000_000_000L
+        while (words == null && System.nanoTime() < deadline) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        return checkNotNull(words)
+    }
+
+    private fun withLearning(test: () -> Unit) {
+        prefs.set("learn", true)
+        try {
+            test()
+        } finally {
+            WordStore.saveShortcuts(prefs, emptyList())
+            assertEquals(emptyList<String>(), learnedWords(clear = true))
+        }
+    }
+
+    @Test fun noteAndSearchFlagsAllowDictionaryTapsWithoutPersonalEdits() = withLearning {
+        prefs.myanmar = false
+        prefs.set("autoReplace", true)
+        WordStore.saveShortcuts(prefs, listOf(Shortcut("hel", "Private expansion")))
+        WordStore.record(activity, "Helcanary", null, typed = false, explicit = true)
+        // Google Keep's note body sets both AUTO_CORRECT and NO_SUGGESTIONS.
+        val note = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        val field = start(note)
+        tap("H", "e", "l")
+        awaitSuggestion("Hello")
+        assertFalse(view.descendants().any { it.contentDescription == "Helcanary" })
+        tap("Hello")
+        assertEquals("Hello", field.text.toString())
+        val title = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        tap("h", "e", "l")
+        awaitSuggestion("hello")
+        tap("Space")
+        assertEquals("hel ", title.text.toString())
+        prefs.myanmar = true
+        val search = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE,
+            text = "မင်္ဂ", options = EditorInfo.IME_ACTION_SEARCH)
+        awaitSuggestion("မင်္ဂလာပါ")
+        tap("မင်္ဂလာပါ")
+        assertEquals("မင်္ဂလာပါ", search.text.toString())
+        assertEquals(listOf("Helcanary"), learnedWords())
+    }
+
     @Test fun selectedSuggestionSeparatesTheNextAlternateExactlyOnce() {
         prefs.myanmar = false
         prefs.set("alternates", 2)
@@ -1243,34 +1293,16 @@ class KeyboardTest {
         assertEquals("ကခေ", field.text.toString())
     }
 
-    @Test fun shortcutExpansionMustNeverEnterPersonalContext() {
+    @Test fun shortcutExpansionMustNeverEnterPersonalContext() = withLearning {
         prefs.myanmar = false
-        prefs.set("learn", true)
         prefs.set("autoReplace", true)
         WordStore.saveShortcuts(prefs, listOf(Shortcut("zz", "VioletCanary")))
         val field = start()
         tap("Z", "z", "Space", "h", "e", "l", "l", "o", "Space")
         assertEquals("VioletCanary hello ", field.text.toString())
-        WordStore.saveShortcuts(prefs, emptyList())
-        var words: List<String>? = null
-        WordStore.edit(activity) { items, ok -> assertTrue(ok); words = items }
-        val until = System.nanoTime() + 15_000_000_000L
-        while (words == null && System.nanoTime() < until) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        assertEquals(listOf("hello"), words)
+        assertEquals(listOf("hello"), learnedWords())
         val file = activity.noBackupFilesDir.resolve("personal-words")
-        val leaked = file.readText(Charsets.ISO_8859_1).contains("violetcanary", ignoreCase = true)
-        words = null
-        WordStore.edit(activity, clear = true) { items, ok -> assertTrue(ok); words = items }
-        val deadline = System.nanoTime() + 15_000_000_000L
-        while (words == null && System.nanoTime() < deadline) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        assertEquals(emptyList<String>(), words)
-        assertFalse(leaked)
+        assertFalse(file.readText(Charsets.ISO_8859_1).contains("violetcanary", ignoreCase = true))
     }
 
     @Test fun overlappingSentenceCapitalKeepsTheSecondFinger() {

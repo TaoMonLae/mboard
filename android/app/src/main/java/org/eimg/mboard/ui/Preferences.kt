@@ -33,6 +33,8 @@ private fun LinearLayout.preferenceGroup(heading: String, content: LinearLayout.
 class Preferences : MBoardActivity() {
     private val prefs by lazy { Prefs(this) }
     private lateinit var soundSettings: Button
+    private lateinit var soundVolume: Button
+    private val tapSounds by lazy { TapSounds(this) }
     private val sizing = mutableMapOf<Adjustment, Button>()
 
     override fun onCreate(state: Bundle?) {
@@ -65,10 +67,15 @@ class Preferences : MBoardActivity() {
                 }, 0)
             }
             preferenceGroup("အသံနှင့် တုန်ခါမှု") {
-                item(settingSwitch("ခလုတ်နှိပ်သံ", prefs.sound) {
-                    prefs.set("sound", it)
+                choice("ခလုတ်နှိပ်သံ", TapSound.entries.map { it.label }, prefs.tapSound.ordinal) {
+                    prefs.tapSound = TapSound.entries[it]
                     updateSoundStatus()
-                }, 0)
+                }
+                soundVolume = choice("ခလုတ်နှိပ်သံ အတိုးအကျယ် (Tap Sound Volume)",
+                    TapVolume.entries.map { it.label }, prefs.tapVolume.ordinal, preview = true) {
+                    prefs.tapVolume = TapVolume.entries[it]
+                    tapSounds.play(prefs.tapVolume)
+                }
                 soundSettings = settingRow("Android အသံဆက်တင်", kind = RowKind.PAGE) {
                     try {
                         startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
@@ -113,8 +120,16 @@ class Preferences : MBoardActivity() {
         if (hasFocus && ::soundSettings.isInitialized) updateSoundStatus()
     }
 
+    override fun onDestroy() {
+        tapSounds.release()
+        super.onDestroy()
+    }
+
     private fun updateSoundStatus() {
-        if (!prefs.sound) {
+        val mode = prefs.tapSound
+        soundVolume.visibility = if (mode == TapSound.MBOARD) View.VISIBLE else View.GONE
+        if (mode == TapSound.MBOARD) tapSounds.prepare() else tapSounds.release()
+        if (mode == TapSound.OFF) {
             soundSettings.visibility = View.GONE
             return
         }
@@ -126,7 +141,8 @@ class Preferences : MBoardActivity() {
                 else -> if (audio.isStreamMute(AudioManager.STREAM_SYSTEM) ||
                     audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0) add("System အသံပိတ်ထားသည်")
             }
-            if (Settings.System.getInt(contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) == 0)
+            if (mode == TapSound.SYSTEM &&
+                Settings.System.getInt(contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) == 0)
                 add("Touch sounds ပိတ်ထားသည်")
         }
         soundSettings.visibility = if (reasons.isEmpty()) View.GONE else View.VISIBLE
@@ -159,9 +175,9 @@ class Preferences : MBoardActivity() {
     }
 
     private fun LinearLayout.choice(caption: String, values: List<String>, initial: Int,
-        examples: List<String>? = null, save: (Int) -> Unit) {
+        examples: List<String>? = null, preview: Boolean = false, save: (Int) -> Unit): Button {
         var selected = initial
-        item(settingRow(caption, values[selected], kind = RowKind.CHOICE) { view ->
+        val button = settingRow(caption, values[selected], kind = RowKind.CHOICE) { view ->
             val rows = object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_single_choice, values) {
                 override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
                     val row = super.getView(position, recycled, parent) as TextView
@@ -176,14 +192,17 @@ class Preferences : MBoardActivity() {
                     return row
                 }
             }
-            AlertDialog.Builder(this@Preferences).setTitle(caption)
+            val picker = AlertDialog.Builder(this@Preferences).setTitle(caption)
                 .setSingleChoiceItems(rows, selected) { dialog, which ->
                     selected = which
                     save(which)
                     (view as Button).text = settingText(caption, values[which], colors.accent)
-                    dialog.dismiss()
+                    if (!preview) dialog.dismiss()
                 }.setNegativeButton("ပိတ်ရန်", null).show()
-        }, 0)
+            if (preview) picker.listView.isSoundEffectsEnabled = false
+        }
+        item(button, 0)
+        return button
     }
 }
 

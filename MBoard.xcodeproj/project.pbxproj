@@ -103,6 +103,8 @@
 		9A4DD56AF10C3DEFC6A8AA65 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BEA3BFFABB2915C97979E583 /* Foundation.framework */; };
 		AC2D6892EA9DF137BDCD4E98 /* Unicode-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 08A5328D04C481CECD6BB9B9 /* Unicode-LICENSE.txt */; };
 		D24B1F89DF7858278209C620 /* BurmeseComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */; };
+		EFADCE97CE25D0E50DB2062D /* TapSounds in Resources */ = {isa = PBXBuildFile; fileRef = D57BC6D89998AE43CC27CF91 /* TapSounds */; };
+		EFADCE97CE25D0E50DB2062E /* TapSounds in Resources */ = {isa = PBXBuildFile; fileRef = D57BC6D89998AE43CC27CF91 /* TapSounds */; };
 		EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */ = {isa = PBXBuildFile; fileRef = D47BC6D89998AE43CC27CF91 /* Emoji.tsv */; };
 		B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */; };
 		B23000000000000000000004 /* EnglishNextWords.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000005 /* EnglishNextWords.tsv */; };
@@ -315,6 +317,7 @@
 		C3D8E29B1218917DF918A5B7 /* MBoardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0E0314A5653A3734FEFB564 /* KeyboardViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
 		B3D300000000000000000002 /* SpeechWaveform.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeechWaveform.swift; sourceTree = "<group>"; };
+		D57BC6D89998AE43CC27CF91 /* TapSounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = TapSounds; sourceTree = "<group>"; };
 		D47BC6D89998AE43CC27CF91 /* Emoji.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = Emoji.tsv; sourceTree = "<group>"; };
 		3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "../../Core/Resources/BurmeseWords-LICENSE.txt"; sourceTree = "<group>"; };
 		B23000000000000000000005 /* EnglishNextWords.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/EnglishNextWords.tsv; sourceTree = "<group>"; };
@@ -451,6 +454,7 @@
 		06FF1F6E6DE850E1E8895094 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				D57BC6D89998AE43CC27CF91 /* TapSounds */,
 				D47BC6D89998AE43CC27CF91 /* Emoji.tsv */,
 				3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */,
 				B23000000000000000000005 /* EnglishNextWords.tsv */,
@@ -800,6 +804,7 @@
 				AC1900000000000000000042 /* voices in Resources */,
 				B13000000000000000000000 /* PRIVACY.md in Resources */,
 				B11000000000000000000000 /* Brand.xcassets in Resources */,
+				EFADCE97CE25D0E50DB2062E /* TapSounds in Resources */,
 				0C71FC6999C647DE8854D6C9 /* Assets.xcassets in Resources */,
 				AC5100000000000000000001 /* AppShortcuts.strings in Resources */,
 			);
@@ -822,6 +827,7 @@
 				D1C70000000000000000000C /* Attribution.txt in Resources */,
 				B02000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 				B11000000000000000000001 /* Brand.xcassets in Resources */,
+				EFADCE97CE25D0E50DB2062D /* TapSounds in Resources */,
 				EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */,
 				B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */,
 				B23000000000000000000004 /* EnglishNextWords.tsv in Resources */,

@@ -188,6 +188,33 @@ class BoundaryTest {
         }
     }
 
+    @Test fun systemClicksMigrateAndOnlyMBoardOffersVolume() {
+        val prefs = Prefs(activity)
+        assertEquals(TapSound.OFF, prefs.tapSound)
+        prefs.set("sound", true)
+        assertEquals(TapSound.SYSTEM, prefs.tapSound)
+        assertEquals(TapVolume.NORMAL, prefs.tapVolume)
+        Robolectric.buildActivity(Preferences::class.java).setup().use { controller ->
+            val buttons = controller.get().window.decorView.descendants().filterIsInstance<Button>()
+            val mode = buttons.single { it.text.startsWith("ခလုတ်နှိပ်သံ\n") }
+            val volume = buttons.single { it.text.contains("Tap Sound Volume") }
+            fun select(button: Button, index: Int) {
+                button.performClick()
+                val dialog = ShadowAlertDialog.getLatestAlertDialog()
+                dialog.listView.performItemClick(null, index, index.toLong())
+                dialog.dismiss()
+            }
+            assertEquals(View.GONE, volume.visibility)
+            select(mode, TapSound.MBOARD.ordinal)
+            assertEquals(View.VISIBLE, volume.visibility)
+            select(volume, TapVolume.SOFT.ordinal)
+            select(mode, TapSound.OFF.ordinal)
+            assertEquals(View.GONE, volume.visibility)
+            assertEquals(TapSound.OFF, Prefs(activity).tapSound)
+            assertEquals(TapVolume.SOFT, Prefs(activity).tapVolume)
+        }
+    }
+
     @Test fun sizingMigratesOldFlagsAndCommitsOnlyOnDone() {
         val prefs = Prefs(activity)
         prefs.set("taller", true)

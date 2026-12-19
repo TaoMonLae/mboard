@@ -76,6 +76,11 @@ xcodebuild test -scheme MBoard -destination "id=$device" -parallel-testing-enabl
 
 ### Editing and layout
 
+- `TypingTests/testMicrophoneAvailabilityAcrossTextFields` also accepts an English completion in a web-search field. Run it with `testBurmeseAndEnglishInTextView` to compare ordinary and search typing.
+
+- For Tap Sound, run `swift test --filter CoreTests/testAppKeyboardPreferencesOverrideOnlyExplicitChoices`. On a signed device with Full Access, turn off iOS keyboard sound and compare Off, System and MBoard in the practice field. Only MBoard should click. Check rapid typing, Silent Mode, background music, and silence during direct and continuous dictation. Restore the original settings.
+  Check that only MBoard shows Tap Sound Volume. Compare each preview with typing and verify the selection survives switching to System and back.
+  `Keyboard/Resources/TapSounds/` contains trimmed, level-adjusted mono versions of `click4.wav` from [Kenney’s UI Audio](https://kenney.nl/assets/ui-audio), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Run `swift test` for the 458 reference sequences, composition, host edits, Undo and persistence. Use `testBurmeseEditingInSafari` for real web fields and `testBackspaceDeletesASelectionAndPreservesItsNeighbors` for selection safety.
 - Run `testAutomaticTextReplacementInteractions` on an English-language simulator. It adds temporary Settings entries and restores them and the keyboard preferences. Check a length-limited Safari field, Space, Undo and neighboring text.
 - For paste and Saved Text, run `testQuickPasteToolbarAndUndo`, `testSaveInAppAndInsertTwiceFromKeyboard` and the provider and review cases in `DirectTranslationTests`. Try permission denial and a host change during paste.

@@ -2,6 +2,7 @@ package org.eimg.mboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.InsetDrawable
@@ -14,6 +15,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import androidx.core.graphics.ColorUtils
 import org.eimg.mboard.R
 import org.eimg.mboard.engine.Command
 import org.eimg.mboard.engine.Dimensions
@@ -119,7 +121,14 @@ internal class KeyCap(
             Command.TYPE -> 10
             else -> 14
         }
-        return InsetDrawable(context.ripple(color, radius), context.dp(2))
+        val pressed = ColorUtils.blendARGB(color, currentTextColor, .12f)
+        val face = context.tile(color, radius).apply {
+            setColor(ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()),
+                intArrayOf(pressed, color)
+            ))
+        }
+        return InsetDrawable(face, context.dp(2))
     }
 
     fun updateLetter(next: Key) {
@@ -130,6 +139,7 @@ internal class KeyCap(
         }
         if (key.command == Command.SHIFT) icon = symbol(next)
         key = next
+        if (isPressed) popup.updatePreview(this, next.label)
         legend = keyFace(next.label)
         hint = if (prefs.hints && !privateField) next.choices.firstOrNull()?.let(::keyFace) else null
         contentDescription = next.name
@@ -350,12 +360,14 @@ internal class KeyCap(
         }
     }
 
-    fun cancelTouch() {
+    fun cancelTouch() = clearTouch(fade = false)
+
+    private fun clearTouch(fade: Boolean) {
         removeCallbacks(hold)
         removeCallbacks(expand)
         removeCallbacks(repeat)
         isPressed = false
-        popup.dismiss(this)
+        if (fade) popup.release(this) else popup.dismiss(this)
         held = false
         swiped = false
         expanded = false
@@ -374,7 +386,9 @@ internal class KeyCap(
             MotionEvent.ACTION_DOWN -> {
                 cancelTouch()
                 isPressed = true
-                drawableHotspotChanged(event.x, event.y)
+                if (!privateField && key.command == Command.TYPE) {
+                    popup.show(this, listOf(key.label), false, palette, tap = true)
+                }
                 downX = event.x
                 downY = event.y
                 touchX = downX
@@ -417,7 +431,7 @@ internal class KeyCap(
                 val long = held
                 if (expanded) popup.track(event.x, event.y, event.x - downX, event.y - downY)
                 val choice = if (expanded) popup.selected else 0
-                cancelTouch()
+                clearTouch(fade = !long)
                 when {
                     repeatOnHold -> Unit
                     swipe -> target.switchLanguage()

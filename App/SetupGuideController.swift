@@ -10,7 +10,9 @@ enum SetupGuide {
         [
             ("tapSoundGuide.fullAccess", "Full Access ကို ဖွင့်ထားရန် လိုအပ်ပါသည်။",
              "Settings → General → Keyboard → Keyboards → MBoard → Allow Full Access"),
-            ("tapSoundGuide.systemSound", "စနစ်၏ ခလုတ်နှိပ်သံကို ဖွင့်ထားရန် လိုအပ်ပါသည်။",
+            ("tapSoundGuide.mboard", "MBoard ခလုတ်နှိပ်သံ",
+             "စနစ်၏ ခလုတ်နှိပ်သံကို ဖွင့်ရန် မလိုပါ။ Silent Mode ကို ပိတ်ထားပါ။"),
+            ("tapSoundGuide.systemSound", "စနစ်၏ ခလုတ်နှိပ်သံကို ရွေးထားမှသာ အောက်ပါ Setting ကို ဖွင့်ပါ။",
              UIDevice.current.userInterfaceIdiom == .pad
                 ? "Settings → Sounds → Keyboard Clicks"
                 : "Settings → Sounds & Haptics → Keyboard Feedback → Sound")

@@ -1,5 +1,25 @@
 import CoreHaptics
+import AudioToolbox
 import UIKit
+
+@MainActor
+extension TapSoundVolume {
+    // Cache at most three short effects per process without activating an audio session.
+    private static var sounds: [Self: SystemSoundID] = [:]
+
+    func play() {
+        if let sound = Self.sounds[self] {
+            AudioServicesPlaySystemSound(sound)
+            return
+        }
+        guard let url = Bundle.main.url(forResource: rawValue, withExtension: "wav",
+                                        subdirectory: "TapSounds") else { return }
+        var sound: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(url as CFURL, &sound) == noErr else { return }
+        Self.sounds[self] = sound
+        AudioServicesPlaySystemSound(sound)
+    }
+}
 
 @MainActor
 final class KeyboardHaptics {

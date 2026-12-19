@@ -383,7 +383,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fresh.alternateGesture, .longPress)
         XCTAssertEqual(fresh.haptics, .everyKeypress)
         XCTAssertEqual(fresh.hapticStrength, .gentle)
-        XCTAssertFalse(fresh.tapSound)
+        XCTAssertEqual(fresh.tapSound, .off)
+        XCTAssertEqual(fresh.tapSoundVolume, .normal)
         XCTAssertEqual(fresh.longPressDelay, .short)
         XCTAssertFalse(fresh.numberRow)
         XCTAssertEqual(fresh.keyboardHeight, .default)
@@ -398,7 +399,7 @@ final class CoreTests: XCTestCase {
         var choices = preferences.activeChoices(legacy: legacy)
         XCTAssertEqual(choices.capitalization, .firstEnglishWord)
         XCTAssertEqual(choices.keycapFontSize, .default)
-        XCTAssertFalse(choices.tapSound)
+        XCTAssertEqual(choices.tapSound, .off)
         XCTAssertFalse(choices.keyAlternatives)
         XCTAssertTrue(choices.numberRow)
         XCTAssertEqual(choices.keyboardHeight, .taller)
@@ -421,18 +422,24 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(choices.keyboardHeight, .taller)
         XCTAssertEqual(choices.haptics, .alternatesOnly)
         XCTAssertEqual(choices.hapticStrength, .normal)
-        XCTAssertTrue(choices.tapSound)
+        XCTAssertEqual(choices.tapSound, .system)
+        preferences.tapSoundMode = .mboard
+        try preferences.save(to: file)
+        XCTAssertEqual(KeyboardPreferences.load(from: file).activeChoices(legacy: legacy).tapSound, .mboard)
+        XCTAssertEqual(KeyboardPreferences.load(from: file).activeChoices(legacy: legacy).tapSoundVolume, .normal)
+        preferences.tapSoundVolume = .soft
         XCTAssertEqual(choices.keycapFontSize, .smaller)
         XCTAssertTrue(choices.correctsAA)
         XCTAssertEqual(choices.alternateGesture, .doubleTap)
         XCTAssertEqual(choices.longPressDelay, .long)
         preferences.longPressDelay = .short
         preferences.keyboardHeight = .default
-        preferences.tapSound = false
+        preferences.tapSoundMode = .off
         try preferences.save(to: file)
         choices = KeyboardPreferences.load(from: file).activeChoices(legacy: legacy)
         XCTAssertEqual(choices.keyboardHeight, .default)
-        XCTAssertFalse(choices.tapSound)
+        XCTAssertEqual(choices.tapSound, .off)
+        XCTAssertEqual(choices.tapSoundVolume, .soft)
         XCTAssertFalse(choices.numberRow)
         XCTAssertEqual(choices.capitalization, .firstEnglishWord)
         XCTAssertFalse(choices.keyAlternatives)

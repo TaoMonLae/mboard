@@ -93,7 +93,7 @@ internal object WordStore {
     }
 
     fun lookup(context: Context, at: Window, my: Boolean, shift: Shift, saved: List<Shortcut>,
-        deferred: Boolean, valid: () -> Boolean, show: (List<Candidate>) -> Unit) {
+        deferred: Boolean, allowHistory: Boolean, valid: () -> Boolean, show: (List<Candidate>) -> Unit) {
         val app = context.applicationContext
         executor.execute {
             if (!valid()) return@execute
@@ -104,7 +104,8 @@ internal object WordStore {
                     val lexicon = dictionary ?: Lexicon { name ->
                         app.assets.open("language/$name").bufferedReader().use { it.readLines() }
                     }.also { dictionary = it }
-                    lexicon.lookup(at, my, shift, if (prefs.learn) history(app) else History(), day(), saved, deferred)
+                    val ranking = if (allowHistory && prefs.learn) history(app) else History()
+                    lexicon.lookup(at, my, shift, ranking, day(), saved, deferred)
                 }
             } catch (_: Exception) { emptyList() }
             main.post { if (valid() && prefs.suggest) show(results) }

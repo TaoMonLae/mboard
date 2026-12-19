@@ -106,11 +106,12 @@ class GestureTest {
     @Test fun quickTapHoldSlideAndCancellation() {
         val cap = key(choice)
         cap.touch(ACTION_DOWN)
+        assertEquals(listOf("က"), visible)
         cap.touch(ACTION_UP)
         assertEquals(listOf("က"), text)
         cap.touch(ACTION_DOWN)
         waitFor(209)
-        assertTrue(visible.isEmpty())
+        assertEquals(listOf("က"), visible)
         waitFor(1)
         assertEquals(listOf("၌"), visible)
         cap.touch(ACTION_UP)
@@ -135,6 +136,27 @@ class GestureTest {
         assertEquals(3, ticks)
     }
 
+    @Test fun overlappingTapsShareOnePreviewWithoutDroppingEitherLetter() {
+        val first = key(Key("A"))
+        val second = KeyCap(activity, Key("B"), listener, Prefs(activity), false, light, 20,
+            popup, BurmeseMetrics(activity, 20))
+        (first.parent as FrameLayout).addView(second, 36, 44)
+        second.layout(36, 150, 72, 194)
+        first.touch(ACTION_DOWN)
+        second.touch(ACTION_DOWN)
+        first.touch(ACTION_UP)
+        assertEquals(listOf("B"), visible)
+        second.updateLetter(Key("b"))
+        assertEquals(listOf("b"), visible)
+        second.touch(ACTION_UP)
+        assertEquals(listOf("A", "b"), text)
+        first.touch(ACTION_DOWN)
+        waitFor(150)
+        assertEquals(listOf("A"), visible)
+        first.touch(ACTION_CANCEL)
+        assertTrue(visible.isEmpty())
+    }
+
     @Test fun slideUpToSecondRowAndCancelOnResize() {
         val values = listOf("ဣ", "န္တ", "န္ထ", "န္ဒ", "န္ဓ", "န္န")
         val cap = key(Key("န", values))
@@ -156,6 +178,7 @@ class GestureTest {
     @Test fun quickSwipeHeldMovementAndVerticalDriftAreDistinct() {
         val cap = key(space)
         cap.touch(ACTION_DOWN)
+        assertTrue(visible.isEmpty())
         cap.touch(ACTION_MOVE, 70)
         cap.touch(ACTION_UP, 70)
         assertEquals(1, language)
@@ -194,6 +217,7 @@ class GestureTest {
     @Test fun accessibleChoicesRemainAvailableWithoutVisualPasswordPreview() {
         val cap = key(choice, secret = true)
         cap.touch(ACTION_DOWN)
+        assertTrue(visible.isEmpty())
         waitFor(800)
         assertTrue(visible.isEmpty())
         cap.touch(ACTION_CANCEL)

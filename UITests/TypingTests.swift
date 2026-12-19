@@ -1010,7 +1010,20 @@ final class TypingTests: XCTestCase {
             let mic = app.buttons["speechMic"]
             XCTAssertTrue(mic.waitForExistence(timeout: 5))
             XCTAssertEqual(mic.isEnabled, type != .numbersAndPunctuation)
-            if type != .webSearch { XCTAssertFalse(app.buttons["toolbarHandwriting"].exists) }
+            if type == .webSearch {
+                selectKeyboard("English", in: app)
+                let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
+                let upper = app.buttons["key.H"].exists
+                app.buttons[upper ? "key.H" : "key.h"].tap()
+                app.buttons["key.e"].tap()
+                let hello = app.buttons[upper ? "completion.Hello" : "completion.hello"]
+                XCTAssertTrue(hello.waitForExistence(timeout: 4))
+                hello.tap()
+                XCTAssertEqual((app.textViews["practice"].value as? String)?.lowercased(), "hello")
+                setMenuChoice("Word Suggestions", enabled: previous, in: app)
+            } else {
+                XCTAssertFalse(app.buttons["toolbarHandwriting"].exists)
+            }
             app.terminate()
         }
     }

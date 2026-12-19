@@ -8,6 +8,9 @@ The direct APK is **0.6.0 (build 16)**. Install it over 0.5.1 (build 15) to keep
 
 ## Keyboard tools
 
+- Touch a character to see it above your finger. Hold to see its alternate. Command keys and sensitive fields skip character previews.
+- **Keyboard Preferences → ခလုတ်နှိပ်သံ** offers Off (default), System and MBoard. System follows Android Touch sounds. MBoard works with Touch sounds off. Tap **Tap Sound Volume** to preview and save Soft, Normal (default) or Strong. Silent, vibrate and muted system audio still silence the click.
+
 - The MBoard menu stays on the far left. Quick Paste or Undo appears immediately beside it.
 - On a wide docked tablet, the လက်ရေး pen stays available with Quick Paste and standalone Undo. Suggestions take its place while you type. Hold Space and drag to move the cursor. Wide translation reviews let you compare the original draft and the translation side by side.
 - Tap the MBoard logo and choose **လက်ရေး** (Handwriting). Wide docked tablets also show a **pen** on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Download the Burmese model once (about 12 MB). Write a word with a finger or stylus, then tap a suggestion to insert it. The same model can recognize some English words. Use Space between words. Undo erases a stroke. Hold Backspace to remove strokes, then text when the pad is empty. Tap the top-left Back arrow to return to typing.
@@ -42,6 +45,8 @@ Open **Help & Info** or **Typing Tips** for the Burmese guides **စာကို
 MSpeech and the keyboard remember their outgoing languages separately. Tap **Translate** on a saved note to review the result inline. Tap again to collapse it. The full reader also offers translation. MSpeech automatically saves new translations with the note, one per language and direction. If the result is uncertain, matches the original or would replace a saved translation, review it and tap **Save translation with note** to keep it. Choose a language marked **Saved** to read it offline after removing a model. Editing the source clears all its saved translations.
 
 If the editor limits draft access, MBoard offers **Add below** only when it can verify all the text. Otherwise use **Read in Burmese** on text you copy yourself.
+
+With **Word suggestions** on, ordinary text fields that request no suggestions or supply their own autocomplete can still show MBoard’s offline dictionary. Tap a suggestion to accept it. These fields skip learned words and personal shortcuts. Private fields, passwords, names, postal addresses, email addresses, URLs and numeric fields remain excluded.
 
 English completions and corrections share an on-device frequency list and require a tap. In ordinary text the default mixed-language capitalization applies to each English word after Burmese, including after a suggestion. Additional language packs translate long drafts in short sections and preserve paragraph breaks. The full repository includes `python3 android/tools/english_spelling.py` to regenerate the shared spelling list from the pinned CC0 snapshot.
 
@@ -107,6 +112,8 @@ Work from this directory in the repository or the top level of the standalone ZI
 
 For routine work, run the affected classes alongside the editing checks above. For Saved Audio, include `SavedAudioTest` and `PrivateDataTest` for storage, menu navigation and clearing date filters across pages. For feature changes, add the matching emulator flow below. Use an existing fixture or boundary case before adding a new test. Keep separate regressions for distinct risks to editor contents, privacy and saved data. Remove temporary visual checks when the layout settles.
 
+For key feedback, include `GestureTest` and `BoundaryTest`. Check overlapping taps, character-to-alternate transitions and no previews in passwords. Compare System and MBoard with Touch sounds off, preview all three levels and check typing in silent and vibrate modes. The bundled `key_tap.wav` is the trimmed mono Mechanical sample from [Kenney’s UI Audio](https://kenney.nl/assets/ui-audio) (`click4.wav`, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+
 For release verification, run `bash ci/check.sh`. This enables PNG output for the review kit. Ordinary host runs still check layout and interaction. To regenerate just the preview images during design review, use `./gradlew :app:testDebugUnitTest --tests '*VisualTest' -PrenderPreviews=true`. Run the full check again before export so all host reports are present.
 
 For the extended randomized replay, run the following before the final clean check. Failure messages identify the seed. Use that seed as the start and a count of one to isolate the run.
@@ -133,12 +140,15 @@ The scripts require an **unlocked, disposable emulator** with a named serial. Th
 
 ```sh
 export ANDROID_SERIAL=emulator-5554   # replace with the disposable guest's serial
+./gradlew -PwithProbe :app:assembleDebug :app:assembleDebugAndroidTest :probe:assembleDebug
 bash ci/smoke.sh
 bash ci/editors.sh
 bash ci/smoke.sh assist
 bash ci/smoke.sh editing
 bash ci/upgrade.sh /absolute/path/to/previous-debug-build
 ```
+
+For suggestions, run `PolicyTest` and `KeyboardTest` for private fields, titles and Google Keep-style note flags. `ci/editors.sh` also verifies a tap-only correction in a search box with both autocomplete and no-suggestions flags.
 
 Look for `smoke=PASS` and instrumentation code `-1` for each suite. The first covers Quick Paste and Undo, real IME keys, Myanmar ordering, Delete, language changes, selection and editing in the middle. The second verifies recent copy insertion, Undo, saving and deletion. It launches the editor after the instrumented IME restarts, checks that Space clears the Android 15+ navigation controls, then checks that accepting a completion leaves Undo hidden, then tests Done, numbers, email, password, private fields and microphone setup in private text, search and address fields. The third checks that a calculator suggestion leaves Undo hidden, Delete removes one digit, emoji search stays isolated from the host and the grid Delete key removes the inserted emoji. The fourth checks multi-line navigation, selection, clipboard commands and undo/redo in the practice editor. The optional upgrade script needs a previous export with `MBoard-debug.apk` and `MBoard-smoke.apk` signed with the same key. It checks the installed versions through an upgrade, a debug-only rollback and another upgrade. CI remains inactive in `ci/android-ime.yml.template`.
 

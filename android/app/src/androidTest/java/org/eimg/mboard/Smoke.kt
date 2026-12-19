@@ -256,15 +256,19 @@ class Smoke : Instrumentation() {
         checkText("prose", "ကေ A Helo")
         // "hello" can already be visible for an earlier prefix. Wait for the
         // literal in the refreshed row before sending the one correction tap.
-        awaitResult("Suggestions for helo") {
-            val root = uiAutomation.windows.firstOrNull {
-                it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
-            }?.root ?: return@awaitResult false
-            root.findAccessibilityNodeInfosByText("“Helo”").any {
-                it.packageName == targetContext.packageName && it.contentDescription == "“Helo”"
+        fun correctHello(typed: String, correction: String) {
+            val literal = "“$typed”"
+            awaitResult("Suggestions for $typed") {
+                val root = uiAutomation.windows.firstOrNull {
+                    it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                }?.root ?: return@awaitResult false
+                root.findAccessibilityNodeInfosByText(literal).any {
+                    it.packageName == targetContext.packageName && it.contentDescription == literal
+                }
             }
+            tap(correction)
         }
-        tap("Hello")
+        correctHello("Helo", "Hello")
         checkText("prose", "ကေ A Hello")
         noSuggestionUndo()
         tap("Done")
@@ -308,6 +312,11 @@ class Smoke : Instrumentation() {
         checkSetup("private_field")
         for ((name, key) in listOf("search" to "Search", "url" to "Go")) {
             field(name, key)
+            if (name == "search") {
+                for (letter in "helo") tap(letter.toString())
+                correctHello("helo", "hello")
+                checkText(name, "hello")
+            }
             checkSetup(name)
         }
     }

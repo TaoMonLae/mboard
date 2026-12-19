@@ -64,7 +64,13 @@ internal class Prefs(context: Context) {
     var keyboardDictation: Boolean
         get() = flag("voice", true)
         set(value) = set("voice", value)
-    val sound get() = flag("sound")
+    var tapSound: TapSound
+        get() = TapSound.entries[choice("tapSound", if (flag("sound")) TapSound.SYSTEM.ordinal else 0,
+            TapSound.entries.size)]
+        set(value) = set("tapSound", value.ordinal)
+    var tapVolume: TapVolume
+        get() = TapVolume.entries[choice("tapVolume", TapVolume.NORMAL.ordinal, TapVolume.entries.size)]
+        set(value) = set("tapVolume", value.ordinal)
     val quickPaste get() = flag("quickPaste", true)
     val clipboardHistory get() = flag(HISTORY, true)
     val suggest get() = flag("suggest", true)

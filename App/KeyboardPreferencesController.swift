@@ -12,6 +12,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private enum Section: Int, CaseIterable {
         case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
         case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools, englishLabelSize
+        case tapSoundVolume
 
         var adjustment: KeyboardAdjustment? {
             switch self {
@@ -36,6 +37,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             case .haptics: return "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)"
             case .hapticStrength: return "တုန်ခါမှုအား (Haptic Strength)"
             case .tapSound: return "ခလုတ်နှိပ်သံ"
+            case .tapSoundVolume: return "ခလုတ်နှိပ်သံ အတိုးအကျယ် (Tap Sound Volume)"
             case .longPressDelay: return "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)"
             }
         }
@@ -47,10 +49,12 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let example: String?
     }
 
-    private let sections: [Section] = [
+    private static let allSections: [Section] = [
         .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .keyboardHeight,
-        .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .longPressDelay, .aaCorrection
+        .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .tapSoundVolume,
+        .longPressDelay, .aaCorrection
     ].filter { KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength) }
+    private var sections: [Section] = []
     private let capitalizationStyles = CapitalizationStyle.allCases
     private let enabledStates = [true, false]
 
@@ -103,7 +107,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .capitalization: return capitalizationStyles.count
         case .alternateGesture: return AlternateGesture.allCases.count
         case .keyAlternatives, .numberRow, .aaCorrection: return enabledStates.count
-        case .tapSound: return enabledStates.count + 1
+        case .tapSound: return TapSound.allCases.count + 1
+        case .tapSoundVolume: return TapSoundVolume.allCases.count
         case .haptics: return HapticMode.allCases.count + 1
         case .hapticStrength: return HapticStrength.allCases.count
         case .longPressDelay: return LongPressDelay.allCases.count
@@ -189,10 +194,25 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             if isNavigationRow(indexPath) {
                 return (Choice(id: "tapSound.guide", title: SetupGuide.tapSound.title, example: nil), false)
             }
-            let enabled = indexPath.row == 1
-            return (Choice(id: enabled ? "tapSound.on" : "tapSound.off",
-                           title: enabled ? "ဖွင့်ထားမည်" : "ပိတ်ထားမည်", example: nil),
-                    enabled == activeChoices.tapSound)
+            let sound = TapSound.allCases[indexPath.row]
+            let title: String
+            switch sound {
+            case .off: title = "ပိတ်ထားမည်"
+            case .system: title = "စနစ်၏ ခလုတ်နှိပ်သံ"
+            case .mboard: title = "MBoard ခလုတ်နှိပ်သံ"
+            }
+            return (Choice(id: "tapSound." + sound.rawValue, title: title, example: nil),
+                    sound == activeChoices.tapSound)
+        case .tapSoundVolume:
+            let volume = TapSoundVolume.allCases[indexPath.row]
+            let title: String
+            switch volume {
+            case .soft: title = "တိုးတိုး"
+            case .normal: title = "ပုံမှန်"
+            case .strong: title = "ကျယ်ကျယ်"
+            }
+            return (Choice(id: "tapSoundVolume." + volume.rawValue, title: title, example: nil),
+                    volume == activeChoices.tapSoundVolume)
         case .longPressDelay:
             let delay = LongPressDelay.allCases[indexPath.row]
             let title: String
@@ -316,7 +336,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         switch sections[indexPath.section] {
         case .tools: return true
         case .haptics: return indexPath.row == HapticMode.allCases.count
-        case .tapSound: return indexPath.row == enabledStates.count
+        case .tapSound: return indexPath.row == TapSound.allCases.count
         default: return false
         }
     }
@@ -348,7 +368,14 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             if activeChoices.haptics != .off { hapticPreview.play(strength) }
             updated.hapticFeedbackStrength = strength
         case .longPressDelay: updated.longPressDelay = LongPressDelay.allCases[indexPath.row]
-        case .tapSound: updated.tapSound = indexPath.row == 1
+        case .tapSound:
+            updated.tapSoundMode = TapSound.allCases[indexPath.row]
+            updated.tapSound = nil
+        case .tapSoundVolume:
+            let volume = TapSoundVolume.allCases[indexPath.row]
+            let state = DictationBridge.shared?.state()
+            if state == nil || state?.microphoneReleased == true { volume.play() }
+            updated.tapSoundVolume = volume
         case .tools, .keyboardHeight, .keycapFontSize, .englishLabelSize: return
         }
         guard updated != preferences else { return }
@@ -367,6 +394,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     @objc private func reloadChoices() {
         preferences = KeyboardPreferences.load(from: file)
         activeChoices = preferences.activeChoices(from: file)
+        sections = Self.allSections.filter { $0 != .tapSoundVolume || activeChoices.tapSound == .mboard }
         scale = .current(activeChoices)
         tableView.reloadData()
     }
