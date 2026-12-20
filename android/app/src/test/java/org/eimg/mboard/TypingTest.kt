@@ -65,6 +65,10 @@ class TypingTest {
 
     @Test fun mixedSpacingAndDoubleSpace() {
         assertTrue(Typing.needsSpace(at("အေး"), "a"))
+        for (word in listOf("ပအိုဝ်ႏ", "ခွိုꩻ")) {
+            assertTrue(Typing.needsSpace(at(word), "a"))
+            assertTrue(Typing.spaceAfterWord(word))
+        }
         assertTrue(Typing.needsSpace(at("Hi"), "ေ"))
         assertFalse(Typing.needsSpace(at("hi "), "က"))
         assertFalse(Typing.needsSpace(at("က"), "9"))

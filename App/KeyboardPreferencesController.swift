@@ -12,7 +12,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private enum Section: Int, CaseIterable {
         case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
         case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools, englishLabelSize
-        case tapSoundVolume
+        case tapSoundVolume, paliSanskrit, paO
 
         var adjustment: KeyboardAdjustment? {
             switch self {
@@ -26,6 +26,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         var title: String {
             switch self {
             case .tools: return "Keyboard tools"
+            case .paliSanskrit: return "ပါဠိနှင့် သက္ကတ အက္ခရာများ"
+            case .paO: return "ပအိုဝ်ႏ အက္ခရာများ"
             case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
             case .keyAlternatives: return "အစားထိုးအက္ခရာများ"
@@ -50,7 +52,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     }
 
     private static let allSections: [Section] = [
-        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .keyboardHeight,
+        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .paliSanskrit, .paO, .keyboardHeight,
         .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .tapSoundVolume,
         .longPressDelay, .aaCorrection
     ].filter { KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength) }
@@ -103,7 +105,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch sections[section] {
-        case .tools: return 1
+        case .tools, .paliSanskrit, .paO: return 1
         case .capitalization: return capitalizationStyles.count
         case .alternateGesture: return AlternateGesture.allCases.count
         case .keyAlternatives, .numberRow, .aaCorrection: return enabledStates.count
@@ -141,6 +143,11 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         switch section {
         case .tools:
             return (Choice(id: "savedText", title: "Saved Text", example: "သိမ်းထားသောစာများ"), false)
+        case .paliSanskrit:
+            return (Choice(id: "paliSanskrit", title: "အပိုအက္ခရာနှင့် ပါဌ်ဆင့်များ", example: nil),
+                    activeChoices.paliSanskrit)
+        case .paO:
+            return (Choice(id: "paO", title: "ꩻ နှင့် ႏ ကို အသုံးပြုရန်", example: nil), activeChoices.paO)
         case .aaCorrection:
             let enabled = enabledStates[indexPath.row]
             return (Choice(id: enabled ? "aaCorrection.on" : "aaCorrection.off",
@@ -318,6 +325,24 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 10),
             stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10)
         ])
+        let section = sections[indexPath.section]
+        if section == .paliSanskrit || section == .paO {
+            let toggle = UISwitch()
+            toggle.isOn = selected
+            toggle.accessibilityLabel = section == .paO ? section.title : choice.title
+            toggle.accessibilityIdentifier = choice.id
+            toggle.addAction(UIAction { [weak self, weak toggle] _ in
+                guard let self, let toggle else { return }
+                var updated = preferences
+                if section == .paO { updated.paO = toggle.isOn }
+                else { updated.paliSanskrit = toggle.isOn }
+                save(updated)
+            }, for: .valueChanged)
+            cell.accessibilityIdentifier = choice.id + "Row"
+            cell.accessoryView = toggle
+            cell.selectionStyle = .none
+            return cell
+        }
         if shortcut && sections[indexPath.section] == .haptics {
             cell.configureSystemSettingsLink()
         } else {
@@ -356,6 +381,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         }
         var updated = preferences
         switch sections[indexPath.section] {
+        case .paO: updated.paO = !activeChoices.paO
+        case .paliSanskrit: updated.paliSanskrit = !activeChoices.paliSanskrit
         case .aaCorrection: updated.correctsAA = enabledStates[indexPath.row]
         case .capitalization: updated.capitalization = capitalizationStyles[indexPath.row]
         case .alternateGesture: updated.alternateGesture = AlternateGesture.allCases[indexPath.row]
@@ -377,11 +404,18 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             updated.tapSoundVolume = volume
         case .tools, .keyboardHeight, .keycapFontSize, .englishLabelSize: return
         }
+        save(updated)
+    }
+
+    private func save(_ updated: KeyboardPreferences) {
         guard updated != preferences else { return }
         do {
             try updated.save(to: file)
             reloadChoices()
-        } catch { showSaveError() }
+        } catch {
+            reloadChoices()
+            showSaveError()
+        }
     }
 
     private func showSaveError() {

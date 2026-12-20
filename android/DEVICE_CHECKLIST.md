@@ -51,7 +51,8 @@ Repeat the two cases most sensitive to the software emulator. On Android 8–10,
 
 ## P1 · Typing and language quality
 
-- Type ေ then က then ျ then ာ then ့ and expect ကျော့. Try က + ္ + က for က္က. Hold ုံ then type က for င်္က. Check aa correction both ways. Compare tricky sequences against the original fixture on Burmese fonts from multiple vendors.
+- Enable **ပအိုဝ်ႏ အက္ခရာများ**. Type နီခွိုꩻပအိုဝ်ႏ and delete just ႏ. Hold ꩻ until the menu expands and release for emoji. Repeat and slide right for ၊. Hold ႏ for ။, then slide to both rows of punctuation. Verify Shift restores ၊ and ။ and double-space still works. Disable Pa’O and check the regular punctuation keys.
+- Type ေ then က then ျ then ာ then ့ and expect ကျော့. Try က + ္ + က for က္က. Hold င, slide to င်္ and type က for င်္က. Try သ followed by a short hold on ◌ုံ for သုံး. Check that ◌ော and the expanded ရ menu fit above the key with the digit on the right when Number Row is off. Hold အ for ဤ only. Check for one dotted circle under repha in the ရ menu and confirm that selecting it before က types ရ်္က without a circle. Check aa correction both ways. Compare tricky sequences against the original fixture on Burmese fonts from multiple vendors.
 - Enable double-tap alternates for Burmese and then for both languages. Check မ → ၎င်း, ပ → ၌ and င → ၍. With the setting off or taps more than 290 ms apart, expect two letters.
 - With suggestions visible, tap Delete rapidly and hold it through a word. Check that the row stays in place without flashing Saved Text, stale suggestions cannot insert text and the final suggestions or idle toolbar return after release.
 - In a blank note, its title and a search box that suppresses suggestions, try English `helo` and Burmese `မင်္ဂ`. Accept a dictionary suggestion and confirm Search does not fire. With learning and automatic replacements enabled, verify no personal shortcuts or learned words appear or are saved in fields with these flags.

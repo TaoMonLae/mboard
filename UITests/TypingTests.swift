@@ -1603,7 +1603,7 @@ final class TypingTests: XCTestCase {
     }
 
     private func openEmoji(in app: XCUIApplication) {
-        let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊"])).firstMatch
+        let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊", "key.ꩻ"])).firstMatch
         comma.press(forDuration: 0.55)
     }
 
@@ -2611,6 +2611,50 @@ final class TypingTests: XCTestCase {
         expect("hello ကေ ab န c။")
     }
 
+    @discardableResult
+    private func setBurmeseOption(_ name: String, enabled: Bool, in app: XCUIApplication) -> Bool {
+        openKeyboardPreferences(in: app)
+        _ = preferenceChoice(name + "Row", in: app)
+        let toggle = app.switches[name]
+        let previous = toggle.value as? String == "1"
+        if previous != enabled { toggle.tap() }
+        XCTAssertEqual(toggle.value as? String, enabled ? "1" : "0")
+        returnToPractice(in: app)
+        return previous
+    }
+
+    func testPaOTonesPunctuationAndEmoji() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let previous = setBurmeseOption("paO", enabled: true, in: app)
+        defer {
+            if app.buttons["Back to Keyboard"].exists { app.buttons["Back to Keyboard"].tap() }
+            setBurmeseOption("paO", enabled: previous, in: app)
+        }
+        for text in ["ပ", "အ", "ိ", "ု", "ဝ", "်", "ႏ"] { app.buttons["key." + text].tap() }
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ")
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်")
+        app.buttons["key.ႏ"].tap()
+        app.buttons["Shift"].tap()
+        app.buttons["key.၊"].tap()
+        app.buttons["key.က"].tap()
+        app.buttons["key.ꩻ"].tap()
+        app.buttons["key.ႏ"].press(forDuration: 1.1)
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။")
+        let tone = app.buttons["key.ꩻ"]
+        let start = tone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 1.1, thenDragTo: start.withOffset(CGVector(dx: 55, dy: 0)))
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။၊")
+        tone.press(forDuration: 1.1)
+        XCTAssertTrue(app.buttons["Back to Keyboard"].waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။၊")
+    }
+
     func testBurmeseHoldAndSlideCompounds() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2620,6 +2664,9 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         let originalDelay = selectLongPressDelay("short", in: app)
         defer { selectLongPressDelay(originalDelay, in: app) }
+
+        let originalPali = setBurmeseOption("paliSanskrit", enabled: true, in: app)
+        defer { setBurmeseOption("paliSanskrit", enabled: originalPali, in: app) }
 
         let ka = app.buttons["key.က"]
         ka.press(forDuration: 0.6)
@@ -2631,7 +2678,7 @@ final class TypingTests: XCTestCase {
         start.press(forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: 54, dy: 0)))
         XCTAssertEqual(field.value as? String, "ဥ တက္က")
 
-        // Slide across the lower row of the expanded န menu.
+        // The expanded layout restores the longer န menu.
         let na = app.buttons["key.န"].coordinate(withNormalizedOffset: center)
         na.press(forDuration: 0.6, thenDragTo: na.withOffset(CGVector(dx: 110, dy: 0)))
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္န")
@@ -2640,11 +2687,17 @@ final class TypingTests: XCTestCase {
         let gaKey = app.buttons["key.ဂ"]
         gaKey.press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔ")
-        let ga = gaKey.coordinate(withNormalizedOffset: center)
-        let cellWidth = min(60, max(51, gaKey.frame.width + 14))
-        let menuRight = min(app.frame.maxX - 2, gaKey.frame.midX + 2.5 * cellWidth)
-        let lastColumn = menuRight - cellWidth / 2 - gaKey.frame.midX
-        ga.press(forDuration: 0.6, thenDragTo: ga.withOffset(CGVector(dx: lastColumn, dy: 0)))
+        let hasNumberRow = app.buttons["numberRow.၁"].exists
+        func slideTopRow(_ key: XCUIElement, index: Int, choices: Int) {
+            let columns = CGFloat(choices + (hasNumberRow ? 0 : 1))
+            let width = min(60, max(51, key.frame.width + 14), (app.frame.width - 4) / columns)
+            let left = min(key.frame.midX - width / 2, app.frame.maxX - 2 - columns * width)
+            let dx = left + (CGFloat(index) + 0.5) * width - key.frame.midX
+            let origin = key.coordinate(withNormalizedOffset: center)
+            // A cell can be centered on the pressed key. Move beyond the tap dead zone.
+            origin.press(forDuration: 0.6, thenDragTo: origin.withOffset(CGVector(dx: dx, dy: -20)))
+        }
+        slideTopRow(gaKey, index: 2, choices: 3)
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔဂ္ဃ")
 
         for word in [["ဉ", "ပ", "မ", "ာ"], ["၄", "င", "်", "း"], ["၀", "င", "်"], ["၂", "ဝ", "၂", "၆"]] {
@@ -2657,6 +2710,17 @@ final class TypingTests: XCTestCase {
         }
         let sentence = "ဥ တက္ကန္နၔဂ္ဃ ဥပမာ ၎င်း ဝင် ၂၀၂၆"
         XCTAssertEqual(field.value as? String, sentence)
+
+        // Pick repha from the same strip with or without the trailing number shortcut.
+        app.buttons["Space"].tap()
+        slideTopRow(app.buttons["key.ရ"], index: 4, choices: 6)
+        ka.tap()
+        XCTAssertEqual(field.value as? String, sentence + " ရ်္က")
+        app.buttons["Space"].tap()
+        app.buttons["key.န"].tap()
+        let aa = app.buttons["key.ါ"].coordinate(withNormalizedOffset: center)
+        aa.press(forDuration: 0.6, thenDragTo: aa.withOffset(CGVector(dx: 110, dy: 0)))
+        XCTAssertEqual(field.value as? String, sentence + " ရ်္က နဲ့")
     }
 
     func testQuotedProductNameIsLearnedInOneTapAndCanBeForgotten() {

@@ -4,6 +4,9 @@ struct LetterKey {
     let text: String
     let alternatives: [String]
     var defaultIndex = 0
+    var singleRowHold = false
+    // The smiley is an action, so keep its slide shortcut out of double-tap alternates.
+    var emojiSlide: String? { text == "ꩻ" ? "၊" : nil }
     // Keep the original Gboard rows nearest the key when adding more choices.
     var originalHoldGrid: (columns: Int, count: Int)?
 
@@ -14,6 +17,7 @@ struct LetterKey {
     }
 
     static func label(for value: String) -> String {
+        if value == "ရ်္" { return value + "◌" }
         guard let first = value.unicodeScalars.first,
               CharacterSet.nonBaseCharacters.contains(first) else { return value }
         return "◌" + value
@@ -61,22 +65,24 @@ enum KeyboardLayout {
         ["ဗ", "ှ", "ီ", "္", "ွ", "ံ", "ဲ", "ဒ", "ဓ", "ဏ္ဌ"],
         ["ဇ", "ဌ", "ဃ", "ဠ", "ဎ", "ဉ", "ဦ", "ဧ"]
     ]
-    // Keep ကျပ် on Shift with Number Row enabled. ွ already has a Shift key.
-    static let topHolds = [["ဍ္ဎ"], ["ကျပ်"], ["ဋ္ဌ"], ["င်္"], ["ေါ"], ["ဩ"], ["ၒ"], ["ၔ"], ["ၐ"], []]
+    static let topHolds = [["ဍ္ဎ"], ["ွ", "ကျပ်"], ["ဋ္ဌ"], ["ုံး"], ["ေါ"], ["ဩ"], ["ၒ"], ["ၔ"], ["ၐ"], []]
+
+    // With Number Row enabled, Shift preserves the currency and kinzi shortcuts.
+    static let topShift = ["ဍ္ဎ", "ကျပ်", "ဋ္ဌ", "င်္", "ေါ", "ဩ", "ၒ", "ၔ", "ၐ", "၏"]
 
     // Slide choices follow the default alternate. Keep the order in sync with Android Layouts.
     private static let additionalBurmeseHolds: [String: [String]] = [
-        "ဈ": ["ဍ္ဍ", "!"],
+        "ဈ": ["ဍ္ဍ"],
         "ဋ": ["ဋ္ဋ"],
         "ုံ": ["ိံ"],
-        "ော": ["ော်"],
+        "ော": ["ော်", "ေါ်", "ော့", "ေါ့"],
+        "ရ": ["ၓ", "ၖ", "ၗ", "ရ်္", "ၑ"],
         "ဂ": ["ဂ္ဂ", "ဂ္ဃ"],
         "ဟ": ["ဟ္မ", "ဟ္ဝ"],
         "ဆ": ["ဍ္ဍ", "ဍ္ဎ"],
         "တ": ["တ္တ", "တ္ထ"],
         "န": ["န္တ", "န္တွ", "န္ထ", "န္ဒ", "န္ဓ", "န္န"],
         "မ": ["မ္ပ", "မ္ဖ", "မ္ဗ", "မ္ဘ", "မ္မ"],
-        "အ": ["÷", "×"],
         "ပ": ["ပ္ပ", "ပ္ဖ"],
         "က": ["က္က", "က္ခ", "က္လ"],
         "င": ["င်္", "င်္က", "င်္ခ", "င်္ဂ", "င်္ဃ"],
@@ -84,20 +90,27 @@ enum KeyboardLayout {
         "စ": ["စ္စ", "စ္ဆ", "ဏ္ဋ", "ဏ္ဌ", "ဏ္ဍ", "ဏ္ဏ"],
         "ေ": ["ဗ္ဗ", "ဗ္ဘ"],
         "ျ": ["ျွ", "ျှ", "ွှ"],
-        "ိ": ["ို", "ို့", "ိုး", "ိံ"],
+        "ိ": ["ို", "ို့", "ိုး", "ိုင်", "ိုက်", "ိံ"],
         "်": ["က်", "င်", "စ်", "ည်", "တ်", "န်", "ပ်", "မ်", "ယ်"],
-        "ါ": ["ါ်"],
+        "ါ": ["ါ်", "ဲ့"],
         "့": ["င့်", "ည့်", "န့်", "မ့်"],
-        "ြ": ["ြွ", "ြှ"],
+        "ြ": ["ြွ", "ြှ", "ြီ", "ြီး"],
         "ု": ["ဒ္ဒ", "ဒ္ဓ", "ဒ္မ"],
+        "ူ": ["ူး", "ူ့"],
         "း": ["င်း", "ည်း", "ဉ်း", "န်း", "မ်း"],
         "ဖ": ["ဇ္ဇ", "ဇ္ဈ"],
-        "ထ": ["[", "]"],
-        "ခ": ["{", "}"],
-        "လ": ["လ္လ", "က္လ"],
+        "လ": ["လ္လ", "က္လ", "ၔ", "ၕ", "ၘ", "ၙ"],
         "ည": ["ဉ္စ", "ဉ္ဆ", "ဉ္ဇ", "ဉ္ဈ"],
-        "ာ": [",", "."],
-        "ယ": ["/", "?"]
+        "ယ": ["ၐ"]
+    ]
+
+    // Filter only the slide choices. Shift and brief holds keep their existing positions.
+    private static let everydayBurmeseHolds = additionalBurmeseHolds.mapValues { values in
+        values.filter { !paliSanskritOnly.contains($0) }
+    }
+    private static let paliSanskritOnly: Set<String> = [
+        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "န္တွ", "န္ထ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
+        "ဏ္ဋ", "ဒ္မ", "ဉ္ဆ", "ဉ္ဈ", "ၓ", "ၖ", "ၗ", "ရ်္", "ၑ", "ၔ", "ၕ", "ၘ", "ၙ", "ၐ"
     ]
 
     static let period = LetterKey(".", alternatives: ["&", "%", "+", "\"", "-", ":", "'", "@", ";", "/", "(", ")", "#", "!", ",", "?"], defaultIndex: 14)
@@ -108,6 +121,14 @@ enum KeyboardLayout {
         key.originalHoldGrid = (6, 6)
         return key
     }()
+    // The lower-right cell is the default. Dotted circles are supplied only by label(for:).
+    private static let paOTone = LetterKey("ႏ", alternatives: [";", ":", "!", "?", ",", ".", "၊", "။"],
+                                          defaultIndex: 7)
+
+    static func burmesePunctuation(shift: Bool, paO: Bool) -> (leading: String, trailing: LetterKey) {
+        paO && !shift ? ("ꩻ", paOTone) : ("၊", burmesePeriod)
+    }
+
     // English letter variants from the iOS 27.2 simulator's Keyboard-en.plist.
     // Keep the captured Gboard accents first on A and E.
     private static let englishAccents: [Character: String] = [
@@ -159,22 +180,24 @@ enum KeyboardLayout {
         }
     }
 
-    static func letters(_ language: Language, shift: Bool, numberRow: Bool = false) -> [[LetterKey]] {
+    static func letters(_ language: Language, shift: Bool, numberRow: Bool = false,
+                        paliSanskrit: Bool = false) -> [[LetterKey]] {
         if language == .english { return shift ? englishUppercase : englishLowercase }
+        let holds = paliSanskrit ? additionalBurmeseHolds : everydayBurmeseHolds
         return base.enumerated().map { row, letters in
             letters.enumerated().map { col, letter in
                 if shift {
-                    if row == 0 && numberRow { return LetterKey(topHolds[col].first ?? letter) }
+                    if row == 0 && numberRow { return LetterKey(topShift[col]) }
                     return LetterKey(shifted[row][col])
                 }
                 let existing = row == 0 ? topHolds[col] : [shifted[row][col]]
-                var choices = existing + (additionalBurmeseHolds[letter] ?? [])
-                if letter == "ဝ" { choices.insert("ွ", at: 0) }
+                var choices = existing + (holds[letter] ?? [])
                 if row == 0 && !numberRow { choices.append(shifted[0][col]) }
                 var key = LetterKey(letter, alternatives: choices)
+                key.singleRowHold = row == 0
                 // A fourth column shifts the original stacks left at the right edge.
                 // Keep their horizontal gestures and put the extra choice above.
-                if letter == "က" || (letter == "ဂ" && !numberRow) { key.originalHoldGrid = (3, 3) }
+                if letter == "က" { key.originalHoldGrid = (3, 3) }
                 return key
             }
         }

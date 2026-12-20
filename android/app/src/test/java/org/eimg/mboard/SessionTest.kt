@@ -123,6 +123,20 @@ class SessionTest {
         assertEquals("A သမ္ဖပ္ပလာပဗြဟ္မာမင်္ဂလာကြွေးကိုင်း Z", value)
     }
 
+    @Test fun everydayAndSanskritShortcutsRespectSyllableBoundaries() {
+        for ((keys, expected) in listOf(
+            "န ဲ့ ပ ြီး တ ော့ ပ ေါ့ ခ ေါ်" to "နဲ့ပြီးတော့ပေါ့ခေါ်",
+            "သ ုံး န ိုင် လ ိုက် ပ ြီ" to "သုံးနိုင်လိုက်ပြီ",
+            "န ီ ခ ွ ိ ု ꩻ ပ အ ိ ု ဝ ် ႏ" to "နီခွိုꩻပအိုဝ်ႏ",
+            "က ့ ꩻ ⌫" to "က့", "ဝ ် ႏ ⌫" to "ဝ်",
+            "က ꩻ ၄ င်း" to "ကꩻ၎င်း", "ဝ ် ႏ ၀ င်" to "ဝ်ႏဝင်",
+            "ေ ရ်္ က္က" to "ရ်္က္ကေ", "ေ ရ်္ က" to "ရ်္ကေ", "ရ်္ က ⌫ ခ" to "ရ်္ခ", "ေ ၑ ၐ ၖ" to "ၑေၐၖ"
+        )) with(Field()) {
+            tap(keys)
+            assertEquals(keys, "A $expected Z", value)
+        }
+    }
+
     @Test fun mixedAndSingleInsertion() = with(Field()) {
         tap("ေ က ျ ာ ့")
         session.finish()

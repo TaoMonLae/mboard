@@ -85,6 +85,8 @@ final class CoreTests: XCTestCase {
 
         XCTAssertEqual(pair(context("hello"), context("hello ")), ". ")
         XCTAssertEqual(pair(context("ကျောင်း"), context("ကျောင်း "), .burmese), "။ ")
+        XCTAssertEqual(pair(context("ပအိုဝ်ႏ"), context("ပအိုဝ်ႏ "), .burmese), "။ ")
+        XCTAssertEqual(pair(context("ခွိုꩻ"), context("ခွိုꩻ "), .burmese), "။ ")
         XCTAssertEqual(pair(context("123"), context("123 ")), ". ")
         XCTAssertEqual(pair(context("long paragraph"), context("paragraph ")), ". ")
         XCTAssertNil(pair(context("hello"), context("hello "), delay: 1))
@@ -150,6 +152,9 @@ final class CoreTests: XCTestCase {
     func testCommittedDeletionOnlyRestoresVerifiedCluster() {
         XCTAssertEqual(BurmeseDeletion.retainedScalars(before: "Aကျိ", afterHostDelete: "A"), "ကျ")
         XCTAssertEqual(BurmeseDeletion.retainedScalars(before: "ကေ", afterHostDelete: ""), "က")
+        // Swift treats the Pa’O tone as a separate grapheme. Restore nothing after a single-mark delete.
+        XCTAssertEqual(BurmeseDeletion.removedSuffix(before: "ခွိုꩻ", after: "ခွို"), "ꩻ")
+        XCTAssertNil(BurmeseDeletion.retainedScalars(before: "ခွိုꩻ", afterHostDelete: "ခွို"))
         XCTAssertNil(BurmeseDeletion.retainedScalars(before: "Aကျိ", afterHostDelete: "Aကျ"))
         XCTAssertNil(BurmeseDeletion.retainedScalars(before: "ကျိ", afterHostDelete: "unrelated"))
         XCTAssertNil(BurmeseDeletion.retainedScalars(before: "x👩🏽‍💻", afterHostDelete: "x"))
@@ -386,6 +391,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fresh.tapSound, .off)
         XCTAssertEqual(fresh.tapSoundVolume, .normal)
         XCTAssertEqual(fresh.longPressDelay, .short)
+        XCTAssertFalse(fresh.paliSanskrit)
+        XCTAssertFalse(fresh.paO)
         XCTAssertFalse(fresh.numberRow)
         XCTAssertEqual(fresh.keyboardHeight, .default)
         XCTAssertEqual(fresh.keycapFontSize, .default)
@@ -410,6 +417,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(choices.longPressDelay, .long)
         XCTAssertEqual(choices.alternateGesture, .longPress)
         XCTAssertFalse(choices.correctsAA)
+        preferences.paliSanskrit = true
+        preferences.paO = true
         preferences.correctsAA = true
         preferences.alternateGesture = .doubleTap
         preferences.haptics = .alternatesOnly
@@ -429,6 +438,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(KeyboardPreferences.load(from: file).activeChoices(legacy: legacy).tapSoundVolume, .normal)
         preferences.tapSoundVolume = .soft
         XCTAssertEqual(choices.keycapFontSize, .smaller)
+        XCTAssertTrue(choices.paliSanskrit)
+        XCTAssertTrue(choices.paO)
         XCTAssertTrue(choices.correctsAA)
         XCTAssertEqual(choices.alternateGesture, .doubleTap)
         XCTAssertEqual(choices.longPressDelay, .long)
@@ -449,14 +460,42 @@ final class CoreTests: XCTestCase {
 
     func testBurmeseSlideChoicesAndDigitAccess() {
         for numbers in [false, true] {
-            let rows = KeyboardLayout.letters(.burmese, shift: false, numberRow: numbers)
+            let standard = KeyboardLayout.letters(.burmese, shift: false, numberRow: numbers)
+            let rows = KeyboardLayout.letters(.burmese, shift: false, numberRow: numbers, paliSanskrit: true)
+            for (normal, extended) in zip(standard.joined(), rows.joined()) {
+                XCTAssertEqual(normal.text, extended.text)
+                XCTAssertEqual(normal.alternatives.first, extended.alternatives.first)
+                XCTAssertTrue(Set(normal.alternatives).isSubset(of: extended.alternatives))
+                XCTAssertEqual(Set(extended.alternatives).count, extended.alternatives.count)
+            }
+            let basic = Dictionary(uniqueKeysWithValues: standard.joined().map { ($0.text, $0.alternatives) })
+            XCTAssertEqual(basic["သ"], ["ဿ"])
+            XCTAssertEqual(basic["ူ"], ["ဓ", "ူး", "ူ့"])
+            XCTAssertEqual(basic["အ"], ["ဤ"])
+            XCTAssertEqual(basic["ုံ"], numbers ? ["ုံး"] : ["ုံး", "၄"])
+            XCTAssertEqual(basic["င"]?[1], "င်္")
+            XCTAssertEqual(KeyboardLayout.letters(.burmese, shift: true, numberRow: numbers)[0][3].text,
+                           numbers ? "င်္" : "၄")
+            for key in ["ဈ", "ထ", "ခ", "ာ", "ယ"] {
+                XCTAssertTrue(Set(basic[key]!).isDisjoint(with: "![]{}.,/?".map(String.init)))
+            }
+            XCTAssertFalse(basic["မ"]!.contains("မ္ဖ"))
+            XCTAssertFalse(basic["ရ"]!.contains("ရ်္"))
+            for (key, values) in [("ော", ["ေါ်","ော့","ေါ့"]), ("ါ", ["ဲ့"]), ("ြ", ["ြီ","ြီး"]),
+                                  ("ိ", ["ိုင်","ိုက်"])] {
+                XCTAssertTrue(Set(values).isSubset(of: basic[key]!))
+            }
             for (index, key) in rows[0].enumerated() {
                 let digit = KeyboardLayout.shifted[0][index]
                 XCTAssertEqual(key.alternatives.filter { $0.contains(where: \.isNumber) }, numbers ? [] : [digit])
                 if !numbers { XCTAssertEqual(key.alternatives.last, digit) }
             }
             let choices = Dictionary(uniqueKeysWithValues: rows.joined().map { ($0.text, $0.alternatives) })
+            XCTAssertEqual(choices["အ"], ["ဤ"])
             XCTAssertEqual(choices["ဝ"], numbers ? ["ွ", "ကျပ်"] : ["ွ", "ကျပ်", "၂"])
+            XCTAssertEqual(choices["ရ"], ["ၒ", "ၓ", "ၖ", "ၗ", "ရ်္", "ၑ"] + (numbers ? [] : ["၇"]))
+            XCTAssertTrue(choices["လ"]!.suffix(4).elementsEqual(["ၔ", "ၕ", "ၘ", "ၙ"]))
+            XCTAssertTrue(choices["ယ"]!.contains("ၐ"))
             XCTAssertEqual(choices["မ"], ["၎င်း", "မ္ပ", "မ္ဖ", "မ္ဗ", "မ္ဘ", "မ္မ"])
             XCTAssertEqual(choices["စ"], ["ဏ", "စ္စ", "စ္ဆ", "ဏ္ဋ", "ဏ္ဌ", "ဏ္ဍ", "ဏ္ဏ"])
             for (key, shortcut) in [("က","က္လ"), ("ု","ဒ္မ"), ("န","န္တွ"), ("ဟ","ဟ္မ"),
@@ -468,23 +507,48 @@ final class CoreTests: XCTestCase {
         }
         for (keys, word) in [(["သ","မ္ဖ","ပ္ပ","လ","ာ","ပ"], "သမ္ဖပ္ပလာပ"),
                              (["ဗ","ြ","ဟ္မ","ာ"], "ဗြဟ္မာ"), (["မ","င်္ဂ","လ","ာ"], "မင်္ဂလာ"),
-                             (["ေ","က","ြွ","း"], "ကြွေး"), (["က","ို","င်း"], "ကိုင်း")] {
+                             (["ေ","က","ြွ","း"], "ကြွေး"), (["က","ို","င်း"], "ကိုင်း"),
+                             (["ဘ","ူး"], "ဘူး"), (["သ","ူ့"], "သူ့"), (["သ","ုံး"], "သုံး")] {
             XCTAssertEqual(run(keys), word.unicodeScalars.map(\.value))
         }
+    }
+
+    func testPaOToneKeysAndPunctuation() {
+        for enabled in [false, true] {
+            for shift in [false, true] {
+                let keys = KeyboardLayout.burmesePunctuation(shift: shift, paO: enabled)
+                if enabled && !shift {
+                    XCTAssertEqual(keys.leading, "ꩻ")
+                    XCTAssertEqual(keys.trailing.text, "ႏ")
+                    XCTAssertEqual(keys.trailing.alternatives, [";", ":", "!", "?", ",", ".", "၊", "။"])
+                    XCTAssertEqual(keys.trailing.alternatives[keys.trailing.defaultIndex], "။")
+                } else {
+                    XCTAssertEqual(keys.leading, "၊")
+                    XCTAssertEqual(keys.trailing.text, "။")
+                    XCTAssertEqual(keys.trailing.alternatives[keys.trailing.defaultIndex], ".")
+                }
+            }
+        }
+        for tone in ["ꩻ", "ႏ"] {
+            XCTAssertTrue(BurmeseComposition.canCompose(tone))
+            XCTAssertTrue(Language.isBurmeseWordScalar(tone.unicodeScalars.first!))
+        }
+        XCTAssertEqual(run(["န", "ီ", "ခ", "ွ", "ိ", "ု", "ꩻ", "ပ", "အ", "ို", "ဝ", "်", "ႏ"]),
+                       "နီခွိုꩻပအိုဝ်ႏ".unicodeScalars.map(\.value))
+        XCTAssertEqual(run(["က", "့", "ꩻ"]), "က့ꩻ".unicodeScalars.map(\.value))
     }
 
     func testReferenceLayout() {
         let rows = KeyboardLayout.letters(.burmese, shift: false)
         XCTAssertEqual(rows.map(\.count), [10,10,10,8])
-        XCTAssertEqual(rows[0][3].alternatives[rows[0][3].defaultIndex], "င်္")
+        XCTAssertEqual(rows[0][3].alternatives[rows[0][3].defaultIndex], "ုံး")
         XCTAssertEqual(KeyboardLayout.shifted[2][3], "္")
         for row in rows.indices {
             for col in rows[row].indices {
                 let key = rows[row][col]
                 XCTAssertEqual(Set(key.alternatives).count, key.alternatives.count)
                 let original = row == 0 ? KeyboardLayout.topHolds[col] : [KeyboardLayout.shifted[row][col]]
-                let leading = key.text == "ဝ" ? ["ွ"] + original : original
-                XCTAssertTrue(key.alternatives.starts(with: leading))
+                XCTAssertTrue(key.alternatives.starts(with: original))
                 XCTAssertEqual(key.defaultIndex, 0)
             }
         }

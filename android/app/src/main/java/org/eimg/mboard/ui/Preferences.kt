@@ -52,6 +52,8 @@ class Preferences : MBoardActivity() {
             }
             preferenceGroup("ကီးဘုတ်ပုံစံ") {
                 toggle("numbers", "၁၂၃ ဂဏန်းတန်း")
+                toggle("paliSanskrit", "ပါဠိနှင့် သက္ကတ အက္ခရာများ")
+                toggle("paO", "ပအိုဝ်ႏ အက္ခရာများ (ꩻ နှင့် ႏ)")
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
                     "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")

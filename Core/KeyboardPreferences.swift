@@ -235,6 +235,8 @@ struct KeyboardPreferences: Codable, Equatable {
         var alternateGesture = AlternateGesture.longPress
         var keyAlternatives = false
         var numberRow = false
+        var paliSanskrit = false
+        var paO = false
         var keyboardHeight = KeyboardHeight.default
         var keycapFontSize = KeycapFontSize.default
         var haptics = HapticMode.everyKeypress
@@ -260,6 +262,8 @@ struct KeyboardPreferences: Codable, Equatable {
     var alternateGesture: AlternateGesture?
     var keyAlternatives: Bool?
     var numberRow: Bool?
+    var paliSanskrit: Bool?
+    var paO: Bool?
     var keyboardHeight: KeyboardHeight?
     var keycapFontSize: KeycapFontSize?
     var haptics: HapticMode?
@@ -287,6 +291,8 @@ struct KeyboardPreferences: Codable, Equatable {
                 alternateGesture: alternateGesture ?? .longPress,
                 keyAlternatives: keyAlternatives ?? legacy?.keyAlternatives ?? false,
                 numberRow: numberRow ?? legacy?.numberRow ?? false,
+                paliSanskrit: paliSanskrit ?? false,
+                paO: paO ?? false,
                 keyboardHeight: keyboardHeight ?? legacy?.keyboardHeight ?? .default,
                 keycapFontSize: keycapFontSize ?? .default,
                 haptics: haptics ?? legacy?.haptics ?? .everyKeypress,

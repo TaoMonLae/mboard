@@ -75,16 +75,19 @@ internal class KeyPopup(context: Context) : View(context) {
         (parent as ViewGroup).offsetDescendantRectToMyCoords(key, anchor)
         val available = (width - 2 * gap).coerceAtLeast(1)
         val count = values.size.coerceAtLeast(1)
+        val strip = !tap && key.singleRowHold
         val preferred = when {
             key.contentDescription == "။" -> count
             count > 4 -> (count + 1) / 2
             else -> count
         }
-        columns = minOf(preferred, (available / context.dp(40)).coerceAtLeast(1))
+        columns = if (strip) count else minOf(preferred, (available / context.dp(40)).coerceAtLeast(1))
         rows = (count + columns - 1) / columns
         cellW = minOf(available / columns, (key.width + context.dp(14)).coerceIn(context.dp(50), context.dp(60)))
         cellH = minOf(context.dp(48), key.height + context.dp(6), (height - 2 * gap) / rows).coerceAtLeast(1)
-        leftward = anchor.centerX() > width / 2
+        // Fit the strip in the toolbar and keep digits at the right edge on both sides.
+        if (strip) cellH = minOf(cellH, (anchor.top - 2 * gap).coerceAtLeast(1))
+        leftward = !strip && !face && anchor.centerX() > width / 2
         val start = if (leftward) columns - 1 else 0
         x0 = (anchor.centerX() - cellW * start - cellW / 2)
             .coerceIn(gap, (width - gap - columns * cellW).coerceAtLeast(gap))
@@ -125,15 +128,6 @@ internal class KeyPopup(context: Context) : View(context) {
         canvas.drawRoundRect(x, y, right, bottom, r, r, ink)
         ink.color = palette.card or android.graphics.Color.BLACK
         canvas.drawRoundRect(x + 1, y + 1, right - 1, bottom - 1, r, r, ink)
-        if (emoji) {
-            val half = minOf(context.dp(15), cellH / 3)
-            val cx = x0 + cellW / 2
-            val cy = y0 + cellH / 2
-            smile.setTint(palette.ink)
-            smile.setBounds(cx - half, cy - half, cx + half, cy + half)
-            smile.draw(canvas)
-            return
-        }
         choices.forEachIndexed { i, value ->
             val col = if (leftward) columns - 1 - i % columns else i % columns
             val l = x + col * cellW
@@ -144,6 +138,15 @@ internal class KeyPopup(context: Context) : View(context) {
                 canvas.drawRoundRect(l + gap, t + gap, l + cellW - gap, t + cellH - gap, r, r, ink)
             }
             ink.color = if (active) palette.onAccent else palette.ink
+            if (emoji && i == 0) {
+                val half = minOf(context.dp(15), cellH / 3, cellW / 3)
+                val cx = l.toInt() + cellW / 2
+                val cy = t.toInt() + cellH / 2
+                smile.setTint(ink.color)
+                smile.setBounds(cx - half, cy - half, cx + half, cy + half)
+                smile.draw(canvas)
+                return@forEachIndexed
+            }
             val text = keyFace(value)
             ink.textSize = context.dp(if (preview) 32 else 27).toFloat()
             ink.getTextBounds(text, 0, text.length, bounds)

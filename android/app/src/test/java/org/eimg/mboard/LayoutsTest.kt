@@ -18,11 +18,63 @@ class LayoutsTest {
             assertTrue(keys.all { it.label.isNotBlank() && it.weight >= 1f })
         }
         val keys = normal.rows().flatten().associateBy { it.label }
-        assertEquals("င်္", keys.getValue("ုံ").choices.first())
+        assertEquals("ုံး", keys.getValue("ုံ").choices.first())
         assertTrue("က္ခ" in keys.getValue("က").choices)
         assertEquals("္", keys.getValue("်").choices.first())
         val numbers = normal.copy(numberRow = true).rows()
         assertEquals("1", numbers.first().first().choices.single())
+    }
+
+    @Test fun paOTonesReplaceOnlyUnshiftedBurmesePunctuation() {
+        for (pali in listOf(true, false)) {
+            val base = normal.copy(paliSanskrit = pali)
+            val paO = base.copy(paO = true)
+            val row = paO.rows().last()
+            assertEquals(base.rows().dropLast(1), paO.rows().dropLast(1))
+            assertEquals("ꩻ", row[1].label)
+            assertTrue(row[1].emojiShortcut)
+            assertEquals("ႏ", row[row.lastIndex - 1].label)
+            assertEquals(listOf("။", "၊", ".", ",", "?", "!", ":", ";"), row[row.lastIndex - 1].choices)
+            for (other in listOf(base.copy(shift = Shift.ONCE), base.copy(my = false),
+                    base.copy(layer = Layer.SYMBOLS), base.copy(layer = Layer.NUMPAD))) {
+                assertEquals(other.rows(), other.copy(paO = true).rows())
+            }
+        }
+    }
+
+    @Test fun paliSanskritExtendsOnlyTheBurmeseSlideMenus() {
+        for (numbers in listOf(false, true)) {
+            val layout = normal.copy(numberRow = numbers)
+            val everyday = layout.rows().flatten().associate { it.label to it.choices }
+            val extended = layout.copy(paliSanskrit = true).rows().flatten().associate { it.label to it.choices }
+            assertEquals(everyday.keys, extended.keys)
+            everyday.forEach { (label, choices) ->
+                val more = extended.getValue(label)
+                assertEquals(choices.firstOrNull(), more.firstOrNull())
+                assertTrue(more.containsAll(choices))
+                assertEquals(more.distinct(), more)
+            }
+            assertEquals(listOf("ဿ"), everyday["သ"])
+            assertEquals(listOf("ဓ", "ူး", "ူ့"), everyday["ူ"])
+            assertEquals(listOf("ဤ"), everyday["အ"])
+            assertEquals(listOf("ဤ"), extended["အ"])
+            assertEquals(if (numbers) listOf("ုံး") else listOf("ုံး", "၄"), everyday["ုံ"])
+            assertEquals("င်္", everyday.getValue("င")[1])
+            assertEquals(if (numbers) "င်္" else "၄", layout.copy(shift = Shift.ONCE).rows()[if (numbers) 1 else 0][3].label)
+            for (key in listOf("ဈ", "ထ", "ခ", "ာ", "ယ")) {
+                assertFalse(everyday.getValue(key).any { it in "![]{}.,/?" })
+            }
+            assertFalse("မ္ဖ" in everyday.getValue("မ"))
+            assertFalse("ရ်္" in everyday.getValue("ရ"))
+            assertTrue("မ္ဖ" in extended.getValue("မ"))
+            assertEquals("ၒ ၓ ၖ ၗ ရ်္ ၑ".split(' ') + if (numbers) emptyList() else listOf("၇"), extended["ရ"])
+            assertEquals("ၔ ၕ ၘ ၙ".split(' '), extended.getValue("လ").takeLast(4))
+            assertTrue("ၐ" in extended.getValue("ယ"))
+            for ((key, values) in mapOf("ော" to "ေါ် ော့ ေါ့", "ါ" to "ဲ့", "ြ" to "ြီ ြီး",
+                    "ိ" to "ိုင် ိုက်")) {
+                assertTrue(everyday.getValue(key).containsAll(values.split(' ')))
+            }
+        }
     }
 
     @Test fun numericAndEmail() {

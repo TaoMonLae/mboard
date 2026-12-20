@@ -1208,6 +1208,48 @@ class KeyboardTest {
         assertEquals("ဥပမာ ၎င်း ဝင် ၂၀၂၆", field.text.toString())
     }
 
+    @Test fun paliSanskritPreferenceRefreshesAlternateActionsBetweenFields() {
+        fun ra() = view.descendants().single { it.contentDescription == "ရ" }
+        fun repha() = ra().createAccessibilityNodeInfo().actionList.singleOrNull { it.label == "ရေဖ" }
+        start()
+        assertNull(repha())
+        Robolectric.buildActivity(org.eimg.mboard.ui.Preferences::class.java).setup().use { controller ->
+            val toggle = controller.get().window.decorView.descendants().filterIsInstance<android.widget.Switch>()
+                .single { it.text.contains("သက္ကတ") }
+            toggle.performClick()
+            assertTrue(prefs.paliSanskrit)
+            val field = start()
+            assertTrue(ra().performAccessibilityAction(requireNotNull(repha()).id, null))
+            tap("က")
+            assertEquals("ရ်္က", field.text.toString())
+            toggle.performClick()
+            start()
+            assertNull(repha())
+        }
+    }
+
+    @Test fun paOTonesAndPunctuationFollowThePreference() {
+        assertFalse(prefs.paO)
+        Robolectric.buildActivity(org.eimg.mboard.ui.Preferences::class.java).setup().use { controller ->
+            val toggle = controller.get().window.decorView.descendants().filterIsInstance<android.widget.Switch>()
+                .single { it.text.contains("ပအိုဝ်ႏ") }
+            toggle.performClick()
+            val field = start()
+            tap("ပ", "အ", "ိ", "ု", "ဝ", "်", "ႏ")
+            assertEquals("ပအိုဝ်ႏ", field.text.toString())
+            tap("Delete")
+            assertEquals("ပအိုဝ်", field.text.toString())
+            tap("ႏ", "Shift", "၊", "က", "ꩻ")
+            assertTrue(view.descendants().single { it.contentDescription == "ႏ" }.performLongClick())
+            tap("Shift", "။")
+            assertEquals("ပအိုဝ်ႏ၊ကꩻ။။", field.text.toString())
+            toggle.performClick()
+            val plain = start()
+            tap("၊", "။")
+            assertEquals("၊။", plain.text.toString())
+        }
+    }
+
     @Test fun doubleTapWaRevisesTheActiveSyllable() {
         prefs.set("alternates", 1)
         val field = start()

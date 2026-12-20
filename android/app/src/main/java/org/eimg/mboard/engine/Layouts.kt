@@ -8,13 +8,18 @@ internal enum class Command { TYPE, SHIFT, DELETE, LANGUAGE, SPACE, ENTER, SYMBO
 internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
-    val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false
-)
+    val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false,
+    val singleRowHold: Boolean = false
+) {
+    // Emoji opens an action. Its slide shortcut must not become a double-tap alternate.
+    val emojiSlide get() = if (emojiShortcut && label == "ꩻ") "၊" else null
+}
 
 internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
     val numberRow: Boolean, val action: String, val decimalMark: String = ".",
-    val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false
+    val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false,
+    val paliSanskrit: Boolean = false, val paO: Boolean = false
 ) {
     val numeric get() = field.numeric
     fun rows(): List<List<Key>> = Layouts.rows(this)
@@ -80,17 +85,17 @@ internal object Layouts {
 
     // Slide choices follow the default alternate. Keep the order in sync with KeyboardLegends.
     private val additionalHolds = mapOf(
-        "ဈ" to "ဍ္ဍ !",
+        "ဈ" to "ဍ္ဍ",
         "ဋ" to "ဋ္ဋ",
         "ုံ" to "ိံ",
-        "ော" to "ော်",
+        "ော" to "ော် ေါ် ော့ ေါ့",
+        "ရ" to "ၓ ၖ ၗ ရ်္ ၑ",
         "ဂ" to "ဂ္ဂ ဂ္ဃ",
         "ဟ" to "ဟ္မ ဟ္ဝ",
         "ဆ" to "ဍ္ဍ ဍ္ဎ",
         "တ" to "တ္တ တ္ထ",
         "န" to "န္တ န္တွ န္ထ န္ဒ န္ဓ န္န",
         "မ" to "မ္ပ မ္ဖ မ္ဗ မ္ဘ မ္မ",
-        "အ" to "÷ ×",
         "ပ" to "ပ္ပ ပ္ဖ",
         "က" to "က္က က္ခ က္လ",
         "င" to "င်္ င်္က င်္ခ င်္ဂ င်္ဃ",
@@ -98,21 +103,26 @@ internal object Layouts {
         "စ" to "စ္စ စ္ဆ ဏ္ဋ ဏ္ဌ ဏ္ဍ ဏ္ဏ",
         "ေ" to "ဗ္ဗ ဗ္ဘ",
         "ျ" to "ျွ ျှ ွှ",
-        "ိ" to "ို ို့ ိုး ိံ",
+        "ိ" to "ို ို့ ိုး ိုင် ိုက် ိံ",
         "်" to "က် င် စ် ည် တ် န် ပ် မ် ယ်",
-        "ါ" to "ါ်",
+        "ါ" to "ါ် ဲ့",
         "့" to "င့် ည့် န့် မ့်",
-        "ြ" to "ြွ ြှ",
+        "ြ" to "ြွ ြှ ြီ ြီး",
         "ု" to "ဒ္ဒ ဒ္ဓ ဒ္မ",
+        "ူ" to "ူး ူ့",
         "း" to "င်း ည်း ဉ်း န်း မ်း",
         "ဖ" to "ဇ္ဇ ဇ္ဈ",
-        "ထ" to "[ ]",
-        "ခ" to "{ }",
-        "လ" to "လ္လ က္လ",
+        "လ" to "လ္လ က္လ ၔ ၕ ၘ ၙ",
         "ည" to "ဉ္စ ဉ္ဆ ဉ္ဇ ဉ္ဈ",
-        "ာ" to ", .",
-        "ယ" to "/ ?"
+        "ယ" to "ၐ"
     ).mapValues { it.value.split(' ') }
+    // Filter only the slide choices. Shift and brief holds keep their existing positions.
+    private val paliSanskritOnly = setOf(
+        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "န္တွ", "န္ထ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
+        "ဏ္ဋ", "ဒ္မ", "ဉ္ဆ", "ဉ္ဈ", "ၓ", "ၖ", "ၗ", "ရ်္", "ၑ", "ၔ", "ၕ", "ၘ", "ၙ", "ၐ"
+    )
+    private val everydayHolds = additionalHolds.mapValues { (_, values) -> values.filterNot(paliSanskritOnly::contains) }
+
     private val accents = mapOf(
         'a' to "àáâäæãåāǎăą", 'c' to "çćčċ", 'd' to "ďð", 'e' to "éēêëèěẽėę",
         'g' to "ğġ", 'h' to "ħ", 'i' to "ìíîïǐĩīıį", 'k' to "ķ", 'l' to "łļľ",
@@ -136,16 +146,21 @@ internal object Layouts {
         }.toString()
         line.map { Key(letter(it), accents[it].orEmpty().map(::letter)) }
     }
-    private fun burmese(shift: Boolean, numbers: Boolean) = base.mapIndexed { row, keys ->
+    private fun burmese(shift: Boolean, numbers: Boolean, paliSanskrit: Boolean = false) = base.mapIndexed { row, keys ->
         keys.mapIndexed { column, text ->
             val shifted = if (row == 0 && numbers) topShift.getOrNull(column) ?: text else upper[row][column]
             if (shift) Key(shifted) else Key(text, buildList {
-                // Keep ကျပ် on Shift with Number Row enabled. ွ already has a Shift key.
-                if (text == "ဝ") add("ွ")
-                if (row == 0) topShift.getOrNull(column)?.let { add(it) } else add(shifted)
-                addAll(additionalHolds[text].orEmpty())
+                // Shift preserves ကျပ် and kinzi even when the brief hold differs.
+                when {
+                    text == "ဝ" -> { add("ွ"); add("ကျပ်") }
+                    text == "ုံ" -> add("ုံး")
+                    row == 0 -> topShift.getOrNull(column)?.let { add(it) }
+                    else -> add(shifted)
+                }
+                val holds = if (paliSanskrit) additionalHolds else everydayHolds
+                addAll(holds[text].orEmpty())
                 if (row == 0 && !numbers) add(shifted)
-            })
+            }, singleRowHold = row == 0)
         }
     }
 
@@ -212,7 +227,7 @@ internal object Layouts {
             more -> listOf("~\u0060±•√π÷×\u00a7∆", "£¢€¥^°=≠…—", "%©®™✓\\|").map(::characters)
             !letters -> listOf(if (my) localDigits else digits, "@#\$_&-+()/",
                 "=%<>[]{}", "*\"':;!?").map(::characters)
-            my -> burmese(shift != Shift.OFF, numberRow)
+            my -> burmese(shift != Shift.OFF, numberRow, paliSanskrit)
             else -> english(shift != Shift.OFF)
         }
         rows += lines.dropLast(1).mapIndexed { index, line ->
@@ -223,16 +238,20 @@ internal object Layouts {
             else if (more) command(Command.MORE, "123", "First symbols", 1.4f)
             else command(Command.MORE, "÷×", "More symbols", 1.4f)
         rows += listOf(modifier) + lines.last() + erase
+        val paOTones = local && paO && shift == Shift.OFF
         val punctuation = when {
             more -> "≤"
             !letters -> ","
             field.field == Field.EMAIL -> "@"
             field.field == Field.URL -> "/"
+            paOTones -> "ꩻ"
             local -> "၊"
             else -> ","
         }
         val end = when {
             more -> Key("≥")
+            // Right-side grids fill from the bottom right, starting at the default.
+            paOTones -> Key("ႏ", listOf("။", "၊", ".", ",", "?", "!", ":", ";"))
             local -> Key("။", listOf(".", ",", "?", "!", ":", ";"))
             else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/",
                 "&", "%", "+", "\"", "-", "'", "(", ")"))

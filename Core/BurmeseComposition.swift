@@ -38,9 +38,13 @@ struct BurmeseComposition {
         text.unicodeScalars.count == 1 && text.unicodeScalars.first.map(Self.isBase) == true
     }
 
+    static func isPaOTone(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == "ꩻ" || scalar == "ႏ"
+    }
+
     static func canCompose(_ key: String) -> Bool {
         guard let first = key.unicodeScalars.first else { return false }
-        return (0x1000...0x103F).contains(first.value) || (0x1050...0x1059).contains(first.value)
+        return (0x1000...0x103F).contains(first.value) || (0x1050...0x1059).contains(first.value) || isPaOTone(first)
     }
 
     static func isDigit(_ key: String) -> Bool {
@@ -53,7 +57,7 @@ struct BurmeseComposition {
     private static func allowsDigitSpelling(after left: String) -> Bool {
         guard let last = left.unicodeScalars.last else { return true }
         return last.properties.isWhitespace || (0x1000...0x103F).contains(last.value)
-            || "၊။(“‘".unicodeScalars.contains(last)
+            || isPaOTone(last) || "၊။(“‘".unicodeScalars.contains(last)
     }
 
     private var numericWa: Bool {
@@ -90,11 +94,18 @@ struct BurmeseComposition {
             }
         }
         return text != Self.unboundE && text.unicodeScalars.last != "္"
-            && !text.unicodeScalars.suffix(4).elementsEqual("င်္ေ".unicodeScalars)
+            && !hasPrebaseVowelAfterPrefix
+    }
+
+    // A pretyped ေ follows the next consonant after either kinzi or Sanskrit repha.
+    private var hasPrebaseVowelAfterPrefix: Bool {
+        let tail = text.unicodeScalars.suffix(4)
+        return tail.elementsEqual("င်္ေ".unicodeScalars) || tail.elementsEqual("ရ်္ေ".unicodeScalars)
     }
 
     fileprivate static func isBase(_ scalar: Unicode.Scalar) -> Bool {
         return (0x1000...0x102A).contains(scalar.value) || scalar.value == 0x103F
+            || (0x1050...0x1055).contains(scalar.value)
     }
 
     mutating func append(_ key: String, correctingAA: Bool = false) {
@@ -180,7 +191,7 @@ struct BurmeseComposition {
             text = (scalar == "ဥ" ? "ဉ" : String(scalar)) + "ေ"
             return
         }
-        if isBase, text.unicodeScalars.suffix(4).elementsEqual("င်္ေ".unicodeScalars) {
+        if isBase, hasPrebaseVowelAfterPrefix {
             replaceSuffix(1, with: String(scalar) + "ေ")
             return
         }
@@ -359,7 +370,7 @@ enum BurmeseDeletion {
         guard let afterHostDelete, let removed = removedSuffix(before: before, after: afterHostDelete),
               removed.unicodeScalars.count > 1,
               let last = removed.unicodeScalars.last,
-              (0x1000...0x109F).contains(last.value) || last.value == 0x200C
+              (0x1000...0x109F).contains(last.value) || last.value == 0xAA7B || last.value == 0x200C
         else { return nil }
         return String(removed.unicodeScalars.dropLast())
     }

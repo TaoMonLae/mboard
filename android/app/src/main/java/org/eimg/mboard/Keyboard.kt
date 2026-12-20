@@ -403,7 +403,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun currentLayout(): Layout {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch, prefs.myanmarDigits)
+        return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch,
+            prefs.myanmarDigits, prefs.paliSanskrit, prefs.paO)
     }
 
     private fun render(force: Boolean = false) {

@@ -5,11 +5,12 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAlternativeHintTests: XCTestCase {
-    func testBurmeseSlideTargetsReachAddedChoicesAndOriginalStacks() {
+    func testBurmeseSlideTargetsReachAddedChoicesAndOriginalStacks() throws {
         let board = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 300))
         let popup = KeyPopup()
-        let rows = KeyboardLayout.letters(.burmese, shift: false)
-        for (row, col, expected) in [(0, 1, "၂"), (0, 7, "၈"), (1, 3, "မ္ဖ"), (1, 6, "က္လ")] {
+        let rows = KeyboardLayout.letters(.burmese, shift: false, paliSanskrit: true)
+        for (row, col, expected) in [(0, 1, "၂"), (0, 7, "၈"), (1, 3, "မ္ဖ"), (1, 6, "က္လ"),
+                                     (0, 6, "ရ်္"), (3, 3, "ၙ"), (2, 2, "ိုက်")] {
             let letter = rows[row][col]
             let key = KeyButton(title: letter.text)
             key.frame = CGRect(x: 40 * col + 2, y: 42 + 46 * row, width: 36, height: 42)
@@ -18,15 +19,47 @@ final class KeyAlternativeHintTests: XCTestCase {
             let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
             popup.show(letter.alternatives, for: key, in: board, start: start)
             XCTAssertTrue(board.bounds.contains(popup.frame))
+            if row == 0 {
+                XCTAssertLessThanOrEqual(popup.frame.maxY, key.frame.minY)
+                let labels = popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }
+                XCTAssertEqual(Set(labels.map { $0.frame.midY }).count, 1)
+                XCTAssertEqual(labels.sorted { $0.frame.midX < $1.frame.midX }.compactMap(\.text),
+                               letter.alternatives.map { LetterKey.label(for: $0) })
+                // A strip can fit above the key while clipping the tail of ၇.
+                let digit = try XCTUnwrap(labels.last)
+                let rendered = try ink(of: digit, in: digit)
+                let glyph = GlyphMetrics(try XCTUnwrap(digit.text), font: digit.font)
+                XCTAssertGreaterThanOrEqual(rendered.height, glyph.inkHeight - 1.1)
+            }
             if letter.text == "က" {
                 popup.track(CGPoint(x: start.x + 54, y: start.y))
                 XCTAssertEqual(popup.selectedAlternate, "က္က")
             }
-            let target = popup.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text == expected }
+            let target = popup.subviews.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.text == LetterKey.label(for: expected) }
             guard let target else { return XCTFail("Missing \(expected)") }
+            if expected == "ရ်္" { XCTAssertEqual(target.text, "ရ်္◌") }
             popup.track(target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: board))
             XCTAssertEqual(popup.selectedAlternate, expected)
             popup.dismiss()
+        }
+    }
+
+    func testPaOPunctuationSlides() {
+        let board = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 280))
+        let letter = KeyboardLayout.burmesePunctuation(shift: false, paO: true).trailing
+        let key = KeyButton(title: LetterKey.label(for: letter.text))
+        key.letter = letter
+        key.frame = CGRect(x: 224, y: 232, width: 36, height: 44)
+        board.addSubview(key)
+        let popup = KeyPopup()
+        popup.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex,
+                   start: CGPoint(x: key.frame.midX, y: key.frame.midY))
+        XCTAssertEqual(popup.selectedAlternate, "။")
+        for (i, expected) in [";", ":", "!", "?", ",", ".", "၊", "။"].enumerated() {
+            let point = CGPoint(x: popup.frame.minX + (CGFloat(i % 4) + 0.5) * popup.bounds.width / 4,
+                                y: popup.frame.minY + (CGFloat(i / 4) + 0.5) * popup.bounds.height / 2)
+            popup.track(point)
+            XCTAssertEqual(popup.selectedAlternate, expected)
         }
     }
 
@@ -142,7 +175,8 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.english, shift: false).flatMap { $0 }
             + KeyboardLayout.letters(.english, shift: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
-            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod]
+            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod,
+               KeyboardLayout.burmesePunctuation(shift: false, paO: true).trailing]
         for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
                                                  (39, 43, 1, 100), (70, 24, 1, 100), (95, 60, 1.3, 100),
                                                  (28, 41, 1, 150), (70, 24, 1, 150), (95, 60, 1.3, 150)] {

@@ -4,9 +4,11 @@ package org.eimg.mboard.engine
 internal object Burmese {
     private const val E = "\u200Cေ"
     private const val MARKS = "ျြွှိီုူဲံ့ေ်"
-    private fun Char.base() = this in 'က'..'ဪ' || this == 'ဿ'
+    private fun Char.base() = this in 'က'..'ဪ' || this == 'ဿ' || this in 'ၐ'..'ၕ'
+    // A pretyped ေ follows the next consonant after either kinzi or Sanskrit repha.
+    private fun String.hasPrebaseVowelAfterPrefix() = endsWith("င်္ေ") || endsWith("ရ်္ေ")
 
-    fun accepts(key: String) = key.first() in 'က'..'ဿ' || key.first() in 'ၐ'..'ၙ'
+    fun accepts(key: String) = key.first() in 'က'..'ဿ' || key.first() in 'ၐ'..'ၙ' || key.first().isPaOTone()
 
     private val uFollowers = setOf("ပ", "တ", "က", "စ", "က္က", "စ္စ", "ဿ")
     private val waFollowers = setOf("င", "မ", "န", "တ", "က", "ယ", "င်", "မ်", "န်", "တ်", "က်", "ယ်", "င်း", "မ်း", "န်း")
@@ -26,14 +28,14 @@ internal object Burmese {
         if (numericWa(text, preceding) || (key == "၀" && text == E)) return true
         if (key != "၀" && key != "၄") return false
         val last = left.lastOrNull() ?: return true
-        return last.isWhitespace() || last in 'က'..'ဿ' || last in "၊။(“‘"
+        return last.isWhitespace() || last in 'က'..'ဿ' || last.isPaOTone() || last in "၊။(“‘"
     }
 
     fun boundary(text: String, key: String, preceding: String): Boolean {
         if (text.isEmpty()) return false
         if (digit(key)) return !numericWa(text, preceding) && !(key == "၀" && text == E)
         if (key == "ေ") return true
-        if (!key.first().base() || text == E || text.endsWith("္") || text.endsWith("င်္ေ")) return false
+        if (!key.first().base() || text == E || text.endsWith("္") || text.hasPrebaseVowelAfterPrefix()) return false
         return when (text) {
             "ဉ" -> key !in uFollowers
             "၄" -> key != "င" && key != "င်" && key != "င်း"
@@ -106,7 +108,7 @@ internal object Burmese {
         }
         if (c.base()) {
             if (s == E) return (if (c == 'ဥ') "ဉ" else c.toString()) + "ေ"
-            if (s.endsWith("င်္ေ")) return s.dropLast(1) + c + "ေ"
+            if (s.hasPrebaseVowelAfterPrefix()) return s.dropLast(1) + c + "ေ"
             if (pending(s)) return s.dropLast(4) + s.takeLast(2) + c + "ေ"
         }
         if (c == '္' && s.endsWith("ေ") && s.getOrNull(s.length - 2)?.base() == true) {

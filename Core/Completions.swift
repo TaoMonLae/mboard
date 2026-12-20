@@ -504,9 +504,13 @@ enum Completions {
         return a.dropFirst(i + 2).elementsEqual(b.dropFirst(i + 2))
     }
 
+    private static func isBurmeseTokenScalar(_ scalar: Unicode.Scalar) -> Bool {
+        (0x1000...0x103F).contains(scalar.value) || BurmeseComposition.isPaOTone(scalar)
+    }
+
     static func selectedBurmese(_ selected: String, learned: [String]) -> [Completion] {
         guard !selected.isEmpty, selected.unicodeScalars.count <= 48,
-              selected.unicodeScalars.allSatisfy({ (0x1000...0x103F).contains($0.value) }) else { return [] }
+              selected.unicodeScalars.allSatisfy(isBurmeseTokenScalar) else { return [] }
         return matches(before: selected, language: .burmese, learned: learned).compactMap {
             guard $0.title.utf8.starts(with: selected.utf8) else { return nil }
             var candidate = $0
@@ -555,9 +559,7 @@ enum Completions {
     }
 
     private static func burmesePrefixes(in text: String) -> [String] {
-        let run = Array(text.unicodeScalars.suffix(48).reversed().prefix {
-            (0x1000...0x103F).contains($0.value)
-        }.reversed())
+        let run = Array(text.unicodeScalars.suffix(48).reversed().prefix(while: isBurmeseTokenScalar).reversed())
         return run.indices.compactMap { i in
             guard (0x1000...0x102A).contains(run[i].value), i == 0 || run[i-1].value != 0x1039 else { return nil }
             return String(String.UnicodeScalarView(run[i...]))
@@ -566,9 +568,9 @@ enum Completions {
 
     private static func insideBurmeseWord(_ prefixes: [String], after right: String?, learned: [String]) -> Bool {
         guard let right, let first = right.unicodeScalars.first else { return false }
-        if (0x102B...0x103E).contains(first.value) { return true }
+        if (0x102B...0x103E).contains(first.value) || BurmeseComposition.isPaOTone(first) { return true }
         guard (0x1000...0x102A).contains(first.value) || first.value == 0x103F else { return false }
-        let continuation = right.unicodeScalars.prefix(48).prefix { (0x1000...0x103F).contains($0.value) }
+        let continuation = right.unicodeScalars.prefix(48).prefix(while: isBurmeseTokenScalar)
         let endings = String(continuation)
         let savedWords = Set(learned)
         for prefix in prefixes {

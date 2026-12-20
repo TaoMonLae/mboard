@@ -34,6 +34,7 @@ internal interface TouchTarget {
 
 /** Visual aid for combining marks. Never commit the reference circle. */
 internal fun keyFace(value: String): String {
+    // Android shapes standalone repha with its own dotted circle, like kinzi.
     val type = value.firstOrNull()?.let { Character.getType(it) }
     return if (type == Character.NON_SPACING_MARK.toInt() ||
         type == Character.COMBINING_SPACING_MARK.toInt()) "◌" + value else value
@@ -104,6 +105,7 @@ internal class KeyCap(
     private val metrics: BurmeseMetrics, private val keyScale: Float = 1f, private val baseFont: Int = font,
     val spacing: KeySpacing = KeySpacing(context.dp(4), context.dp(4))
 ) : Button(context) {
+    val singleRowHold get() = key.singleRowHold
     private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
 
     private var legend = keyFace(key.label)
@@ -122,6 +124,8 @@ internal class KeyCap(
     private var icon = symbol(key)
     private val smile = if (key.emojiShortcut && !privateField)
         context.getDrawable(R.drawable.ic_smile)?.mutate()?.apply { setTint(palette.ink) } else null
+    private val holdChoices get() = if (smile == null) key.choices else listOfNotNull("Emoji", key.emojiSlide)
+    private val textActions get() = if (smile == null) key.choices else listOfNotNull(key.emojiSlide)
     private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
     private val Key.emphasized get() = active || command == Command.ENTER
     private fun faceBackground(color: Int): InsetDrawable {
@@ -250,7 +254,7 @@ internal class KeyCap(
             key.label.length > 1 -> minOf(scaled(17), baseFont)
             else -> baseFont
         }
-        val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' }
+        val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' || it == 'ꩻ' }
         val top = when {
             smile != null -> {
                 val side = minOf(context.dp(scaled(15)), w / 2, h * 32 / 100)
@@ -282,7 +286,7 @@ internal class KeyCap(
         val fm = paint.fontMetrics
         baseline = when {
             burmese -> centerY - reference.exactCenterY() * scale
-            smile != null || key.label.any { it in 'က'..'႟' } -> centerY - box.exactCenterY()
+            smile != null || key.label.any { it in 'က'..'႟' || it == 'ꩻ' } -> centerY - box.exactCenterY()
             else -> (centerY - (fm.ascent + fm.descent) * .5f)
                 .coerceAtMost(h - spacing.bottom - context.dp(1) - box.bottom.toFloat())
         }
@@ -323,16 +327,16 @@ internal class KeyCap(
             if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = state
             else info.contentDescription = key.name + ", " + state
         }
-        key.choices.forEachIndexed { i, label ->
-            info.addAction(AccessibilityNodeInfo.AccessibilityAction(ALTERNATE + i, label))
+        textActions.forEachIndexed { i, label ->
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(ALTERNATE + i, if (label == "ရ်္") "ရေဖ" else label))
         }
     }
 
     override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
         if (retired) return false
-        if (action - ALTERNATE in key.choices.indices) {
+        textActions.getOrNull(action - ALTERNATE)?.let { alternate ->
             target.feedback(true)
-            target.accept(key, key.choices[action - ALTERNATE])
+            target.accept(key, alternate)
             return true
         }
         return super.performAccessibilityAction(action, args)
@@ -347,9 +351,9 @@ internal class KeyCap(
         }
     }
     private val expand = Runnable {
-        if (isPressed && isShown && held && !privateField && key.choices.size > 1) {
+        if (isPressed && isShown && held && !privateField) {
             expanded = true
-            popup.show(this, key.choices, false, palette)
+            popup.show(this, holdChoices, smile != null, palette)
             popup.track(touchX, touchY, touchX - downX, touchY - downY)
         }
     }
@@ -364,8 +368,9 @@ internal class KeyCap(
             held = true
             target.feedback(true)
             if (!space && !privateField) {
-                popup.show(this, key.choices.take(1), smile != null, palette)
-                if (key.choices.size > 1) postDelayed(expand, delay)
+                val choices = holdChoices
+                popup.show(this, choices.take(1), smile != null, palette)
+                if (choices.size > 1) postDelayed(expand, delay)
             }
         }
     }
@@ -445,8 +450,8 @@ internal class KeyCap(
                 when {
                     repeatOnHold -> Unit
                     swipe -> target.switchLanguage()
-                    long && smile != null -> target.openEmoji()
-                    long && !space -> target.accept(key, key.choices[choice])
+                    long && smile != null && choice == 0 -> target.openEmoji()
+                    long && !space -> target.accept(key, holdChoices[choice])
                     !long -> performClick()
                 }
             }

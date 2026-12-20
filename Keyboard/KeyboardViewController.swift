@@ -348,6 +348,8 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var keyFeedback = KeyboardHaptics(view: board)
     private var hapticStrength = HapticStrength.gentle
     private var numberRow = false
+    private var paliSanskrit = false
+    private var paO = false
     private var keyboardScale = KeyboardScale()
     private var sizeDraft: KeyboardScale?
     private var toolPanel: KeyboardToolPanel?
@@ -650,6 +652,8 @@ final class KeyboardViewController: UIInputViewController {
         tapSound = choices.tapSound
         tapSoundVolume = choices.tapSoundVolume
         numberRow = choices.numberRow
+        paliSanskrit = choices.paliSanskrit
+        paO = choices.paO
         keyboardScale = .current(choices)
         themeBehindToolbar = choices.themeBehindToolbar
         primaryLanguage = language.rawValue
@@ -689,6 +693,7 @@ final class KeyboardViewController: UIInputViewController {
         let savedNumberRow = choices.numberRow
         let savedDigits = UserDefaults.standard.bool(forKey: Self.numpadDigitsKey)
         let rebuildKeys = longPressDelay != savedDelay || numberRow != savedNumberRow
+            || paliSanskrit != choices.paliSanskrit || paO != choices.paO
             || (symbolPage == .numpad && myanmarDigits != savedDigits)
             || previousSwitchRequirement != needsInputModeSwitchKey
         myanmarDigits = savedDigits
@@ -697,6 +702,8 @@ final class KeyboardViewController: UIInputViewController {
             emojiPicker?.longPressDelay = savedDelay
         }
         numberRow = savedNumberRow
+        paliSanskrit = choices.paliSanskrit
+        paO = choices.paO
         let savedSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
         if savedSuggestions != wordSuggestions {
             wordSuggestions = savedSuggestions
@@ -1385,7 +1392,7 @@ final class KeyboardViewController: UIInputViewController {
         button.accessibilityLabel = label
         button.accessibilityIdentifier = "key." + letter.text
         button.accessibilityCustomActions = letter.alternatives.map { value in
-            UIAccessibilityCustomAction(name: LetterKey.label(for: value)) { [weak self] _ in
+            UIAccessibilityCustomAction(name: value == "ရ်္" ? "ရေဖ" : LetterKey.label(for: value)) { [weak self] _ in
                 self?.clearRecentTap()
                 self?.insert(value)
                 return true
@@ -1641,7 +1648,8 @@ final class KeyboardViewController: UIInputViewController {
         switch symbolPage {
         case .numpad: letterRows = KeyboardLayout.numpad(myanmar: myanmarDigits)
         case .first, .more: letterRows = KeyboardLayout.symbols(language, second: symbolPage == .more)
-        case nil: letterRows = KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
+        case nil:
+            letterRows = KeyboardLayout.letters(language, shift: shift, numberRow: numberRow, paliSanskrit: paliSanskrit)
         }
         if numberRow && symbolPage == nil {
             let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map { digit in
@@ -1768,14 +1776,20 @@ final class KeyboardViewController: UIInputViewController {
             let punctuation: (leading: String, trailing: LetterKey)
             switch symbolPage {
             case .more: punctuation = ("≤", LetterKey("≥"))
-            case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
+            case nil where language == .burmese:
+                punctuation = KeyboardLayout.burmesePunctuation(shift: shift, paO: paO)
             case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
             case .first where language == .english && !isSearchingEmoji:
                 punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
             default: punctuation = (",", LetterKey("."))
             }
             let offersEmoji = symbolPage == nil && !isSearchingEmoji
-            let leadingKey = letterButton(LetterKey(punctuation.leading))
+            var leading = LetterKey(punctuation.leading)
+            // Emoji search already owns the picker. The comma can be held directly there.
+            if !offersEmoji, let slide = leading.emojiSlide {
+                leading = LetterKey(leading.text, alternatives: [slide])
+            }
+            let leadingKey = letterButton(leading)
             if offersEmoji {
                 leadingKey.showEmojiShortcut()
                 let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
@@ -1786,6 +1800,14 @@ final class KeyboardViewController: UIInputViewController {
                     self?.openEmoji()
                     return true
                 }]
+                if let slide = leading.emojiSlide {
+                    leadingKey.accessibilityHint = "Hold for emoji or slide right for " + slide
+                    leadingKey.accessibilityCustomActions?.append(UIAccessibilityCustomAction(name: slide) { [weak self] _ in
+                        self?.clearRecentTap()
+                        self?.insert(slide)
+                        return true
+                    })
+                }
             }
             bottom.addArrangedSubview(leadingKey)
             if languageChoice != .burmeseOnly || isSearchingEmoji {
@@ -1930,11 +1952,15 @@ final class KeyboardViewController: UIInputViewController {
         switch gesture.state {
         case .began:
             cancelGestures()
-            let face = UIImage(systemName: "face.smiling", withConfiguration:
-                UIImage.SymbolConfiguration(pointSize: 28, weight: .medium))
-            keyPopup.show(["Emoji"], for: key, in: board, start: gesture.location(in: board), symbol: face)
-        case .ended:
-            if keyPopup.isChoosingAlternate(for: key) { openEmoji() }
+            keyPopup.showEmojiShortcut(for: key, in: board, start: gesture.location(in: board),
+                                       expansionDelay: longPressDelay.duration)
+        case .changed, .ended:
+            guard keyPopup.isChoosingAlternate(for: key) else { return }
+            keyPopup.track(gesture.location(in: board))
+            guard gesture.state == .ended, let choice = keyPopup.selectedAlternate else { return }
+            keyPopup.dismiss()
+            if choice == key.letter?.emojiSlide { insert(choice) }
+            else { openEmoji() }
         case .cancelled, .failed:
             if keyPopup.isChoosingAlternate(for: key) { keyPopup.dismiss() }
         default: break

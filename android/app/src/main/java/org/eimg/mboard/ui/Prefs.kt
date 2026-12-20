@@ -40,6 +40,8 @@ internal class Prefs(context: Context) {
     val spacing get() = flag("spacing", true)
     val doubleSpace get() = flag("doubleSpace", true)
     val alternates get() = choice("alternates", 0, 3)
+    val paliSanskrit get() = flag("paliSanskrit")
+    val paO get() = flag("paO")
     val numbers get() = flag("numbers")
     val hints get() = flag("hints")
     var heightPercent: Int

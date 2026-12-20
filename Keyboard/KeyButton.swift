@@ -288,7 +288,23 @@ final class KeyButton: UIButton {
 final class KeyPopup: UIView {
     private weak var source: KeyButton?
     private var options: [String] = []
-    private var labels: [UILabel] = []
+    // The top strip can be shorter than the Myanmar fallback font's line height.
+    // Move only the ink that would clip, preserving the cell and its hit target.
+    private final class ChoiceLabel: UILabel {
+        var fitsStrip = false
+
+        override func drawText(in rect: CGRect) {
+            guard fitsStrip, let text, KeyLabelFit.isMyanmar(text) else {
+                return super.drawText(in: rect)
+            }
+            let glyph = GlyphMetrics(text, font: font)
+            let room = max(0, (bounds.height - glyph.inkHeight) / 2 - 2)
+            let shift = glyph.offset - min(room, max(-room, glyph.offset))
+            super.drawText(in: rect.offsetBy(dx: 0, dy: shift))
+        }
+    }
+
+    private var labels: [ChoiceLabel] = []
     private var holdStart: CGPoint?
     private var holdPoint: CGPoint?
     private var expansionTimer: Timer?
@@ -319,9 +335,24 @@ final class KeyPopup: UIView {
 
     func showAlternates(_ letter: LetterKey, for key: KeyButton, in board: UIView,
                         start: CGPoint, expansionDelay: TimeInterval) {
-        guard letter.alternatives.indices.contains(letter.defaultIndex) else { return }
-        show([letter.alternatives[letter.defaultIndex]], for: key, in: board, start: start)
-        guard isChoosingAlternate(for: key), letter.alternatives.count > 1 else { return }
+        showMenu(letter.alternatives, defaultIndex: letter.defaultIndex, for: key, in: board,
+                 start: start, expansionDelay: expansionDelay)
+    }
+
+    func showEmojiShortcut(for key: KeyButton, in board: UIView, start: CGPoint, expansionDelay: TimeInterval) {
+        let face = UIImage(systemName: "face.smiling", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 28, weight: .medium))
+        var choices = ["Emoji"]
+        if let slide = key.letter?.emojiSlide { choices.append(slide) }
+        showMenu(choices, defaultIndex: 0, for: key, in: board, start: start,
+                 expansionDelay: expansionDelay, symbol: face)
+    }
+
+    private func showMenu(_ choices: [String], defaultIndex: Int, for key: KeyButton, in board: UIView,
+                          start: CGPoint, expansionDelay: TimeInterval, symbol: UIImage? = nil) {
+        guard choices.indices.contains(defaultIndex) else { return }
+        show([choices[defaultIndex]], for: key, in: board, start: start, symbol: symbol)
+        guard isChoosingAlternate(for: key), choices.count > 1 else { return }
         let timer = Timer(timeInterval: expansionDelay, repeats: false) { [weak self, weak key, weak board] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -329,7 +360,7 @@ final class KeyPopup: UIView {
                 guard self.isChoosingAlternate(for: key) else { return }
                 guard self.sourceGeometryIsCurrent else { self.dismiss(); return }
                 let point = self.holdPoint ?? start
-                self.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: start)
+                self.show(choices, for: key, in: board, defaultIndex: defaultIndex, start: start, symbol: symbol)
                 self.track(point)
             }
         }
@@ -361,7 +392,15 @@ final class KeyPopup: UIView {
                       height: min(48, keyFrame.height + 6))
         let originalGrid = start == nil || values.count == 1 ? nil : key.letter?.originalHoldGrid
         let preferredColumns = originalGrid?.columns ?? (values.count > 4 ? (values.count + 1) / 2 : values.count)
-        columns = min(preferredColumns, max(1, Int(availableWidth / cell.width)))
+        let strip = isCharacterHold && key.letter?.singleRowHold == true
+        if strip {
+            // Fit the strip above the source key, using the toolbar on the top row.
+            columns = values.count
+            cell.width = min(cell.width, availableWidth / CGFloat(columns))
+            cell.height = min(cell.height, max(1, keyFrame.minY - 4))
+        } else {
+            columns = min(preferredColumns, max(1, Int(availableWidth / cell.width)))
+        }
         rowCount = (values.count + columns - 1) / columns
         originalRows = originalGrid.map { ($0.count + columns - 1) / columns } ?? 0
         let size = CGSize(width: CGFloat(columns) * cell.width, height: CGFloat(rowCount) * cell.height)
@@ -372,7 +411,7 @@ final class KeyPopup: UIView {
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
         for (index, value) in values.enumerated() {
             if index == labels.count {
-                let label = UILabel()
+                let label = ChoiceLabel()
                 label.textAlignment = .center
                 label.adjustsFontSizeToFitWidth = true
                 label.minimumScaleFactor = 0.6
@@ -384,10 +423,12 @@ final class KeyPopup: UIView {
                 labels.append(label)
             }
             let label = labels[index]
+            label.fitsStrip = strip
             label.frame = CGRect(x: CGFloat(index % columns) * cell.width,
                                  y: CGFloat(menuRow(index / columns)) * cell.height, width: cell.width, height: cell.height)
-            label.font = KeyButton.labelFont(for: value, size: 31)
-            if let symbol {
+            let size = strip ? min(31, cell.height * 0.85) : 31
+            label.font = KeyButton.labelFont(for: value, size: size)
+            if index == 0, let symbol {
                 let attachment = NSTextAttachment(image: symbol)
                 attachment.bounds = CGRect(origin: CGPoint(x: 0, y: label.font.descender), size: symbol.size)
                 label.attributedText = NSAttributedString(attachment: attachment)

@@ -31,7 +31,7 @@ struct GlyphMetrics {
 @MainActor
 enum KeyLabelFit {
     private static let repertoire = (KeyboardLayout.base.flatMap { $0 }
-        + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
+        + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topShift).joined(separator: " ")
     private static var references: [CGFloat: GlyphMetrics] = [:]
 
     static func reference(_ font: UIFont) -> GlyphMetrics {
@@ -42,7 +42,7 @@ enum KeyLabelFit {
     }
 
     static func isMyanmar(_ text: String) -> Bool {
-        text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
+        text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) || $0.value == 0xAA7B }
     }
 
     static func font(my: Bool, percent: Int, scale: CGFloat) -> UIFont {
