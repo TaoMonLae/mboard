@@ -59,18 +59,26 @@ internal class BurmeseMetrics(private val context: Context, private val font: In
     fun reference(label: String) = if (label.all { it in '၀'..'၉' }) numbers else letters
 }
 
+/** Adjacent faces share the gap, including the odd pixel on fractional densities.
+ * Insets only affect the paint. The entire button still receives touches. */
+internal class KeySpacing(val horizontal: Int, val vertical: Int, val top: Int = vertical / 2) {
+    val right = horizontal - horizontal / 2
+    val bottom = vertical - top
+    val centerOffset = (top - bottom) / 2f
+}
+
 private fun Context.hintSpace(height: Int, scale: Float, enabled: Boolean) =
     if (enabled && height >= dp(38)) dp((9 * scale).roundToInt()) else 0
 
-private fun Context.heightScale(h: Int, top: Int, reference: Rect) =
-    minOf(1f, (h - dp(9) - top).coerceAtLeast(1).toFloat() / reference.height().coerceAtLeast(1))
+private fun Context.heightScale(h: Int, top: Int, reference: Rect, gap: Int) =
+    minOf(1f, (h - maxOf(dp(9), gap + dp(4)) - top).coerceAtLeast(1).toFloat() / reference.height().coerceAtLeast(1))
 
 private fun Context.widthScale(w: Int, box: Rect) =
     (w - dp(9)).coerceAtLeast(1).toFloat() / box.width().coerceAtLeast(1)
 
 /** At the largest step, the renderer's fit factor gives the available size.
  * Use the middle pair of capacities so a wide outlier cannot cap the row. */
-internal fun Context.labelLimit(my: Boolean, size: Dimensions, w: Int, h: Int, hints: Boolean): Int {
+internal fun Context.labelLimit(my: Boolean, size: Dimensions, w: Int, h: Int, hints: Boolean, gap: Int): Int {
     val font = (size.font * 1.5f).roundToInt()
     val metrics = BurmeseMetrics(this, font)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(font).toFloat() }
@@ -78,7 +86,7 @@ internal fun Context.labelLimit(my: Boolean, size: Dimensions, w: Int, h: Int, h
     val capacities = Layouts.sizingRow(my).map { key ->
         val top = hintSpace(h, size.keyScale, hints && (my || key.choices.isNotEmpty()))
         paint.getTextBounds(key.label, 0, key.label.length, box)
-        val height = heightScale(h, top, if (my) metrics.reference(key.label) else box)
+        val height = heightScale(h, top, if (my) metrics.reference(key.label) else box, gap)
         minOf(height, widthScale(w, box)) * paint.textSize
     }.sorted()
     val mid = capacities.size / 2
@@ -93,7 +101,8 @@ internal class KeyCap(
     context: Context, private var key: Key, private val target: TouchTarget,
     private val prefs: Prefs, private val privateField: Boolean,
     private val palette: Palette, private val font: Int, private val popup: KeyPopup,
-    private val metrics: BurmeseMetrics, private val keyScale: Float = 1f, private val baseFont: Int = font
+    private val metrics: BurmeseMetrics, private val keyScale: Float = 1f, private val baseFont: Int = font,
+    val spacing: KeySpacing = KeySpacing(context.dp(4), context.dp(4))
 ) : Button(context) {
     private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
 
@@ -128,7 +137,7 @@ internal class KeyCap(
                 intArrayOf(pressed, color)
             ))
         }
-        return InsetDrawable(face, context.dp(2))
+        return InsetDrawable(face, spacing.horizontal / 2, spacing.top, spacing.right, spacing.bottom)
     }
 
     fun updateLetter(next: Key) {
@@ -227,9 +236,10 @@ internal class KeyCap(
         super.onSizeChanged(w, h, oldWidth, oldHeight)
         icon?.let {
             val iconSize = scaled(if (language) 20 else 24)
-            val size = minOf(context.dp(iconSize), (minOf(w, h) - context.dp(9)).coerceAtLeast(1))
+            val size = minOf(context.dp(iconSize), (w - context.dp(9)).coerceAtLeast(1),
+                (h - spacing.vertical - context.dp(4)).coerceAtLeast(1))
             val x = (w - size) / 2
-            val y = (h - size) / 2
+            val y = spacing.top + (h - spacing.vertical - size) / 2
             it.setBounds(x, y, x + size, y + size)
             it.setTint(currentTextColor)
             return
@@ -244,7 +254,7 @@ internal class KeyCap(
         val top = when {
             smile != null -> {
                 val side = minOf(context.dp(scaled(15)), w / 2, h * 32 / 100)
-                val y = (h - side) * 22 / 100
+                val y = maxOf(spacing.top, (h - side) * 22 / 100)
                 smile.setBounds((w - side) / 2, y, (w + side) / 2, y + side)
                 y + side
             }
@@ -257,24 +267,24 @@ internal class KeyCap(
             ink.textSize *= minOf(1f, w * 0.52f / box.width().coerceAtLeast(1),
                 top.toFloat() / box.height().coerceAtLeast(1))
             ink.getTextBounds(it, 0, it.length, box)
-            val inset = context.dp(scaled(4))
-            hintX = (w - inset - box.right).toFloat()
-            hintY = (inset - box.top).toFloat()
+            // Keep the top-right of the glyph inside the rounded corner.
+            hintX = (w - spacing.right - context.dp(5) - box.right).toFloat()
+            hintY = (spacing.top + context.dp(2) - box.top).toFloat()
         }
         paint.textSize = context.dp(size).toFloat()
         paint.getTextBounds(legend, 0, legend.length, box)
         val reference = if (burmese) metrics.reference(key.label) else box
-        val scale = context.heightScale(h, top, reference)
-        val line = (h + top) * .5f - reference.exactCenterY() * scale
+        val scale = context.heightScale(h, top, reference, spacing.vertical)
+        val centerY = (h + top) * .5f + spacing.centerOffset
         paint.textSize *= minOf(scale, context.widthScale(w, box))
         paint.getTextBounds(legend, 0, legend.length, box)
         centerX = w * .5f - box.exactCenterX()
         val fm = paint.fontMetrics
         baseline = when {
-            burmese -> line
-            smile != null || key.label.any { it in 'က'..'႟' } -> (h + top) * .5f - box.exactCenterY()
-            else -> ((h + top - fm.ascent - fm.descent) * .5f)
-                .coerceAtMost(h - context.dp(3) - box.bottom.toFloat())
+            burmese -> centerY - reference.exactCenterY() * scale
+            smile != null || key.label.any { it in 'က'..'႟' } -> centerY - box.exactCenterY()
+            else -> (centerY - (fm.ascent + fm.descent) * .5f)
+                .coerceAtMost(h - spacing.bottom - context.dp(1) - box.bottom.toFloat())
         }
     }
 

@@ -31,12 +31,11 @@ final class TypingKeyArea: UIStackView {
 }
 
 final class KeyButton: UIButton {
-    static let columnSpacing = KeyLabelFit.spacing
-    static let rowSpacing = KeyboardSizing.rowSpacing
+    var rowSpacing = KeyboardSizing.rowSpacing
 
     // Half a screen point covers rounding between neighboring key frames.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: -Self.columnSpacing / 2 - 0.5, dy: -Self.rowSpacing / 2 - 0.5).contains(point)
+        bounds.insetBy(dx: -KeyboardSizing.columnSpacing / 2 - 0.5, dy: -rowSpacing / 2 - 0.5).contains(point)
     }
 
     var letter: LetterKey?

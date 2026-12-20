@@ -30,7 +30,6 @@ struct GlyphMetrics {
 /// sizing. Only measure the regular ten-key row, independent of Shift and symbols.
 @MainActor
 enum KeyLabelFit {
-    static let spacing: CGFloat = 4
     private static let repertoire = (KeyboardLayout.base.flatMap { $0 }
         + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
     private static var references: [CGFloat: GlyphMetrics] = [:]

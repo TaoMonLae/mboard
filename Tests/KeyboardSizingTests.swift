@@ -52,6 +52,10 @@ final class KeyboardSizingTests: XCTestCase {
                         XCTAssertLessThanOrEqual(tall.typingHeight + reserved,
                                                 max(standard.typingHeight + reserved, height * (pad ? 0.55 : 0.70)) + 0.01)
                         XCTAssertEqual(tall.keyScale, standard.keyScale)
+                        let other = sizing(pad: pad, height: height,
+                                           language: language == .english ? .burmese : .english,
+                                           numbers: numbers, style: .taller)
+                        XCTAssertEqual(tall.typingHeight, other.typingHeight)
                     }
                 }
             }
@@ -61,13 +65,15 @@ final class KeyboardSizingTests: XCTestCase {
     func testPhonesAndNarrowOrShortTabletWindowsKeepExistingSizes() {
         for language in [Language.english, .burmese] {
             for numbers in [false, true] {
-                let expected: CGFloat = 275 + (numbers ? (language == .english ? 58 : 47) : 0)
+                let expected: CGFloat = numbers ? 322 : 275
+                let reference = sizing(pad: false, language: language)
                 for value in [sizing(pad: false, language: language, numbers: numbers),
                               sizing(width: 430, language: language, numbers: numbers),
                               sizing(width: 600, language: language, numbers: numbers),
                               sizing(height: 500, language: language, numbers: numbers),
                               sizing(height: 0, language: language, numbers: numbers)] {
-                    XCTAssertEqual(value.typingHeight, expected)
+                    XCTAssertEqual(value.typingHeight, expected, accuracy: 0.01)
+                    XCTAssertEqual(value.letterKeyHeight, reference.letterKeyHeight, accuracy: 0.5)
                     XCTAssertEqual(value.keyScale, 1)
                 }
                 let compact = sizing(compact: true, language: language, numbers: numbers)

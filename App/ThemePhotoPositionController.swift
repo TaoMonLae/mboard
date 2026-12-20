@@ -98,7 +98,7 @@ final class ThemePhotoPositionController: UIViewController {
                                     language: .burmese, numberRow: preferences.numberRow,
                                     heightPercent: keyboardScale.height, theme: .custom(CustomColorTheme()))
         let toolbarAdjustment = preferences.themeBehindToolbar ? KeyboardSizing.topInset
-            : -(KeyboardSizing.toolbarHeight + KeyboardSizing.rowSpacing / 2)
+            : -(KeyboardSizing.toolbarHeight + KeyboardSizing.toolbarSpacing / 2)
         let photoHeight = sizing.typingHeight + 2 * sizing.verticalThemeInset + toolbarAdjustment
         let ratio = photoHeight / width
         guard aspect?.multiplier != ratio else { return }

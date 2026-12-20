@@ -77,9 +77,9 @@ final class ThemePreviewView: UIView {
         toolbar.heightAnchor.constraint(equalToConstant: 39).isActive = true
 
         keys.axis = .vertical
-        keys.spacing = 5
+        keys.spacing = KeyboardSizing.rowSpacing
         keys.isLayoutMarginsRelativeArrangement = true
-        letters.spacing = 4
+        letters.spacing = KeyboardSizing.columnSpacing
         letters.distribution = .fillEqually
         func configure(_ key: UILabel, text: String) {
             key.text = text
@@ -107,7 +107,7 @@ final class ThemePreviewView: UIView {
         configure(space, text: "မြန်မာ")
         configure(enter, text: "↵")
         let lower = UIStackView(arrangedSubviews: [symbols, language, space, enter])
-        lower.spacing = 4
+        lower.spacing = KeyboardSizing.columnSpacing
         for cap in [symbols, language, enter] {
             cap.widthAnchor.constraint(equalTo: lower.widthAnchor, multiplier: 0.16).isActive = true
         }

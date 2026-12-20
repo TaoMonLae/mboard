@@ -252,9 +252,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad, width: width,
                                     availableHeight: max(window.width, window.height), compact: false,
                                     language: language, numberRow: activeChoices.numberRow, heightPercent: scale.height)
-        let rows = CGFloat(language.letterRowCount + (activeChoices.numberRow ? 2 : 1))
-        let key = CGSize(width: (width - 8 - 9 * KeyLabelFit.spacing) / 10,
-                         height: (sizing.typingHeight - KeyboardSizing.toolbarHeight - 4) / rows - KeyboardSizing.rowSpacing)
+        let key = CGSize(width: (width - 8 - 9 * KeyboardSizing.columnSpacing) / 10,
+                         height: sizing.letterKeyHeight)
         control.fit(key: key, scale: sizing.keyScale, hints: activeChoices.keyAlternatives)
     }
 

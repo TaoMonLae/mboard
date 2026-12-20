@@ -28,7 +28,9 @@ internal enum class Adjustment(val title: String, val caption: String, val my: B
         val size = Dimensions.forWindow(width, height, rows, prefs.heightPercent)
         val keyWidth = (dp(width.coerceAtMost(Dimensions.MAX_TABLET_WIDTH)) - 2 * dp(2)) / 10
         val content = if (Dimensions.tablet(width, height)) dp(size.row * rows) else dp(size.row) * rows
-        labelLimit(language, size, keyWidth, content / (if (language) rows else rows - 1), prefs.hints)
+        val letters = LetterRows(this, language, prefs.numbers)
+        val keyHeight = (content - letters.bottomHeight(content)) / letters.count
+        labelLimit(language, size, keyWidth, keyHeight, prefs.hints, letters.spacing.vertical)
     }
 
     fun save(prefs: Prefs, value: Int) {
@@ -143,7 +145,7 @@ internal fun Context.resizeDialog(prefs: Prefs, setting: Adjustment, saved: () -
                     android.util.TypedValue.COMPLEX_UNIT_DIP)
                 gravity = Gravity.CENTER
                 background = tile(colors.card, 9)
-            }, gap = 4, height = dp(56 * height / 100))
+            }, gap = 5, height = dp(56 * height / 100))
         }
     }) { draft ->
         if (draft != null) {

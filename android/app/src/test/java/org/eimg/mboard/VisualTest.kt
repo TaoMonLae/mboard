@@ -682,17 +682,32 @@ class VisualTest {
         assertEquals(4, secondRow.size)
         assertEquals(1, secondRow.map { it.baseline }.distinct().size)
         assertTrue(keyViews.all { it.width >= 56 && it.height >= 80 && it.contentDescription.isNotBlank() })
+        // The insets change the painted face, not the button's tap area.
+        fun cap(name: String) = keys.descendants().filterIsInstance<KeyCap>().single { it.contentDescription == name }
+        fun insets(key: KeyCap) = android.graphics.Rect().also { key.background.getPadding(it) }
+        val myGap = insets(cap("က"))
+        assertTrue(cap("Space").height > cap("က").height)
         val oldHeight = keys.boardHeight
         val english = Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done")
         keys.render(english)
         assertEquals(oldHeight, keys.boardHeight)
+        capture("EnglishLetters", keys, 720, keys.boardHeight)
+        val enGap = insets(cap("q"))
+        assertEquals(myGap.left + myGap.right, enGap.left + enGap.right)
+        assertTrue(enGap.top + enGap.bottom > myGap.top + myGap.bottom)
+        assertEquals(cap("q").right, cap("w").left)
+        val englishSpace = cap("Space").height
+        val spaceInsets = insets(cap("Space"))
         keys.render(english.copy(layer = Layer.SYMBOLS))
         capture("Symbols", keys, 720, keys.boardHeight)
-        fun cap(name: String) = keys.descendants().filterIsInstance<KeyCap>().single { it.contentDescription == name }
+        assertEquals(englishSpace, cap("Space").height)
+        assertEquals(spaceInsets, insets(cap("Space")))
+        assertEquals(myGap.top + myGap.bottom, insets(cap("Delete")).bottom + spaceInsets.top)
         assertEquals(cap("=").width * 2f, cap("Show numpad").width.toFloat(), 2f)
         keys.render(english.copy(layer = Layer.NUMPAD))
         assertEquals(oldHeight, keys.boardHeight)
         capture("Numpad", keys, 720, keys.boardHeight)
+        assertEquals(englishSpace, cap("Space").height)
         assertEquals(cap("2").left, cap("0").left)
         assertEquals(cap("=").left, cap("Delete").left)
         keys.render(english.copy(layer = Layer.MORE))
@@ -702,12 +717,17 @@ class VisualTest {
         prefs.set("hints", true)
         keys.render(Layout(false, Layer.LETTERS, Shift.AUTO, FieldRules(), true, "Next"), true)
         capture("English", keys, 720, keys.boardHeight)
+        assertEquals(myGap, insets(cap("1")))
+        val withNumbers = keys.boardHeight
+        assertTrue(withNumbers > oldHeight)
         keys.render(Layout(true, Layer.LETTERS, Shift.ONCE, FieldRules(), true, "Search"), true)
         capture("Shift", keys, 640, keys.boardHeight)
-        val withNumbers = keys.boardHeight
+        assertEquals(withNumbers, keys.boardHeight)
+        val burmeseSpace = cap("Space").height
         keys.render(english.copy(my = true, layer = Layer.NUMPAD, numberRow = true, myanmarDigits = true))
         assertEquals(withNumbers, keys.boardHeight)
         capture("MyanmarNumpad", keys, 640, keys.boardHeight)
+        assertEquals(burmeseSpace, cap("Space").height)
         keys.render(Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), true, "Search"), true)
         capture("NumberRow", keys, 640, keys.boardHeight)
         val digits = keys.descendants().filterIsInstance<KeyCap>().filter {

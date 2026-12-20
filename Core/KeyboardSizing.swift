@@ -5,11 +5,32 @@ import Foundation
 struct KeyboardSizing {
     static let topInset: CGFloat = 10
     static let toolbarHeight: CGFloat = 33
-    static let rowSpacing: CGFloat = 5
+    static let toolbarSpacing: CGFloat = 5
+    static let columnSpacing: CGFloat = 5
+    static let rowSpacing: CGFloat = 6
+
     static let compactEmojiSearchResultsHeight: CGFloat = 92
     static let emojiSearchResultsHeight: CGFloat = 140
 
+    struct LetterRows {
+        let count: CGFloat // Rows above Space, including digits when enabled.
+        let gap: CGFloat
+        let bottomBonus: CGFloat
+
+        init(_ language: Language, numberRow: Bool) {
+            count = (language == .english ? 3 : 4) + (numberRow ? 1 : 0)
+            gap = count == 3 ? 9 : KeyboardSizing.rowSpacing
+            bottomBonus = language == .burmese ? 2 : 0
+        }
+
+        // Share the cost of a taller bottom row over the rows above it.
+        func letterHeight(in height: CGFloat) -> CGFloat {
+            (height - count * gap) / (count + 1) - bottomBonus / count
+        }
+    }
+
     let typingHeight: CGFloat
+    let letterKeyHeight: CGFloat
     let keyScale: CGFloat
     let verticalThemeInset: CGFloat
     let translationGrowth: CGFloat
@@ -18,20 +39,22 @@ struct KeyboardSizing {
          language: Language, numberRow: Bool, heightStyle: KeyboardHeight = .default,
          heightPercent: Int? = nil, theme: KeyboardTheme = .system) {
         let base: CGFloat = compact ? 199 : 275
-        let numberHeight: CGFloat = numberRow ? (compact ? 24 : (language == .english ? 58 : 47)) : 0
-        let keyRows = CGFloat(language.letterRowCount + 1)
-        let fullGrowth: CGFloat = 100 * (numberRow ? 1 + 1 / keyRows : 1)
+        // Size the host using the denser Burmese layout for both languages.
+        // This keeps the top edge fixed even with custom heights and limited space.
+        let rows: CGFloat = numberRow ? 6 : 5
+        let nonKeyHeight = Self.toolbarHeight + Self.toolbarSpacing + 4
+        let fixedHeight = nonKeyHeight + (rows - 1) * Self.rowSpacing
+        let baseHeight = base + (numberRow ? (compact ? 24 : 47) : 0)
+        let fullGrowth: CGFloat = numberRow ? 120 : 100
         // Leave room for the host and populated emoji search. Reserving search
         // space up front keeps typing keys the same size when search opens.
         let searchGrowth = Self.emojiSearchResultsHeight - Self.toolbarHeight
-        let spareHeight = max(0, availableHeight * 0.55 - Self.topInset - base - numberHeight - searchGrowth)
+        let spareHeight = max(0, availableHeight * 0.55 - Self.topInset - baseHeight - searchGrowth)
         let growth = isPad && !compact
             ? min(1, max(0, (width - 600) / 400), spareHeight / fullGrowth) : 0
-        let standardHeight = base + numberHeight + fullGrowth * growth
+        let standardHeight = baseHeight + fullGrowth * growth
         // Grow only the keycaps, leaving the toolbar, gaps and label scale alone.
         // Reserve search space before growing so opening results never shrinks keys.
-        let rows = keyRows + (numberRow ? 1 : 0)
-        let fixedHeight = Self.toolbarHeight + 2 * Self.rowSpacing + 4 + (rows - 2) * Self.rowSpacing
         let percent = min(150, max(75, heightPercent ?? (heightStyle == .taller ? 120 : 100)))
         let extra = max(0, standardHeight - fixedHeight) * CGFloat(percent - 100) / 100
         let heightLimit = availableHeight * (isPad ? 0.55 : 0.70)
@@ -42,6 +65,7 @@ struct KeyboardSizing {
         let searchPanel: CGFloat = compact ? Self.compactEmojiSearchResultsHeight : Self.emojiSearchResultsHeight
         let spare = max(0, heightLimit - Self.topInset - typingHeight - (searchPanel - Self.toolbarHeight))
         verticalThemeInset = min(theme.extraVerticalInset, floor(spare / 2))
+        letterKeyHeight = LetterRows(language, numberRow: numberRow).letterHeight(in: typingHeight - nonKeyHeight)
         keyScale = 1 + 0.3 * growth
 
         // Respect the typing preferences even if a short window caps Taller.
@@ -55,5 +79,4 @@ struct KeyboardSizing {
 enum Language: String {
     case burmese = "my", english = "en"
     var title: String { self == .burmese ? "မြန်မာ" : "English" }
-    var letterRowCount: Int { self == .english ? 3 : 4 }
 }

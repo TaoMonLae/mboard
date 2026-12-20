@@ -272,7 +272,7 @@ final class KeyboardViewController: UIInputViewController {
     private let menuChevron = UIImageView(image: UIImage(systemName: "chevron.down",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
     private var themeBehindToolbar = false
-    private lazy var backdropAtKeys = typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2)
+    private lazy var backdropAtKeys = typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyboardSizing.toolbarSpacing / 2)
     private lazy var backdropAtTop = typingBackdrop.topAnchor.constraint(equalTo: board.topAnchor)
     private let menuButton = UIButton(type: .system)
     private var height: NSLayoutConstraint?
@@ -461,14 +461,13 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(board)
         keyArea.addArrangedSubview(toolbar)
         typingRows.axis = .vertical
-        typingRows.spacing = KeyButton.rowSpacing
         typingRows.isLayoutMarginsRelativeArrangement = true
         typingRows.insetsLayoutMarginsFromSafeArea = false
         typingRows.directionalLayoutMargins = .zero
         typingRows.addArrangedSubview(rows)
         typingRows.addArrangedSubview(bottom)
         keyArea.addArrangedSubview(typingRows)
-        bottom.spacing = KeyButton.columnSpacing
+        bottom.spacing = KeyboardSizing.columnSpacing
         // iOS needs painted pixels to forward taps in key gaps and at the edges
         // of suggestions. Paint once beneath the whole keyboard and its theme.
         touchSurface.isUserInteractionEnabled = false
@@ -476,13 +475,13 @@ final class KeyboardViewController: UIInputViewController {
         touchSurface.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(touchSurface)
         keyArea.axis = .vertical
-        keyArea.spacing = KeyButton.rowSpacing
+        keyArea.spacing = KeyboardSizing.toolbarSpacing
         keyArea.translatesAutoresizingMaskIntoConstraints = false
         typingBackdrop.isUserInteractionEnabled = false
         typingBackdrop.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(typingBackdrop)
         board.addSubview(keyArea)
-        typingBackdrop.constrainToolbarShade(bottom: typingRows.topAnchor, offset: -KeyButton.rowSpacing / 2)
+        typingBackdrop.constrainToolbarShade(bottom: typingRows.topAnchor, offset: -KeyboardSizing.toolbarSpacing / 2)
         let top = keyArea.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset)
         keyAreaTop = top
         // Allow the vertical stack to collapse the toolbar during emoji search.
@@ -506,7 +505,6 @@ final class KeyboardViewController: UIInputViewController {
         ])
         rows.axis = .vertical
         rows.distribution = .fillEqually
-        rows.spacing = KeyButton.rowSpacing
         toolbar.isLayoutMarginsRelativeArrangement = true
         toolbar.directionalLayoutMargins = .zero
         candidates.distribution = .fillEqually
@@ -1655,7 +1653,7 @@ final class KeyboardViewController: UIInputViewController {
             keyArea.keys.append(contentsOf: buttons)
             let row = UIStackView(arrangedSubviews: buttons)
             row.distribution = .fillEqually
-            row.spacing = KeyButton.columnSpacing
+            row.spacing = KeyboardSizing.columnSpacing
             rows.addArrangedSubview(row)
         }
         for (i, letters) in letterRows.enumerated() {
@@ -1663,7 +1661,7 @@ final class KeyboardViewController: UIInputViewController {
             if symbolPage == .numpad && i == letterRows.count - 1 { buttons.append(deleteKey()) }
             if language == .english && symbolPage == nil { englishLetters.append(contentsOf: buttons) }
             let row = UIStackView(arrangedSubviews: buttons)
-            row.spacing = KeyButton.columnSpacing
+            row.spacing = KeyboardSizing.columnSpacing
             if symbolPage == .numpad {
                 let digit = buttons[1].widthAnchor
                 for column in [0, 2, 3, 4] {
@@ -1830,11 +1828,16 @@ final class KeyboardViewController: UIInputViewController {
         updateReturnAvailability()
         bottom.addArrangedSubview(enter)
         keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
-        // Size against the letter layout so Space stays put on both symbol pages.
-        let letterRowCount = language.letterRowCount
-        let count = CGFloat(letterRowCount + (numberRow ? 1 : 0))
-        bottomHeight = bottom.heightAnchor.constraint(equalTo: rows.heightAnchor, multiplier: 1 / count,
-                                                       constant: -rows.spacing * (count - 1) / count)
+        let layout = KeyboardSizing.LetterRows(language, numberRow: numberRow)
+        let gap = symbolPage == nil ? layout.gap : KeyboardSizing.rowSpacing
+        rows.spacing = gap
+        typingRows.spacing = gap
+        for key in keyArea.keys { key.rowSpacing = gap }
+
+        // Use letter geometry on every page so switching to symbols never moves Space.
+        let fraction = 1 / (layout.count + 1)
+        bottomHeight = bottom.heightAnchor.constraint(equalTo: typingRows.layoutMarginsGuide.heightAnchor,
+            multiplier: fraction, constant: layout.bottomBonus - layout.count * layout.gap * fraction)
         bottomHeight?.isActive = true
         for button in bottom.arrangedSubviews where button !== space {
             let fraction: CGFloat

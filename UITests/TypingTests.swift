@@ -670,8 +670,10 @@ final class TypingTests: XCTestCase {
         // These tests type one line. Tap past its end to place the caret where
         // typing should resume after the practice field regains focus.
         let field = app.textViews["practice"]
+        // After rotation the first line can sit underneath the navigation bar's gear.
+        let visibleTop = max(0, app.navigationBars.firstMatch.frame.maxY - field.frame.minY)
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0))
-            .withOffset(CGVector(dx: 0, dy: 24)).tap()
+            .withOffset(CGVector(dx: 0, dy: visibleTop + 24)).tap()
         if let language { selectKeyboard(language, in: app) }
         else { XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 5)) }
     }
@@ -2423,12 +2425,18 @@ final class TypingTests: XCTestCase {
             selectKeyboard(language, in: app)
             choose(100)
             let standard = app.buttons["Space"].frame.height
+            if language == "English" {
+                XCTAssertFalse(app.buttons["key.1"].exists)
+            } else {
+                XCTAssertGreaterThan(standard, app.buttons["key.က"].frame.height)
+            }
             choose(120)
             let tall = app.buttons["Space"].frame.height
             XCTAssertEqual(tall, standard * 1.20, accuracy: 1)
             if language == "English" { expectedEnglishHeight = tall }
             self.toggleNumberRow(in: app)
             let withNumbers = app.buttons["Space"].frame
+            XCTAssertTrue(app.buttons[language == "English" ? "key.1" : "numberRow.၁"].isHittable)
             XCTAssertEqual(withNumbers.height, tall, accuracy: 1)
             app.buttons["Show symbols"].tap()
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
@@ -2519,7 +2527,7 @@ final class TypingTests: XCTestCase {
             XCTAssertGreaterThan(plainHeight, language == "Burmese" ? 55 : 70)
             toggleNumbers()
             let withNumbers = app.buttons["Space"].frame
-            XCTAssertEqual(withNumbers.height, plainHeight, accuracy: 1)
+            XCTAssertEqual(withNumbers.height, plainHeight, accuracy: 2)
             app.buttons["Show symbols"].tap()
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
             app.buttons["Show letters"].tap()

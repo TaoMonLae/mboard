@@ -90,6 +90,8 @@ Once you have notes on seven different days, tap the calendar in the toolbar to 
 
 ## Build
 
+For typing layout changes, run `VisualTest.nativeKeyboardLabelsAndGeometry` for key spacing, the Burmese bottom row and stable layer changes. Include `VisualTest.actualCompactSearchBudget` and `VisualTest.tabletLandscapeCentersKeysAndKeepsRowsStableDuringEmojiSearch` for small and wide search layouts.
+
 `KeyboardTest.handwritingBackspaceAndClearProtectEditorTextWhileThereIsInk` checks taps, repeats, cancellation and dismissal.
 
 For a repository checkout, [prepare the Htet Myat assets](../CONTRIBUTING.md#prepare-read-aloud) from the repository root. The standalone source ZIP includes these generated assets, verified against `ci/read-aloud.sha256`. On a disposable emulator with `ANDROID_SERIAL` set, run `bash ci/smoke.sh aloud` to verify silent preview replacement, immediate replay, mixed Burmese-English text, a longer Burmese paragraph, cancellation and the lower-memory playback path.

@@ -15,7 +15,25 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Calculator
 import org.eimg.mboard.engine.Layout
+import org.eimg.mboard.engine.Layer
 import kotlin.math.roundToInt
+
+/** Lay out every page against the active letter keyboard, including emoji search. */
+internal class LetterRows(private val context: Context, private val my: Boolean, numbers: Boolean) {
+    val count = (if (my) 4 else 3) + (if (numbers) 1 else 0)
+
+    fun bottomHeight(content: Int): Int {
+        val bonus = if (my) context.dp(2) else 0
+        return (content / (count + 1) + bonus).coerceAtMost(content)
+    }
+
+    val spacing = KeySpacing(context.dp(5), context.dp(if (count == 3) 9 else 6))
+
+    // Match the top inset of Space, so the gap above it is the same as every
+    // other symbol gap and its face stays in place when switching pages.
+    fun spacingFor(layer: Layer) = if (layer == Layer.LETTERS || count != 3) spacing
+        else KeySpacing(spacing.horizontal, context.dp(6), spacing.top)
+}
 
 internal class Tool(val caption: String, val name: String = caption, val weight: Float = 1f,
     val accent: Boolean = false, val icon: Int = 0, val content: View? = null,
@@ -56,7 +74,25 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     var toolbarWidthChanged: (() -> Unit)? = null
     private val bar = context.row()
     private val popup = KeyPopup(context)
-    private val rows = context.column()
+    private var letterRows: LetterRows? = null
+    private val rows = object : LinearLayout(context) {
+        init { orientation = VERTICAL }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            // Floating keyboards can resize without rebuilding their keys. Use the actual
+            // remaining height and keep Space anchored across layers of the same language.
+            val available = (MeasureSpec.getSize(heightMeasureSpec) - paddingBottom).coerceAtLeast(0)
+            // Dedicated numeric fields split the entire height evenly.
+            val bottom = if (childCount > 1) letterRows?.bottomHeight(available) else null
+            val count = if (bottom == null) childCount else childCount - 1
+            val upper = available - (bottom ?: 0)
+            for (index in 0 until count) {
+                getChildAt(index).layoutParams.height = upper * (index + 1) / count - upper * index / count
+            }
+            if (bottom != null) getChildAt(count).layoutParams.height = bottom
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
     private val stack = context.column()
     private var inputPanel: View? = null
     private val caps = mutableListOf<KeyCap>()
@@ -96,7 +132,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         layoutDirection = LAYOUT_DIRECTION_LTR
         body.addView(stack.apply {
             addView(bar)
-            addView(rows)
+            addView(rows, -1, -1)
         })
         body.addView(popup, -1, -1)
         addView(body)
@@ -154,7 +190,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val layout = current ?: return setting.portraitLimit(context, prefs)
         val cap = caps.firstOrNull() ?: return setting.portraitLimit(context, prefs)
         if (cap.width == 0 || cap.height == 0) return setting.portraitLimit(context, prefs)
-        return context.labelLimit(language, dimensions, cap.width, cap.height, prefs.hints && !layout.field.sensitive)
+        return context.labelLimit(language, dimensions, cap.width, cap.height,
+            prefs.hints && !layout.field.sensitive, cap.spacing.vertical)
     }
 
     fun preview(controls: Resize?) {
@@ -191,7 +228,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val previous = current
         // Preserve the second pointer when a sentence capital is consumed.
         if (draft == null && labelPercent == null && !force && previous != null && !layout.my && !layout.numeric &&
-            layout.layer == org.eimg.mboard.engine.Layer.LETTERS &&
+            layout.layer == Layer.LETTERS &&
             layout == previous.copy(shift = layout.shift) && budget == heightLimit &&
             caps.any { it.isPressed }) {
             val next = layout.rows().flatten()
@@ -237,13 +274,16 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val percent = labelPercent ?: prefs.labelPercent(layout.my)
         val font = (size.font * percent / 100f).roundToInt()
         val metrics = BurmeseMetrics(context, font)
+        letterRows = if (layout.numeric) null else LetterRows(context, layout.my, layout.numberRow)
+        val upperSpacing = letterRows?.spacingFor(layout.layer) ?: KeySpacing(context.dp(4), context.dp(4))
+        val bottomSpacing = letterRows?.spacing ?: upperSpacing
         for ((index, line) in lines.withIndex()) {
+            val spacing = if (index == lines.lastIndex) bottomSpacing else upperSpacing
             val strip = context.row()
-            val height = content * (index + 1) / lines.size - content * index / lines.size
-            if (floating == null) rows.addView(strip, -1, height)
-            else rows.addView(strip, LinearLayout.LayoutParams(-1, 0, 1f))
+            rows.addView(strip, -1, 0)
             for (key in line) {
-                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics, size.keyScale, size.font)
+                val cap = KeyCap(context, key, target, prefs, layout.field.sensitive, palette, font, popup, metrics,
+                    size.keyScale, size.font, spacing)
                 caps += cap
                 strip.weighted(cap, key.weight, height = -1)
             }

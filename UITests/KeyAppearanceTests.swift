@@ -5,6 +5,24 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAppearanceTests: XCTestCase {
+    func testTapsNearMiddleOfEnglishRowGapReachNearestKey() {
+        let area = TypingKeyArea(frame: CGRect(x: 0, y: 0, width: 80, height: 120))
+        let upper = KeyButton(title: "q")
+        let lower = KeyButton(title: "a")
+        let gap = KeyboardSizing.LetterRows(.english, numberRow: false).gap
+        upper.frame = CGRect(x: 0, y: 0, width: 40, height: 50)
+        lower.frame = upper.frame.offsetBy(dx: 20, dy: upper.bounds.height + gap)
+        area.keys = [upper, lower]
+        for key in area.keys {
+            key.rowSpacing = gap
+            area.addSubview(key)
+        }
+        // Both expanded targets cover the middle due to pixel rounding.
+        let middle = upper.frame.maxY + gap / 2
+        XCTAssertTrue(area.hitTest(CGPoint(x: 30, y: middle - 0.25), with: nil) === upper)
+        XCTAssertTrue(area.hitTest(CGPoint(x: 30, y: middle + 0.25), with: nil) === lower)
+    }
+
     // These private functions are confined to simulator tests. Shipping targets
     // use only the public UIAccessibility APIs to read the user's preference.
     private func withButtonShapes(_ body: (_ setEnabled: (Bool) -> Void) throws -> Void) throws {
