@@ -40,7 +40,7 @@ class SessionTest {
             commit("")
         }
         fun tap(keys: String) = keys.split(" ").forEach {
-            if (it == "⌫") session.backspace() else session.type(it)
+            if (it == "⌫") session.backspace() else session.type(it, context = value.take(left))
             select(left)
         }
     }
@@ -58,6 +58,62 @@ class SessionTest {
             if (f.value == "A $want Z") null else "$keys -> ${f.value} expected $want"
         }
         assertEquals(emptyList<String>(), differences)
+    }
+
+    @Test fun spellingsOnlyChangeOwnedSequences() {
+        for ((keys, expected) in listOf(
+            "ဉ ပ ေ ဒ" to "ဥပဒေ",
+            "ဉ ပ မ ာ" to "ဥပမာ",
+            "ရ ာ သ ီ ဉ တ ု" to "ရာသီဥတု",
+            "ဉ က ္ က ဋ္ဌ" to "ဥက္ကဋ္ဌ",
+            "ဉ က္က ဋ္ဌ" to "ဥက္ကဋ္ဌ",
+            "က ြ က ် ဉ" to "ကြက်ဥ",
+            "ဉ ီ း" to "ဦး",
+            "စ ဥ ့ ်" to "စဉ့်",
+            "စ ဥ ် ့" to "စဉ့်",
+            "ဉ ာ ဏ ်" to "ဉာဏ်",
+            "ဉ တ ်" to "ဉတ်",
+            "ဉ ုံ" to "ဉုံ",
+            "၄ င ် း" to "၎င်း",
+            "၄ င်း တ ို ့" to "၎င်းတို့",
+            "၄ င ်" to "၄င်",
+            "၁ ၄ င်း" to "၁၄င်း",
+            "2 ၄ င်း" to "2၄င်း",
+            "၄ င ် ⌫ း" to "၄ငး",
+            "၀ င ်" to "ဝင်",
+            "၀ မ ် း" to "ဝမ်း",
+            "၀ မ်း" to "ဝမ်း",
+            "၀ န ်" to "ဝန်",
+            "ေ ၀" to "ဝေ",
+            "၀ ို" to "ဝို",
+            "၁ ၀ မ်း" to "၁၀မ်း",
+            "၂ ဝ ၂ ၆" to "၂၀၂၆",
+            "၂ ဝ" to "၂ဝ",
+            "A ၂ ဝ ၃" to "A၂ဝ၃",
+            "ဉ စ ္ စ ာ" to "ဥစ္စာ",
+            "ဉ စ္စ ာ" to "ဥစ္စာ",
+            "ဉ က ္ ခ" to "ဉက္ခ",
+            "၀ မ ု ိ" to "၀မို",
+            "၄ င ု ိ" to "၄ငို",
+            "၀ ာ" to "ဝာ",
+            "၁ ဝ ၂ ⌫ င ်" to "၁၀င်",
+            "၂ ဝ ၂ ၀ မ်း" to "၂၀၂၀မ်း",
+            "၀ ၄ င ် း" to "၀၄င်း",
+            "၄ င်း ⌫ း" to "၎င်း",
+            "၇ န ်" to "၇န်",
+            "သ ္ သ" to "သ္သ",
+        )) {
+            val field = Field()
+            field.tap(keys)
+            field.session.finish()
+            assertEquals(keys, "A $expected Z", field.value)
+        }
+        with(Field()) {
+            tap("၄ င ်")
+            session.finish()
+            tap("း")
+            assertEquals("A ၄င်း Z", value)
+        }
     }
 
     @Test fun paliCompoundsAndMedialShortcuts() = with(Field()) {

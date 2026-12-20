@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ("https://raw.githubusercontent.com/unicode-org/icu/release-78.1/"
           "icu4c/source/data/brkitr/dictionaries/burmesedict.txt")
 SHA256 = "61d8abc3d9102b2f9bf0c9f44db0d7ab89b18172d8cd26832e4c83174bd8673b"
-OUTPUT = ROOT / "Core/Resources/BurmeseWords.txt"
+OUTPUTS = (ROOT / "Core/Resources/BurmeseWords.txt",
+           ROOT / "android/app/src/main/assets/language/BurmeseWords.txt")
 
 
 def entries(text):
@@ -40,6 +41,10 @@ def build(source):
         if word not in base or word in corrections or word in reviewed:
             raise ValueError(f"Review exclusion for {word!r}")
     words = base.difference(corrections, exclusions).union(reviewed)
+    # Flag suspicious dictionary data for review, never rewrite typed text here.
+    flagged = sorted(w for w in words if any(c.isdecimal() or c == "\u200c" for c in w))
+    if flagged:
+        raise ValueError(f"Review digits or zero-width non-joiners in Burmese entries: {flagged}")
     return b"".join(word + b"\n" for word in sorted(w.encode("utf-8") for w in words))
 
 
@@ -54,11 +59,12 @@ def main():
         with urlopen(SOURCE, timeout=30) as response:
             source = response.read()
     data = build(source)
-    if args.check:
-        if OUTPUT.read_bytes() != data:
-            parser.exit(1, "Bundled word list differs. Run the generator and review the diff.\n")
-    else:
-        OUTPUT.write_bytes(data)
+    for output in OUTPUTS:
+        if args.check:
+            if output.read_bytes() != data:
+                parser.exit(1, f"{output} differs. Run the generator and review the diff.\n")
+        else:
+            output.write_bytes(data)
 
 
 if __name__ == "__main__":

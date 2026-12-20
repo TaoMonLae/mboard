@@ -2181,7 +2181,10 @@ final class KeyboardViewController: UIInputViewController {
         playKeyFeedback()
         doubleSpace = DoubleSpaceShortcut()
         if symbolPage != nil { typedOnSymbols = true }
-        let composes = language == .burmese && symbolPage == nil && BurmeseComposition.canCompose(value)
+        let composes = language == .burmese && symbolPage == nil &&
+            (BurmeseComposition.canCompose(value) || (isSearchingEmoji
+                ? BurmeseComposition.isDigit(value)
+                : editor.mayComposeDigit(value) && allowsAutomaticWordSpacing))
         if isSearchingEmoji {
             emojiPicker?.appendToQuery(value, composingBurmese: composes, correctingAA: correctsAA)
             didType()

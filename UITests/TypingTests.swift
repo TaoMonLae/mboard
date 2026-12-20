@@ -2646,6 +2646,17 @@ final class TypingTests: XCTestCase {
         let lastColumn = menuRight - cellWidth / 2 - gaKey.frame.midX
         ga.press(forDuration: 0.6, thenDragTo: ga.withOffset(CGVector(dx: lastColumn, dy: 0)))
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔဂ္ဃ")
+
+        for word in [["ဉ", "ပ", "မ", "ာ"], ["၄", "င", "်", "း"], ["၀", "င", "်"], ["၂", "ဝ", "၂", "၆"]] {
+            app.buttons["Space"].tap()
+            for key in word {
+                let button = app.buttons["key." + key]
+                if !button.exists { app.buttons["Shift"].tap() }
+                button.tap()
+            }
+        }
+        let sentence = "ဥ တက္ကန္နၔဂ္ဃ ဥပမာ ၎င်း ဝင် ၂၀၂၆"
+        XCTAssertEqual(field.value as? String, sentence)
     }
 
     func testQuotedProductNameIsLearnedInOneTapAndCanBeForgotten() {

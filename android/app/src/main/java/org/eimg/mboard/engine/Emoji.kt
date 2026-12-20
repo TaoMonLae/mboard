@@ -88,7 +88,7 @@ internal class EmojiQuery : Editor {
     private val session = Session(this).apply { begin(0, false) }
     fun input(value: String, aa: Boolean, literal: Boolean = false) {
         if (text.length + value.length > 64) return
-        if (literal) session.commitLiteral(value) else session.type(value, aa, committed)
+        if (literal) session.commitLiteral(value) else session.type(value, aa, text)
     }
     fun erase() = session.backspace()
     fun seal() = session.finish()

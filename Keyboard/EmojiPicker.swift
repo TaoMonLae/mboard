@@ -414,10 +414,12 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
 
     func appendToQuery(_ value: String, composingBurmese: Bool = false, correctingAA: Bool = false) {
         if value == " ", query.last?.isWhitespace != false { return }
-        if composingBurmese {
+        if composingBurmese && (!BurmeseComposition.isDigit(value) ||
+            queryComposition.acceptsDigit(value, after: query)) {
             if queryComposition.startsNewSegment(value) { commitQueryComposition() }
             if queryComposition.isEmpty { queryComposition = BurmeseComposition(precedingText: committedQuery) }
             queryComposition.append(value, correctingAA: correctingAA)
+            if queryComposition.isCompletedNumber { commitQueryComposition() }
         } else {
             commitQueryComposition()
             committedQuery += value

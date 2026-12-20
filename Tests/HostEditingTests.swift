@@ -1334,6 +1334,70 @@ final class HostEditingTests: XCTestCase {
         }
     }
 
+    @MainActor func testBurmeseSpellingOnlyChangesOwnedSequences() {
+        let cases = [
+            ("ဉ ပ ေ ဒ", "ဥပဒေ"),
+            ("ဉ ပ မ ာ", "ဥပမာ"),
+            ("ရ ာ သ ီ ဉ တ ု", "ရာသီဥတု"),
+            ("ဉ က ္ က ဋ္ဌ", "ဥက္ကဋ္ဌ"),
+            ("ဉ က္က ဋ္ဌ", "ဥက္ကဋ္ဌ"),
+            ("က ြ က ် ဉ", "ကြက်ဥ"),
+            ("ဉ ီ း", "ဦး"),
+            ("စ ဥ ့ ်", "စဉ့်"),
+            ("စ ဥ ် ့", "စဉ့်"),
+            ("ဉ ာ ဏ ်", "ဉာဏ်"),
+            ("ဉ တ ်", "ဉတ်"),
+            ("ဉ ုံ", "ဉုံ"),
+            ("၄ င ် း", "၎င်း"),
+            ("၄ င်း တ ို ့", "၎င်းတို့"),
+            ("၄ င ်", "၄င်"),
+            ("၁ ၄ င်း", "၁၄င်း"),
+            ("2 ၄ င်း", "2၄င်း"),
+            ("၄ င ် ⌫ း", "၄ငး"),
+            ("၀ င ်", "ဝင်"),
+            ("၀ မ ် း", "ဝမ်း"),
+            ("၀ မ်း", "ဝမ်း"),
+            ("၀ န ်", "ဝန်"),
+            ("ေ ၀", "ဝေ"),
+            ("၀ ို", "ဝို"),
+            ("၁ ၀ မ်း", "၁၀မ်း"),
+            ("၂ ဝ ၂ ၆", "၂၀၂၆"),
+            ("၂ ဝ", "၂ဝ"),
+            ("A ၂ ဝ ၃", "A၂ဝ၃"),
+            ("ဉ စ ္ စ ာ", "ဥစ္စာ"),
+            ("ဉ စ္စ ာ", "ဥစ္စာ"),
+            ("ဉ က ္ ခ", "ဉက္ခ"),
+            ("၀ မ ု ိ", "၀မို"),
+            ("၄ င ု ိ", "၄ငို"),
+            ("၀ ာ", "ဝာ"),
+            ("၁ ဝ ၂ ⌫ င ်", "၁၀င်"),
+            ("၂ ဝ ၂ ၀ မ်း", "၂၀၂၀မ်း"),
+            ("၀ ၄ င ် း", "၀၄င်း"),
+            ("၄ င်း ⌫ း", "၎င်း"),
+            ("၇ န ်", "၇န်"),
+            ("သ ္ သ", "သ္သ"),
+        ]
+        for (keys, expected) in cases {
+            for excludes in [false, true] {
+                let host = EditingHost("A ", right: " Z")
+                host.excludesMark = excludes
+                host.deletesScalar = !excludes
+                var editor = BurmeseHostEditor()
+                for key in keys.unicodeScalars.split(separator: " ").map(String.init) {
+                    if key == "⌫" { editor.backspace(in: host) }
+                    else { editor.type(key, in: host) }
+                }
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, "A " + expected + " Z", keys)
+            }
+        }
+        let host = EditingHost("၄င်")
+        var editor = BurmeseHostEditor()
+        editor.type("း", in: host)
+        editor.finish(in: host)
+        XCTAssertEqual(host.text, "၄င်း")
+    }
+
     @MainActor func testEitherAAKeyUsesTheSyllableSpelling() {
         for key in ["ါ", "ာ"] {
             for (prefix, expected) in [

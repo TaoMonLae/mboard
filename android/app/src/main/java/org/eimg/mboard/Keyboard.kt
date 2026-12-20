@@ -1112,7 +1112,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         if (manualLower && value == "i" && at != null) lowerIAt = at.position + if (spaced) 2 else 1
         val canRevise = tap && at?.collapsed == true && key.choices.isNotEmpty() &&
             (prefs.alternates == 2 || my && prefs.alternates == 1)
-        session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise)
+        session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise,
+            allowDigits = my && layer == Layer.LETTERS && rules.prose && at?.collapsed == true)
         if (canRevise && at != null) {
             // Verify the actual delta, including reordered Burmese and an inserted gap.
             // A filtered tap can leave a pre-existing identical suffix at the caret.

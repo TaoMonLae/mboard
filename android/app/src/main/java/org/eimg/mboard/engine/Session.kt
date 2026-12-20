@@ -81,13 +81,16 @@ internal class Session(private val editor: Editor) {
         if (start >= 0) start += key.length
     }
 
-    fun type(key: String, correctAA: Boolean = false, context: String = "", mayReviseWa: Boolean = false) {
+    fun type(key: String, correctAA: Boolean = false, context: String = "", mayReviseWa: Boolean = false,
+             allowDigits: Boolean = true) {
         if (key.isEmpty()) return
-        if (literal || !Burmese.accepts(key)) {
-            return commitLiteral(key)
-        }
+        if (literal) return commitLiteral(key)
+        val digit = Burmese.digit(key)
+        if (digit) {
+            if (!allowDigits || !Burmese.acceptsDigit(text, key, preceding, context)) return commitLiteral(key)
+        } else if (!Burmese.accepts(key)) return commitLiteral(key)
         if (text.length >= 64) finish()
-        if (Burmese.boundary(text, key)) {
+        if (Burmese.boundary(text, key, preceding)) {
             if (mayReviseWa && key == "ဝ" && waPrefix.isEmpty() && text.first() in 'က'..'ဪ') {
                 waPrefix = text
             } else finish()
@@ -95,6 +98,8 @@ internal class Session(private val editor: Editor) {
         if (!composing) preceding = context.takeLast(32)
         prior = text
         update(append(text, key, correctAA))
+        // Backspace after a completed number must not reopen ၀ as a letter.
+        if (digit && text.length == 2 && text.startsWith('၀')) finish()
     }
 
     private fun append(segment: String, key: String, correctAA: Boolean): String =

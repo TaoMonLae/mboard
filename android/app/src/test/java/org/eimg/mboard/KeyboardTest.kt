@@ -1200,6 +1200,14 @@ class KeyboardTest {
         assertTrue("Missing $label", view.descendants().any { it.contentDescription == label })
     }
 
+    @Test fun burmeseSpellingAcrossShiftAndNumberRow() {
+        prefs.set("numbers", true)
+        val field = start()
+        tap("Shift", "ဉ", "ပ", "မ", "ာ", "Space", "၄", "င", "်", "း", "Space",
+            "၀", "င", "်", "Space", "၂", "ဝ", "၂", "၆")
+        assertEquals("ဥပမာ ၎င်း ဝင် ၂၀၂၆", field.text.toString())
+    }
+
     @Test fun doubleTapWaRevisesTheActiveSyllable() {
         prefs.set("alternates", 1)
         val field = start()

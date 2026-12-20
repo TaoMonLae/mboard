@@ -8,15 +8,51 @@ internal object Burmese {
 
     fun accepts(key: String) = key.first() in 'က'..'ဿ' || key.first() in 'ၐ'..'ၙ'
 
-    fun boundary(text: String, key: String) = text.isNotEmpty() &&
-        (key == "ေ" || (key.first().base() && text != E &&
-            !text.endsWith("္") && !text.endsWith("င်္ေ")))
+    private val uFollowers = setOf("ပ", "တ", "က", "စ", "က္က", "စ္စ", "ဿ")
+    private val waFollowers = setOf("င", "မ", "န", "တ", "က", "ယ", "င်", "မ်", "န်", "တ်", "က်", "ယ်", "င်း", "မ်း", "န်း")
+
+    fun digit(key: String) = key.length == 1 && key[0] in '၀'..'၉'
+
+    private fun numericWa(text: String, preceding: String): Boolean {
+        if (text != "ဝ" || preceding.lastOrNull() !in '၀'..'၉') return false
+        for (i in preceding.indices.reversed()) {
+            val c = preceding[i]
+            if (c !in '၀'..'၉') return c.isWhitespace() || c in "၊။("
+        }
+        return preceding.length < 32
+    }
+
+    fun acceptsDigit(text: String, key: String, preceding: String, left: String): Boolean {
+        if (numericWa(text, preceding) || (key == "၀" && text == E)) return true
+        if (key != "၀" && key != "၄") return false
+        val last = left.lastOrNull() ?: return true
+        return last.isWhitespace() || last in 'က'..'ဿ' || last in "၊။(“‘"
+    }
+
+    fun boundary(text: String, key: String, preceding: String): Boolean {
+        if (text.isEmpty()) return false
+        if (digit(key)) return !numericWa(text, preceding) && !(key == "၀" && text == E)
+        if (key == "ေ") return true
+        if (!key.first().base() || text == E || text.endsWith("္") || text.endsWith("င်္ေ")) return false
+        return when (text) {
+            "ဉ" -> key !in uFollowers
+            "၄" -> key != "င" && key != "င်" && key != "င်း"
+            "၀" -> key !in waFollowers
+            else -> true
+        }
+    }
 
     private fun pending(s: String) = s.takeLast(4).let {
         it.length == 4 && it.startsWith(E) && it[2].base() && it.last() == '္'
     }
 
     fun append(text: String, key: String, correctAA: Boolean = false, preceding: String = ""): String = when {
+        digit(key) -> when {
+            numericWa(text, preceding) -> "၀$key"
+            text == E && key == "၀" -> "ဝေ"
+            else -> text + key
+        }
+        text.isEmpty() && key == "ဉ" && preceding.endsWith("ကြက်") -> "ဥ"
         key == "ေ" -> text + E
         key.length > 1 && text == E && key.first().base() -> key + "ေ"
         key.length > 1 && pending(text) -> text + key
@@ -50,7 +86,24 @@ internal object Burmese {
         return next.replaceRange(vowel, vowel + 1, if (tall) "ါ" else "ာ")
     }
 
-    private fun insert(s: String, c: Char): String {
+    private fun insert(segment: String, c: Char): String {
+        // Only the active segment can change. Match each scalar so the
+        // င်း shortcut and individual taps give the same result.
+        val s = when (segment) {
+            "ဉ" -> when (c) {
+                'ီ' -> return "ဦ"
+                'ပ', 'ဿ' -> "ဥ"
+                else -> segment
+            }
+            "ဉတ" -> if (c == 'ု') "ဥတ" else segment
+            "ဉက္" -> if (c == 'က') "ဥက္" else segment
+            "ဉစ္" -> if (c == 'စ') "ဥစ္" else segment
+            "ဥ့" -> if (c == '်') "ဉ့" else segment
+            "၄င်" -> if (c == 'း') return "၎င်း" else segment
+            "၀" -> if (c in "ါာိီုူေဲံျြွှ") "ဝ" else segment
+            "၀င", "၀မ", "၀န", "၀တ", "၀က", "၀ယ" -> if (c == '်') "ဝ" + segment.last() else segment
+            else -> segment
+        }
         if (c.base()) {
             if (s == E) return (if (c == 'ဥ') "ဉ" else c.toString()) + "ေ"
             if (s.endsWith("င်္ေ")) return s.dropLast(1) + c + "ေ"
@@ -60,7 +113,9 @@ internal object Burmese {
             return s.dropLast(2) + E + s[s.length - 2] + c
         }
         if (s == "ဥ" && c in "ိီ") return "ဦ"
-        if (s.firstOrNull()?.base() != true) return s + c
+        // A literal digit can still be followed by an editable syllable.
+        val baseIndex = if (s.startsWith('၄') || s.startsWith('၀')) 1 else 0
+        if (s.getOrNull(baseIndex)?.base() != true) return s + c
         val out = StringBuilder(if (s == "ဥ" && c in "ျြွှဲါာ္်") "ဉ" else s)
         if (c == '်' && s.endsWith("ဩော")) return s.dropLast(3) + "ဪ"
         val sealed = 'ါ' in s || 'ာ' in s || "့်" in s || "့့" in s

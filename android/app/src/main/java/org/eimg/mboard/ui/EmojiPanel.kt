@@ -359,7 +359,7 @@ internal class EmojiPanel(
         if (alternate == null) tick(false)
         when (key.command) {
             Command.TYPE -> {
-                query.input(alternate ?: key.label, prefs.correctAA, literal = layer == Layer.NUMPAD)
+                query.input(alternate ?: key.label, prefs.correctAA, literal = layer != Layer.LETTERS)
                 shift = Shift.OFF
             }
             Command.DELETE -> query.erase()

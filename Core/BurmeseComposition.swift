@@ -4,6 +4,10 @@ import Foundation
 /// ownership at syllable boundaries and on external edits.
 struct BurmeseComposition {
     private static let unboundE = "\u{200C}ေ"
+    private static let uFollowers: Set<String> = ["ပ", "တ", "က", "စ", "က္က", "စ္စ", "ဿ"]
+    private static let waFollowers: Set<String> = [
+        "င", "မ", "န", "တ", "က", "ယ", "င်", "မ်", "န်", "တ်", "က်", "ယ်", "င်း", "မ်း", "န်း"
+    ]
     private(set) var text = ""
     // A first ဝ tap can become a medial on the preceding syllable. Keep that
     // syllable in the owned range, but compose subsequent marks on ဝ alone.
@@ -26,6 +30,10 @@ struct BurmeseComposition {
     }
 
     var isEmpty: Bool { text.isEmpty }
+    var isCompletedNumber: Bool {
+        text.unicodeScalars.first == "၀" && text.unicodeScalars.count == 2 &&
+            text.unicodeScalars.last.map { (0x1040...0x1049).contains($0.value) } == true
+    }
     var isSingleBase: Bool {
         text.unicodeScalars.count == 1 && text.unicodeScalars.first.map(Self.isBase) == true
     }
@@ -35,10 +43,52 @@ struct BurmeseComposition {
         return (0x1000...0x103F).contains(first.value) || (0x1050...0x1059).contains(first.value)
     }
 
+    static func isDigit(_ key: String) -> Bool {
+        guard let first = key.unicodeScalars.first, (0x1040...0x1049).contains(first.value) else { return false }
+        return key.unicodeScalars.count == 1
+    }
+
+    // Only a single, newly typed digit may start a spelling. Never adopt a
+    // digit from the host or turn the end of a number into a word.
+    private static func allowsDigitSpelling(after left: String) -> Bool {
+        guard let last = left.unicodeScalars.last else { return true }
+        return last.properties.isWhitespace || (0x1000...0x103F).contains(last.value)
+            || "၊။(“‘".unicodeScalars.contains(last)
+    }
+
+    private var numericWa: Bool {
+        guard text == "ဝ", let last = precedingText.unicodeScalars.last,
+              (0x1040...0x1049).contains(last.value) else { return false }
+        // An identifier such as A၂ဝ၃ is ambiguous. Bound the look-behind.
+        var digits = 0
+        for c in precedingText.unicodeScalars.reversed() {
+            if !(0x1040...0x1049).contains(c.value) {
+                return c.properties.isWhitespace || "၊။(".unicodeScalars.contains(c)
+            }
+            digits += 1
+            if digits == 32 { return false }
+        }
+        return true
+    }
+
+    func acceptsDigit(_ key: String, after left: String) -> Bool {
+        numericWa || (key == "၀" && text == Self.unboundE)
+            || ((key == "၀" || key == "၄") && Self.allowsDigitSpelling(after: left))
+    }
+
     func startsNewSegment(_ key: String) -> Bool {
         guard !text.isEmpty else { return false }
+        if Self.isDigit(key) { return !numericWa && !(key == "၀" && text == Self.unboundE) }
         if key == "ေ" { return true }
         guard key.unicodeScalars.first.map(Self.isBase) == true else { return false }
+        if text.utf8.count == 3 { // One Myanmar scalar.
+            switch text.unicodeScalars.first {
+            case "ဉ" where Self.uFollowers.contains(key): return false
+            case "၄" where key == "င" || key == "င်" || key == "င်း": return false
+            case "၀" where Self.waFollowers.contains(key): return false
+            default: break
+            }
+        }
         return text != Self.unboundE && text.unicodeScalars.last != "္"
             && !text.unicodeScalars.suffix(4).elementsEqual("င်္ေ".unicodeScalars)
     }
@@ -53,6 +103,16 @@ struct BurmeseComposition {
             suffix.text = String(text.unicodeScalars.dropFirst(waPrefix.unicodeScalars.count))
             suffix.append(key, correctingAA: correctingAA)
             text = waPrefix + suffix.text
+            return
+        }
+        if Self.isDigit(key) {
+            if numericWa { text = "၀" + key }
+            else if text == Self.unboundE && key == "၀" { text = "ဝေ" }
+            else { text += key }
+            return
+        }
+        if text.isEmpty, key == "ဉ", precedingText.hasSuffix("ကြက်") {
+            text = "ဥ"
             return
         }
         if key == "ေ" {
@@ -133,12 +193,37 @@ struct BurmeseComposition {
             replaceSuffix(4, with: String(base) + "္" + String(scalar) + "ေ")
             return
         }
-        if text == "ဥ" {
-            if scalar == "ိ" || scalar == "ီ" { text = "ဦ"; return }
-            if "ျြွှဲါာ္်".unicodeScalars.contains(scalar) { text = "ဉ" }
+        // Match only the active segment, including the individual scalars
+        // emitted by shortcuts such as င်း. Leave ambiguous prefixes literal.
+        switch text.unicodeScalars.first {
+        case "ဉ":
+            switch scalar {
+            case "ီ" where text == "ဉ": text = "ဦ"; return
+            case "ပ", "ဿ": if text == "ဉ" { text = "ဥ" }
+            case "ု" where text == "ဉတ": text = "ဥတ"
+            case "က" where text == "ဉက္": text = "ဥက္"
+            case "စ" where text == "ဉစ္": text = "ဥစ္"
+            default: break
+            }
+        case "ဥ":
+            if text == "ဥ" {
+                if scalar == "ိ" || scalar == "ီ" { text = "ဦ"; return }
+                if "ျြွှဲါာ္်".unicodeScalars.contains(scalar) { text = "ဉ" }
+            } else if scalar == "်", text == "ဥ့" { text = "ဉ့" }
+        case "၄" where scalar == "း" && text == "၄င်":
+            text = "၎င်း"
+            return
+        case "၀":
+            if text == "၀", "ါာိီုူေဲံျြွှ".unicodeScalars.contains(scalar) {
+                text = "ဝ"
+            } else if scalar == "်", text.unicodeScalars.count == 2,
+                      let final = text.unicodeScalars.last, "ငမနတကယ".unicodeScalars.contains(final) {
+                text = "ဝ" + String(final)
+            }
+        default: break
         }
         // An unbound sequence has no syllable to reorder.
-        guard text.unicodeScalars.first.map(Self.isBase) == true else {
+        guard hasEditableBase else {
             text.unicodeScalars.append(scalar)
             return
         }
@@ -185,11 +270,21 @@ struct BurmeseComposition {
         }
     }
 
+    // An incomplete digit spelling may turn into a literal digit and a
+    // separate syllable. Its marks must still compose on the second base.
+    private var hasEditableBase: Bool {
+        let scalars = text.unicodeScalars
+        guard let first = scalars.first else { return false }
+        if first == "၄" || first == "၀" { return scalars.dropFirst().first.map(Self.isBase) == true }
+        return Self.isBase(first)
+    }
+
     /// A trailing sign outside the editable run seals the scalars before it.
     /// The virama and prebase vowel can still participate in stacking.
     var canStillChangeTail: Bool {
-        guard let first = text.unicodeScalars.first, let last = text.unicodeScalars.last else { return false }
-        if !Self.isBase(first), last != "ေ", last != "္", !Self.isBase(last) { return false }
+        guard let last = text.unicodeScalars.last else { return false }
+        if text == "၀" || text == "၄" { return true }
+        if !hasEditableBase, last != "ေ", last != "္", !Self.isBase(last) { return false }
         if Self.isBase(last) || last == "္" || pendingStackBase != nil { return true }
         return Self.editableMarks.contains(last) || last == "ါ" || last == "ာ"
     }
@@ -725,10 +820,24 @@ struct BurmeseHostEditor {
         // next ownership check verifies this prediction before any more edits.
     }
 
+    func mayComposeDigit(_ key: String) -> Bool {
+        key == "၀" || key == "၄" || (pending.text == "ဝ" && BurmeseComposition.isDigit(key))
+    }
+
     mutating func type(_ key: String, correctingAA: Bool = false, mayReviseWa: Bool = false,
                        in host: BurmeseEditHost) {
         intermediateContexts.removeAll()
         check(host.context, in: host)
+        let digit = BurmeseComposition.isDigit(key)
+        if digit {
+            let left = contextForSuggestions(host.context)
+            guard left.selection?.isEmpty != false, let before = left.before ?? (!host.hasText ? "" : nil),
+                  pending.acceptsDigit(key, after: before) else {
+                finish(in: host)
+                host.insert(key)
+                return
+            }
+        }
         if pending.startsNewSegment(key) {
             if mayReviseWa, key == "ဝ", pending.canKeepForWa {
                 var next = pending
@@ -739,12 +848,14 @@ struct BurmeseHostEditor {
             finish(in: host)
         }
         var next = pending
-        // A newly typed base supplies its own context. Only detached marks need a proxy read.
-        if pending.isEmpty, correctingAA, key.unicodeScalars.first.map(BurmeseComposition.isBase) == false {
+        if pending.isEmpty, key == "ဝ" || key == "ဉ" ||
+           (correctingAA && key.unicodeScalars.first.map(BurmeseComposition.isBase) == false) {
             next = Self.newSegment(at: host.context)
         }
         next.append(key, correctingAA: correctingAA)
         apply(next, for: key, correctingAA: correctingAA, in: host)
+        // A completed number must stay numeric even after deleting its last digit.
+        if digit, next.isCompletedNumber { finish(in: host) }
     }
 
     private static func newSegment(at context: HostContext) -> BurmeseComposition {
@@ -862,6 +973,12 @@ struct BurmeseHostEditor {
             return
         }
         if owner != nil {
+            owner = updated
+            return
+        }
+        // The exact digit sequences may replace their first character.
+        // Keep the native mark so completion needs no multi-character delete.
+        if next.text == "၄" || next.text == "၀" {
             owner = updated
             return
         }
