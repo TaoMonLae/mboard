@@ -38,6 +38,20 @@ class LayoutsTest {
         assertEquals("1", numbers.first().first().choices.single())
     }
 
+    @Test fun shanSlideChoicesPreserveShortHoldsAndDigits() {
+        val punctuation = normal.rows().last().single { it.label == "။" }.choices
+        for (numbers in listOf(false, true)) {
+            val keys = normal.copy(regional = RegionalLanguage.SHAN, numberRow = numbers)
+                .rows().flatten().associate { it.label to it.choices }
+            assertEquals(if (numbers) listOf("ꩡ", "ၹ") else listOf("ꩡ", "ၹ", "႑"), keys["ၸ"])
+            assertEquals(listOf("ၾ", "႟"), keys["ၺ"])
+            assertEquals(punctuation + "ꧦ", keys["။"])
+        }
+        for (language in listOf(RegionalLanguage.MON, RegionalLanguage.KAREN)) {
+            assertEquals(punctuation, normal.copy(regional = language).rows().last().single { it.label == "။" }.choices)
+        }
+    }
+
     @Test fun paOTonesAndShortcutsChangeOnlyTheTopLetterRow() {
         for (pali in listOf(true, false)) for (numbers in listOf(true, false)) {
             val base = normal.copy(paliSanskrit = pali, numberRow = numbers)

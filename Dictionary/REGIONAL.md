@@ -6,6 +6,8 @@ These opt-in keyboards work with no network connection or model download. In Key
 
 We checked the base and Shift rows against Gboard on an Android phone emulator. The base rows keep the same positions. MBoard uses repeated Shift positions for extra letters, puts the shifted character first on holds when it differs from the base, and keeps the top-row digit last when Number Row is off. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. Mon has a dedicated virama. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys. The shared punctuation and emoji keys stay in place.
 
+On Shan, keep holding the key until the full menu opens, then slide to the character and lift. Hold **ၸ** for Shan Za (**ၹ**), **ၺ** for the Shan exclamation symbol (**႟**) or **။** for the reduplication mark (**ꧦ**). Lifting without sliding still types **ꩡ**, **ၾ** or `.` respectively.
+
 | Keyboard | Try typing | With Word Suggestions on |
 | --- | --- | --- |
 | Shan · တႆး | ၵ + ◌ႂ + ◌ႃ + ◌ႇ → ၵႂႃႇ | မ → မႂ်ႇသုင် |
@@ -58,6 +60,7 @@ This checks the built-in ranking against its own vocabulary. It cannot predict h
 Before promoting any of these keyboards as ready for daily use, ask regular writers of each language to try familiar greetings, names, dates, a long unspaced message and a sentence that switches to Burmese and English. Compare a second pass with suggestions off. Use invented or public examples and collect no private conversations. Check both platforms for the following.
 
 - Which everyday letters are awkward to find or require a hold too often?
+- For Shan writers, is **။** a natural place to find **ꧦ**? Try it after a word and check how it appears in another app.
 - Does each stack, vowel and tone survive copy and paste into a different app? Does deletion remove the intended mark?
 - For 20 everyday words chosen by the writer, how many appear early enough to save taps? Track missing entries separately from poor ranking and incorrect word boundaries.
 - Can the writer reach emoji and punctuation, return to the original language, and type comfortably with the other keyboards disabled?

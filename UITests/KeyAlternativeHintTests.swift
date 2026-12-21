@@ -181,7 +181,7 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.english, shift: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
             + KeyboardLayout.letters(.burmese, shift: false, paO: true)[0].filter { $0.text == "ႏ" || $0.text == "ꩻ" }
-            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod]
+            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod(), KeyboardLayout.burmesePeriod(regional: .shan)]
         for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
                                                  (39, 43, 1, 100), (70, 24, 1, 100), (95, 60, 1.3, 100),
                                                  (28, 41, 1, 150), (70, 24, 1, 150), (95, 60, 1.3, 150)] {

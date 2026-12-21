@@ -43,13 +43,12 @@ check_png(root / "art/icon.png", {(512, 512)}, icon=True)
 check_png(root / "art/feature.png", {(1024, 500)})
 check((root / "web/icon.png").read_bytes() == (root / "art/icon.png").read_bytes(), "web icon")
 seen = set()
-for group in ("phone", "tablet-7", "tablet-10"):
-    sizes = {(1080, 1920)} if group == "phone" else {(1440, 2560), (2560, 1440)}
+for group, size in (("phone", (1080, 1920)), ("tablet-7", (1440, 2560)), ("tablet-10", (2560, 1440))):
     images = sorted((root / "screenshots" / group).glob("*.png"))
-    check(len(images) == 6, group)
-    for index, path in enumerate(images, 1):
-        digest = check_png(path, sizes)
-        check(digest not in seen and path.name.startswith(f"{index:02}-"), path)
+    check([p.stem for p in images] == ["01-burmese", "02-translation", "03-english", "04-languages"], group)
+    for path in images:
+        digest = check_png(path, {size})
+        check(digest not in seen, path)
         seen.add(digest)
 for locale in ("en-US", "my-MM"):
     folder = root / "listing" / locale
@@ -59,10 +58,10 @@ for locale in ("en-US", "my-MM"):
         check(0 < len(text) <= maximum and "\ufffd" not in text, (locale, name))
         print(locale, name, f"{len(text)}/{maximum}")
     lines = (folder / "alt-text.txt").read_text(encoding="utf-8").splitlines()
-    check(len(lines) == 8 and all(0 < len(s) <= 140 for s in lines), locale)
+    check(len(lines) == 6 and all(0 < len(s) <= 140 for s in lines), locale)
 for page in (root / "preview.html", root / "web/privacy.html", root / "web/index.html"):
     parser = Links()
     parser.page = page
     parser.feed(page.read_text(encoding="utf-8"))
     parser.close()
-print("PASS icon, graphic, 18 screenshots, both locales and local HTML links")
+print("PASS icon, graphic, 12 screenshots, both locales and local HTML links")

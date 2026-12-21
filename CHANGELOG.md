@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 · Unreleased
+
+- On the Shan keyboard for iOS and Android, hold **ၸ** and slide to **ၹ**, **ၺ** to **႟**, or **။** to **ꧦ**. Taps, Shift and short holds stay the same.
+
 ## 0.7.0 · Android on Google Play (17) and GitHub (18) · December 21, 2026 · iOS build 33
 
 - Enable Shan, Mon or S’gaw Karen in Keyboard Preferences. Type with offline suggestions, use Shift or hold a letter for more choices. These layouts start off.
@@ -8,7 +12,7 @@
 - Adjust the volume of the MBoard key sound. Key spacing and keyboard height are more consistent across layouts. Android adds character previews and dictionary suggestions in more notes and search fields.
 - Preview all four Read Aloud voices offline and download one to read your own text. **If you used the included Htet Myat voice, download it once after updating.** Existing downloads and saved audio remain available. On iOS, the app and keyboard share one copy of the handwriting engine.
 
-## 0.6.0 · Android APK released December 18, 2026 · superseded iOS candidate (32)
+## 0.6.0 · Android APK released December 18, 2026 · iOS 0.6.0 available on the App Store
 
 ### Both platforms
 

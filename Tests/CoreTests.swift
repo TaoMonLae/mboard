@@ -3,6 +3,24 @@ import XCTest
 @testable import MBoardCore
 
 final class CoreTests: XCTestCase {
+    func testRegionalShanSlideChoicesPreserveShortHoldsAndDigits() throws {
+        for numbers in [false, true] {
+            let keys = RegionalLanguage.shan.rows(shift: false, numberRow: numbers).flatMap { $0 }
+            let ca = try XCTUnwrap(keys.first { $0.text == "ၸ" })
+            let nya = try XCTUnwrap(keys.first { $0.text == "ၺ" })
+            XCTAssertEqual(ca.alternatives, numbers ? ["ꩡ", "ၹ"] : ["ꩡ", "ၹ", "႑"])
+            XCTAssertEqual(nya.alternatives, ["ၾ", "႟"])
+            XCTAssertEqual(ca.alternatives[ca.defaultIndex], "ꩡ")
+            XCTAssertEqual(nya.alternatives[nya.defaultIndex], "ၾ")
+        }
+        let period = KeyboardLayout.burmesePeriod(regional: .shan)
+        XCTAssertEqual(period.alternatives[period.defaultIndex], ".")
+        XCTAssertEqual(period.alternatives, ["ꧦ"] + KeyboardLayout.burmesePeriod().alternatives)
+        for language in [RegionalLanguage.mon, .karen] {
+            XCTAssertFalse(KeyboardLayout.burmesePeriod(regional: language).alternatives.contains("ꧦ"))
+        }
+    }
+
     func testEnglishFieldShortcutsAndLiteralAddressSpaces() {
         let cases: [(EnglishFieldLayout, String, String, Bool)] = [
             (.text, ",", ".", true), (.email, "@", ".", false),

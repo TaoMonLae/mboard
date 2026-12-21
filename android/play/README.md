@@ -6,13 +6,15 @@
 
 Build 18 was signed through the standalone bundle library without a track release. The installer check was restored after processing. Keep upload bundles and development APKs private. See the [direct download guide](DIRECT-APK.md) for offline verification and upgrade instructions.
 
+The local 0.7.0 [preview](preview.html) contains a new feature graphic and four screenshots per device.
+
 Local checks for build 17 passed on December 21, 2026. They covered 270 host tests, lint, APK packaging, an unsigned app bundle, 12 instrumented runs on an Android 15 emulator and the listing files. Check keyboard switching and navigation bar height on Android 13 and 14 using the [device checklist](../DEVICE_CHECKLIST.md).
 
-Test a signed upgrade from the public [0.6.0 APK](DIRECT-APK.md) (16). Check saved notes, original recordings, clipboard preferences, learned words, voice selection and saved audio. With only the former bundled Htet Myat, check the download prompt and offline samples. Repeat with a previously downloaded voice and verify playback offline.
+Test signed upgrades from Google Play 0.5.1 (15) and the public [0.6.0 APK](DIRECT-APK.md) (16). Check saved notes, original recordings, clipboard preferences, learned words, voice selection and saved audio. With only the former bundled Htet Myat, check the download prompt and offline samples. Repeat with a previously downloaded voice and verify playback offline.
 
 Recheck the [microphone foreground service declaration](DATA-SAFETY.md#foreground-service-declaration), [privacy page](web/privacy.html) and [reviewer steps](REVIEW.md) before a Play submission.
 
-### Local candidate · December 17, 2026
+### Google Play 0.5.1
 
 Build 15 passed 262 host tests, app and probe lint, debug and release APK checks and bundletool validation. The unsigned APK and bundle have identical content for all 40 app assets, 12 native libraries and both baseline profile files. Both localized listings and 18 existing screenshots passed the format checks. See `releases/Android-0.5.1-15/` for the private packages and checksums. See the [direct APK record](DIRECT-APK.md) for signing and emulator checks.
 
@@ -30,7 +32,7 @@ Version code 11 replaces code 10 in production and internal testing with the lat
 
 The signed AAB has SHA-256 `5359e27849f5a12e15ab954a29a2102f1df5e90b9376c96eedd8e08bbb2bd8a4`. For this build, focus the [device pass](../DEVICE_CHECKLIST.md) on capitalization after accepting suggestions in mixed Burmese and English, literal spelling choices and paragraph breaks in long translations.
 
-## Submitted listing
+## Previous listing · build 11
 
 - The app passed Play’s automated submission checks. See [Publishing overview](https://play.google.com/console/) for live status.
 - MBoard is an independently published Tools app for ages 13 and up. The IARC questionnaire is complete. The app requires no sign-in and has no ads, advertising ID use, financial features or health features.
@@ -52,10 +54,12 @@ Open [the visual preview](preview.html). The public support contact is **eimg@fa
 | Burmese | [Title](listing/my-MM/title.txt) · [Short](listing/my-MM/short-description.txt) · [Full](listing/my-MM/full-description.txt) · [Release notes](listing/my-MM/release-notes.txt) |
 | App icon | [512 × 512 RGBA PNG](art/icon.png), exported from the original iOS AppIcon, with square corners |
 | Feature graphic | [1024 × 500 RGB PNG](art/feature.png), bilingual for both listings |
-| Screenshots | [Phone](screenshots/phone/) · [7-inch](screenshots/tablet-7/) · [10-inch](screenshots/tablet-10/), six per set in numbered order |
-| Alt text | [English](listing/en-US/alt-text.txt) · [Burmese](listing/my-MM/alt-text.txt), icon and feature graphic followed by 01–06 |
+| Screenshots | [Phone](screenshots/phone/) · [7-inch](screenshots/tablet-7/) · [10-inch](screenshots/tablet-10/), four per device in numbered order |
+| Alt text | [English](listing/en-US/alt-text.txt) · [Burmese](listing/my-MM/alt-text.txt), icon and feature graphic followed by 01–04 |
 | App access and testing | [Reviewer instructions](REVIEW.md) |
 | App content | [Data safety worksheet](DATA-SAFETY.md) · [Privacy policy](web/privacy.html) · [Support](web/index.html) |
+
+Use the [feature graphic](art/feature.png) in the separate Play artwork slot. It shows five language keys around a globe. The four screenshots show Burmese typing, translation, English suggestions and the language menu. Keep the screenshots in that order for both locales. See [Google Play’s preview asset guidance](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
 
 The Android UI is bilingual in both locales. These are emulator captures of the real practice field and IME with invented text, MBoard Blue and the verified translation model. The final captures used airplane mode and Android demo status icons. The dark keyboard uses Night tide with a number row. The 10-inch set uses landscape throughout. No user recordings or private notes were used. Review against the final build after any interface changes.
 

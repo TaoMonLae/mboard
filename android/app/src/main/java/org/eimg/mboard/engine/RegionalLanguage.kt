@@ -18,6 +18,8 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "ဵ ႅ ီ ႂ် ႂ ့ ႆ ံ ႊ း",
                 "ꧤ ꩪ ꧠ ꩮ ျ ၾ ႃ"
             ), mapOf(
+                "ၸ" to "ၹ",
+                "ၺ" to "႟",
                 "်" to "င် တ် ၼ် ပ် မ် ၵ်",
                 "ိ" to "ိူ",
                 "ု" to "ုင်",

@@ -1115,6 +1115,36 @@ final class TypingTests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
+    func testReadAloudWithoutVoiceKeepsDraft() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        enableSimulatorKeyboardIfRequested(in: app)
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let play = app.buttons["speechPlay"]
+        func openReader() throws {
+            if app.buttons["expandToolbar"].exists { app.buttons["expandToolbar"].tap() }
+            app.buttons["toolbarReadAloud"].tap()
+            XCTAssertTrue(play.waitForExistence(timeout: 6))
+            try XCTSkipIf(app.buttons["saveAudio"].exists, "Use a simulator without downloaded voices")
+            XCTAssertTrue(app.staticTexts["voiceSetup"].exists)
+            XCTAssertFalse(play.isEnabled)
+        }
+        try openReader()
+        XCTAssertTrue(app.buttons["speechPaste"].isEnabled)
+        XCTAssertTrue(app.buttons["speechVoice"].isEnabled)
+        app.buttons["cancelTranslation"].tap()
+        app.buttons["key.က"].tap()
+        let draft = try XCTUnwrap(field.value as? String)
+        try openReader()
+        XCTAssertTrue(app.staticTexts[draft].exists)
+        app.buttons["cancelTranslation"].tap()
+        XCTAssertEqual(field.value as? String, draft)
+    }
+
     func testReadingVoiceKeyboard() throws {
         guard ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_KEYBOARD"] == "1" else {
             throw XCTSkip("Requires a disposable simulator with Shoon installed")
@@ -2691,6 +2721,20 @@ final class TypingTests: XCTestCase {
             XCTAssertTrue(result.waitForExistence(timeout: 5))
             result.tap()
             text += word
+            if name == "Shan" {
+                // Slide to the far left for repetition, then one cell right on each letter.
+                let center = CGVector(dx: 0.5, dy: 0.5)
+                let stop = app.buttons["key.။"].coordinate(withNormalizedOffset: center)
+                let left = app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: 12, dy: stop.screenPoint.y))
+                stop.press(forDuration: 1.2, thenDragTo: left)
+                app.buttons["key.ႄ"].tap()
+                for letter in ["ၸ", "ၺ"] {
+                    let key = app.buttons["key." + letter].coordinate(withNormalizedOffset: center)
+                    key.press(forDuration: 1.2, thenDragTo: key.withOffset(CGVector(dx: 54, dy: 0)))
+                }
+                text += "ꧦၹႄ႟"
+            }
             XCTAssertEqual(field.value as? String, text)
             app.buttons["Space"].tap()
             text += " "

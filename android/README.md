@@ -126,6 +126,8 @@ Work from this directory in the repository or the top level of the standalone ZI
 
 For routine work, run the affected classes alongside the editing checks above. For Saved Audio, include `SavedAudioTest` and `PrivateDataTest` for storage, menu navigation and clearing date filters across pages. For feature changes, add the matching emulator flow below. Use an existing fixture or boundary case before adding a new test. Keep separate regressions for distinct risks to editor contents, privacy and saved data. Remove temporary visual checks when the layout settles.
 
+For Shan, `LayoutsTest.shanSlideChoicesPreserveShortHoldsAndDigits` checks both Number Row settings. `KeyboardTest.regionalCompletionsFollowTheActiveKeyboard` selects ꧦ, ၹ and ႟ through accessibility actions and checks vowel placement in the editor.
+
 For keyboard switching, `KeyboardTest` checks transient navigation bar changes, matching screen sizes and immediate input after replacing an active keyboard view. See the device checklist for a switch between two keyboard apps.
 
 For key feedback, include `GestureTest` and `BoundaryTest`. The globe drag test checks that a continuous press reaches the first choice even when the list needs to scroll. Check overlapping taps, character-to-alternate transitions and no previews in passwords. Compare System and MBoard with Touch sounds off, preview all three levels and check typing in silent and vibrate modes. The bundled `key_tap.wav` is the trimmed mono Mechanical sample from [Kenney’s UI Audio](https://kenney.nl/assets/ui-audio) (`click4.wav`, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).

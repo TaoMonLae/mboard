@@ -359,7 +359,7 @@ enum SystemReading {
     }
     @Published private(set) var selected = ReadingVoice.selected
     var choices: [ReadingVoice] { ReadingVoice.installed }
-    static let voiceSetup = "Download a voice in MBoard → အသံထွက်ဖတ်ပြခြင်း."
+    static let voiceSetup = "MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် နှစ်သက်ရာအသံကို ရွေးချယ်ပြီး ဒေါင်းလုဒ်လုပ်ပါ။"
 
     func choose(_ choice: ReadingVoice, text: String, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
         language = "my"
@@ -768,14 +768,40 @@ struct SaveAudioButton: View {
 }
 
 #if !MSPEECH_LITE
+private struct VoiceSetupCard: View {
+    @ScaledMetric(relativeTo: .subheadline) private var leading: CGFloat = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: leading * 1.5) {
+            Label {
+                Text("အသံ Model ဒေါင်းလုဒ်လုပ်ပါ")
+            } icon: {
+                Image(systemName: "speaker.wave.2.fill").foregroundStyle(.blue)
+            }
+            .font(.callout.weight(.semibold))
+            Text(ReadAloud.voiceSetup).font(.subheadline)
+        }
+        .lineSpacing(leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2 * leading)
+        .background(.blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("voiceSetup")
+    }
+}
+
 struct SpeechPanel: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .subheadline) private var setupGap: CGFloat = 24
     @State private var pasteRequest = PreviewPaste()
     @State var text: String
     @ObservedObject var voice: ReadAloud
     let fullAccess: Bool
     let current: () -> Bool
     let prepare: () async -> Void
+    let requestExpansion: () -> Void
 
     @ViewBuilder private func heading(_ idle: String) -> some View {
         if voice.isPreparing {
@@ -789,9 +815,11 @@ struct SpeechPanel: View {
     var body: some View {
         let count = TranslationDraft.writtenCount(text) ?? 0
         let compact = count > 48 || text.split(whereSeparator: \.isNewline).count >= 3
+        let systemCode = voice.systemCode(text)
+        let needsVoice = voice.selected == nil && systemCode == nil
         VStack(spacing: 0) {
-            VStack(spacing: 1) {
-                let title = voice.systemCode(text).map(SystemReading.name) ?? voice.selected?.name ?? "Choose voice"
+            VStack(spacing: needsVoice ? 4 : 1) {
+                let title = systemCode.map(SystemReading.name) ?? voice.selected?.name ?? "အသံရွေးရန်"
                     Menu {
                         voice.languageOptions()
                         ForEach(voice.choices) { choice in
@@ -820,19 +848,20 @@ struct SpeechPanel: View {
                 paste.padding(.trailing, TranslationButton.headerSideInset)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !voice.active && !voice.status.isEmpty {
+                VStack(alignment: .leading, spacing: needsVoice ? setupGap : 8) {
+                    if !voice.active && !voice.status.isEmpty && voice.status != ReadAloud.voiceSetup {
                         Text(voice.status).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("speechNotice")
                     }
-                    if !text.isEmpty && voice.status.isEmpty && voice.selected == nil && voice.systemCode(text) == nil {
-                        Text(ReadAloud.voiceSetup).font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("voiceSetup")
+                    if needsVoice {
+                        VoiceSetupCard().onAppear(perform: requestExpansion)
                     }
                     if !text.isEmpty {
                         Text(verbatim: text)
                             .font(compact ? .system(size: compactSize) : .body)
                             .lineSpacing(compact ? 3 : 5)
+                    } else if needsVoice && voice.status.isEmpty {
+                        pasteHint
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -842,22 +871,23 @@ struct SpeechPanel: View {
             .mask(LinearGradient(stops: [.init(color: .black, location: 0.91),
                                          .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             .overlay {
-                if text.isEmpty && voice.status.isEmpty {
-                    VStack(spacing: 6) {
-                        if voice.selected == nil && voice.systemCode(text) == nil {
-                            Text(ReadAloud.voiceSetup).font(.footnote).accessibilityIdentifier("voiceSetup")
-                        }
-                        Text("အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။")
-                    }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).lineSpacing(6).padding(.vertical, 6)
+                if text.isEmpty && voice.status.isEmpty && !needsVoice {
+                    pasteHint
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
-            SpeechControls(text: text, voice: voice, current: current, prepare: prepare, writable: fullAccess)
+            SpeechControls(text: text, voice: voice, current: current, prepare: prepare,
+                           writable: fullAccess, needsVoice: needsVoice)
         }
         .onAppear { voice.preview(text, current: current, prepare: prepare) }
         .padding(.top, TranslationButton.headerTopInset).padding(.bottom, 10)
+    }
+
+    private var pasteHint: some View {
+        Text("အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။")
+            .font(.subheadline).foregroundStyle(.secondary)
+            .multilineTextAlignment(.center).lineSpacing(6)
+            .frame(maxWidth: .infinity)
     }
 
     private var paste: some View {
@@ -900,6 +930,7 @@ struct SpeechControls: View {
     let prepare: () async -> Void
 
     var writable = true
+    var needsVoice = false
     @State private var saveError: String?
 
     var body: some View {
@@ -934,7 +965,7 @@ struct SpeechControls: View {
                     Button { voice.start(text, current: current, prepare: prepare) } label: {
                         Label(playTitle, systemImage: "play.fill")
                     }.buttonStyle(SpeechIconStyle(primary: true)).accessibilityIdentifier("speechPlay")
-                        .disabled(text.allSatisfy(\.isWhitespace))
+                        .disabled(needsVoice || text.allSatisfy(\.isWhitespace))
                 }
                 if voice.systemCode(text) == nil, let selected = voice.selected {
                     SaveAudioButton(text: text, voice: selected, speed: voice.rate, writable: writable,

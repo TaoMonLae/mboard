@@ -735,10 +735,10 @@ struct BurmeseHostEditor {
         // final mark, this order needs no deletion, even in fields that stop
         // reporting left context after Backspace. A one-step round trip is
         // reversible for both scalar and grapheme cursor movement. UIKit can
-        // fail to expose a caret before ေ or ံ inside a syllable. At a
+        // fail to expose a caret before ေ, Shan ႄ or ံ inside a syllable. At a
         // readable boundary, rewrite those marks from the end.
         if remaining == 1, new.count > old.count, old.last == new.last,
-           let last = old.last, (keepMarked || (last != "ေ" && last != "ံ")),
+           let last = old.last, (keepMarked || (last != "ေ" && last != "ႄ" && last != "ံ")),
            let cluster = before.last, cluster.unicodeScalars.count > 1 {
             let suffix = String(last)
             let target = String(before.unicodeScalars.dropLast())

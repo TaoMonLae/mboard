@@ -1837,7 +1837,7 @@ final class KeyboardViewController: UIInputViewController {
             let punctuation: (leading: String, trailing: LetterKey)
             switch symbolPage {
             case .more: punctuation = ("≤", LetterKey("≥"))
-            case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
+            case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod(regional: regional))
             case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
             case .first where language == .english && !isSearchingEmoji:
                 punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
@@ -3218,7 +3218,9 @@ private extension KeyboardViewController {
             guard let self else { return false }
             return translationRequest == request && translationEligible && translationAnchor == editHost.context
                 && (!fullAccess || hasFullAccess)
-        }, prepare: prepareSpeech)
+        }, prepare: prepareSpeech, requestExpansion: { [weak self] in
+            _ = self?.expandTranslation(request)
+        })
         presentLocalPanel(card, request: request)
     }
 

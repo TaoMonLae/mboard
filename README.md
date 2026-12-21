@@ -13,7 +13,7 @@ For automatic updates on Android, use [Google Play](https://play.google.com/stor
 
 MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing, [continuous voice notes](#mspeech-lite-voice-notes), [Read Aloud](#read-aloud), Saved Text and on-device translation with a downloadable model.
 
-**MBoard 0.7.0 for Android** is available on Google Play and GitHub. See the [changelog](CHANGELOG.md) for changes by version.
+**MBoard 0.7.0 for Android** is available on Google Play and GitHub. The [App Store](https://apps.apple.com/app/id6839504034) lists 0.6.0. See the [changelog](CHANGELOG.md) for changes by version.
 
 In 0.7.0, enable Shan, Mon or S’gaw Karen in Keyboard Preferences and hold the globe to choose a layout. If you used the included Htet Myat voice, download it once after upgrading. All four samples play offline.
 
@@ -36,29 +36,20 @@ Requires iOS or iPadOS 16 or later.
 The [0.4.2 App Store submission](APP_STORE.md) (build 28) added Read in Burmese for copied messages.
 
 <p>
-  <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="MBoard keyboard with Translate Draft beside the microphone"></a>
-  <a href="docs/images/iphone/05-translation.png"><img src="docs/images/iphone/05-translation.png" width="30%" alt="English translation preview in the iPhone keyboard"></a>
-  <a href="docs/images/iphone/04-voice-notes.png"><img src="docs/images/iphone/04-voice-notes.png" width="30%" alt="MSpeech Lite voice notes"></a>
+  <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="24%" alt="Burmese and English typing on iPhone"></a>
+  <a href="docs/images/iphone/02-languages.png"><img src="docs/images/iphone/02-languages.png" width="24%" alt="Five keyboard layouts on iPhone"></a>
+  <a href="docs/images/iphone/03-translation.png"><img src="docs/images/iphone/03-translation.png" width="24%" alt="English translation inside the keyboard on iPhone"></a>
+  <a href="docs/images/iphone/04-voice-notes.png"><img src="docs/images/iphone/04-voice-notes.png" width="24%" alt="MSpeech Lite voice notes on iPhone"></a>
 </p>
 
 <details>
-<summary>0.6.0 iPhone and iPad screenshots</summary>
+<summary>0.7.0 iPad gallery</summary>
 
 <p>
-  <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
-  <a href="docs/images/iphone/02-burmese-dark.png"><img src="docs/images/iphone/02-burmese-dark.png" width="30%" alt="Burmese keyboard in system dark mode"></a>
-  <a href="docs/images/iphone/03-emoji.png"><img src="docs/images/iphone/03-emoji.png" width="30%" alt="MBoard emoji picker"></a>
-  <a href="docs/images/iphone/04-voice-notes.png"><img src="docs/images/iphone/04-voice-notes.png" width="30%" alt="MSpeech Lite voice notes on iPhone"></a>
-  <a href="docs/images/iphone/05-translation.png"><img src="docs/images/iphone/05-translation.png" width="30%" alt="Translation preview in the iPhone keyboard"></a>
-</p>
-
-<p>iPad</p>
-<p>
-  <a href="docs/images/ipad/01-burmese-light.png"><img src="docs/images/ipad/01-burmese-light.png" width="31%" alt="Burmese keyboard in system light mode on iPad"></a>
-  <a href="docs/images/ipad/02-burmese-dark.png"><img src="docs/images/ipad/02-burmese-dark.png" width="31%" alt="Burmese keyboard in system dark mode on iPad"></a>
-  <a href="docs/images/ipad/03-emoji.png"><img src="docs/images/ipad/03-emoji.png" width="31%" alt="MBoard emoji picker on iPad"></a>
-  <a href="docs/images/ipad/04-voice-notes.png"><img src="docs/images/ipad/04-voice-notes.png" width="31%" alt="MSpeech Lite voice notes on iPad"></a>
-  <a href="docs/images/ipad/05-translation.png"><img src="docs/images/ipad/05-translation.png" width="31%" alt="Translation preview in the iPad keyboard"></a>
+  <a href="docs/images/ipad/01-burmese-light.png"><img src="docs/images/ipad/01-burmese-light.png" width="24%" alt="Burmese and English typing on iPad"></a>
+  <a href="docs/images/ipad/02-languages.png"><img src="docs/images/ipad/02-languages.png" width="24%" alt="Five keyboard layouts on iPad"></a>
+  <a href="docs/images/ipad/03-translation.png"><img src="docs/images/ipad/03-translation.png" width="24%" alt="English translation inside the keyboard on iPad"></a>
+  <a href="docs/images/ipad/04-voice-notes.png"><img src="docs/images/ipad/04-voice-notes.png" width="24%" alt="MSpeech Lite voice notes on iPad"></a>
 </p>
 </details>
 
@@ -148,7 +139,7 @@ Use iOS or iPadOS 18 or later. Keyboard dictation stays out of voice note histor
 
 Finish direct keyboard dictation before triggering the shortcut. It checks that MBoard’s typing keys and an eligible cursor were already active. Otherwise the microphone stays off. If you type, move the cursor or reopen the keyboard during a phrase, tap **စာထည့်ရန်** to insert the finished phrase at an eligible cursor with no selection.
 
-## Burmese handwriting (iOS candidate)
+## Burmese handwriting on iPhone and iPad
 
 On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. Tap the back arrow to resume typing.
 

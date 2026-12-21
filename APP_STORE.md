@@ -6,7 +6,7 @@
 | App Store Connect | https://appstoreconnect.apple.com/apps/6839504034/distribution |
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
-| Last verified store version | 0.5.0 (30), December 17, 2026 |
+| Last verified store version | [0.6.0](https://apps.apple.com/us/app/id6839504034), verified December 21, 2026 |
 | Source candidate | 0.7.0 (33), app, keyboard and Live Activity extensions · unreleased |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
@@ -18,7 +18,7 @@ Recheck the archive’s combined privacy report, update App Store Connect disclo
 
 ## Source candidate · December 21, 2026
 
-Build 33 supersedes the local 0.6.0 candidate (32). This is preparation only. Review the existing screenshots against 0.7.0 and complete the device and privacy checks before creating a distribution archive. The signed export and submission records below belong to previous builds.
+Build 33 follows the public 0.6.0 version. The [gallery](#070-store-gallery) is prepared locally. Complete the device and privacy checks before creating a distribution archive. The signed export and submission records below belong to previous builds.
 
 Local checks passed for the unsigned device build, 220 core tests with all four voice packs, 26 app-hosted tests and 58 distinct UI tests across iPhone and iPad simulators. Simulator checks included first-run voice setup, keyboard switching, editing, translation, dictation controls and saved audio. Live microphone capture and handwriting recognition still need hardware checks.
 
@@ -113,9 +113,16 @@ Both optional Shortcuts actions require Full Access and a visible MBoard keyboar
 
 Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices and the translation model download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 266 MB model in MBoard → Translation.
 
-## Existing screenshots from 0.6.0
+## 0.7.0 store gallery
 
-The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, dark typing, emoji, a sample translated MSpeech Lite note and direct translation. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original opaque PNG sizes are 1320 × 2868 and 2064 × 2752.
+Use the four numbered images in [iPhone](docs/images/iphone/) (1320 × 2868) and [13-inch iPad](docs/images/ipad/) (2064 × 2752). All are opaque portrait PNGs prepared for build 33.
+
+1. Type in Burmese and English in the practice field.
+2. Show the five available layouts with a promotional illustration. Enable Shan, Mon and S’gaw Karen in Keyboard Preferences before trying them.
+3. Translate နေကောင်းလား into English inside the keyboard with the installed model.
+4. Open a sample note and its saved translation in MSpeech Lite.
+
+Three images per device show the app in use. The second image is artwork. Keep that majority when changing the gallery under [Apple’s screenshot guidance](https://developer.apple.com/help/app-review/guideline-reference/2-3-3-screenshots/). Use the [capture guide](CONTRIBUTING.md) for replacement UI images.
 
 ## Physical device checks
 

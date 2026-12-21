@@ -252,7 +252,10 @@ internal object Layouts {
         val end = when {
             more -> Key("≥")
             // Right-side grids fill from the bottom right, starting at the default.
-            local -> Key("။", listOf(".", ",", "?", "!", ":", ";"))
+            local -> Key("။", buildList {
+                addAll(listOf(".", ",", "?", "!", ":", ";"))
+                if (regional == RegionalLanguage.SHAN) add("ꧦ")
+            })
             else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/",
                 "&", "%", "+", "\"", "-", "'", "(", ")"))
         }

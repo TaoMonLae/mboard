@@ -112,13 +112,16 @@ enum KeyboardLayout {
     ]
 
     static let period = LetterKey(".", alternatives: ["&", "%", "+", "\"", "-", ":", "'", "@", ";", "/", "(", ")", "#", "!", ",", "?"], defaultIndex: 14)
-    static let burmesePeriod: LetterKey = {
+    static func burmesePeriod(regional: RegionalLanguage? = nil) -> LetterKey {
         // Extend left from the trailing key: period stays over the finger,
         // with comma immediately beside it and the less frequent choices farther away.
-        var key = LetterKey("။", alternatives: [";", ":", "!", "?", ",", "."], defaultIndex: 5)
-        key.originalHoldGrid = (6, 6)
+        let punctuation = [";", ":", "!", "?", ",", "."]
+        let choices = regional == .shan ? ["ꧦ"] + punctuation : punctuation
+        var key = LetterKey("။", alternatives: choices, defaultIndex: choices.count - 1)
+        key.originalHoldGrid = (choices.count, choices.count)
+        key.singleRowHold = regional == .shan
         return key
-    }()
+    }
     // Keep the original top-row keys on a short hold of the corresponding tone.
     static let paOTones = ["ဋ": "ႏ", "၏": "ꩻ"]
     private static let paOShortcuts = ["ရ": "့ႏ", "ဂ": "ုဲ"]

@@ -1241,12 +1241,20 @@ class KeyboardTest {
         val field = start()
         tap("Switch to English", "Switch to Shan", "မ")
         awaitSuggestion("မႂ်ႇသုင်")
-        tap("မႂ်ႇသုင်", "Space", "Switch to Mon", "တ")
+        tap("မႂ်ႇသုင်")
+        for ((key, choice) in listOf("။" to "ꧦ", "ၸ" to "ၹ", "ၺ" to "႟")) {
+            if (key == "ၸ") tap("ႄ")
+            val cap = view.descendants().single { it.contentDescription == key }
+            val action = cap.createAccessibilityNodeInfo().actionList.single { it.label == choice }
+            assertTrue(cap.performAccessibilityAction(action.id, null))
+        }
+        assertEquals("မႂ်ႇသုင်ꧦၹႄ႟", field.text.toString())
+        tap("Space", "Switch to Mon", "တ")
         awaitSuggestion("တ္ၚဲ")
         tap("တ္ၚဲ", "Space", "Switch to S’gaw Karen", "တ")
         awaitSuggestion("တၢ်ဘျုး")
         tap("တၢ်ဘျုး", "Space", "Switch to Burmese", "က")
-        assertEquals("မႂ်ႇသုင် တ္ၚဲ တၢ်ဘျုး က", field.text.toString())
+        assertEquals("မႂ်ႇသုင်ꧦၹႄ႟ တ္ၚဲ တၢ်ဘျုး က", field.text.toString())
     }
 
     @Test fun regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard() {

@@ -128,12 +128,14 @@ final class HostEditingTests: XCTestCase {
         }
         // Simulate resuming after a suggestion, paste or cursor motion.
         let resumed: [(RegionalLanguage, String, [String], String)] = [
+            (.shan, "မႂ်ႇသုင်ꧦ", ["ႄ", "ၹ"], "မႂ်ႇသုင်ꧦၹႄ"),
             (.shan, "မႂ်", ["ႇ", "သ"], "မႂ်ႇသ"),
             (.mon, "တ", ["္", "ၚ", "ဲ"], "တ္ၚဲ"),
             (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ")
         ]
         for (language, prefix, keys, expected) in resumed {
             let host = EditingHost(prefix)
+            host.ignoresCaretMoves = true
             var editor = BurmeseHostEditor()
             for key in keys { editor.type(key, regional: language, in: host) }
             XCTAssertEqual(host.text, expected)

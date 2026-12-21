@@ -407,7 +407,7 @@ struct TextReader: View {
     }
 
     private var voiceMenu: some View {
-        let title = voice.systemCode(draft.text).map(SystemReading.name) ?? selected?.name ?? "Choose voice"
+        let title = voice.systemCode(draft.text).map(SystemReading.name) ?? selected?.name ?? "အသံရွေးရန်"
         return Menu {
             voice.languageOptions()
             ForEach(installed) { choice in
@@ -538,7 +538,10 @@ struct TextReader: View {
                     else { speech.play(draft.text, from: .reader) }
                 } label: {
                     if needsVoice {
-                        Label("Choose a voice", systemImage: "arrow.down.circle").frame(maxWidth: .infinity)
+                        Label("အသံရွေးချယ်ရန်", systemImage: "arrow.down.circle")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity)
                     } else if voice.isPreparing {
                         SpeechPreparationLabel(color: .white).frame(maxWidth: .infinity)
                     } else {

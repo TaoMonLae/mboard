@@ -46,6 +46,8 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 "ဵ ႅ ီ ႂ် ႂ ့ ႆ ံ ႊ း",
                 "ꧤ ꩪ ꧠ ꩮ ျ ၾ ႃ"
             ], extra: [
+                "ၸ": "ၹ",
+                "ၺ": "႟",
                 "်": "င် တ် ၼ် ပ် မ် ၵ်",
                 "ိ": "ိူ",
                 "ု": "ုင်",

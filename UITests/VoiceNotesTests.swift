@@ -9,7 +9,8 @@ final class VoiceNotesTests: XCTestCase {
         app.buttons["openReadAloud"].tap()
         let pick = app.buttons["readerPlay"]
         XCTAssertTrue(pick.waitForExistence(timeout: 5))
-        try XCTSkipUnless(pick.label == "Choose a voice", "Use a clean simulator without downloaded voices")
+        try XCTSkipIf(app.buttons["saveAudio"].exists, "Use a clean simulator without downloaded voices")
+        XCTAssertTrue(pick.isEnabled)
         XCTAssertFalse(app.buttons["saveAudio"].exists)
         let draft = app.textViews["readerText"]
         draft.tap()
