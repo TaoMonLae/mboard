@@ -29,6 +29,7 @@
 		B19000000000000000000001 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000001 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000001 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
+		A92C00000000000000000001 /* RegionalLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92C00000000000000000000 /* RegionalLanguage.swift */; };
 		B23F00000000000000000001 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		FA3D00000000000000000001 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
@@ -37,6 +38,7 @@
 		B19000000000000000000002 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000002 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000002 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
+		A92C00000000000000000002 /* RegionalLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92C00000000000000000000 /* RegionalLanguage.swift */; };
 		B23F00000000000000000002 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		FA3D00000000000000000002 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
@@ -45,6 +47,7 @@
 		B19000000000000000000003 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B22000000000000000000003 /* KeyboardSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22000000000000000000000 /* KeyboardSizing.swift */; };
 		B27800000000000000000003 /* KeyboardLegends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000000 /* KeyboardLegends.swift */; };
+		A92C00000000000000000003 /* RegionalLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92C00000000000000000000 /* RegionalLanguage.swift */; };
 		B23F00000000000000000003 /* SavedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F00000000000000000000 /* SavedText.swift */; };
 		FA3D00000000000000000003 /* SavedAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3D00000000000000000000 /* SavedAudio.swift */; };
 		B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24F00000000000000000000 /* KeyboardToolsUI.swift */; };
@@ -107,8 +110,12 @@
 		EFADCE97CE25D0E50DB2062E /* TapSounds in Resources */ = {isa = PBXBuildFile; fileRef = D57BC6D89998AE43CC27CF91 /* TapSounds */; };
 		EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */ = {isa = PBXBuildFile; fileRef = D47BC6D89998AE43CC27CF91 /* Emoji.tsv */; };
 		B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */; };
+		A92C40000000000000000001 /* RegionalWords-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C40000000000000000000 /* RegionalWords-LICENSE.txt */; };
 		B23000000000000000000004 /* EnglishNextWords.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000005 /* EnglishNextWords.tsv */; };
 		1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */ = {isa = PBXBuildFile; fileRef = B43471751BD84EC694A00C3B /* BurmeseWords.txt */; };
+		A92C30000000000000000000 /* ksw.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C30000000000000000001 /* ksw.txt */; };
+		A92C20000000000000000000 /* mnw.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C20000000000000000001 /* mnw.txt */; };
+		A92C10000000000000000000 /* shn.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C10000000000000000001 /* shn.txt */; };
 		F6B5B666F51B537393B0DB4B /* TypingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4983AF7AD0CBE901BF268D8 /* TypingTests.swift */; };
 		F895B99EB29FF48250C15A88 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E0314A5653A3734FEFB564 /* KeyboardViewController.swift */; };
 		B3D300000000000000000001 /* SpeechWaveform.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D300000000000000000002 /* SpeechWaveform.swift */; };
@@ -270,6 +277,7 @@
 		B19000000000000000000000 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
 		B22000000000000000000000 /* KeyboardSizing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSizing.swift; sourceTree = "<group>"; };
 		B27800000000000000000000 /* KeyboardLegends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLegends.swift; sourceTree = "<group>"; };
+		A92C00000000000000000000 /* RegionalLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionalLanguage.swift; sourceTree = "<group>"; };
 		B23F00000000000000000000 /* SavedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedText.swift; sourceTree = "<group>"; };
 		FA3D00000000000000000000 /* SavedAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedAudio.swift; sourceTree = "<group>"; };
 		B24F00000000000000000000 /* KeyboardToolsUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardToolsUI.swift; sourceTree = "<group>"; };
@@ -320,8 +328,12 @@
 		D57BC6D89998AE43CC27CF91 /* TapSounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = TapSounds; sourceTree = "<group>"; };
 		D47BC6D89998AE43CC27CF91 /* Emoji.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = Emoji.tsv; sourceTree = "<group>"; };
 		3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "../../Core/Resources/BurmeseWords-LICENSE.txt"; sourceTree = "<group>"; };
+		A92C40000000000000000000 /* RegionalWords-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "../../Core/Resources/RegionalWords-LICENSE.txt"; sourceTree = "<group>"; };
 		B23000000000000000000005 /* EnglishNextWords.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/EnglishNextWords.tsv; sourceTree = "<group>"; };
 		B43471751BD84EC694A00C3B /* BurmeseWords.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/BurmeseWords.txt; sourceTree = "<group>"; };
+		A92C30000000000000000001 /* ksw.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/ksw.txt; sourceTree = "<group>"; };
+		A92C20000000000000000001 /* mnw.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/mnw.txt; sourceTree = "<group>"; };
+		A92C10000000000000000001 /* shn.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/shn.txt; sourceTree = "<group>"; };
 		E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BurmeseComposition.swift; sourceTree = "<group>"; };
 		E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
 		D1C710000000000000000101 /* DirectDictationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectDictationResult.swift; sourceTree = "<group>"; };
@@ -457,8 +469,12 @@
 				D57BC6D89998AE43CC27CF91 /* TapSounds */,
 				D47BC6D89998AE43CC27CF91 /* Emoji.tsv */,
 				3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */,
+				A92C40000000000000000000 /* RegionalWords-LICENSE.txt */,
 				B23000000000000000000005 /* EnglishNextWords.tsv */,
 				B43471751BD84EC694A00C3B /* BurmeseWords.txt */,
+				A92C30000000000000000001 /* ksw.txt */,
+				A92C20000000000000000001 /* mnw.txt */,
+				A92C10000000000000000001 /* shn.txt */,
 				08A5328D04C481CECD6BB9B9 /* Unicode-LICENSE.txt */,
 			);
 			name = Resources;
@@ -557,6 +573,7 @@
 				B19000000000000000000000 /* KeyboardPreferences.swift */,
 				B22000000000000000000000 /* KeyboardSizing.swift */,
 				B27800000000000000000000 /* KeyboardLegends.swift */,
+				A92C00000000000000000000 /* RegionalLanguage.swift */,
 				B23F00000000000000000000 /* SavedText.swift */,
 				FA3D00000000000000000000 /* SavedAudio.swift */,
 				B24F00000000000000000000 /* KeyboardToolsUI.swift */,
@@ -830,8 +847,12 @@
 				EFADCE97CE25D0E50DB2062D /* TapSounds in Resources */,
 				EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */,
 				B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */,
+				A92C40000000000000000001 /* RegionalWords-LICENSE.txt in Resources */,
 				B23000000000000000000004 /* EnglishNextWords.tsv in Resources */,
 				1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */,
+				A92C30000000000000000000 /* ksw.txt in Resources */,
+				A92C20000000000000000000 /* mnw.txt in Resources */,
+				A92C10000000000000000000 /* shn.txt in Resources */,
 				AC2D6892EA9DF137BDCD4E98 /* Unicode-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -920,6 +941,7 @@
 				B19000000000000000000003 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000003 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000003 /* KeyboardLegends.swift in Sources */,
+				A92C00000000000000000003 /* RegionalLanguage.swift in Sources */,
 				B23F00000000000000000003 /* SavedText.swift in Sources */,
 				FA3D00000000000000000003 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000003 /* KeyboardToolsUI.swift in Sources */,
@@ -1009,6 +1031,7 @@
 				B19000000000000000000001 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000001 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000001 /* KeyboardLegends.swift in Sources */,
+				A92C00000000000000000001 /* RegionalLanguage.swift in Sources */,
 				B23F00000000000000000001 /* SavedText.swift in Sources */,
 				FA3D00000000000000000001 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000001 /* KeyboardToolsUI.swift in Sources */,
@@ -1062,6 +1085,7 @@
 				B19000000000000000000002 /* KeyboardPreferences.swift in Sources */,
 				B22000000000000000000002 /* KeyboardSizing.swift in Sources */,
 				B27800000000000000000002 /* KeyboardLegends.swift in Sources */,
+				A92C00000000000000000002 /* RegionalLanguage.swift in Sources */,
 				B23F00000000000000000002 /* SavedText.swift in Sources */,
 				FA3D00000000000000000002 /* SavedAudio.swift in Sources */,
 				B24F00000000000000000002 /* KeyboardToolsUI.swift in Sources */,

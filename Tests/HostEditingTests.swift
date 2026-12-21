@@ -109,6 +109,25 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testRegionalMarksStacksAndBackspace() {
+        let cases: [(RegionalLanguage, [String], String, String)] = [
+            (.shan, ["ၵ", "ႂ", "ႃ", "ႇ"], "ၵႂႃႇ", "ၵႂႃ"),
+            (.shan, ["ႄ", "မ", "ႇ"], "မႄႇ", "မႄ"),
+            (.mon, ["တ", "္", "ၚ", "ဲ"], "တ္ၚဲ", "တ္ၚ"),
+            (.mon, ["ေ", "က", "္", "က", "ာ"], "က္ကော", "က္ကေ"),
+            (.mon, ["မ", "ၞ", "ိ"], "မၞိ", "မၞ"),
+            (.karen, ["အ", "ိ", "ၣ်"], "အိၣ်", "အိၣ")
+        ]
+        for (language, keys, expected, shorter) in cases {
+            let host = EditingHost("abc ")
+            var editor = BurmeseHostEditor()
+            for key in keys { editor.type(key, regional: language, in: host) }
+            XCTAssertEqual(host.text, "abc " + expected)
+            editor.backspace(in: host)
+            XCTAssertEqual(host.text, "abc " + shorter)
+        }
+    }
+
     @MainActor private func insertDictation(_ text: String, in host: EditingHost) throws -> (KeyboardEditUndo, UUID) {
         let before = host.context
         let wasEmpty = !host.hasText

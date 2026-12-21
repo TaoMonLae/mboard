@@ -706,3 +706,59 @@ struct BurmeseWordList {
         }
     }
 }
+
+/// Loaded on the dictionary worker. Retain only the most recently used language.
+/// Scalar comparisons allow a completion to start partway through a grapheme.
+struct RegionalWordList: Sendable {
+    private let buckets: [Unicode.Scalar: [String]]
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var cached: (RegionalLanguage, RegionalWordList)?
+
+    static func load(_ language: RegionalLanguage) -> RegionalWordList {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, cached.0 == language { return cached.1 }
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        let data = bundle.url(forResource: language.rawValue, withExtension: "txt")
+            .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) } ?? Data()
+        var groups = [Unicode.Scalar: [String]]()
+        for line in data.split(separator: 10) {
+            let word = String(decoding: line, as: UTF8.self)
+            if let first = word.unicodeScalars.first { groups[first, default: []].append(word) }
+        }
+        let result = RegionalWordList(buckets: groups)
+        cached = (language, result)
+        return result
+    }
+
+    func matches(before: String, after: String, learned: [String]) -> [Completion] {
+        if let right = after.unicodeScalars.first, Language.isBurmeseWordScalar(right) { return [] }
+        let tail = Array(before.unicodeScalars.suffix(40).reversed()
+            .prefix(while: RegionalLanguage.isLetterOrMark).reversed())
+        for i in tail.indices {
+            guard let words = buckets[tail[i]], i == 0 || tail[i - 1] != "္" else { continue }
+            let prefix = String(String.UnicodeScalarView(tail[i...]))
+            var results = [Completion]()
+            func add(_ word: String, personal: Bool) {
+                guard word.utf8.count > prefix.utf8.count, word.utf8.starts(with: prefix.utf8),
+                      !results.contains(where: { $0.title == word }) else { return }
+                let suffix = String(word.unicodeScalars.dropFirst(tail.count - i))
+                results.append(Completion(title: word, suffix: suffix, learned: personal))
+            }
+            for word in learned {
+                add(word, personal: true)
+                if results.count == 3 { return results }
+            }
+            for word in words {
+                add(word, personal: false)
+                if results.count == 3 { return results }
+            }
+            if !results.isEmpty { return results }
+        }
+        return []
+    }
+}

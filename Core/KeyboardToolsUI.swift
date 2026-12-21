@@ -43,7 +43,10 @@ enum KeyLabelFit {
     }
 
     static func isMyanmar(_ text: String) -> Bool {
-        text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) || $0.value == 0xAA7B }
+        text.unicodeScalars.contains {
+            (0x1000...0x109F).contains($0.value) || (0xA9E0...0xA9FF).contains($0.value) ||
+                (0xAA60...0xAA7F).contains($0.value)
+        }
     }
 
     static func font(my: Bool, percent: Int, scale: CGFloat) -> UIFont {

@@ -115,6 +115,43 @@ class LexiconTest {
         assertTrue(Shortcuts.replacements(Window(1, 88, "BRB", ""), saved).isEmpty())
     }
 
+    @Test fun regionalWordsAndLearningStayWithTheirKeyboard() {
+        for (language in RegionalLanguage.entries) {
+            val keys = language.rows(shift = false, numberRow = false).flatten()
+            val reachable = keys.flatMap { listOf(it.label) + it.choices }.joinToString("").toSet()
+            val words = File("src/main/assets/language/${language.code}.txt").readLines()
+            assertTrue(words.isNotEmpty() && words.all { word -> word.all { it in reachable } })
+        }
+        val karen = RegionalLanguage.KAREN
+        repeat(3) { history.learn("တၢ်", null, 10, regional = karen) }
+        val bytes = ByteArrayOutputStream()
+        history.save(DataOutputStream(bytes))
+        val restored = History()
+        restored.load(DataInputStream(ByteArrayInputStream(bytes.toByteArray())))
+        assertTrue(restored.rank("တ", null, 10, emptySet()).isEmpty())
+        assertTrue(restored.rank("တ", null, 10, emptySet(), regional = RegionalLanguage.MON).isEmpty())
+        val words = RegionalWordList(listOf("တၢ်ဘျုး", "တၢ်"))
+        val result = words.matches(at("အိၣ်တ"), restored, karen, 10).first()
+        assertEquals("တၢ်", result.title)
+        assertEquals(1, result.before)
+        assertTrue(words.matches(at("တ", "က"), restored, karen, 10).isEmpty())
+    }
+
+    @Test fun previousWordFileLoadsWithoutAnExtraLanguage() {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use {
+            it.writeInt(2)
+            it.writeInt(1)
+            it.writeUTF("Hello")
+            it.writeInt(3)
+            it.writeDouble(3.0)
+            it.writeLong(10L)
+            it.writeInt(0)
+        }
+        history.load(DataInputStream(ByteArrayInputStream(bytes.toByteArray())))
+        assertEquals(listOf("Hello"), history.rank("he", null, 10, emptySet()))
+    }
+
     @Test fun learningControlsDecayLimitsAndPersistence() {
         repeat(2) { history.learn("MyWord", "hey", 1, typed = true) }
         assertTrue(history.rank("my", "hey", 1, emptySet()).isEmpty())

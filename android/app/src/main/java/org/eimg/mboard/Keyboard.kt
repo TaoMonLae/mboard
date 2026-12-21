@@ -80,7 +80,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var writing: Writing? = null
     private var surface: Keys? = null
     private var rules = FieldRules(Field.LITERAL, true)
-    private val languageSwitch get() = !rules.prose || prefs.englishEnabled
+    private var enabledLanguages = emptyList<RegionalLanguage>()
+    private val languageSwitch get() = !rules.prose || prefs.englishEnabled || enabledLanguages.isNotEmpty()
+    private val regional get() = session.regional
+    private val nextEnglish get() = my && regional == null && (!rules.prose || prefs.englishEnabled)
+    private val nextRegional: RegionalLanguage? get() {
+        if (nextEnglish) return null
+        val active = regional ?: return enabledLanguages.firstOrNull()
+        return enabledLanguages.getOrNull(enabledLanguages.indexOf(active) + 1)
+    }
     private var my = true
     private var shift = Shift.OFF
     private var layer = Layer.LETTERS
@@ -167,10 +175,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         selectionStart = info.initialSelStart
         selectionEnd = info.initialSelEnd
         session.begin(minOf(selectionStart, selectionEnd), rules.sensitive)
+        enabledLanguages = if (rules.numeric) emptyList() else RegionalLanguage.entries.filter { prefs.flag(it.code) }
         my = when (rules.field) {
             Field.PASSWORD, Field.EMAIL, Field.URL -> false
-            else -> !languageSwitch || prefs.myanmar
+            else -> !prefs.englishEnabled || prefs.myanmar
         }
+        session.regional = if (my && rules.prose) {
+            val code = prefs.data.getString("regionalKeyboard", null)
+            enabledLanguages.firstOrNull { it.code == code }.also {
+                if (code != null && it == null) prefs.data.edit().remove("regionalKeyboard").apply()
+            }
+        } else null
         layer = Layer.LETTERS
         shift = Shift.OFF
         val enter = info.imeOptions and IME_FLAG_NO_ENTER_ACTION != 0
@@ -404,7 +419,8 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private fun currentLayout(): Layout {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
         return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch,
-            prefs.myanmarDigits, prefs.paliSanskrit, prefs.paO)
+            prefs.myanmarDigits, prefs.paliSanskrit, prefs.paO, regional,
+            nextRegional?.label ?: if (nextEnglish) "English" else "Burmese")
     }
 
     private fun render(force: Boolean = false) {
@@ -587,7 +603,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     private fun confirmClearWords() {
         val confirm = panel("Clear learned words?")
-        confirm.message("Remove learned words for both languages? Your shortcuts and recent emoji will be kept.")
+        confirm.message("Remove learned words for all languages? Your shortcuts and recent emoji will be kept.")
         confirm.button("Cancel") { tools() }
         confirm.button("Clear") {
             confirm.buttons.removeAllViews()
@@ -1111,7 +1127,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         if (manualLower && value == "i" && at != null) lowerIAt = at.position + if (spaced) 2 else 1
-        val canRevise = tap && at?.collapsed == true && key.choices.isNotEmpty() &&
+        val canRevise = regional == null && tap && at?.collapsed == true && key.choices.isNotEmpty() &&
             (prefs.alternates == 2 || my && prefs.alternates == 1)
         session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise,
             allowDigits = my && layer == Layer.LETTERS && rules.prose && at?.collapsed == true)
@@ -1146,8 +1162,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         session.finish()
         if (listening != null) anchored = null
         clearInteractions(keepSpeech = listening != null || pendingPhrase != null)
-        my = !my
-        if (rules.prose) prefs.myanmar = my
+        val extra = nextRegional
+        my = !nextEnglish
+        session.regional = extra
+        if (rules.prose) {
+            prefs.data.edit().putBoolean("my", my).putString("regionalKeyboard", extra?.code).apply()
+        }
         shift = Shift.OFF
         layer = Layer.LETTERS
         autoShift()

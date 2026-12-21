@@ -252,7 +252,8 @@ internal class KeyCap(
             key.label.length > 1 -> minOf(scaled(17), baseFont)
             else -> baseFont
         }
-        val burmese = !special && smile == null && key.label.any { it in 'က'..'႟' || it == 'ꩻ' }
+        val myanmar = key.label.any { it in 'က'..'႟' || it in '\uA9E0'..'\uA9FF' || it in '\uAA60'..'\uAA7F' }
+        val burmese = !special && smile == null && myanmar
         val top = when {
             smile != null -> {
                 val side = minOf(context.dp(scaled(15)), w / 2, h * 32 / 100)
@@ -284,7 +285,7 @@ internal class KeyCap(
         val fm = paint.fontMetrics
         baseline = when {
             burmese -> centerY - reference.exactCenterY() * scale
-            smile != null || key.label.any { it in 'က'..'႟' || it == 'ꩻ' } -> centerY - box.exactCenterY()
+            smile != null || myanmar -> centerY - box.exactCenterY()
             else -> (centerY - (fm.ascent + fm.descent) * .5f)
                 .coerceAtMost(h - spacing.bottom - context.dp(1) - box.bottom.toFloat())
         }

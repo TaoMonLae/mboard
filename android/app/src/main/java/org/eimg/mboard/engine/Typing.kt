@@ -23,7 +23,7 @@ internal data class FieldRules(
 }
 
 internal fun Char.isPaOTone() = this == 'ꩻ' || this == 'ႏ'
-internal fun Char.isMyanmarWord(): Boolean = isPaOTone() || this in '\u1000'..'\u103F' ||
+internal fun Char.isMyanmarWord(): Boolean = RegionalLanguage.letterOrMark(this) || isPaOTone() || this in '\u1000'..'\u103F' ||
     this in '\u104C'..'\u1059' || this in '\u105A'..'\u109F' && isLetter()
 internal fun Char.isLatinLetter() = this in 'a'..'z' || this in 'A'..'Z' ||
     (code > 127 && Character.UnicodeScript.of(code) == Character.UnicodeScript.LATIN && isLetter())

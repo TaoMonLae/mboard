@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Enable Shan, Mon or S’gaw Karen in Keyboard Preferences on iOS and Android. Switch languages beside Space, use Shift or hold a key for extra letters and tap offline word suggestions. Each keyboard starts off.
+
 ## 0.6.0 · Android APK released December 18, 2026 · iOS build 32 in preparation
 
 ### Both platforms

@@ -2623,6 +2623,52 @@ final class TypingTests: XCTestCase {
         return previous
     }
 
+    func testRegionalKeyboards() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        func languages(_ values: [Bool]) -> [Bool] {
+            openKeyboardPreferences(in: app)
+            var old = [Bool]()
+            for (code, enabled) in zip(["shn", "mnw", "ksw"], values) {
+                _ = preferenceChoice(code + "Row", in: app)
+                let toggle = app.switches[code]
+                let previous = toggle.value as? String == "1"
+                old.append(previous)
+                if previous != enabled { toggle.tap() }
+                XCTAssertEqual(toggle.value as? String, enabled ? "1" : "0")
+            }
+            returnToPractice(in: app)
+            return old
+        }
+        selectKeyboard("Burmese", in: app)
+        let suggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        let old = languages([true, true, true])
+        defer {
+            _ = languages(old)
+            setMenuChoice("Word Suggestions", enabled: suggestions, in: app)
+        }
+        app.buttons["Switch to English"].tap()
+        var text = ""
+        for (name, key, word) in [("Shan", "မ", "မႂ်ႇသုင်"), ("Mon", "တ", "တ္ၚဲ"),
+                                  ("S’gaw Karen", "တ", "တၢ်ဘျုး")] {
+            app.buttons["Switch to " + name].tap()
+            app.buttons["key." + key].tap()
+            let result = app.buttons["completion." + word]
+            XCTAssertTrue(result.waitForExistence(timeout: 5))
+            result.tap()
+            text += word
+            XCTAssertEqual(field.value as? String, text)
+            app.buttons["Space"].tap()
+            text += " "
+        }
+        app.buttons["Switch to Burmese"].tap()
+        app.buttons["key.က"].tap()
+        XCTAssertEqual(field.value as? String, text + "က")
+    }
+
     func testPaOTonesPunctuationAndEmoji() {
         continueAfterFailure = false
         let app = XCUIApplication()

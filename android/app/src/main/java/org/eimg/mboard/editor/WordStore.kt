@@ -18,6 +18,7 @@ internal object WordStore {
     private val memory = History()
     private var loaded = false
     private var dictionary: Lexicon? = null
+    private var regionalList: Pair<RegionalLanguage, RegionalWordList>? = null
     private fun file(context: Context) = AtomicFile(context.noBackupFilesDir.resolve("personal-words"))
     private fun day() = System.currentTimeMillis() / 86400000L
 
@@ -78,7 +79,8 @@ internal object WordStore {
         }
     }
 
-    fun record(context: Context, word: String, previous: String?, typed: Boolean, explicit: Boolean) {
+    fun record(context: Context, word: String, previous: String?, typed: Boolean, explicit: Boolean,
+        regional: RegionalLanguage? = null) {
         val app = context.applicationContext
         executor.execute {
             if (Prefs(app).learn) {
@@ -86,21 +88,28 @@ internal object WordStore {
                 val contextWord = previous?.takeIf {
                     it.all(Char::isLatinLetter) || dictionary?.common?.contains(it) == true
                 }
-                history(app).learn(word, contextWord, day(), typed, explicit)
+                history(app).learn(word, contextWord, day(), typed, explicit, regional)
                 persist(app)
             }
         }
     }
 
     fun lookup(context: Context, at: Window, my: Boolean, shift: Shift, saved: List<Shortcut>,
-        deferred: Boolean, allowHistory: Boolean, valid: () -> Boolean, show: (List<Candidate>) -> Unit) {
+        deferred: Boolean, allowHistory: Boolean, regional: RegionalLanguage? = null, valid: () -> Boolean, show: (List<Candidate>) -> Unit) {
         val app = context.applicationContext
         executor.execute {
             if (!valid()) return@execute
             val prefs = Prefs(app)
             val results = try {
-                val immediate = if (dictionary == null) Lexicon.direct(at, my, saved) else null
-                immediate ?: run {
+                val direct = Lexicon.direct(at, my, saved)
+                if (direct != null) direct else if (regional != null) {
+                    val words = regionalList?.takeIf { it.first == regional }?.second ?:
+                        app.assets.open("language/${regional.code}.txt").bufferedReader().use {
+                            RegionalWordList(it.readLines())
+                        }.also { regionalList = regional to it }
+                    val ranking = if (allowHistory && prefs.learn) history(app) else History()
+                    words.matches(at, ranking, regional, day())
+                } else {
                     val lexicon = dictionary ?: Lexicon { name ->
                         app.assets.open("language/$name").bufferedReader().use { it.readLines() }
                     }.also { dictionary = it }

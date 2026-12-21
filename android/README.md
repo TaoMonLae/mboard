@@ -10,6 +10,7 @@ The direct APK is **0.6.0 (build 16)**. Install it over 0.5.1 (build 15) to keep
 
 - Hold **◌ော** and slide to **◌ေါ်**, **◌ော့** or **◌ေါ့**. Try **န** + **◌ဲ့** (hold **◌ါ**) for **နဲ့**, or **ပ** + **◌ြီး** (hold **◌ြ**) for **ပြီး**. Hold **◌ုံ** for **◌ုံး**. Slide on **◌ူ** for **◌ူး** or **◌ူ့**. For kinzi (**င်္**), hold **င** and slide. Hold **အ** for **ဤ**. Use the symbol pages or numpad for arithmetic.
 - Turn on **Keyboard Preferences → ပါဠိနှင့် သက္ကတ အက္ခရာများ** (Pali & Sanskrit) for more Burmese long-press choices. Hold **မ** and slide to **မ္ဖ**, or hold **ရ**, **လ** or **ယ** for Sanskrit characters. For ရေဖ (repha), hold **ရ** and slide to the mark above the dotted circle between **◌ၗ** and **ၑ**, then type the consonant. The setting starts off. You can always stack manually with **◌္**.
+- In **Keyboard Preferences → အပိုကီးဘုတ်များ · Languages**, enable **ရှမ်း · တႆး**, **မွန် · မန်** or **စကောကရင် · ကညီ**. Tap the language key beside Space or swipe Space to cycle through enabled keyboards. Hold a letter for more choices. With Word Suggestions on, try **မ → မႂ်ႇသုင်** in Shan, **တ → တ္ၚဲ** in Mon or **တ → တၢ်ဘျုး** in S’gaw Karen. Suggestions work offline.
 - Enable **Keyboard Preferences → ပအိုဝ်ႏ အက္ခရာများ** for Pa’O. On the top letter row, tap **ႏ** (third key) and **ꩻ** (last key) to type **နီခွိုꩻပအိုဝ်ႏ**. Hold them for **ဋ** and **၏** respectively. Hold **ရ** and slide to **◌့ႏ**, or hold **ဂ** and slide to **◌ုဲ**. Tap **၊** and **။** for punctuation. Hold **၊** for emoji.
 - Touch a character to see it above your finger. Hold to see its alternate. Command keys and sensitive fields skip character previews.
 - **Keyboard Preferences → ခလုတ်နှိပ်သံ** offers Off (default), System and MBoard. System follows Android Touch sounds. MBoard works with Touch sounds off. Tap **Tap Sound Volume** to preview and save Soft, Normal (default) or Strong. Silent, vibrate and muted system audio still silence the click.
@@ -113,7 +114,7 @@ Work from this directory in the repository or the top level of the standalone ZI
 # Run from android/ or the extracted source root.
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest --tests '*SessionTest' --tests '*EditsTest'
-# Burmese composition, Pa’O tones and slides, Pali & Sanskrit menus, Shift, Number Row and dictionary changes
+# Burmese composition, Pa’O, Pali & Sanskrit, Shan, Mon, S’gaw Karen, Shift, Number Row and dictionaries
 ./gradlew :app:testDebugUnitTest --tests '*SessionTest' --tests '*TypingTest' --tests '*KeyboardTest' --tests '*LayoutsTest' --tests '*GestureTest' --tests '*LexiconTest'
 ```
 

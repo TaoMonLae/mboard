@@ -1,0 +1,120 @@
+package org.eimg.mboard.engine
+
+/** Same positions, mark order and short holds as Core/RegionalLanguage.swift. */
+internal enum class RegionalLanguage(val code: String, val title: String, val label: String, val preference: String) {
+    SHAN("shn", "တႆး", "Shan", "ရှမ်း · တႆး"),
+    MON("mnw", "မန်", "Mon", "မွန် · မန်"),
+    KAREN("ksw", "ကညီ", "S’gaw Karen", "စကောကရင် · ကညီ");
+
+    private class Keys(val base: List<String>, val shift: List<String>, val extra: Map<String, String>)
+
+    private val keys by lazy { when (this) {
+        SHAN -> Keys(listOf(
+                "ၸ တ ၼ မ ဢ ပ ၵ င ဝ ႁ",
+                "ေ ႄ ိ ် ွ ႉ ႇ ု ူ ႈ",
+                "ၽ ထ ၶ လ ယ ၺ ၢ"
+            ), listOf(
+                "ꩡ ၻ ꧣ ႞ ြ ၿ ၷ ရ သ ႀ",
+                "ဵ ႅ ီ ႂ် ႂ ့ ႆ ံ ႊ း",
+                "ꧤ ꩪ ꧠ ꩮ ျ ၾ ႃ"
+            ), mapOf(
+                "်" to "င် တ် ၼ် ပ် မ် ၵ်",
+                "ိ" to "ိူ",
+                "ု" to "ုင်",
+                "ၢ" to "ၢင် ၢႆ",
+                "ႄ" to "ႄႇ"
+            ))
+        MON -> Keys(listOf(
+                "က ခ စ ဆ ဌ ဍ ဏ တ ထ ပ",
+                "ဖ သ ၜ ဠ အ ဣ ဥ ဨ ံ ်",
+                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
+                "ျ ၞ ၟ ဴ ဳ ု ေ ဲ"
+            ), listOf(
+                "မ ၚ ဇ ၛ ဎ ဒ ဓ ရ ၝ လ",
+                "ဂ ယ န ဗ ဟ ည ဃ ဘ ဵ ့",
+                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
+                "ျ ၞ ၟ ဴ ဳ ူ ေ ဲ"
+            ), mapOf(
+                "က" to "က္က က္ခ",
+                "ခ" to "ၚ် ၚ်္",
+                "စ" to "ဈ",
+                "ဌ" to "ဋ",
+                "တ" to "တ္တ တ္ထ",
+                "ပ" to "ပ္ပ",
+                "ဖ" to "င",
+                "ွ" to "ဝ",
+                "သ" to "ဿ",
+                "ၜ" to "ဉ",
+                "အ" to "ဤ ဧ ဩ ဪ",
+                "ဥ" to "ဦ",
+                "ေ" to "ော ေါ ေဲ",
+                "ိ" to "ို",
+                "ု" to "ုံ",
+                "်" to "က် ၚ် န် မ် တ် ပ်",
+                "္" to "္ၚ ္တ ္က"
+            ))
+        KAREN -> Keys(listOf(
+                "ပ န ယ မ က ါ ၢ ီ လဲၣ် ဧါ",
+                "တ ခ ဆ လ ိ ု ူ ဲ မ့ၢ် လီၤ",
+                "အ ဂ ၢ် ၣ် ၤ း စ"
+            ), listOf(
+                "ဒ် ဃ င ၡ ည ဒ ဖ မ် မး ်",
+                "ဟ ရ ဧ ာ် ံ ့ ျ ှ ၣ ာ",
+                "ဘ သ ထ ဝ ၠ ွ ြ"
+            ), mapOf(
+                "တ" to "တၢ်",
+                "ပ" to "ပှၤ",
+                "က" to "ကညီ",
+                "အ" to "အိၣ်",
+                "လ" to "လၢ",
+                "န" to "န့ၣ်",
+                "မ" to "မ့ၢ်",
+                "ၢ" to "ၢ်",
+                "ဂ" to "ဂ့ၤ",
+                "စ" to "စံး",
+                "ခ" to "ခါ"
+            ))
+    } }
+
+    val digits get() = if (this == SHAN) "႑႒႓႔႕႖႗႘႙႐" else "၁၂၃၄၅၆၇၈၉၀"
+
+    fun rows(shift: Boolean, numberRow: Boolean): List<List<Key>> = keys.base.mapIndexed { row, line ->
+        val upper = keys.shift[row].split(' ')
+        line.split(' ').mapIndexed { col, key ->
+            val alternate = upper[col]
+            if (shift) Key(alternate) else Key(key, buildList {
+                if (alternate != key) add(alternate)
+                keys.extra[key]?.let { addAll(it.split(' ')) }
+                if (row == 0 && !numberRow) add(digits[col].toString())
+            }, singleRowHold = row == 0)
+        }
+    }
+
+    companion object {
+        fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
+            c in 'ၵ'..'ႁ' || c in '\uA9E0'..'\uA9E4' || c in '\uAA60'..'\uAA6F'
+        fun letterOrMark(c: Char) = base(c) || c in 'ါ'..'ှ' || c in 'ၞ'..'ၤ' || c in 'ႂ'..'ႊ'
+    }
+
+    private fun prebase(c: Char?) = c == 'ေ' || this == SHAN && c == 'ႄ'
+
+    fun boundary(text: String, key: String): Boolean {
+        if (text.isEmpty() || !base(key.first())) return false
+        if (text.last() == '္' || prebase(text.last()) && text.dropLast(1).lastOrNull() == '္') return false
+        return text.any(::base)
+    }
+
+    fun append(text: String, key: String): String {
+        var result = text
+        for (c in key) {
+            val last = result.lastOrNull()
+            result = when {
+                base(c) && result.none(::base) -> c + result
+                prebase(last) && (c in "ျြွှၞၟၠႂ္" || base(c) && result.dropLast(1).lastOrNull() == '္') ->
+                    result.dropLast(1) + c + last
+                else -> result + c
+            }
+        }
+        return result
+    }
+}

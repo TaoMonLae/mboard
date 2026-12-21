@@ -16,7 +16,8 @@ internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
     val numberRow: Boolean, val action: String, val decimalMark: String = ".",
     val languageSwitch: Boolean = true, val myanmarDigits: Boolean = false,
-    val paliSanskrit: Boolean = false, val paO: Boolean = false
+    val paliSanskrit: Boolean = false, val paO: Boolean = false,
+    val regional: RegionalLanguage? = null, val nextLanguage: String? = null
 ) {
     val numeric get() = field.numeric
     fun rows(): List<List<Key>> = Layouts.rows(this)
@@ -220,14 +221,15 @@ internal object Layouts {
         if (letters && numberRow) {
             rows += when {
                 shift == Shift.ONCE -> characters("!@#$%^&*()")
-                my -> localDigits.mapIndexed { i, digit -> Key(digit.toString(), listOf(digits[i].toString())) }
+                my -> (regional?.digits ?: localDigits).mapIndexed { i, digit -> Key(digit.toString(), listOf(digits[i].toString())) }
                 else -> characters(digits)
             }
         }
         val lines = when {
             more -> listOf("~\u0060±•√π÷×\u00a7∆", "£¢€¥^°=≠…—", "%©®™✓\\|").map(::characters)
-            !letters -> listOf(if (my) localDigits else digits, "@#\$_&-+()/",
+            !letters -> listOf(if (my) regional?.digits ?: localDigits else digits, "@#\$_&-+()/",
                 "=%<>[]{}", "*\"':;!?").map(::characters)
+            regional != null -> regional.rows(shift != Shift.OFF, numberRow)
             my -> burmese(shift != Shift.OFF, numberRow, paliSanskrit, paO)
             else -> english(shift != Shift.OFF)
         }
@@ -259,9 +261,9 @@ internal object Layouts {
             if (letters) Key("?123", command = Command.SYMBOLS, name = "Symbols", weight = 1.5f, numpadShortcut = true)
             else lettersKey(my),
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
-            Key(if (my) "Switch to English" else "Switch to Burmese",
+            Key("Switch to " + (nextLanguage ?: if (my) "English" else "Burmese"),
                 command = Command.LANGUAGE, weight = 1.2f, active = true).takeIf { languageSwitch },
-            command(Command.SPACE, if (my) "မြန်မာ" else "English", "Space", spaceWeight),
+            command(Command.SPACE, regional?.title ?: if (my) "မြန်မာ" else "English", "Space", spaceWeight),
             end, enter(action)
         )
         rows

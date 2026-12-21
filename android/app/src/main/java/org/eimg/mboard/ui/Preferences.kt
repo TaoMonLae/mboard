@@ -1,6 +1,7 @@
 package org.eimg.mboard.ui
 
 import android.app.AlertDialog
+import org.eimg.mboard.engine.RegionalLanguage
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioManager
@@ -67,6 +68,9 @@ class Preferences : MBoardActivity() {
                 item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
                     startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
                 }, 0)
+            }
+            preferenceGroup("အပိုကီးဘုတ်များ · Languages") {
+                for (language in RegionalLanguage.entries) toggle(language.code, language.preference)
             }
             preferenceGroup("အသံနှင့် တုန်ခါမှု") {
                 choice("ခလုတ်နှိပ်သံ", TapSound.entries.map { it.label }, prefs.tapSound.ordinal) {

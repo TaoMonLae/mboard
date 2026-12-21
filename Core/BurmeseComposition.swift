@@ -9,6 +9,7 @@ struct BurmeseComposition {
         "င", "မ", "န", "တ", "က", "ယ", "င်", "မ်", "န်", "တ်", "က်", "ယ်", "င်း", "မ်း", "န်း"
     ]
     private(set) var text = ""
+    var regional: RegionalLanguage?
     // A first ဝ tap can become a medial on the preceding syllable. Keep that
     // syllable in the owned range, but compose subsequent marks on ဝ alone.
     private var waPrefix = ""
@@ -82,6 +83,7 @@ struct BurmeseComposition {
 
     func startsNewSegment(_ key: String) -> Bool {
         guard !text.isEmpty else { return false }
+        if let regional { return regional.boundary(text, key) }
         if Self.isDigit(key) { return !numericWa && !(key == "၀" && text == Self.unboundE) }
         if key == "ေ" { return true }
         guard key.unicodeScalars.first.map(Self.isBase) == true else { return false }
@@ -109,6 +111,10 @@ struct BurmeseComposition {
     }
 
     mutating func append(_ key: String, correctingAA: Bool = false) {
+        if let regional {
+            text = regional.append(key, to: text)
+            return
+        }
         if !waPrefix.isEmpty {
             var suffix = BurmeseComposition()
             suffix.text = String(text.unicodeScalars.dropFirst(waPrefix.unicodeScalars.count))
@@ -293,6 +299,7 @@ struct BurmeseComposition {
     /// A trailing sign outside the editable run seals the scalars before it.
     /// The virama and prebase vowel can still participate in stacking.
     var canStillChangeTail: Bool {
+        if regional != nil { return true }
         guard let last = text.unicodeScalars.last else { return false }
         if text == "၀" || text == "၄" { return true }
         if !hasEditableBase, last != "ေ", last != "္", !Self.isBase(last) { return false }
@@ -836,6 +843,7 @@ struct BurmeseHostEditor {
     }
 
     mutating func type(_ key: String, correctingAA: Bool = false, mayReviseWa: Bool = false,
+                       regional: RegionalLanguage? = nil,
                        in host: BurmeseEditHost) {
         intermediateContexts.removeAll()
         check(host.context, in: host)
@@ -849,6 +857,7 @@ struct BurmeseHostEditor {
                 return
             }
         }
+        if !pending.isEmpty, pending.regional != regional { finish(in: host) }
         if pending.startsNewSegment(key) {
             if mayReviseWa, key == "ဝ", pending.canKeepForWa {
                 var next = pending
@@ -863,6 +872,7 @@ struct BurmeseHostEditor {
            (correctingAA && key.unicodeScalars.first.map(BurmeseComposition.isBase) == false) {
             next = Self.newSegment(at: host.context)
         }
+        next.regional = regional
         next.append(key, correctingAA: correctingAA)
         apply(next, for: key, correctingAA: correctingAA, in: host)
         // A completed number must stay numeric even after deleting its last digit.
@@ -949,6 +959,7 @@ struct BurmeseHostEditor {
             // The proxy lost its anchor. This tap can only own a new range.
             finish(in: host)
             next = Self.newSegment(at: host.context)
+            next.regional = composition.regional
             next.append(key, correctingAA: correctingAA)
         }
         if pending.isEmpty {

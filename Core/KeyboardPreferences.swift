@@ -237,6 +237,7 @@ struct KeyboardPreferences: Codable, Equatable {
         var numberRow = false
         var paliSanskrit = false
         var paO = false
+        var languages = Set<String>()
         var keyboardHeight = KeyboardHeight.default
         var keycapFontSize = KeycapFontSize.default
         var haptics = HapticMode.everyKeypress
@@ -264,6 +265,7 @@ struct KeyboardPreferences: Codable, Equatable {
     var numberRow: Bool?
     var paliSanskrit: Bool?
     var paO: Bool?
+    var languages: Set<String>?
     var keyboardHeight: KeyboardHeight?
     var keycapFontSize: KeycapFontSize?
     var haptics: HapticMode?
@@ -293,6 +295,7 @@ struct KeyboardPreferences: Codable, Equatable {
                 numberRow: numberRow ?? legacy?.numberRow ?? false,
                 paliSanskrit: paliSanskrit ?? false,
                 paO: paO ?? false,
+                languages: languages ?? [],
                 keyboardHeight: keyboardHeight ?? legacy?.keyboardHeight ?? .default,
                 keycapFontSize: keycapFontSize ?? .default,
                 haptics: haptics ?? legacy?.haptics ?? .everyKeypress,

@@ -1200,6 +1200,34 @@ class KeyboardTest {
         assertTrue("Missing $label", view.descendants().any { it.contentDescription == label })
     }
 
+    @Test fun regionalCompletionsFollowTheActiveKeyboard() {
+        for (code in listOf("shn", "mnw", "ksw")) prefs.set(code, true)
+        val field = start()
+        tap("Switch to English", "Switch to Shan", "မ")
+        awaitSuggestion("မႂ်ႇသုင်")
+        tap("မႂ်ႇသုင်", "Space", "Switch to Mon", "တ")
+        awaitSuggestion("တ္ၚဲ")
+        tap("တ္ၚဲ", "Space", "Switch to S’gaw Karen", "တ")
+        awaitSuggestion("တၢ်ဘျုး")
+        tap("တၢ်ဘျုး", "Space", "Switch to Burmese", "က")
+        assertEquals("မႂ်ႇသုင် တ္ၚဲ တၢ်ဘျုး က", field.text.toString())
+    }
+
+    @Test fun regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard() {
+        prefs.set("shn", true)
+        prefs.set("mnw", true)
+        prefs.englishEnabled = false
+        val field = start()
+        tap("Switch to Shan", "ၵ", "Shift", "ႂ", "Shift", "ႃ", "ႇ", "Delete")
+        assertEquals("ၵႂႃ", field.text.toString())
+        tap("Space", "Switch to Mon", "တ", "္", "Shift", "ၚ", "ဲ")
+        assertEquals("ၵႂႃ တ္ၚဲ", field.text.toString())
+        prefs.set("mnw", false)
+        val other = start()
+        tap("က", "Switch to Shan", "မ")
+        assertEquals("ကမ", other.text.toString())
+    }
+
     @Test fun burmeseSpellingAcrossShiftAndNumberRow() {
         prefs.set("numbers", true)
         val field = start()

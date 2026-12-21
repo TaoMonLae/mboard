@@ -129,10 +129,10 @@ enum KeyboardLayout {
         "c": "ç", "n": "ñ", "s": "ß", "t": "ṭ"
     ]
 
-    static func numberKeys(_ language: Language, punctuation: Bool) -> [LetterKey] {
+    static func numberKeys(_ language: Language, punctuation: Bool, regional: RegionalLanguage? = nil) -> [LetterKey] {
         if punctuation { return "!@#$%^&*()".map { LetterKey(String($0)) } }
         if language == .burmese {
-            return zip(shifted[0], "1234567890").map { myanmar, ascii in
+            return zip(regional?.digits.map(String.init) ?? shifted[0], "1234567890").map { myanmar, ascii in
                 LetterKey(myanmar, alternatives: [String(ascii)])
             }
         }
@@ -184,9 +184,9 @@ enum KeyboardLayout {
         }
     }
 
-    static func symbols(_ language: Language, second: Bool) -> [[LetterKey]] {
+    static func symbols(_ language: Language, second: Bool, regional: RegionalLanguage? = nil) -> [[LetterKey]] {
         var rows = second ? ["~`±•√π÷×§∆", "£¢€¥^°=≠…—", "%©®™✓\\|"]
-                          : [language == .burmese ? "၁၂၃၄၅၆၇၈၉၀" : "1234567890", "@#$_&-+()/", "*\"':;!?"]
+                          : [language == .burmese ? (regional?.digits ?? "၁၂၃၄၅၆၇၈၉၀") : "1234567890", "@#$_&-+()/", "*\"':;!?"]
         if !second { rows.insert("=%<>[]{}", at: 2) }
         return rows.map { $0.map { LetterKey(String($0)) } }
     }

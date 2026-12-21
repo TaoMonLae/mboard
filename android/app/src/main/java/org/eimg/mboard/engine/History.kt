@@ -7,27 +7,29 @@ import kotlin.math.pow
 /** Accessed only on the single dictionary worker. No host excerpts are persisted. */
 internal class History {
     private class Word(val word: String, var uses: Int, var weight: Double, var date: Long,
-        val context: MutableMap<String, Double> = mutableMapOf()) {
+        val regional: RegionalLanguage? = null, val context: MutableMap<String, Double> = mutableMapOf()) {
         fun decay(day: Long) = 0.5.pow((day - date).coerceAtLeast(0) / 30.0)
     }
     private val words = linkedMapOf<String, Word>()
-    val names get() = words.values.map { it.word }.sorted()
+    private fun key(text: String, regional: RegionalLanguage?) = (regional?.code.orEmpty() + ":" + text.lowercase())
+    val names get() = words.values.map { it.word }.distinct().sorted()
     fun forget(name: String) {
-        words.remove(name.lowercase())
+        words.entries.removeAll { it.value.word.equals(name, ignoreCase = true) }
         for (word in words.values) word.context.remove(name.lowercase())
     }
     fun clear() = words.clear()
 
-    fun learn(text: String, previous: String?, day: Long, typed: Boolean = false, explicit: Boolean = false) {
+    fun learn(text: String, previous: String?, day: Long, typed: Boolean = false, explicit: Boolean = false,
+        regional: RegionalLanguage? = null) {
         if (text.length !in 2..40 || !(text.all { it.isMyanmarWord() } ||
                 (text.first().isLatinLetter() && text.last().isLatinLetter() &&
                     text.all { it.isLatinLetter() || it in "'’" }))) return
-        val key = text.lowercase()
-        if (!explicit && key in Lexicon.typos) return
+        if (!explicit && text.lowercase() in Lexicon.typos) return
+        val key = key(text, regional)
         val old = words.remove(key)
         val factor = old?.decay(day) ?: 1.0
         val item = Word(text, (old?.uses ?: 0) + if (explicit) 3 else 1,
-            (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day)
+            (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day, regional)
         old?.context?.forEach { (name, score) -> item.context[name] = score * factor }
         if (previous != null && previous.length in 1..32 &&
             (text.first().isMyanmarWord() && previous.all(Char::isMyanmarWord) ||
@@ -44,11 +46,11 @@ internal class History {
     }
 
     fun rank(prefix: String, previous: String?, day: Long, common: Set<String>,
-        prediction: Boolean = false): List<String> {
+        prediction: Boolean = false, regional: RegionalLanguage? = null): List<String> {
         if (prediction && previous.isNullOrBlank()) return emptyList()
         val needle = prefix.lowercase()
         return words.values.asSequence().filter {
-            it.word.startsWith(needle, true) && it.uses >= (if (it.word.lowercase() in common) 2 else 3) &&
+            it.regional == regional && it.word.startsWith(needle, true) && it.uses >= (if (it.word.lowercase() in common) 2 else 3) &&
                 (!prediction || previous?.lowercase() in it.context.keys)
         }.sortedByDescending { word ->
             (word.weight + 2 * (word.context[previous?.lowercase()] ?: 0.0)) * word.decay(day)
@@ -56,9 +58,10 @@ internal class History {
     }
 
     fun save(stream: DataOutputStream) = with(stream) {
-        writeInt(2)
+        writeInt(3)
         writeInt(words.size)
         for (w in words.values) {
+            writeUTF(w.regional?.code.orEmpty())
             writeUTF(w.word)
             writeInt(w.uses)
             writeDouble(w.weight)
@@ -70,15 +73,17 @@ internal class History {
 
     fun load(stream: DataInputStream) = with(stream) {
         val version = readInt()
-        require(version in 1..2)
+        require(version in 1..3)
         val fresh = linkedMapOf<String, Word>()
         repeat(readInt().also { require(it in 0..256) }) {
-            val item = Word(readUTF(), readInt(), readDouble(), readLong())
+            val code = if (version >= 3) readUTF() else ""
+            val language = if (code.isEmpty()) null else RegionalLanguage.entries.single { it.code == code }
+            val item = Word(readUTF(), readInt(), readDouble(), readLong(), language)
             require(item.word.length in 2..40 && item.uses > 0 && item.weight.isFinite())
             repeat(readInt().also { require(it in 0..6) }) { item.context[readUTF()] = readDouble() }
             // Legacy associations may include automatic shortcut expansions.
             if (version == 1) item.context.clear()
-            fresh[item.word.lowercase()] = item
+            fresh[key(item.word, item.regional)] = item
         }
         words.clear()
         words.putAll(fresh)

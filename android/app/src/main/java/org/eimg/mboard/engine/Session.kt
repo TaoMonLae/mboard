@@ -10,6 +10,7 @@ internal interface Editor {
 /** Own only the active marked syllable. Never replay an uncertain write. */
 internal class Session(private val editor: Editor) {
     private var text = ""
+    var regional: RegionalLanguage? = null
     private var start = -1
     private var literal = true
     private var prior = ""
@@ -85,6 +86,13 @@ internal class Session(private val editor: Editor) {
              allowDigits: Boolean = true) {
         if (key.isEmpty()) return
         if (literal) return commitLiteral(key)
+        regional?.let { language ->
+            if (!RegionalLanguage.letterOrMark(key.first())) return commitLiteral(key)
+            if (text.length >= 64 || language.boundary(text, key)) finish()
+            prior = text
+            update(language.append(text, key))
+            return
+        }
         val digit = Burmese.digit(key)
         if (digit) {
             if (!allowDigits || !Burmese.acceptsDigit(text, key, preceding, context)) return commitLiteral(key)

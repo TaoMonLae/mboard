@@ -91,7 +91,7 @@ internal class Writing(
                 return@postDelayed
             }
             WordStore.lookup(context, at, my, shift, saved, pendingSpace(at),
-                allowHistory = !dictionaryOnly, valid = { revision == id }) { list ->
+                allowHistory = !dictionaryOnly, regional = session.regional, valid = { revision == id }) { list ->
                 offers = list.filter { letters || it.kind != Offer.NEXT }
                 shownAt = at
                 redraw()
@@ -121,7 +121,8 @@ internal class Writing(
             result.left.lastOrNull()?.isLatinLetter() == true) deferred = result
         if (!wasShortcut && candidate.kind != Offer.CALC && learningEnabled) {
             val word = if (candidate.keep) candidate.input else candidate.title
-            WordStore.record(context, word, if (candidate.keep) null else contextWord, false, candidate.keep)
+            WordStore.record(context, word, if (candidate.keep || session.regional != null) null else contextWord,
+                false, candidate.keep, session.regional)
             if (result.atEnd && result.left.endsWith(word)) previous = result.bounded(48) to word
         }
         return true

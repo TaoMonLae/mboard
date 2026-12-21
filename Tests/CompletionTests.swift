@@ -3,6 +3,46 @@ import XCTest
 @testable import MBoardCore
 
 final class CompletionTests: XCTestCase {
+    func testRegionalLearningStaysWithItsKeyboard() throws {
+        var history = LearnedWords()
+        history.record("တၢ်", language: .burmese, regional: .karen)
+        let restored = try JSONDecoder().decode(LearnedWords.self, from: JSONEncoder().encode(history))
+        XCTAssertTrue(restored.ranked(for: .burmese).isEmpty)
+        XCTAssertTrue(restored.ranking(for: .burmese, regional: .mon).words.isEmpty)
+        let learned = restored.ranking(for: .burmese, regional: .karen).words
+        let list = RegionalWordList.load(.karen)
+        // A known compound wins over an unrelated shorter suffix in continuous text.
+        let compound = list.matches(before: "အိၣ်တ", after: "", learned: learned)
+        XCTAssertTrue(compound.first?.title.utf8.starts(with: "အိၣ်တ".utf8) == true)
+        let results = list.matches(before: "ကညီတ", after: "", learned: learned)
+        XCTAssertEqual(results.first?.title, "တၢ်")
+        XCTAssertEqual(results.first?.learned, true)
+        history.forget("တၢ်", language: .burmese, regional: .karen)
+        XCTAssertTrue(history.ranking(for: .burmese, regional: .karen).words.isEmpty)
+    }
+
+    func testRegionalWordListsUseExactScalarsAndAvailableKeys() throws {
+        let examples: [(RegionalLanguage, String, String)] = [
+            (.shan, "မႂ", "မႂ်ႇသုင်"), (.mon, "တ္", "တ္ၚဲ"), (.karen, "တၢ", "တၢ်ဘျုး")
+        ]
+        for (language, prefix, word) in examples {
+            let list = RegionalWordList.load(language)
+            let results = list.matches(before: "abc " + prefix, after: "", learned: [])
+            let match = try XCTUnwrap(results.first, language.rawValue)
+            XCTAssertEqual(match.title, word)
+            XCTAssertEqual(Array((prefix + match.suffix).utf8), Array(word.utf8))
+            XCTAssertTrue(list.matches(before: prefix, after: "က", learned: []).isEmpty)
+            let rows = language.rows(shift: false, numberRow: false)
+            XCTAssertEqual(rows.map { $0.count }, language == .mon ? [10, 10, 10, 8] : [10, 10, 7])
+            let keys = rows.flatMap { $0 }.flatMap { [$0.text] + $0.alternatives }
+            let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Core/Resources/" + language.rawValue + ".txt")
+            let required = Set(try String(contentsOf: path, encoding: .utf8).unicodeScalars).subtracting(["\n"])
+            XCTAssertTrue(required.subtracting(keys.joined().unicodeScalars).isEmpty)
+        }
+    }
+
+
     func testNextWordsUseBundledContextAndInsertOnlyTheMissingText() throws {
         let document = UUID()
         func at(_ left: String) -> HostContext { HostContext(document: document, before: left, after: nil, selection: nil) }

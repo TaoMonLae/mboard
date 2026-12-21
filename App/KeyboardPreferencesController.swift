@@ -12,7 +12,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private enum Section: Int, CaseIterable {
         case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, keycapFontSize
         case haptics, hapticStrength, tapSound, longPressDelay, aaCorrection, tools, englishLabelSize
-        case tapSoundVolume, paliSanskrit, paO
+        case tapSoundVolume, paliSanskrit, paO, languages
 
         var adjustment: KeyboardAdjustment? {
             switch self {
@@ -27,6 +27,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             switch self {
             case .tools: return "Keyboard tools"
             case .paliSanskrit: return "ပါဠိနှင့် သက္ကတ အက္ခရာများ"
+            case .languages: return "အပိုကီးဘုတ်များ · Languages"
             case .paO: return "ပအိုဝ်ႏ အက္ခရာများ"
             case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
@@ -52,7 +53,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     }
 
     private static let allSections: [Section] = [
-        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .paliSanskrit, .paO, .keyboardHeight,
+        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .paliSanskrit, .paO, .languages, .keyboardHeight,
         .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .tapSoundVolume,
         .longPressDelay, .aaCorrection
     ].filter { KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength) }
@@ -105,6 +106,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch sections[section] {
+        case .languages: return RegionalLanguage.allCases.count
         case .tools, .paliSanskrit, .paO: return 1
         case .capitalization: return capitalizationStyles.count
         case .alternateGesture: return AlternateGesture.allCases.count
@@ -146,6 +148,10 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .paliSanskrit:
             return (Choice(id: "paliSanskrit", title: "အပိုအက္ခရာနှင့် ပါဌ်ဆင့်များ", example: nil),
                     activeChoices.paliSanskrit)
+        case .languages:
+            let language = RegionalLanguage.allCases[indexPath.row]
+            return (Choice(id: language.rawValue, title: language.preference, example: nil),
+                    activeChoices.languages.contains(language.rawValue))
         case .paO:
             return (Choice(id: "paO", title: "ꩻ နှင့် ႏ ကို အသုံးပြုရန်", example: nil), activeChoices.paO)
         case .aaCorrection:
@@ -326,7 +332,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10)
         ])
         let section = sections[indexPath.section]
-        if section == .paliSanskrit || section == .paO {
+        if section == .paliSanskrit || section == .paO || section == .languages {
             let toggle = UISwitch()
             toggle.isOn = selected
             toggle.accessibilityLabel = section == .paO ? section.title : choice.title
@@ -334,6 +340,10 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             toggle.addAction(UIAction { [weak self, weak toggle] _ in
                 guard let self, let toggle else { return }
                 var updated = preferences
+                if section == .languages {
+                    setLanguage(choice.id, enabled: toggle.isOn)
+                    return
+                }
                 if section == .paO { updated.paO = toggle.isOn }
                 else { updated.paliSanskrit = toggle.isOn }
                 save(updated)
@@ -381,6 +391,10 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         }
         var updated = preferences
         switch sections[indexPath.section] {
+        case .languages:
+            let code = RegionalLanguage.allCases[indexPath.row].rawValue
+            setLanguage(code, enabled: !activeChoices.languages.contains(code))
+            return
         case .paO: updated.paO = !activeChoices.paO
         case .paliSanskrit: updated.paliSanskrit = !activeChoices.paliSanskrit
         case .aaCorrection: updated.correctsAA = enabledStates[indexPath.row]
@@ -404,6 +418,14 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             updated.tapSoundVolume = volume
         case .tools, .keyboardHeight, .keycapFontSize, .englishLabelSize: return
         }
+        save(updated)
+    }
+
+    private func setLanguage(_ code: String, enabled: Bool) {
+        var updated = preferences
+        var languages = activeChoices.languages
+        if enabled { languages.insert(code) } else { languages.remove(code) }
+        updated.languages = languages
         save(updated)
     }
 
