@@ -13,7 +13,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import androidx.core.graphics.ColorUtils
 import org.eimg.mboard.R
@@ -28,7 +27,14 @@ internal interface TouchTarget {
     fun accept(key: Key, alternate: String? = null)
     fun feedback(alternate: Boolean)
     fun moveCursor(steps: Int)
-    fun switchLanguage()
+    val languages: List<TypingLanguage>
+    val currentLanguage: TypingLanguage
+    fun adjacentLanguage(previous: Boolean = false): TypingLanguage {
+        val choices = languages
+        val index = choices.indexOf(currentLanguage)
+        return choices[Math.floorMod(index + if (previous) -1 else 1, choices.size)]
+    }
+    fun switchLanguage(destination: TypingLanguage = adjacentLanguage())
     fun openEmoji()
 }
 
@@ -177,7 +183,8 @@ internal class KeyCap(
         setOnLongClickListener(null)
     }
     private var held = false
-    private var swiped = false
+    private var languageMenu: LanguageMenu? = null
+    private var swipeDirection = 0
     private var expanded = false
     private var touchX = 0f
     private var touchY = 0f
@@ -209,7 +216,10 @@ internal class KeyCap(
         }
         if (language) setOnLongClickListener {
             target.feedback(true)
-            context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            languageMenu?.dismiss()
+            val menu = LanguageMenu(this, target, palette)
+            languageMenu = menu
+            menu.show { if (languageMenu === menu) languageMenu = null }
             true
         }
         if (smile != null) setOnLongClickListener {
@@ -365,9 +375,14 @@ internal class KeyCap(
         }
     }
     private val hold = Runnable {
-        if (isPressed && isShown && !swiped) {
-            if (language || key.numpadShortcut) {
-                // Consume the press before replacing the keys or showing the picker.
+        if (isPressed && isShown && swipeDirection == 0) {
+            if (language) {
+                held = true
+                performLongClick()
+                return@Runnable
+            }
+            if (key.numpadShortcut) {
+                // Consume the press before replacing the keys.
                 cancelTouch()
                 performLongClick()
                 return@Runnable
@@ -381,7 +396,10 @@ internal class KeyCap(
         }
     }
 
-    fun cancelTouch() = clearTouch(fade = false)
+    fun cancelTouch() {
+        languageMenu?.dismiss()
+        clearTouch(fade = false)
+    }
 
     private fun clearTouch(fade: Boolean) {
         removeCallbacks(hold)
@@ -390,7 +408,7 @@ internal class KeyCap(
         isPressed = false
         if (fade) popup.release(this) else popup.dismiss(this)
         held = false
-        swiped = false
+        swipeDirection = 0
         expanded = false
     }
 
@@ -403,6 +421,16 @@ internal class KeyCap(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (retired) return false
+        // A quick flick can cross the threshold only in the final event.
+        if (space && isPressed && (event.actionMasked == MotionEvent.ACTION_MOVE ||
+                event.actionMasked == MotionEvent.ACTION_UP)) {
+            val dx = event.x - downX
+            if (abs(event.y - downY) > maxOf(context.dp(22).toFloat(), abs(dx))) {
+                cancelTouch()
+                return true
+            }
+            if (!held && abs(dx) >= context.dp(34)) swipeDirection = if (dx > 0) 1 else -1
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelTouch()
@@ -428,7 +456,7 @@ internal class KeyCap(
                 val dx = touchX - downX
                 val dy = touchY - downY
                 when {
-                    space && abs(dy) > maxOf(context.dp(22).toFloat(), abs(dx)) -> cancelTouch()
+                    language && held -> languageMenu?.track(event)
                     space && held -> {
                         val steps = ((touchX - origin) / context.dp(13)).toInt()
                         if (steps != 0) {
@@ -436,7 +464,7 @@ internal class KeyCap(
                             origin += steps * context.dp(13)
                         }
                     }
-                    space -> if (abs(dx) >= context.dp(34)) swiped = true
+                    space -> return true
                     held && !space && !privateField -> {
                         if (event.y > height + context.dp(32) || event.y < -context.dp(184)) cancelTouch()
                         else if (expanded) popup.track(touchX, touchY, dx, dy)
@@ -448,14 +476,15 @@ internal class KeyCap(
             }
             MotionEvent.ACTION_UP -> {
                 if (!isPressed) return true
-                val swipe = swiped
+                val swipe = swipeDirection
                 val long = held
                 if (expanded) popup.track(event.x, event.y, event.x - downX, event.y - downY)
                 val choice = if (expanded) popup.selected else 0
                 clearTouch(fade = !long)
                 when {
                     repeatOnHold -> Unit
-                    swipe -> target.switchLanguage()
+                    long && language -> languageMenu?.release(event)
+                    swipe != 0 -> target.switchLanguage(target.adjacentLanguage(previous = swipe > 0))
                     long && smile != null -> target.openEmoji()
                     long && !space -> target.accept(key, key.choices[choice])
                     !long -> performClick()

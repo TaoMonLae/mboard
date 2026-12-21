@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
 class GestureTest {
     private val activity by lazy { Robolectric.buildActivity(Activity::class.java).setup().get() }
     private val text = mutableListOf<String>()
-    private var language = 0
+    private var language = TypingLanguage.Burmese
     private var cursor = 0
     private lateinit var popup: KeyPopup
     private val visible get() = popup.choices
@@ -35,7 +35,9 @@ class GestureTest {
     private var ticks = 0
     private val listener = object : TouchTarget {
         override fun accept(key: Key, alternate: String?) { text.add(alternate ?: key.label) }
-        override fun switchLanguage() { language++ }
+        override val languages = listOf(TypingLanguage.Burmese, TypingLanguage.English, TypingLanguage(true, RegionalLanguage.SHAN))
+        override val currentLanguage get() = language
+        override fun switchLanguage(destination: TypingLanguage) { language = destination }
         override fun moveCursor(steps: Int) { cursor += steps }
         override fun openEmoji() { emoji++ }
         override fun feedback(alternate: Boolean) { ticks++ }
@@ -224,7 +226,12 @@ class GestureTest {
         assertTrue(visible.isEmpty())
         cap.touch(ACTION_MOVE, 70)
         cap.touch(ACTION_UP, 70)
-        assertEquals(1, language)
+        assertEquals(RegionalLanguage.SHAN, language.regional)
+        // A fast reverse flick may only reach the threshold at lift.
+        cap.touch(ACTION_DOWN)
+        cap.touch(ACTION_MOVE, 9)
+        cap.touch(ACTION_UP, -20)
+        assertEquals(TypingLanguage.Burmese, language)
         cap.touch(ACTION_DOWN)
         waitFor(350)
         cap.touch(ACTION_MOVE, 68)
@@ -235,7 +242,7 @@ class GestureTest {
         cap.touch(ACTION_DOWN)
         cap.touch(ACTION_MOVE, 32, -30)
         cap.touch(ACTION_UP)
-        assertEquals(1, language)
+        assertEquals(TypingLanguage.Burmese, language)
         assertTrue(text.isEmpty())
     }
 

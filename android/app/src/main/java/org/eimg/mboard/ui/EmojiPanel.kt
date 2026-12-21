@@ -380,9 +380,12 @@ internal class EmojiPanel(
         }
         update()
     }
-    override fun switchLanguage() {
-        if (layer == Layer.NUMPAD) return
-        my = !my
+    override val languages = listOf(TypingLanguage.Burmese, TypingLanguage.English)
+    override val currentLanguage get() = TypingLanguage(my)
+    override fun switchLanguage(destination: TypingLanguage) {
+        if (disposed || !searching || layer == Layer.NUMPAD ||
+            destination == currentLanguage || destination !in languages) return
+        my = destination.my
         shift = Shift.OFF
         layer = Layer.LETTERS
         query.seal()

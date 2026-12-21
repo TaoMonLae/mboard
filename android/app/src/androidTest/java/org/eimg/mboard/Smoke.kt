@@ -247,6 +247,19 @@ class Smoke : Instrumentation() {
         tap("ေ")
         tap("က")
         checkText("prose", "ကေ")
+        fun jump(from: String, title: String) {
+            tap(from, longPress = true)
+            awaitResult("Choose $title from the globe menu") {
+                uiAutomation.windows.any { window ->
+                    window.root?.findAccessibilityNodeInfosByText(title)?.any {
+                        it.packageName == targetContext.packageName && it.contentDescription == title &&
+                            it.isClickable && it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    } == true
+                }
+            }
+        }
+        jump("Switch to English", "English")
+        jump("Switch to Burmese", "မြန်မာ")
         tap("Switch to English")
         tap("Space")
         tap("A")

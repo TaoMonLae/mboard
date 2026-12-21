@@ -2650,6 +2650,23 @@ final class TypingTests: XCTestCase {
             _ = languages(old)
             setMenuChoice("Word Suggestions", enabled: suggestions, in: app)
         }
+        // Wrap in both directions, then jump over English and Shan without typing.
+        app.buttons["Space"].swipeRight()
+        XCTAssertTrue(app.buttons["Switch to Burmese"].waitForExistence(timeout: 2))
+        app.buttons["Space"].swipeLeft()
+        let globe = app.buttons["Switch to English"]
+        let keyTop = globe.frame.minY
+        globe.press(forDuration: 0.8)
+        let burmese = visibleMenuItem("မြန်မာ", in: app).frame
+        XCTAssertLessThan(burmese.maxY, keyTop)
+        visibleMenuItem("မန်", in: app).tap()
+        let monGlobe = app.buttons["Switch to S’gaw Karen"]
+        XCTAssertTrue(monGlobe.waitForExistence(timeout: 2))
+        // Mon and Burmese have the same row geometry. Slide to the measured row.
+        let destination = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: burmese.midX, dy: burmese.midY))
+        monGlobe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: destination)
         app.buttons["Switch to English"].tap()
         var text = ""
         for (name, key, word) in [("Shan", "မ", "မႂ်ႇသုင်"), ("Mon", "တ", "တ္ၚဲ"),

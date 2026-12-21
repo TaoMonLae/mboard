@@ -83,11 +83,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     private var enabledLanguages = emptyList<RegionalLanguage>()
     private val languageSwitch get() = !rules.prose || prefs.englishEnabled || enabledLanguages.isNotEmpty()
     private val regional get() = session.regional
-    private val nextEnglish get() = my && regional == null && (!rules.prose || prefs.englishEnabled)
-    private val nextRegional: RegionalLanguage? get() {
-        if (nextEnglish) return null
-        val active = regional ?: return enabledLanguages.firstOrNull()
-        return enabledLanguages.getOrNull(enabledLanguages.indexOf(active) + 1)
+    override val currentLanguage get() = TypingLanguage(my, regional)
+    override val languages get() = buildList {
+        add(TypingLanguage.Burmese)
+        if (!rules.prose || prefs.englishEnabled) add(TypingLanguage.English)
+        enabledLanguages.forEach { add(TypingLanguage(true, it)) }
     }
     private var my = true
     private var shift = Shift.OFF
@@ -425,7 +425,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val decimal = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
         return Layout(my, layer, shift, rules, prefs.numbers, returnLabel, decimal, languageSwitch,
             prefs.myanmarDigits, prefs.paliSanskrit, prefs.paO, regional,
-            nextRegional?.label ?: if (nextEnglish) "English" else "Burmese")
+            adjacentLanguage().label)
     }
 
     private fun render(force: Boolean = false) {
@@ -1162,16 +1162,16 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         render()
     }
 
-    override fun switchLanguage() {
-        if (!active || rules.numeric || !languageSwitch || layer == Layer.NUMPAD) return
+    override fun switchLanguage(destination: TypingLanguage) {
+        if (!active || rules.numeric || !languageSwitch || layer == Layer.NUMPAD ||
+            destination == currentLanguage || destination !in languages) return
         session.finish()
         if (listening != null) anchored = null
         clearInteractions(keepSpeech = listening != null || pendingPhrase != null)
-        val extra = nextRegional
-        my = !nextEnglish
-        session.regional = extra
+        my = destination.my
+        session.regional = destination.regional
         if (rules.prose) {
-            prefs.data.edit().putBoolean("my", my).putString("regionalKeyboard", extra?.code).apply()
+            prefs.data.edit().putBoolean("my", my).putString("regionalKeyboard", regional?.code).apply()
         }
         shift = Shift.OFF
         layer = Layer.LETTERS

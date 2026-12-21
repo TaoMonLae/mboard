@@ -1218,6 +1218,10 @@ class KeyboardTest {
         prefs.set("mnw", true)
         prefs.englishEnabled = false
         val field = start()
+        assertEquals(listOf("Burmese", "Shan", "Mon"), service.languages.map { it.label })
+        service.switchLanguage(service.adjacentLanguage(previous = true))
+        assertEquals("Mon", service.currentLanguage.label)
+        service.switchLanguage(service.languages.first())
         tap("Switch to Shan", "ၵ", "Shift", "ႂ", "Shift", "ႃ", "ႇ", "Delete")
         assertEquals("ၵႂႃ", field.text.toString())
         tap("Space", "Switch to Mon", "တ", "္", "Shift", "ၚ", "ဲ")

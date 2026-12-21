@@ -501,3 +501,108 @@ final class KeyPopup: UIView {
         removeFromSuperview()
     }
 }
+
+/// UIKit's long-press menu can cover its own trigger in the keyboard extension.
+/// Keep each choice above the finger, with Burmese nearest the globe.
+final class LanguageMenu: UIControl {
+    private let panel = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+    private var choices = [UIButton]()
+    private var dragged = false
+    private weak var anchor: UIView?
+    private let select: (Int) -> Void
+
+    init(in board: UIView, above key: UIView, titles: [String], selected: Int?, select: @escaping (Int) -> Void) {
+        anchor = key
+        self.select = select
+        super.init(frame: board.bounds)
+        accessibilityViewIsModal = true
+        isAccessibilityElement = false
+        backgroundColor = UIColor.black.withAlphaComponent(0.04)
+        addAction(UIAction { [weak self] _ in self?.removeFromSuperview() }, for: .touchUpInside)
+        let globe = key.convert(key.bounds, to: board)
+        let area = board.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 8, dy: 6)
+        let bottom = globe.minY - 14
+        let available = bottom - area.minY - 8
+        // Keep every language reachable in landscape without scrolling.
+        let columns = available < CGFloat(titles.count) * 38 ? 2 : 1
+        let rows = (titles.count + columns - 1) / columns
+        let height = min(46, max(1, floor(available / CGFloat(rows))))
+        let width = min(area.width, columns == 1 ? 204 : 320)
+        let cellWidth = (width - 8) / CGFloat(columns)
+        let firstCenter = globe.midX - cellWidth / 2 - 4
+        let x = min(max(area.minX, firstCenter), area.maxX - width)
+        let panelHeight = height * CGFloat(rows) + 8
+        let shadow = UIView(frame: CGRect(x: x, y: bottom - panelHeight, width: width, height: panelHeight))
+        shadow.layer.shadowOpacity = 0.24
+        shadow.layer.shadowRadius = 9
+        shadow.layer.shadowOffset = CGSize(width: 0, height: 3)
+        shadow.layer.shadowPath = UIBezierPath(roundedRect: shadow.bounds, cornerRadius: 20).cgPath
+        addSubview(shadow)
+        panel.frame = shadow.bounds
+        panel.layer.cornerCurve = .continuous
+        panel.layer.cornerRadius = 20
+        panel.clipsToBounds = true
+        shadow.addSubview(panel)
+
+        for (index, title) in titles.enumerated() {
+            let button = UIButton(type: .custom)
+            button.frame = CGRect(x: 4 + CGFloat(index / rows) * cellWidth,
+                                  y: 4 + CGFloat(rows - 1 - index % rows) * height,
+                                  width: cellWidth, height: height)
+            button.contentHorizontalAlignment = .leading
+            var style = UIButton.Configuration.plain()
+            style.title = title
+            style.baseForegroundColor = .label
+            style.contentInsets = .init(top: 0, leading: 38, bottom: 0, trailing: 8)
+            button.configuration = style
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.75
+            button.layer.cornerRadius = 16
+            button.configurationUpdateHandler = { button in
+                button.backgroundColor = button.isHighlighted ? .tertiaryLabel : .clear
+            }
+            if index == selected {
+                button.accessibilityTraits.insert(.selected)
+                let check = UIImageView(image: UIImage(systemName: "checkmark"))
+                check.tintColor = .label
+                check.center = CGPoint(x: 20, y: height / 2)
+                button.addSubview(check)
+            }
+            button.addAction(UIAction { [weak self] _ in self?.choose(index) }, for: .touchUpInside)
+            panel.contentView.addSubview(button)
+            choices.append(button)
+        }
+    }
+
+    func present(in board: UIView) {
+        board.addSubview(self)
+        UIAccessibility.post(notification: .layoutChanged, argument: choices.first)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    private func choose(_ index: Int) {
+        guard superview != nil, anchor?.window != nil else { return }
+        removeFromSuperview()
+        select(index)
+    }
+
+    func track(_ gesture: UILongPressGestureRecognizer) {
+        let point = gesture.location(in: panel.contentView)
+        let index = choices.firstIndex { $0.frame.contains(point) }
+        for (i, button) in choices.enumerated() { button.isHighlighted = i == index }
+        if index != nil { dragged = true }
+        guard gesture.state == .ended else { return }
+        if let index { choose(index) }
+        else if dragged || anchor?.point(inside: gesture.location(in: anchor), with: nil) != true {
+            // Use the same expanded hit area that accepted the original globe press.
+            removeFromSuperview()
+        }
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        removeFromSuperview()
+        UIAccessibility.post(notification: .layoutChanged, argument: anchor)
+        return true
+    }
+}
