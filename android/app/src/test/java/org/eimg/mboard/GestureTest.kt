@@ -1,13 +1,16 @@
 package org.eimg.mboard
 
 import android.app.Activity
+import android.app.Instrumentation
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.MotionEvent.*
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inspector.WindowInspector
 import android.widget.FrameLayout
+import android.widget.ListView
 import org.eimg.mboard.engine.*
 import org.eimg.mboard.ui.*
 import org.junit.Assert.*
@@ -45,9 +48,9 @@ class GestureTest {
 
     private val choice = Key("က", listOf("၌", "က္က", "က္ခ"))
     private val space = Key("မြန်မာ", command = Command.SPACE)
-    private fun key(value: Key, secret: Boolean = false): KeyCap {
+    private fun key(value: Key, secret: Boolean = false, target: TouchTarget = listener): KeyCap {
         popup = KeyPopup(activity)
-        val cap = KeyCap(activity, value, listener, Prefs(activity), secret, light, 20, popup,
+        val cap = KeyCap(activity, value, target, Prefs(activity), secret, light, 20, popup,
             BurmeseMetrics(activity, 20))
         val root = FrameLayout(activity)
         root.addView(cap, FrameLayout.LayoutParams(36, 44).apply { topMargin = 150 })
@@ -87,6 +90,46 @@ class GestureTest {
         waitFor(timeout)
         assertEquals(listOf("Switch to English"), text)
         assertEquals(1, opens)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h260dp-mdpi", fontScale = 1.5f)
+    fun heldGlobeCanDragToTheFirstRowInsideAShortWindow() {
+        // Directly dispatched events bypass the system transition into touch mode.
+        Instrumentation().setInTouchMode(true)
+        val target = object : TouchTarget by listener {
+            override val languages = listOf(TypingLanguage.Burmese, TypingLanguage.English) +
+                RegionalLanguage.entries.map { TypingLanguage(true, it) }
+        }
+        val globe = key(Key("Switch to English", command = Command.LANGUAGE), target = target)
+        val windows = WindowInspector.getGlobalWindowViews().toSet()
+        val origin = IntArray(2)
+        globe.getLocationOnScreen(origin)
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, x: Int, y: Int) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+            event.offsetLocation(-origin[0].toFloat(), -origin[1].toFloat())
+            try { assertTrue(globe.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        send(ACTION_DOWN, origin[0] + 18, origin[1] + 22)
+        waitFor(android.view.ViewConfiguration.getLongPressTimeout().toLong() + 100)
+        val window = WindowInspector.getGlobalWindowViews().single { it !in windows }
+        val list = window.descendants().filterIsInstance<ListView>().single()
+        val location = IntArray(2)
+        list.getLocationOnScreen(location)
+        val start = IntArray(2)
+        globe.rootView.getLocationOnScreen(start)
+        assertTrue(location[1] >= start[1])
+        assertTrue("Menu must fit above the globe", list.height <= origin[1] - start[1])
+        assertTrue("The first choice should require edge scrolling", list.firstVisiblePosition > 0)
+        val x = location[0] + list.width / 2
+        val y = location[1] + 5
+        send(ACTION_MOVE, x, y)
+        waitFor(1_000)
+        assertEquals(target.languages.last().title, list.getChildAt(0).contentDescription)
+        send(ACTION_UP, x, y)
+        assertEquals(target.languages.last(), language)
+        assertTrue(text.isEmpty())
     }
 
     @Test fun expandedBurmeseMenusSelectStacksAndHiddenDigits() {

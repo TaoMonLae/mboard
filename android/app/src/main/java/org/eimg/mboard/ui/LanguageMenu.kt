@@ -1,5 +1,6 @@
 package org.eimg.mboard.ui
 
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.inputmethodservice.InputMethodService
 import android.text.TextUtils
@@ -13,6 +14,7 @@ import android.widget.BaseAdapter
 import android.widget.ListPopupWindow
 import android.widget.ListView
 import android.widget.TextView
+import androidx.core.view.ancestors
 import org.eimg.mboard.R
 import org.eimg.mboard.engine.RegionalLanguage
 
@@ -52,9 +54,21 @@ internal class LanguageMenu(private val anchor: View, private val target: TouchT
         popup.isModal = true
         popup.inputMethodMode = ListPopupWindow.INPUT_METHOD_NOT_NEEDED
         popup.width = minOf(context.dp(236), anchor.rootView.width)
+        // SoftInputWindow can clamp the original gesture at the IME boundary,
+        // even though a new tap can reach a popup outside that window.
+        anchor.getLocationInWindow(location)
+        val above = location[1]
+        val below = anchor.rootView.height - above - anchor.height
+        val room = (maxOf(above, below) - context.dp(4)).coerceAtLeast(1)
+        // Fit whole rows at rest, including the divider, without squeezing larger text.
+        val minimum = (context.dp(33) * maxOf(1f, context.resources.configuration.fontScale)).toInt()
+        val visible = (room / minimum).coerceIn(1, rows.size)
+        val rowHeight = minOf(room / visible, maxOf(context.dp(48), minimum))
+        popup.height = rowHeight * visible
         anchor.getLocationOnScreen(location)
         popup.horizontalOffset = maxOf((anchor.width - popup.width) / 2, context.dp(8) - location[0])
-        popup.setBackgroundDrawable(context.tile(palette.card, 16))
+        val card = context.tile(palette.card, 16)
+        popup.setBackgroundDrawable(card)
         popup.setAdapter(object : BaseAdapter() {
             override fun getCount() = rows.size
             override fun getItem(position: Int) = rows[position]
@@ -66,8 +80,9 @@ internal class LanguageMenu(private val anchor: View, private val target: TouchT
                     isSelected = choice.selected
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 }
-                if (firstLayout > 0 && position == firstLayout) {
-                    line.addView(View(context).apply { setBackgroundColor(palette.line) }, -1, context.dp(1))
+                val separator = if (firstLayout > 0 && position == firstLayout) context.dp(1) else 0
+                if (separator > 0) {
+                    line.addView(View(context).apply { setBackgroundColor(palette.line) }, -1, separator)
                 }
                 val size = context.dp(22)
                 line.addView(TextView(context).apply {
@@ -78,24 +93,41 @@ internal class LanguageMenu(private val anchor: View, private val target: TouchT
                     gravity = Gravity.CENTER_VERTICAL
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                    minimumHeight = context.dp(48)
+                    includeFontPadding = false
                     val pad = context.dp(16)
                     setPadding(if (choice.icon == null) pad + size + pad else pad, 0, pad, 0)
                     choice.icon?.setBounds(0, 0, size, size)
                     setCompoundDrawables(choice.icon, null, null, null)
                     compoundDrawablePadding = pad
-                }, -1, -2)
+                }, -1, rowHeight - separator)
                 return line
             }
         })
         popup.setOnItemClickListener { _, _, position, _ -> pick(position) }
-        popup.setOnDismissListener(onDismiss)
+        // Emoji search nests another Keys. Dim the whole keyboard, leaving the
+        // host app, floating margins and system navigation alone.
+        val board = anchor.ancestors.filterIsInstance<Keys>().lastOrNull()
+        val surface = board?.floating?.card ?: board
+        val shade = ColorDrawable(0x40000000)
+        popup.setOnDismissListener {
+            stopScrolling()
+            surface?.overlay?.remove(shade)
+            onDismiss()
+        }
         try {
             popup.show()
             popup.listView?.apply {
                 divider = null
+                // Clip the list once so only the outside corners are rounded.
+                background = card.constantState?.newDrawable()
+                clipToOutline = true
+                selector = ColorDrawable(palette.soft)
                 // When the window is short, open at the layouts nearest the globe.
                 isStackFromBottom = true
+            }
+            if (surface != null && popup.isShowing) {
+                shade.setBounds(0, 0, surface.width, surface.height - surface.paddingBottom)
+                surface.overlay.add(shade)
             }
         } catch (_: WindowManager.BadTokenException) {
             onDismiss()
@@ -137,36 +169,77 @@ internal class LanguageMenu(private val anchor: View, private val target: TouchT
         rows[index].pick()
     }
 
-    private fun position(list: ListView, event: MotionEvent): Int {
+    private var pointerX = 0
+    private var pointerY = 0
+    private var direction = 0
+
+    // Larger text, extra keyboards and short windows can still require scrolling.
+    // Continue while stationary at the edge, even if Android stops sending moves.
+    private val scroll = object : Runnable {
+        override fun run() {
+            val list = popup.listView ?: return
+            if (direction == 0 || !popup.isShowing) return
+            list.scrollListBy(direction * context.dp(4))
+            highlight(list, position(list))
+            if (list.canScrollVertically(direction)) anchor.postOnAnimation(this)
+            else direction = 0
+        }
+    }
+
+    private fun stopScrolling() {
+        anchor.removeCallbacks(scroll)
+        direction = 0
+    }
+
+    private fun position(list: ListView): Int {
+        if (pointerX !in 0 until list.width || list.childCount == 0) return ListView.INVALID_POSITION
+        val top = list.getChildAt(0).top.coerceAtLeast(0)
+        if (pointerY in (top - context.dp(16)) until top) return list.firstVisiblePosition
+        return list.pointToPosition(pointerX, pointerY)
+    }
+
+    private fun locate(list: ListView, event: MotionEvent): Int {
         // During the entrance animation a row can briefly overlap the held globe.
         if (event.y >= 0 && event.y < anchor.height) return ListView.INVALID_POSITION
         list.getLocationOnScreen(location)
-        val x = (event.rawX - location[0]).toInt()
-        val y = (event.rawY - location[1]).toInt()
-        // A small overshoot on a long upward slide should still land on the top row.
-        // Use the full visible width and exclude the list's own edge padding.
-        if (x !in 0 until list.width || list.childCount == 0) return ListView.INVALID_POSITION
-        val top = list.getChildAt(0).top.coerceAtLeast(0)
-        if (dragged && y < top && y >= top - context.dp(16)) return list.firstVisiblePosition
-        return list.pointToPosition(x, y)
+        pointerX = (event.rawX - location[0]).toInt()
+        pointerY = (event.rawY - location[1]).toInt()
+        return position(list)
     }
 
-    fun track(event: MotionEvent) {
-        val list = popup.listView ?: return
-        val index = position(list, event)
+    private fun highlight(list: ListView, index: Int) {
         val row = list.getChildAt(index - list.firstVisiblePosition)
         if (highlighted === row) return
         highlighted?.background = null
         highlighted = row
         if (row != null) {
             dragged = true
-            row.background = context.tile(palette.soft, 12)
+            row.setBackgroundColor(palette.soft)
+        }
+    }
+
+    fun track(event: MotionEvent) {
+        val list = popup.listView ?: return
+        val index = locate(list, event)
+        highlight(list, index)
+        val edge = context.dp(14)
+        val next = when {
+            index < 0 -> 0
+            pointerY < edge && list.canScrollVertically(-1) -> -1
+            pointerY >= list.height - edge && list.canScrollVertically(1) -> 1
+            else -> 0
+        }
+        if (next != direction) {
+            stopScrolling()
+            direction = next
+            if (next != 0) anchor.postDelayed(scroll, 180)
         }
     }
 
     fun release(event: MotionEvent) {
+        stopScrolling()
         val list = popup.listView ?: return
-        val index = position(list, event)
+        val index = locate(list, event)
         if (index >= 0) pick(index) else if (dragged) dismiss()
     }
 
