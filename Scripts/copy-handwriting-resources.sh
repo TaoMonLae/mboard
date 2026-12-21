@@ -7,6 +7,12 @@ if [[ ! -f "$INK_LIBS/MLKitDigitalInkRecognition/MLKitDigitalInkRecognition_reso
 fi
 out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 mkdir -p "$out"
+# The SDK may look up its manifest using either the main or class bundle.
+if [[ "$WRAPPER_EXTENSION" == framework ]]; then
+    resource=MLKitDigitalInkRecognition_resource.bundle
+    ditto "$INK_LIBS/MLKitDigitalInkRecognition/$resource" "$out/$resource"
+    exit 0
+fi
 if [[ "$WRAPPER_EXTENSION" == appex ]]; then
     cp "$INK_ROOT/Pods/Target Support Files/Pods-MBoardInk/Pods-MBoardInk-acknowledgements.markdown" "$out/Handwriting-Notices.txt"
 fi

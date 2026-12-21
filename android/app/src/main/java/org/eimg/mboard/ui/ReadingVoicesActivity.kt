@@ -30,6 +30,8 @@ import kotlin.math.roundToInt
 /** Transfers survive navigation and rotation. Partial ZIPs also survive process death. */
 private object Transfers {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    var installedRevision by mutableIntStateOf(0)
+        private set
     private val running = mutableStateMapOf<ReadingVoice, ModelPack.Work>()
     private val progress = mutableStateMapOf<ReadingVoice, Long>()
     private val errors = mutableStateMapOf<ReadingVoice, String>()
@@ -42,7 +44,7 @@ private object Transfers {
 
     fun start(voice: ReadingVoice, pack: VoicePack, library: ReadingVoices) {
         if (active(voice) || pack.ready()) return
-        library.resetMissingSelection(voice)
+        library.pinSelection()
         errors.remove(voice)
         lateinit var work: ModelPack.Work
         work = ModelPack.Work(pack.zip.bytes) { _, bytes ->
@@ -52,6 +54,8 @@ private object Transfers {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { pack.download(work) }
+                library.didInstall(voice)
+                installedRevision++
             } catch (_: Exception) {
                 if (!work.cancelled) errors[voice] = "Download failed. Check your connection and free space."
             } finally {
@@ -81,7 +85,6 @@ private object Transfers {
 
 class ReadingVoicesActivity : MBoardActivity() {
     private val library by lazy { ReadingVoices(this) }
-    private var current by mutableStateOf(ReadingVoice.HTET_MYAT)
     private var preview by mutableStateOf<ReadingVoice?>(null)
     private var player: MediaPlayer? = null
     private var revision by mutableIntStateOf(0)
@@ -89,7 +92,7 @@ class ReadingVoicesActivity : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         for (voice in ReadingVoice.entries) {
-            if (!voice.included && !Transfers.active(voice)) library.pack(voice).recover()
+            if (!Transfers.active(voice)) library.pack(voice).recover()
         }
         page(TITLE) {
             item(material {
@@ -97,16 +100,22 @@ class ReadingVoicesActivity : MBoardActivity() {
                     Text("Nara Mini v1", style = MaterialTheme.typography.titleLarge)
                     TextButton({ link(ReadingVoices.ORIGINAL) }) { Text("YeeNyunn/nara-mini-v1 ↗") }
                     Text("Optimized by MBoard", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val changed = Transfers.installedRevision
+                    if (remember(changed, revision) { library.showUpgradeNotice }) {
+                        Text("MBoard ရဲ့ ဖိုင်အရွယ်အစားကို လျှော့ချနိုင်ဖို့ အသံတွေကို သီးခြားဒေါင်းလုဒ်လုပ်ရတဲ့စနစ် ပြောင်းထားပါတယ်။ အဆင်မပြေမှုအတွက် တောင်းပန်ပါတယ်။", Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.bodySmall, lineHeight = 23.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Spacer(Modifier.height(16.dp))
                     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column {
                             for (voice in ReadingVoice.entries) {
-                                if (!voice.included) HorizontalDivider()
-                                key(voice, revision) { VoiceRow(voice) }
+                                if (voice != ReadingVoice.HTET_MYAT) HorizontalDivider()
+                                key(voice, revision, changed) { VoiceRow(voice) }
                             }
                         }
                     }
-                    Text("အသံနမူနာကို နားထောင်ရန် ▶ ကို နှိပ်ပါ။ အသံရွေးရန် ဒေါင်းလုဒ်လုပ်ပြီးသော အသံအမည်ကို နှိပ်ပါ။",
+                    Text("အသံနမူနာကို နားထောင်ရန် ▶ ကို နှိပ်ပါ။ ပထမဆုံး ဒေါင်းလုဒ်လုပ်သည့်အသံကို အလိုအလျောက် ရွေးပေးပါမည်။ အသံပြောင်းရန် ဒေါင်းလုဒ်လုပ်ထားသော အသံအမည်ကို နှိပ်ပါ။",
                         Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, lineHeight = 24.sp)
                 }
             }, 0)
@@ -125,7 +134,6 @@ class ReadingVoicesActivity : MBoardActivity() {
 
     override fun onResume() {
         super.onResume()
-        current = library.selected
         revision++
     }
 
@@ -166,24 +174,24 @@ class ReadingVoicesActivity : MBoardActivity() {
     }
 
     @Composable private fun VoiceRow(voice: ReadingVoice) {
-        val pack = if (voice.included) null else library.pack(voice)
+        val pack = library.pack(voice)
+        val current = library.selected
         val busy = Transfers.active(voice)
-        val ready = pack == null || pack.ready()
-        val saved = if (pack == null) 0 else Transfers.bytes(voice, pack)
+        val ready = pack.ready()
+        val saved = Transfers.bytes(voice, pack)
         val failure = Transfers.error(voice)
         val colors = MaterialTheme.colorScheme
         val playing = preview == voice
         val size = when {
-            pack == null -> "Included"
             ready -> mb(pack.sizes.values.sum())
             else -> mb(pack.zip.bytes)
         }
         val action: @Composable () -> Unit = {
             if (ready) {
                 if (current == voice) Icon(painterResource(R.drawable.ic_check), "Selected", tint = colors.primary)
-                if (!voice.included) Options(voice)
+                Options(voice)
             } else if (!busy && (saved == 0L || failure != null)) {
-                FilledTonalButton({ Transfers.start(voice, requireNotNull(pack), library) },
+                FilledTonalButton({ Transfers.start(voice, pack, library) },
                     contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Text(if (failure == null) "Download" else "Retry")
                 }
@@ -198,8 +206,11 @@ class ReadingVoicesActivity : MBoardActivity() {
                         (if (playing) "Stop " else "Preview ") + voice.title, tint = colors.primary)
                 }
                 Column(Modifier.weight(1f).semantics { selected = current == voice }
-                    .clickable(enabled = ready) { library.select(voice); current = library.selected }.padding(4.dp)) {
+                    .clickable(enabled = ready) { library.select(voice); revision++ }.padding(4.dp)) {
                     Text(voice.title, style = MaterialTheme.typography.titleMedium)
+                    if (voice == ReadingVoice.HTET_MYAT && current == null) {
+                        Text("Recommended", color = colors.primary, style = MaterialTheme.typography.labelSmall)
+                    }
                     Text(voice.gender, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, lineHeight = 24.sp)
                     Text(size, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
@@ -207,7 +218,7 @@ class ReadingVoicesActivity : MBoardActivity() {
             }
             if (stack && !ready) Row(Modifier.padding(start = 48.dp)) { action() }
             if (failure != null) Text(failure, color = colors.error, style = MaterialTheme.typography.bodySmall)
-            if (pack != null && !ready && (busy || saved > 0)) {
+            if (!ready && (busy || saved > 0)) {
                 val fraction = (saved.toFloat() / pack.zip.bytes).coerceIn(0f, 1f)
                 LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                 Text(if (busy && fraction == 1f) "Checking voice…" else
@@ -235,15 +246,13 @@ class ReadingVoicesActivity : MBoardActivity() {
             }
         }
         if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Remove ${voice.title}?") },
-            text = { Text(if (current == voice) "Htet Myat will be selected. You can download this voice again."
-                          else "You can download this voice again.") },
+            text = { Text("You can download this voice again.") },
             dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
             confirmButton = { TextButton({
                 confirm = false
                 runCatching { library.remove(voice) }.onFailure {
                     Toast.makeText(this, "Couldn’t remove voice.", Toast.LENGTH_SHORT).show()
                 }
-                current = library.selected
                 revision++
             }) { Text("Remove", color = MaterialTheme.colorScheme.error) } })
     }

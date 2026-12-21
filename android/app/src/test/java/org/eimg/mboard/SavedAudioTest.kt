@@ -48,22 +48,73 @@ class SavedAudioTest {
         assertEquals(listOf(next), SavedReading.load(app))
     }
 
+    @Test fun firstDownloadSelectsOnceAndRemovalOnlyFallsBackToInstalledVoices() {
+        val voices = ReadingVoices(app)
+        assertNull(voices.selected)
+        assertFalse(voices.showUpgradeNotice)
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        info.firstInstallTime = 1L
+        info.lastUpdateTime = 2L
+        shadowOf(app.packageManager).installPackage(info)
+        ReadingVoices.recordUpgrade(app)
+        assertFalse(voices.showUpgradeNotice)
+        // Simulate an update from a version without a migration marker.
+        app.getSharedPreferences("keyboard", 0).edit().clear().commit()
+        ReadingVoices.recordUpgrade(app)
+        assertTrue(voices.showUpgradeNotice)
+        stageVoice(app, ReadingVoice.SHOON)
+        assertFalse(voices.showUpgradeNotice)
+        // An upgrade from a build with Htet Myat bundled can leave a stale ID
+        // alongside a downloaded voice. A new download must not steal selection.
+        app.getSharedPreferences("keyboard", 0).edit().clear()
+            .putString(ReadingVoices.KEY, ReadingVoice.HTET_MYAT.id).commit()
+        ReadingVoices.recordUpgrade(app)
+        assertFalse(voices.showUpgradeNotice)
+        assertEquals(ReadingVoice.SHOON, voices.selected)
+        stageVoice(app, ReadingVoice.HTET_MYAT)
+        assertEquals(ReadingVoice.SHOON, voices.selected)
+        voices.remove(ReadingVoice.SHOON)
+        assertEquals(ReadingVoice.HTET_MYAT, voices.selected)
+        voices.remove(ReadingVoice.HTET_MYAT)
+        assertNull(voices.selected)
+        assertFalse(voices.showUpgradeNotice)
+    }
+
     @Test fun missingVoiceDoesNotFallBackAndTypingDefersSynthesis() {
+        stageVoice(app, ReadingVoice.HTET_MYAT)
         val item = SavedReading("Hello", ReadingVoice.SHOON, 1f)
         item.save(app)
         SavedReading("Waiting", ReadingVoice.HTET_MYAT, 1f).save(app)
         val library = app.savedAudio
         library.busy(this, true)
         library.resume(this)
-        for (i in 0 until 200) {
-            shadowOf(Looper.getMainLooper()).idle()
-            if (library.items.isNotEmpty()) break
-            Thread.sleep(10)
+        fun awaitState(expected: AudioState) {
+            repeat(200) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (library.items.singleOrNull { it.reading == item }?.state == expected) return
+                Thread.sleep(10)
+            }
+            assertEquals(expected, library.items.singleOrNull { it.reading == item }?.state)
         }
-        assertEquals(AudioState.MISSING_VOICE, library.items.single { it.reading == item }.state)
+        awaitState(AudioState.MISSING_VOICE)
+        stageVoice(app, ReadingVoice.SHOON)
+        awaitState(AudioState.WAITING)
+        ReadingVoices(app).remove(ReadingVoice.SHOON)
+        awaitState(AudioState.MISSING_VOICE)
         assertEquals(AudioState.WAITING, library.items.single { it.reading != item }.state)
         assertFalse(item.audio(app).exists())
         library.pause(this)
         library.busy(this, false)
     }
+}
+
+// Sparse files exercise availability and selection only. Smoke.voices uses real weights.
+internal fun stageVoice(context: android.content.Context, voice: ReadingVoice) {
+    val library = ReadingVoices(context)
+    val pack = library.pack(voice)
+    pack.folder.mkdirs()
+    pack.sizes.forEach { (name, size) ->
+        java.io.RandomAccessFile(pack.folder.resolve(name), "rw").use { it.setLength(size) }
+    }
+    library.didInstall(voice)
 }

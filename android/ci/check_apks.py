@@ -91,7 +91,7 @@ def check_product(path):
         for file in Path("app/src/main/assets").rglob("*"):
             if file.is_file():
                 name = file.relative_to("app/src/main").as_posix()
-                if name in {"assets/speech/Burmese.mbt", "assets/nara/index.html",
+                if name.endswith(".nara") or name in {"assets/nara/pack/voice.json", "assets/speech/Burmese.mbt", "assets/nara/index.html",
                             "assets/nara/render.js", "assets/nara/pack/rules.json"} or (name.startswith("assets/nara/pack/") and
                         file.name != "english.js" and file.suffix in {".bin", ".onnx", ".wasm", ".mjs", ".js"}):
                     require(name not in apk.NameToInfo, f"Unexpected duplicate voice asset {name}")
@@ -100,10 +100,9 @@ def check_product(path):
                 if name.startswith("assets/voices/") and name.endswith(".m4a"):
                     require(apk.getinfo(name).compress_type == zipfile.ZIP_STORED,
                             f"Voice preview needs an uncompressed asset for openFd: {name}")
-        for model, size in (("encoder", 11512317), ("decoder", 56026926)):
-            voice = apk.getinfo(f"assets/nara-native/{model}.nara")
-            require(voice.compress_type == zipfile.ZIP_STORED and voice.file_size == size,
-                    f"Read Aloud requires the mapped Htet Myat Mixed {model}")
+        require(not any(name.endswith(".nara") or name.startswith("assets/nara/pack/") and
+                        name != "assets/nara/pack/english.js" for name in apk.namelist()),
+                "Read Aloud models must be downloaded separately")
         require(apk.getinfo("assets/speech/speech.ort").compress_type == zipfile.ZIP_STORED,
                 "Speech model must be directly mappable")
 

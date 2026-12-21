@@ -12,7 +12,7 @@ Type and edit
 Listen offline
 Use installed offline Android voices to listen to other languages and translations. For a shareable M4A, choose a Nara voice, tap Save Audio and keep MBoard open while it prepares the file.
 
-Tap the speaker above the keys to hear a draft, or open MSpeech to listen to typed or pasted text. Read Aloud works in Burmese and English. Htet Myat is included. Preview three other voices offline and download the ones you want.
+Tap the speaker above the keys to hear a draft, or open MSpeech to listen to typed or pasted text. Read Aloud works in Burmese and English. Preview four voices offline and download your favorite for offline reading.
 
 Speak in Burmese
 Tap the keyboard microphone and pause to insert a phrase. For a voice note, open MSpeech Lite in the app, even before setting up the keyboard. Tap the round microphone for a quick note or ∞ for continuous recording. Keep recording through silence, with the screen locked or while using another app. Pause and resume, then tap Stop to save one transcript.

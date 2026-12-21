@@ -11,8 +11,8 @@ import notify
 /// Keep scripts bundled. Only allow verified voice data from the shared folder. Stream weights to WebContent
 /// without building a model-sized Data object in the extension.
 @MainActor private final class VoiceAssets: NSObject, WKURLSchemeHandler {
-    private let folder: URL?
-    init(folder: URL?) { self.folder = folder }
+    private let folder: URL
+    init(folder: URL) { self.folder = folder }
     private var loads = [ObjectIdentifier: Task<Void, Never>]()
 
     #if MSPEECH_LITE
@@ -41,7 +41,7 @@ import notify
                         "wasm": "application/wasm", "json": "application/json"][url.pathExtension] ?? "application/octet-stream"
             do {
                 let resource: URL
-                if let folder, ["/pack/voice.json", "/pack/encoder.onnx", "/pack/encoder.bin",
+                if ["/pack/voice.json", "/pack/encoder.onnx", "/pack/encoder.bin",
                                 "/pack/decoder.onnx", "/pack/decoder.bin"].contains(url.path) {
                     resource = folder.appendingPathComponent(url.lastPathComponent)
                 } else {
@@ -78,7 +78,7 @@ import notify
     private var ready = false
     private(set) var failed = false
 
-    init(in host: UIView, folder: URL?) {
+    init(in host: UIView, folder: URL) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(VoiceAssets(folder: folder), forURLScheme: "mboard-voice")
@@ -358,7 +358,8 @@ enum SystemReading {
         if synthesizer === synth { stop() }
     }
     @Published private(set) var selected = ReadingVoice.selected
-    let choices = ReadingVoice.installed
+    var choices: [ReadingVoice] { ReadingVoice.installed }
+    static let voiceSetup = "Download a voice in MBoard → အသံထွက်ဖတ်ပြခြင်း."
 
     func choose(_ choice: ReadingVoice, text: String, current: @escaping () -> Bool, prepare: @escaping () async -> Void) {
         language = "my"
@@ -440,13 +441,13 @@ enum SystemReading {
     }
 
     func prewarm(prepare: @escaping () async -> Void) {
-        guard setup == nil else { return }
+        guard setup == nil, let folder = selected?.folder else { return }
         setup = Task { [weak self] in
             guard !Task.isCancelled else { return }
             await prepare()
             guard !Task.isCancelled, let self, let host else { return }
             guard (try? await makeRoom(for: SpeechMemory.renderer)) == true else { return }
-            renderer = SpeechRenderer(in: host, folder: selected.folder)
+            renderer = SpeechRenderer(in: host, folder: folder)
             releaseWhenIdle()
         }
     }
@@ -457,7 +458,7 @@ enum SystemReading {
         // A memory warning during the draft scan must not immediately trigger
         // another automatic load when the panel appears. Play can still retry.
         guard current(), !active, status.isEmpty else { return }
-        if systemCode(text) != nil { close(); return }
+        if systemCode(text) != nil || selected?.folder == nil { close(); return }
         if previewText == text { return }
         if previewText != nil { stop() }
         prewarm(prepare: prepare)
@@ -491,6 +492,7 @@ enum SystemReading {
                 return
             }
         }
+        guard choice != nil else { close(Self.voiceSetup); return }
         idle?.cancel()
         active = true
         status = Self.preparing
@@ -789,7 +791,7 @@ struct SpeechPanel: View {
         let compact = count > 48 || text.split(whereSeparator: \.isNewline).count >= 3
         VStack(spacing: 0) {
             VStack(spacing: 1) {
-                let title = voice.systemCode(text).map(SystemReading.name) ?? voice.selected.name
+                let title = voice.systemCode(text).map(SystemReading.name) ?? voice.selected?.name ?? "Choose voice"
                     Menu {
                         voice.languageOptions()
                         ForEach(voice.choices) { choice in
@@ -823,6 +825,10 @@ struct SpeechPanel: View {
                         Text(voice.status).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("speechNotice")
                     }
+                    if !text.isEmpty && voice.status.isEmpty && voice.selected == nil && voice.systemCode(text) == nil {
+                        Text(ReadAloud.voiceSetup).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("voiceSetup")
+                    }
                     if !text.isEmpty {
                         Text(verbatim: text)
                             .font(compact ? .system(size: compactSize) : .body)
@@ -837,9 +843,14 @@ struct SpeechPanel: View {
                                          .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             .overlay {
                 if text.isEmpty && voice.status.isEmpty {
-                    Text("အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center).lineSpacing(6).padding(.vertical, 6)
+                    VStack(spacing: 6) {
+                        if voice.selected == nil && voice.systemCode(text) == nil {
+                            Text(ReadAloud.voiceSetup).font(.footnote).accessibilityIdentifier("voiceSetup")
+                        }
+                        Text("အသံထွက်ဖတ်ရန် စာကူးထည့်ပါ။")
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).lineSpacing(6).padding(.vertical, 6)
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
@@ -925,8 +936,8 @@ struct SpeechControls: View {
                     }.buttonStyle(SpeechIconStyle(primary: true)).accessibilityIdentifier("speechPlay")
                         .disabled(text.allSatisfy(\.isWhitespace))
                 }
-                if voice.systemCode(text) == nil {
-                    SaveAudioButton(text: text, voice: voice.selected, speed: voice.rate, writable: writable,
+                if voice.systemCode(text) == nil, let selected = voice.selected {
+                    SaveAudioButton(text: text, voice: selected, speed: voice.rate, writable: writable,
                                     current: current, error: $saveError)
                 }
             }

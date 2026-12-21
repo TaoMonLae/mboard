@@ -18,7 +18,19 @@ private extension SpeechCapture {
 
 #if targetEnvironment(simulator)
 final class SpeechPreviewTests: XCTestCase {
+    // Run on a disposable simulator. Never ship test weights in a target.
+    private func installTestVoice() throws -> URL {
+        if let existing = ReadingVoice.htetMyat.folder { return existing }
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let pack = try XCTUnwrap(ReadingVoice.htetMyat.pack)
+        let archive = repo.appendingPathComponent("releases/voices-v1/" + pack.source.lastPathComponent)
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: archive.path), "Stage the local Htet Myat release ZIP")
+        try pack.install(archive: archive, in: XCTUnwrap(VoicePack.root))
+        return try XCTUnwrap(ReadingVoice.htetMyat.folder)
+    }
+
     @MainActor func testSavedAudioRebuildsDamagedOutputAndDropsMissingFile() async throws {
+        _ = try installTestVoice()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let store = SavedAudioStore(root: root)
         let item = SavedAudio(text: "Hello world.", voice: .htetMyat, speed: 1)
@@ -57,6 +69,7 @@ final class SpeechPreviewTests: XCTestCase {
     }
 
     @MainActor func testInterruptedSavedAudioKeepsOnlyTheRequest() async throws {
+        let installed = try installTestVoice()
         let host = UIView()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -64,7 +77,7 @@ final class SpeechPreviewTests: XCTestCase {
         let item = SavedAudio(text: "Hello world. Please save this reading.", voice: .htetMyat, speed: 1)
         try store.save(item)
         let folder = try store.folder(item.id)
-        let task = Task { try await SavedAudioRender.generate(item, folder: folder, voice: nil, host: host) }
+        let task = Task { try await SavedAudioRender.generate(item, folder: folder, voice: installed, host: host) }
         for _ in 0..<100 where host.subviews.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertFalse(host.subviews.isEmpty)
         task.cancel()
@@ -78,6 +91,7 @@ final class SpeechPreviewTests: XCTestCase {
     }
 
     @MainActor func testSavedAudioIsPlayableAtTheChosenSpeed() async throws {
+        let installed = try installTestVoice()
         let host = UIView()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -87,7 +101,7 @@ final class SpeechPreviewTests: XCTestCase {
             let item = SavedAudio(text: "မင်္ဂလာပါ။ Hello world.", voice: .htetMyat, speed: speed)
             try store.save(item)
             let folder = try store.folder(item.id)
-            let file = try await SavedAudioRender.generate(item, folder: folder, voice: nil, host: host)
+            let file = try await SavedAudioRender.generate(item, folder: folder, voice: installed, host: host)
             let player = try AVAudioPlayer(contentsOf: file.url)
             XCTAssertGreaterThan(player.duration, 0.5)
             durations.append(player.duration)
@@ -154,6 +168,7 @@ final class SpeechPreviewTests: XCTestCase {
     }
 
     @MainActor func testSilentPreviewWaitsForPlayAndDiscardsReplacedAudio() async throws {
+        _ = try installTestVoice()
         let host = UIView()
         let voice = ReadAloud(host: host)
         defer { voice.close() }
@@ -179,6 +194,7 @@ final class SpeechPreviewTests: XCTestCase {
     }
 
     @MainActor func testPlayRebuildsTerminatedPreview() async throws {
+        _ = try installTestVoice()
         let host = UIView()
         let voice = ReadAloud(host: host)
         defer { voice.close() }
@@ -193,6 +209,7 @@ final class SpeechPreviewTests: XCTestCase {
     }
 
     @MainActor func testIdleReleaseDuringSynthesisAndPlayBeforePreviewCompletes() async throws {
+        _ = try installTestVoice()
         let host = UIView()
         let voice = ReadAloud(host: host, idleTimeout: .milliseconds(250))
         defer { voice.close() }
@@ -217,7 +234,8 @@ final class SpeechPreviewTests: XCTestCase {
         XCTAssertEqual(host.subviews.count, 1)
     }
 
-    @MainActor func testMemoryWarningDuringDraftScanPreventsAutomaticReload() async {
+    @MainActor func testMemoryWarningDuringDraftScanPreventsAutomaticReload() async throws {
+        _ = try installTestVoice()
         let host = UIView()
         let voice = ReadAloud(host: host)
         defer { voice.close() }

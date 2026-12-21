@@ -14,7 +14,7 @@ enum ReadingVoice: String, Codable, CaseIterable, Identifiable {
     var gender: String { self == .shoon || self == .thazin ? "အမျိုးသမီးအသံ" : "အမျိုးသားအသံ" }
     var pack: VoicePack? { VoicePack.catalog.first { $0.id == self } }
 
-    static var installed: [Self] { allCases.filter { $0 == .htetMyat || $0.folder != nil } }
+    static var installed: [Self] { allCases.filter { $0.folder != nil } }
     var folder: URL? {
         guard let pack else { return nil }
         if let root = VoicePack.root, pack.ready(in: root) { return pack.folder(in: root) }
@@ -22,14 +22,15 @@ enum ReadingVoice: String, Codable, CaseIterable, Identifiable {
         return pack.folder(in: legacy)
     }
 
-    static var selected: Self {
-        guard let raw = KeyboardPreferences.readingVoiceID, let voice = Self(rawValue: raw),
-              voice.folder != nil else { return .htetMyat }
-        return voice
+    static var selected: Self? {
+        if let raw = KeyboardPreferences.readingVoiceID, let voice = Self(rawValue: raw), voice.folder != nil {
+            return voice
+        }
+        return allCases.first { $0.folder != nil }
     }
 
     @discardableResult func select() -> Bool {
-        guard self == .htetMyat || folder != nil else { return false }
+        guard folder != nil else { return false }
         return KeyboardPreferences.saveReadingVoice(rawValue)
     }
 }

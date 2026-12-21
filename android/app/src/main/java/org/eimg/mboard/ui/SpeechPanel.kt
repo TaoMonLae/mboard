@@ -195,11 +195,12 @@ internal class SpeechPanel(context: Context, close: () -> Unit) : Tray(context, 
         val preparing = active && !paused && status == BurmeseVoice.PREPARING
         progress.visibility = if (preparing) VISIBLE else GONE
         heading.setTextColor(if (preparing) palette.accent else palette.ink)
-        val title = if (active) status else language?.let(Languages::name) ?: voices.selected.title
+        val title = if (active) status else language?.let(Languages::name) ?: voices.selected?.title ?: "Choose voice"
         heading.text = context.getString(R.string.speech_voice_menu, title)
-        save.button.visibility = if (language == null) VISIBLE else GONE
+        val needsVoice = language == null && voices.selected == null
+        save.button.visibility = if (language == null && !needsVoice) VISIBLE else GONE
         val error = !active && status.isNotEmpty()
-        notice.show(if (error) status else "", language)
+        notice.show(if (error) status else if (needsVoice) BurmeseVoice.VOICE_SETUP else "", language)
         if (error) scroll.scrollTo(0, 0)
         passage.visibility = if (error && !play.isEnabled) GONE else VISIBLE
         stop.visibility = if (active) VISIBLE else GONE

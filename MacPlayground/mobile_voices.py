@@ -88,7 +88,6 @@ console.log(JSON.stringify(readingPhrases(process.argv[1], convert)));
     for voice in ("htet-myat", "shoon", "thazin", "ko-banyar"):
         folder = pack(voice + "-mixed")
         preview(folder, voice, phrases)
-        if voice != "htet-myat":
-            catalog.append(archive(folder, voice))
+        catalog.append(archive(folder, voice))
     (LIBRARY / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
     (OUT / "SHA256SUMS").write_text("".join(f"{p['sha256']}  nara-{p['id']}-mixed.zip\n" for p in catalog))

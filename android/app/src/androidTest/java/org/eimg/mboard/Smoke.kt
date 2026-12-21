@@ -559,6 +559,15 @@ class Smoke : Instrumentation() {
             waitFor("Pause")
             check(SavedReading.duration(file) > 0)
             waitFor("Stop", true)
+            // A completed reading must still play after the last voice is removed.
+            runOnMainSync {
+                val voices = org.eimg.mboard.speech.ReadingVoices(targetContext)
+                voices.remove(reading.voice)
+                check(voices.selected == null)
+            }
+            waitFor("Play saved audio", true)
+            waitFor("Pause")
+            waitFor("Stop", true)
             runOnMainSync { targetContext.savedAudio.delete(targetContext.savedAudio.items) }
             awaitResult("Reading not deleted") { !file.exists() && !reading.metadata(targetContext).exists() }
         } finally { runOnMainSync { activity.finish() } }
@@ -599,6 +608,15 @@ class Smoke : Instrumentation() {
     override fun onStart() {
         var installed: org.eimg.mboard.translation.ModelPack? = null
         val result = runCatching {
+            if (suite in setOf("saved", "reader", "aloud")) {
+                val library = org.eimg.mboard.speech.ReadingVoices(targetContext)
+                val choice = org.eimg.mboard.speech.ReadingVoice.HTET_MYAT
+                val pack = library.pack(choice)
+                targetContext.cacheDir.resolve(pack.zip.name).copyTo(pack.partial, overwrite = true)
+                pack.download(org.eimg.mboard.translation.ModelPack.Work(pack.zip.bytes))
+                runOnMainSync { library.didInstall(choice) }
+                check(library.selected == choice)
+            }
             if (suite == "saved") {
                 checkSavedAudio()
                 return@runCatching
@@ -630,7 +648,7 @@ class Smoke : Instrumentation() {
             }
             if (suite == "voices") {
                 val library = org.eimg.mboard.speech.ReadingVoices(targetContext)
-                check(library.installed().size == 1) { "Requires a new disposable test profile" }
+                check(library.installed().isEmpty() && library.selected == null) { "Requires a new disposable test profile" }
                 val samples = mutableSetOf<Int>()
                 for (choice in org.eimg.mboard.speech.ReadingVoice.entries) {
                     targetContext.assets.openFd("voices/${choice.id}.m4a").use {
@@ -641,15 +659,14 @@ class Smoke : Instrumentation() {
                             check(player.duration in 3000..7000)
                         } finally { player.release() }
                     }
-                    if (choice.included) continue
                     val pack = library.pack(choice)
                     check(targetContext.cacheDir.resolve(pack.zip.name).isFile)
                     targetContext.cacheDir.resolve(pack.zip.name).copyTo(pack.partial, overwrite = true)
                     pack.download(org.eimg.mboard.translation.ModelPack.Work(pack.zip.bytes))
-                    check(pack.ready() && library.selected.included)
-                    library.select(choice)
+                    check(pack.ready())
+                    runOnMainSync { library.didInstall(choice) }
                     check(library.selected == choice)
-                    org.eimg.mboard.speech.Nara(targetContext.assets, false, pack.folder).use { model ->
+                    org.eimg.mboard.speech.Nara(false, pack.folder).use { model ->
                         var frames = 0
                         var hash = 1
                         model.render(org.json.JSONArray("""[{"symbols":["miɴ→","ɡə","la→","pa→","."],"sentenceEnd":true}]"""),
@@ -659,8 +676,8 @@ class Smoke : Instrumentation() {
                         }
                         check(frames > 1000 && samples.add(hash))
                     }
-                    library.remove(choice)
-                    check(library.selected.included && !pack.ready())
+                    runOnMainSync { library.remove(choice) }
+                    check(library.selected == null && !pack.ready())
                 }
                 return@runCatching
             }

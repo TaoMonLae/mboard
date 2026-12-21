@@ -55,7 +55,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
 
     private fun session(): Nara {
         val choice = export?.voice ?: voices.selected
-        val folder = if (choice.included) null else voices.pack(choice).folder
+        val folder = voices.pack(requireNotNull(choice)).folder
         model?.let {
             if (it.folder == folder) return it
             it.close()
@@ -65,7 +65,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         idle = null
         val voice = if (fast && warm != null && warm.folder == folder) warm else {
             warm?.close()
-            Nara(app.assets, fast, folder)
+            Nara(fast, folder)
         }
         model = voice
         return voice
@@ -98,7 +98,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     // interface is exposed and web requests and general file access are blocked.
     @SuppressLint("SetJavaScriptEnabled")
     fun prepare() {
-        if (closed.get() || frontend != null) return
+        if (closed.get() || frontend != null || (export == null && voices.selected == null)) return
         try {
             val page = WebView(app)
             frontend = page
@@ -147,7 +147,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         cachedText = null
         replay = null
         prepare()
-        if (!fast || closed.get()) return
+        if (!fast || closed.get() || voices.selected == null) return
         try { Passage.validate(text) } catch (_: Passage.Problem) { return }
         request = SpeechQueue(text, fast)
         pending = text
@@ -165,9 +165,9 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
         prepare()
     }
 
-    fun changeVoice(choice: ReadingVoice) {
+    fun changeVoice(choice: ReadingVoice?) {
         if (closed.get()) return
-        voices.select(choice)
+        choice?.let(voices::select)
         selected = voices.selected
         stopPlayback()
         replay = null
@@ -208,6 +208,10 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
                 system = reader
                 reader.start(app, speed)
             } catch (_: RuntimeException) { finish(SystemReading.UNAVAILABLE) }
+            return
+        }
+        if (voices.selected == null) {
+            stop(VOICE_SETUP)
             return
         }
         if (request?.text != text) stopPlayback()
@@ -390,6 +394,7 @@ internal class BurmeseVoice(context: Context, private val fast: Boolean = hasRoo
     }
 
     companion object {
+        const val VOICE_SETUP = "Download a voice in MBoard → အသံထွက်ဖတ်ပြခြင်း."
         const val LIMIT_MESSAGE = "စာလုံးရေ ၂၀၀၀ သို့မဟုတ် 32 KiB ထက် မကျော်ရပါ။"
         private const val READING = "အသံထွက်ဖတ်နေသည်"
         const val PREPARING = "ခဏစောင့်ပါ..."

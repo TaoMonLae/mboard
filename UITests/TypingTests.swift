@@ -1091,6 +1091,11 @@ final class TypingTests: XCTestCase {
         let card = app.cells["openReadingVoices"]
         for _ in 0..<5 where !card.isHittable { app.tables.firstMatch.swipeUp() }
         card.tap()
+        let first = app.buttons["download-htet-myat"]
+        if first.waitForExistence(timeout: 3) {
+            first.tap()
+            XCTAssertTrue(app.buttons["select-htet-myat"].waitForExistence(timeout: 180))
+        }
         let download = app.buttons["download-shoon"]
         XCTAssertTrue(download.waitForExistence(timeout: 5))
         download.tap()

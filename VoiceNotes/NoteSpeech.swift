@@ -407,7 +407,7 @@ struct TextReader: View {
     }
 
     private var voiceMenu: some View {
-        let title = voice.systemCode(draft.text).map(SystemReading.name) ?? selected.name
+        let title = voice.systemCode(draft.text).map(SystemReading.name) ?? selected?.name ?? "Choose voice"
         return Menu {
             voice.languageOptions()
             ForEach(installed) { choice in
@@ -417,7 +417,7 @@ struct TextReader: View {
                     if !choice.select() { draft.notice = "Couldn’t select this voice." }
                     refreshVoices()
                 } label: {
-                    if choice == selected && title == selected.name { Label(choice.name, systemImage: "checkmark") }
+                    if choice == selected && title == selected?.name { Label(choice.name, systemImage: "checkmark") }
                     else { Text(choice.name) }
                 }
             }
@@ -440,7 +440,7 @@ struct TextReader: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             refreshVoices()
         }
-        .onReceive(NotificationCenter.default.publisher(for: VoiceDownloads.installed)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: VoiceDownloads.libraryChanged)) { _ in
             refreshVoices()
         }
         .onChange(of: editing) { focused in
@@ -529,13 +529,17 @@ struct TextReader: View {
                 if !type.isAccessibilitySize { Spacer(minLength: 0) }
                 PlaybackSpeed(rate: $voice.rate)
             }.padding(.horizontal, 2)
+            let needsVoice = selected == nil && voice.systemCode(draft.text) == nil
             HStack {
                 Button {
                     editing = false
                     draft.notice = ""
-                    speech.play(draft.text, from: .reader)
+                    if needsVoice { managingVoices = true }
+                    else { speech.play(draft.text, from: .reader) }
                 } label: {
-                    if voice.isPreparing {
+                    if needsVoice {
+                        Label("Choose a voice", systemImage: "arrow.down.circle").frame(maxWidth: .infinity)
+                    } else if voice.isPreparing {
                         SpeechPreparationLabel(color: .white).frame(maxWidth: .infinity)
                     } else {
                         HStack(spacing: 8) {
@@ -552,14 +556,14 @@ struct TextReader: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityHint(voice.isPreparing ? "Pause" : "")
-                .disabled(count == nil || draft.text.allSatisfy(\.isWhitespace) || draft.text.utf8.contains(0))
+                .disabled(!needsVoice && (count == nil || draft.text.allSatisfy(\.isWhitespace) || draft.text.utf8.contains(0)))
                 .accessibilityIdentifier("readerPlay")
                 if voice.active {
                     Button { speech.close() } label: {
                         Label("Stop", systemImage: "stop.fill")
                     }.buttonStyle(SpeechIconStyle()).accessibilityIdentifier("readerStop")
                 }
-                if voice.systemCode(draft.text) == nil {
+                if voice.systemCode(draft.text) == nil, let selected {
                     SaveAudioButton(text: draft.text, voice: selected, speed: voice.rate, error: $saveError)
                 }
             }

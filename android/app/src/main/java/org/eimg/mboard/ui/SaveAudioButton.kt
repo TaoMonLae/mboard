@@ -19,8 +19,8 @@ internal class SaveAudioButton(context: Context, private val feedback: () -> Uni
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
-    fun update(text: String, voice: ReadingVoice, speed: Float, valid: Boolean) {
-        val next = if (valid) Input(text, voice, speed) else null
+    fun update(text: String, voice: ReadingVoice?, speed: Float, valid: Boolean) {
+        val next = if (valid && voice != null) Input(text, voice, speed) else null
         if (next != null && next == input && saved?.metadata(button.context)?.isFile != false) return
         input = next
         saved = null

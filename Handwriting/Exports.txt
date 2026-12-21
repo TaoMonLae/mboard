@@ -1,0 +1,5 @@
+_OBJC_CLASS_$_MLK*
+_OBJC_METACLASS_$_MLK*
+_MLKDigitalInkRecognitionModelIdentifierMy
+_MLKModelDownloadDidSucceedNotification
+_MLKModelDownloadDidFailNotification

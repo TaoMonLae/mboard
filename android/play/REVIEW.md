@@ -2,7 +2,7 @@
 
 For handwriting, download the Burmese model under လက်ရေး in the app. Open Keyboard tools → လက်ရေး, draw a letter and select a candidate. Hold Backspace to remove strokes and then text.
 
-In Read Aloud, use Htet Myat to save a reading. Keep MBoard open while it prepares the M4A, then play or share it from Saved Audio. System voices are playback-only. Tap Play to use an installed offline Android voice. The voice installer is separate from translation downloads.
+In Read Aloud, download Htet Myat and use it to save a reading. Keep MBoard open while it prepares the M4A, then play or share it from Saved Audio. System voices are playback-only. Tap Play to use an installed offline Android voice. The voice installer is separate from translation downloads.
 
 No sign-in is required. Enable and select MBoard in Android keyboard settings. Microphone permission is optional. Download the translation model in MBoard → Translation.
 
@@ -10,7 +10,7 @@ To test MSpeech Lite before keyboard setup, open the MSpeech tab. Tap ∞, allow
 
 For quick notes, tap the round microphone. A pause in speech ends the note. Keyboard dictation inserts a phrase in the current editor and stays out of note history.
 
-Tap the speaker above the keys to hear a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and press Play. Htet Myat and the four samples work offline without microphone permission. The other three voices are optional downloads from GitHub.
+Tap the speaker above the keys to hear a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and press Play. The four samples and any downloaded voices work offline without microphone permission. Choose a voice to download from GitHub before playback.
 
 Tap the bookmark for Saved Text. Clipboard history starts on. While enabled, it reads newly copied text from plain and formatted copies while the keyboard service runs, even when hidden. Use invented text. Turn it off in Keyboard Preferences to clear recent copies.
 

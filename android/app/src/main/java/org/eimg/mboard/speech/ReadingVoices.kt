@@ -13,12 +13,12 @@ internal enum class ReadingVoice(val id: String, val title: String, val female: 
     THAZIN("thazin", "Thazin", true), KO_BANYAR("ko-banyar", "Ko Banyar");
 
     val gender get() = if (female) "အမျိုးသမီးအသံ" else "အမျိုးသားအသံ"
-    val included get() = this == HTET_MYAT
 }
 
 /** App-private storage. Only complete, verified directories are visible to the keyboard. */
 internal class ReadingVoices(context: Context) {
-    private val prefs = context.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
     private val root = File(context.filesDir, VERSION)
     private val packs = context.assets.open("voices/catalog.json").bufferedReader().use { input ->
         val catalog = JSONArray(input.readText())
@@ -35,28 +35,60 @@ internal class ReadingVoices(context: Context) {
         }.toMap()
     }
     fun pack(voice: ReadingVoice) = packs.getValue(voice)
-    fun installed() = ReadingVoice.entries.filter { it.included || pack(it).ready() }
-    val selected: ReadingVoice get() {
+    fun installed() = ReadingVoice.entries.filter { pack(it).ready() }
+
+    val selected: ReadingVoice? get() {
         val id = prefs.getString(KEY, null)
-        val choice = ReadingVoice.entries.firstOrNull { it.id == id }
-        return if (choice != null && !choice.included && pack(choice).ready()) choice else ReadingVoice.HTET_MYAT
+        val preferred = ReadingVoice.entries.firstOrNull { it.id == id }
+        return preferred?.takeIf { pack(it).ready() } ?: ReadingVoice.entries.firstOrNull { pack(it).ready() }
     }
+
+    val showUpgradeNotice get() = prefs.getBoolean(NOTICE, false) && selected == null
+
     fun select(voice: ReadingVoice) {
-        if (voice in installed()) prefs.edit().putString(KEY, voice.id).apply()
+        if (pack(voice).ready()) prefs.edit().putString(KEY, voice.id).putBoolean(NOTICE, false).apply()
     }
-    fun resetMissingSelection(voice: ReadingVoice) {
-        if (!voice.included && prefs.getString(KEY, null) == voice.id && !pack(voice).ready()) {
-            select(ReadingVoice.HTET_MYAT)
+
+    // An older install may have packs but no explicit choice, or point at the
+    // former bundled voice. Keep its current fallback when another pack arrives.
+    fun pinSelection() {
+        val current = selected
+        if (prefs.getString(KEY, null) != current?.id) {
+            prefs.edit().putString(KEY, current?.id).apply()
         }
     }
+
+    // Record the first completed choice. Subsequent downloads must not change it.
+    fun didInstall(voice: ReadingVoice) {
+        if (!pack(voice).ready()) return
+        val prior = prefs.getString(KEY, null)
+        val preferred = ReadingVoice.entries.firstOrNull { it.id == prior && pack(it).ready() }
+        select(preferred ?: voice)
+        app.savedAudio.refresh()
+    }
+
     fun remove(voice: ReadingVoice) {
-        val pack = pack(voice)
-        check(pack.folder.deleteRecursively())
-        resetMissingSelection(voice)
+        val wasSelected = voice == selected
+        check(pack(voice).folder.deleteRecursively())
+        if (wasSelected) prefs.edit().putString(KEY, selected?.id).apply()
         BurmeseVoice.releaseWarmVoice()
+        app.savedAudio.refresh()
     }
 
     companion object {
+        private const val NOTICE = "readingVoiceUpgradeNotice"
+
+        // Snapshot once, before a later app update can make a fresh install look like an upgrade.
+        fun recordUpgrade(context: Context) {
+            val prefs = context.getSharedPreferences("keyboard", Context.MODE_PRIVATE)
+            if (prefs.contains(NOTICE)) return
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val upgraded = info.firstInstallTime < info.lastUpdateTime
+            val current = if (upgraded) ReadingVoices(context).selected else null
+            prefs.edit().putBoolean(NOTICE, upgraded && current == null)
+                .putString(KEY, current?.id).apply()
+        }
+
         const val KEY = "readingVoice"
         const val VERSION = "voices-v1"
         const val RELEASES = "https://github.com/eimg/mboard/releases/"

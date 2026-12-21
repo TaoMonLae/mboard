@@ -5,12 +5,14 @@ import Foundation
 @MainActor final class VoiceDownloads: NSObject, ObservableObject, @preconcurrency URLSessionDownloadDelegate {
     static let shared = VoiceDownloads()
     static let identifier = "com.eimg.mboard.voices-v1"
-    static let installed = Notification.Name("MBoard.voiceInstalled")
+    static let libraryChanged = Notification.Name("MBoard.voiceLibraryChanged")
     enum State: Equatable {
         case downloading(Int64), paused(Int64), checking, failed
     }
     @Published private(set) var states: [ReadingVoice: State] = [:]
     @Published private(set) var restoring = true
+    private static let noticeKey = "readingVoiceUpgradeNotice"
+    @Published private(set) var showUpgradeNotice: Bool
     private var tasks: [ReadingVoice: URLSessionDownloadTask] = [:]
     private var finishedEvents: (() -> Void)?
     private var delivered = false
@@ -22,6 +24,17 @@ import Foundation
     }()
 
     override private init() {
+        // Older builds did not record a build number. Snapshot evidence of prior use
+        // once, before a new install can create its own settings or recordings.
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.noticeKey) == nil {
+            let priorUse = KeyboardPreferences.readingVoiceID != nil ||
+                defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?["lastMBoardTab"] != nil ||
+                [TranscriptStore().file, SavedAudioStore().root, KeyboardPreferences.sharedFile]
+                    .compactMap { $0 }.contains { FileManager.default.fileExists(atPath: $0.path) }
+            defaults.set(priorUse && ReadingVoice.selected == nil, forKey: Self.noticeKey)
+        }
+        showUpgradeNotice = defaults.bool(forKey: Self.noticeKey)
         super.init()
         Task {
             // A migration can require copying weights across containers.
@@ -51,6 +64,7 @@ import Foundation
                 else { verify(pack, file) }
             }
             restoring = false
+            refreshInstalled()
             finishIfReady()
         }
     }
@@ -65,6 +79,15 @@ import Foundation
     }
     // MSpeech may have installed a voice while this app was suspended.
     func refreshInstalled() {
+        if let selected = ReadingVoice.selected {
+            // Preserve an existing fallback across later downloads, including
+            // voices migrated from an older build without an explicit choice.
+            if KeyboardPreferences.readingVoiceID != selected.id { selected.select() }
+            if showUpgradeNotice {
+                UserDefaults.standard.set(false, forKey: Self.noticeKey)
+                showUpgradeNotice = false
+            }
+        }
         for voice in Array(tasks.keys) where voice.folder != nil { cancel(voice) }
     }
 
@@ -134,11 +157,7 @@ import Foundation
     }
     private func verify(_ pack: VoicePack, _ file: URL) {
         states[pack.id] = .checking
-        // A lost or incomplete pack must not become selected just because
-        // the user downloaded a replacement.
-        if KeyboardPreferences.readingVoiceID == pack.id.rawValue && pack.id.folder == nil {
-            ReadingVoice.htetMyat.select()
-        }
+        refreshInstalled()
         Task {
             let valid = await Task.detached(priority: .utility) {
                 defer { try? FileManager.default.removeItem(at: file) }
@@ -147,7 +166,10 @@ import Foundation
                 catch { return false }
             }.value
             states[pack.id] = valid ? nil : .failed
-            if valid { NotificationCenter.default.post(name: Self.installed, object: nil) }
+            if valid {
+                refreshInstalled()
+                NotificationCenter.default.post(name: Self.libraryChanged, object: nil)
+            }
             finishIfReady()
         }
     }

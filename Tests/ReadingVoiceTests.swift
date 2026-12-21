@@ -70,7 +70,7 @@ final class ReadingVoiceTests: XCTestCase {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let library = repo.appendingPathComponent("android/app/src/main/assets/voices")
         let packs = try JSONDecoder().decode([VoicePack].self, from: Data(contentsOf: library.appendingPathComponent("catalog.json")))
-        XCTAssertEqual(packs.map(\.id), Array(ReadingVoice.allCases.dropFirst()))
+        XCTAssertEqual(packs.map(\.id), ReadingVoice.allCases)
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)

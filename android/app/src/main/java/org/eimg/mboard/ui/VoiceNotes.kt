@@ -3,6 +3,7 @@ package org.eimg.mboard.ui
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import org.eimg.mboard.R
 import org.eimg.mboard.speech.NoteRecording
 import org.eimg.mboard.speech.Recording
+import org.eimg.mboard.speech.ReadingVoices
 import org.eimg.mboard.speech.VoiceUpdate
 import org.eimg.mboard.speech.Note
 import org.eimg.mboard.speech.Notebook
@@ -320,8 +322,14 @@ class VoiceNotes : MBoardActivity() {
         save.observer?.invoke()
     }
 
+    // The first voice can finish downloading after the user returns to the draft.
+    private val voiceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == ReadingVoices.KEY) reader?.refreshVoice()
+    }
+
     override fun onResume() {
         super.onResume()
+        prefs.data.registerOnSharedPreferenceChangeListener(voiceListener)
         reader?.refreshVoice()
         maintainAudio()
         updateOptions()
@@ -347,6 +355,7 @@ class VoiceNotes : MBoardActivity() {
     }
 
     override fun onPause() {
+        prefs.data.unregisterOnSharedPreferenceChangeListener(voiceListener)
         notice.removeCallbacks(expireAudio)
         playback.stop()
         collapse()

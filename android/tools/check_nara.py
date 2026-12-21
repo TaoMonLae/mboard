@@ -28,7 +28,7 @@ const fs = require('fs');
 const englishTable = require('vm').runInNewContext(fs.readFileSync('pack/english.js', 'utf8')+';englishTable');
 const convert = burmeseFrontend(JSON.parse(fs.readFileSync('pack/rules.json','utf8')));
 const inputs = JSON.parse(fs.readFileSync(0,'utf8'));
-const vocab = JSON.parse(fs.readFileSync('pack/voice.json', 'utf8')).vocab;
+const vocab = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')).vocab;
 const unknown = convert('qzx'.repeat(600));
 if (unknown.length !== 1800) throw Error('Unknown word letters were skipped');
 const assert = require('node:assert/strict');
@@ -67,7 +67,7 @@ for (const input of [...inputs, sample, 'qzx'.repeat(600), "AI USB WiFi can't", 
 }
 console.log(JSON.stringify(inputs.map(text => convert(text).join(' '))));
 """
-actual = json.loads(subprocess.check_output(['node', '-e', script], cwd=folder,
+actual = json.loads(subprocess.check_output(['node', '-e', script, lab / '.build/packs/htet-myat-mixed/voice.json'], cwd=folder,
                                            input=json.dumps(samples), text=True))
 for sample, result in zip(samples, actual, strict=True):
     expected = mixed[sample] if sample in mixed else phonemize(verbalize(sample))

@@ -1783,6 +1783,7 @@ class KeyboardTest {
     }
 
     @Test fun readAloudSaveKeepsDraftAndSettingsWithoutPlayback() {
+        stageVoice(activity, org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         val sample = "ကျောင်း မြန်မာ။ Hello world."
         val field = start(text = sample)
         tap("Read Aloud", "Playback speed 1.2×", "Save Audio")
@@ -1809,6 +1810,12 @@ class KeyboardTest {
         tap("Read Aloud")
         fun label(value: String) = view.descendants().filterIsInstance<TextView>().any { it.text == value }
         assertTrue(label("5 / 2,000"))
+        val setup = view.descendants().filterIsInstance<TextView>().single { it.text == "Choose a voice" }
+        assertTrue(setup.performClick())
+        val request = shadowOf(activity.application).nextStartedActivity
+        assertEquals("org.eimg.mboard.ui.ReadingVoicesActivity", request.component?.className)
+        assertNull(request.extras)
+        assertNull(request.data)
         tap("Playback speed 1.2×")
         assertTrue(view.descendants().single { it.contentDescription == "Playback speed 1.2×" }.isSelected)
         for ((text, name) in listOf("สวัสดี" to "Thai", "你好" to "Chinese", "日本語です" to "Japanese")) {
@@ -1833,6 +1840,7 @@ class KeyboardTest {
     }
 
     @Test fun disconnectDuringPreparationStopsSpeechAndLeavesDraftAlone() {
+        stageVoice(activity, org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         val field = start(text = "မင်္ဂလာပါ။")
         tap("Read Aloud", "Play")
         fun has(name: String) = view.descendants().any { it.contentDescription == name && it.visibility == View.VISIBLE }

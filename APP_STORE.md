@@ -61,7 +61,7 @@ Keep voice notes
 Open the MSpeech tab to record a quick note or tap ∞ for continuous recording, even before installing the keyboard. Pause and resume, or keep recording with the screen locked. Browse transcripts by date, replay recordings, edit a saved note or translate it. Choose how long to keep original audio or turn it off. Notes stay on your device.
 
 Listen offline
-Tap the speaker on the keyboard to listen to a draft without changing it. In MSpeech, type or paste Burmese and English text to hear it aloud. Htet Myat is included. Preview three more voices offline and download the ones you want.
+Tap the speaker on the keyboard to listen to a draft without changing it. In MSpeech, type or paste Burmese and English text to hear it aloud. Preview four voices offline and download your favorite for offline reading.
 
 Make the keyboard yours
 Type the Burmese e vowel before or after the consonant. Hold keys for stacked consonants or English accents. Adjust keyboard height and letter sizes, save reusable replies in Saved Text, search emoji in either language, turn on the number row or choose a color or photo theme. Typing, suggestions, emoji and draft translation work with Full Access off.
@@ -96,7 +96,7 @@ Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal 
 
 For handwriting, download the optional Burmese model under လက်ရေး in the app. In the practice field open the MBoard logo menu → လက်ရေး, draw a letter and tap a result to insert it. Recognition works offline after setup.
 
-To test Saved Audio without enabling the keyboard, open MSpeech → speaker, type “မင်္ဂလာပါ။ Hello.”, choose Htet Myat and tap Save Audio. Keep the app open and select Menu → Saved Audio to play or share the M4A. Saving from the keyboard requires Full Access. Apple voices are for playback only.
+To test Saved Audio without enabling the keyboard, open MSpeech → speaker, type “မင်္ဂလာပါ။ Hello.”, download Htet Myat from Choose a voice, return and tap Save Audio. Keep the app open and select Menu → Saved Audio to play or share the M4A. Saving from the keyboard requires Full Access. Apple voices are for playback only.
 
 To test continuous notes, open MSpeech in the app, tap ∞ and grant microphone access. No keyboard setup, Full Access or account is needed. Speak in Burmese, switch apps and return. The audio background mode lets this explicitly started note continue through silence, app switches and screen lock. Pause excludes speech and stops the timer. Resume, speak again and tap the red Stop button. Check the save confirmation in history and tap the waveform to hear the original. Open Details to inspect the transcript. Recognition runs locally. The MSpeech menu’s Original Recordings setting controls how long new notes keep audio on this device. The default is until deletion. Delete the sample from its note menu.
 
@@ -115,6 +115,6 @@ The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets sho
 - Compare quick and ∞ notes over a minute. During ∞, scroll up while text arrives, return to live, pause, resume, lock, unlock and stop. Verify one note, the active duration, search, paragraph editing, translation and playback. Interrupt a second test after a checkpoint and reopen. Check for duplicate text and missing sections before deleting the sample.
 
 - With Full Access off, listen to a bilingual draft and insert a saved reply. With access on, try a new copy during Paste, then paste again. Check that the draft survives playback, Stop and switching apps. After using translation and Saved Text, play a long passage, disconnect headphones, stop and start keyboard dictation.
-- Preview, download, select and remove a voice. Check that the keyboard and MSpeech Lite use the same voice and fall back to Htet Myat. Edit a sample note, reopen it and verify that its previous translation is gone.
+- Preview, download, select and remove a voice. Check that the keyboard and MSpeech Lite use the same voice and offer setup after removal of the last voice. Edit a sample note, reopen it and verify that its previous translation is gone.
 - Check microphone permission denial, interruptions, backgrounding, lock, rapid restart, repeated long phrases, memory use and typing in several host apps on physical devices. A speech fixture checks inference for one recording. Broader accuracy testing needs a held-out multi-speaker corpus.
 - On iOS 18 or later, replace saved MSpeech actions with the MBoard actions, verify Double and Triple Back Tap, then test both actions without standalone MSpeech. Check consecutive phrases, Stop, lock and Live Activity dismissal. For Translate with MBoard, check that the target follows Translate Draft. Verify that a selection is refused without editing. Try a cursor inside a Burmese draft, Close, Copy, Add Below, Replace and Undo. Include a length-limited field, a missing Apple language and an installed language in airplane mode.

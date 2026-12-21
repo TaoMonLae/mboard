@@ -4,7 +4,6 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sys
 import tarfile
 import urllib.request
@@ -27,8 +26,6 @@ if base64.b64encode(hashlib.sha512(args.runtime.read_bytes()).digest()).decode()
 with tarfile.open(args.runtime) as package:
     for name in ('ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'):
         (dest / name).write_bytes(package.extractfile('package/dist/' + name).read())
-for name in ('encoder.onnx', 'encoder.bin', 'decoder.onnx', 'decoder.bin', 'voice.json'):
-    shutil.copyfile(voice / name, dest / name)
 (assets / 'licenses/NaraMini.txt').write_text(
     (voice / 'NOTICE').read_text() + '\nMBoard modifications: Mixed INT4/INT8 compression, windowed inference and bilingual JavaScript frontend.\n\n'
     + (voice / 'LICENSE').read_text() + '\n\nEnglish pronunciations adapted from CMUdict\n\n'
@@ -49,11 +46,7 @@ rules.update(final={c: g.final_class(c) for c in g.ONSET},
 rules_json = json.dumps(rules, ensure_ascii=False)
 (dest / 'rules.json').write_text(rules_json)
 
-# The Android AAR can load single-file graphs straight from the APK.
-import onnx
+# Voice data is delivered separately on both platforms.
 native = assets / 'nara-native'
 native.mkdir(exist_ok=True)
 (native / 'rules.js').write_text('const phonemize = burmeseFrontend(' + rules_json + ');')
-for name in ('encoder', 'decoder'):
-    graph = onnx.load(voice / (name + '.onnx'))
-    onnx.save_model(graph, native / (name + '.nara'))

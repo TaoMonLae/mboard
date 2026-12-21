@@ -85,7 +85,7 @@ final class SavedAudioLibrary: ObservableObject {
         Publishers.CombineLatest3(RecordingSession.shared.$phase, keyboard.$active, keyboard.$starting)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _, _ in self?.schedule() }.store(in: &observers)
-        center.publisher(for: VoiceDownloads.installed).sink { [weak self] _ in
+        center.publisher(for: VoiceDownloads.libraryChanged).sink { [weak self] _ in
             self?.refresh()
         }.store(in: &observers)
     }
@@ -185,8 +185,7 @@ final class SavedAudioLibrary: ObservableObject {
                 try Task.checkCancellation()
                 guard let host, scan == nil, pending(item), items.contains(where: { $0.id == item.id }) else { return }
                 rendering = item.id
-                let voice = item.voice.folder
-                guard item.voice == .htetMyat || voice != nil else {
+                guard let voice = item.voice.folder else {
                     failures[item.id] = .missingVoice(item.voice)
                     return
                 }
@@ -198,7 +197,7 @@ final class SavedAudioLibrary: ObservableObject {
                 if scan != nil { refresh() }
             } catch {
                 if !Task.isCancelled {
-                    failures[item.id] = item.voice != .htetMyat && item.voice.folder == nil
+                    failures[item.id] = item.voice.folder == nil
                         ? .missingVoice(item.voice) : .generation
                 }
             }
@@ -209,7 +208,7 @@ final class SavedAudioLibrary: ObservableObject {
 enum SavedAudioRender {
     /// Use a separate, silent renderer. At most one model window is copied into
     /// the scratch file at a time. No audio session or playback engine is opened.
-    @MainActor static func generate(_ item: SavedAudio, folder: URL, voice: URL?, host: UIView) async throws -> SavedAudioFile {
+    @MainActor static func generate(_ item: SavedAudio, folder: URL, voice: URL, host: UIView) async throws -> SavedAudioFile {
         let source = folder.appendingPathComponent("source.wav")
         let output = folder.appendingPathComponent("preparing.m4a")
         let final = folder.appendingPathComponent(SavedAudioStore.audioName)
@@ -234,7 +233,7 @@ enum SavedAudioRender {
         return file
     }
 
-    @MainActor private static func synthesize(_ text: String, voice: URL?, host: UIView, to url: URL) async throws {
+    @MainActor private static func synthesize(_ text: String, voice: URL, host: UIView, to url: URL) async throws {
         let renderer = SpeechRenderer(in: host, folder: voice)
         defer { renderer.close() }
         // Cancelling the Swift task alone doesn't interrupt a WebKit inference.

@@ -30,6 +30,9 @@ jobs:
           python ../MacPlayground/fetch.py --mobile
           python ../MacPlayground/compress.py --voice htet-myat --profile mixed
           python tools/prepare_nara.py
+          mkdir -p ../releases/voices-v1
+          curl --fail --location --retry 3 --output ../releases/voices-v1/nara-htet-myat-mixed.zip \
+            https://github.com/eimg/mboard/releases/download/voices-v1/nara-htet-myat-mixed.zip
       - name: Prepare the authorized SDK and check both builds
         run: |
           set -euo pipefail

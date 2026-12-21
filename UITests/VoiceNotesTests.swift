@@ -3,6 +3,29 @@ import XCTest
 
 final class VoiceNotesTests: XCTestCase {
     #if DEBUG && targetEnvironment(simulator)
+    func testFirstVoiceSetupKeepsDraftAndOffersOfflineSamples() throws {
+        continueAfterFailure = false
+        let app = try launchCalendarHistory(days: 0)
+        app.buttons["openReadAloud"].tap()
+        let pick = app.buttons["readerPlay"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        try XCTSkipUnless(pick.label == "Choose a voice", "Use a clean simulator without downloaded voices")
+        XCTAssertFalse(app.buttons["saveAudio"].exists)
+        let draft = app.textViews["readerText"]
+        draft.tap()
+        draft.typeText("Hello")
+        pick.tap()
+        XCTAssertTrue(app.buttons["download-htet-myat"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["select-htet-myat"].exists)
+        XCTAssertTrue(app.staticTexts["Recommended"].exists)
+        XCTAssertFalse(app.staticTexts["voiceUpgradeNotice"].exists)
+        let preview = app.buttons["preview-htet-myat"]
+        preview.tap()
+        XCTAssertTrue(app.buttons["download-htet-myat"].exists)
+        app.buttons["closeReaderVoices"].tap()
+        XCTAssertEqual(draft.value as? String, "Hello")
+    }
+
     func testMenuSavedAudioVoiceNavigation() throws {
         continueAfterFailure = false
         let app = try launchCalendarHistory(days: 0)
@@ -17,7 +40,7 @@ final class VoiceNotesTests: XCTestCase {
         app.buttons["openSavedAudio"].tap()
         app.buttons["savedAudioOptions"].tap()
         app.buttons["Manage Voices"].tap()
-        XCTAssertTrue(app.buttons["select-htet-myat"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["preview-htet-myat"].waitForExistence(timeout: 5))
         app.buttons["closeSavedVoices"].tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         XCTAssertTrue(menu.isHittable)
@@ -143,20 +166,27 @@ final class VoiceNotesTests: XCTestCase {
             app.buttons["manageReadingVoices"].tap()
         }
         manage()
+        let notice = app.staticTexts["voiceUpgradeNotice"]
+        if ProcessInfo.processInfo.environment["MBOARD_TEST_VOICE_UPGRADE"] == "1" {
+            XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        }
         let download = app.buttons["download-thazin"]
         try XCTSkipUnless(download.waitForExistence(timeout: 5), "Use a simulator without Thazin installed.")
         download.tap()
         app.buttons["closeReaderVoices"].tap()
         let refreshed = expectation(for: NSPredicate(format: "value != %@", before), evaluatedWith: picker)
         wait(for: [refreshed], timeout: 180)
-        XCTAssertEqual(picker.label, selection)
+        XCTAssertEqual(picker.label, before == "0 installed voices" ? "Voice, Thazin" : selection)
         picker.tap()
         XCTAssertTrue(app.buttons["Thazin"].waitForExistence(timeout: 5))
         app.buttons["Manage Voices"].tap()
+        XCTAssertFalse(notice.exists)
+        XCTAssertFalse(app.staticTexts["Recommended"].exists)
         app.buttons["Options for Thazin"].tap()
         app.buttons["Remove Voice"].tap()
         app.alerts.buttons["Remove"].tap()
         XCTAssertTrue(download.waitForExistence(timeout: 5))
+        XCTAssertFalse(notice.exists)
         app.buttons["closeReaderVoices"].tap()
         XCTAssertEqual(picker.value as? String, before)
     }

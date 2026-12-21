@@ -20,6 +20,11 @@ struct ReadingVoicesView: View {
                     Link("YeeNyunn/nara-mini-v1 ↗", destination: Self.source)
                         .accessibilityHint("Opens the original model on Hugging Face")
                     Text("Optimized by MBoard").foregroundStyle(.secondary)
+                    if downloads.showUpgradeNotice && selected == nil {
+                        Text("MBoard ရဲ့ ဖိုင်အရွယ်အစားကို လျှော့ချနိုင်ဖို့ အသံတွေကို သီးခြားဒေါင်းလုဒ်လုပ်ရတဲ့စနစ် ပြောင်းထားပါတယ်။ အဆင်မပြေမှုအတွက် တောင်းပန်ပါတယ်။")
+                            .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
+                            .padding(.top, 6).accessibilityIdentifier("voiceUpgradeNotice")
+                    }
                 }.font(.subheadline).padding(.vertical, 4)
             }
             Section {
@@ -27,7 +32,7 @@ struct ReadingVoicesView: View {
                     row(voice)
                 }
             } footer: {
-                Text("အသံနမူနာကို နားထောင်ရန် ▶ ကို နှိပ်ပါ။ အသံရွေးရန် ဒေါင်းလုဒ်လုပ်ပြီးသော အသံအမည်ကို နှိပ်ပါ။")
+                Text("အသံနမူနာကို နားထောင်ရန် ▶ ကို နှိပ်ပါ။ ပထမဆုံး ဒေါင်းလုဒ်လုပ်သည့်အသံကို အလိုအလျောက် ရွေးပေးပါမည်။ အသံပြောင်းရန် ဒေါင်းလုဒ်လုပ်ထားသော အသံအမည်ကို နှိပ်ပါ။")
                     .lineSpacing(4)
             }
             if let message = error ?? sample.error {
@@ -48,6 +53,9 @@ struct ReadingVoicesView: View {
         .setupColumn()
         .navigationTitle(Self.title).navigationBarTitleDisplayMode(.inline)
         .onAppear { selected = .selected }
+        .onReceive(NotificationCenter.default.publisher(for: VoiceDownloads.libraryChanged)) { _ in
+            selected = .selected
+        }
         .onDisappear { sample.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .willStartKeyboardDictation)) { _ in sample.stop() }
         .onChange(of: phase) { if $0 != .active { sample.stop() } else { selected = .selected } }
@@ -56,20 +64,23 @@ struct ReadingVoicesView: View {
             Button("Remove", role: .destructive) { remove(voice) }
             Button("Cancel", role: .cancel) {}
         } message: { voice in
-            Text(selected == voice ? "Htet Myat will be selected. This removes the voice from MBoard and MSpeech." :
+            Text(voice == .htetMyat ? "You can download this voice again." :
                     "This removes the voice from MBoard and MSpeech.")
         }
     }
 
     private func remove(_ voice: ReadingVoice) {
-        guard voice != .htetMyat, let folder = voice.folder else { return }
+        guard let folder = voice.folder else { return }
         do {
             guard let pack = voice.pack, let root = VoicePack.root else { throw URLError(.fileDoesNotExist) }
             try pack.coordinated(in: root) {
                 try FileManager.default.removeItem(at: folder)
             }
-            if KeyboardPreferences.readingVoiceID == voice.rawValue { ReadingVoice.htetMyat.select() }
             selected = .selected
+            if KeyboardPreferences.readingVoiceID == voice.rawValue {
+                _ = KeyboardPreferences.saveReadingVoice(selected?.id ?? "")
+            }
+            NotificationCenter.default.post(name: VoiceDownloads.libraryChanged, object: nil)
             error = nil
             removing = nil
         } catch { self.error = "Couldn’t remove this voice. Try again." }
@@ -77,7 +88,7 @@ struct ReadingVoicesView: View {
 
     private func row(_ voice: ReadingVoice) -> some View {
         let pack = voice.pack
-        let ready = voice == .htetMyat || voice.folder != nil
+        let ready = voice.folder != nil
         let playing = sample.current == voice
         let state = downloads.states[voice]
         return VStack(alignment: .leading, spacing: 8) {
@@ -119,6 +130,9 @@ struct ReadingVoicesView: View {
                 .accessibilityIdentifier("preview-" + voice.id)
             let label = VStack(alignment: .leading, spacing: 3) {
                 Text(voice.name).font(.headline).foregroundStyle(.primary)
+                if voice == .htetMyat && selected == nil && !ready {
+                    Text("Recommended").font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
+                }
                 Text(voice.gender).font(.subheadline).foregroundStyle(.secondary)
                 if let pack = voice.pack {
                     Text(mb(ready ? Int64(pack.files.reduce(0) { $0 + $1.size }) : pack.bytes))
@@ -144,14 +158,10 @@ struct ReadingVoicesView: View {
         if ready {
             HStack(spacing: 6) {
                 if selected == voice { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
-                if voice == .htetMyat {
-                    Text("Included").font(.subheadline).foregroundStyle(.secondary)
-                } else {
-                    Menu {
-                        Button("Remove Voice", role: .destructive) { removing = voice }
-                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Options for " + voice.name)
-                }
+                Menu {
+                    Button("Remove Voice", role: .destructive) { removing = voice }
+                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                .accessibilityLabel("Options for " + voice.name)
             }
         } else if let pack, state == nil || state == .failed {
             Button(state == .failed ? "Retry" : "Download") { downloads.start(pack) }
@@ -212,7 +222,7 @@ struct ReadAloudGuide: View {
             BurmeseGuideStep(heading: "ဖတ်နှုန်း ပြောင်းရန်",
                              detail: Text("ဖြည်းဖြည်းဖတ်ရန် 0.8×၊ ပုံမှန်ဖတ်ရန် 1×၊ မြန်မြန်ဖတ်ရန် 1.2× ကို ရွေးပါ။ ခဏရပ်ရန် Pause၊ ဆက်ဖတ်ရန် Resume၊ အပြီးရပ်ရန် ■ ကို နှိပ်ပါ။"))
             BurmeseGuideStep(heading: "အသံ ရွေးရန်",
-                             detail: Text("MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ Htet Myat အသံ ပါပြီးသားဖြစ်ပါသည်။ အခြားအသံကို သုံးလိုလျှင် Download ကို နှိပ်ပြီး ရယူပါ။ ပြီးလျှင် အသံအမည်ကို နှိပ်၍ ရွေးပါ။"))
+                             detail: Text("MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် ▶ ကို နှိပ်ပြီး အသံနမူနာ နားထောင်ပါ။ နှစ်သက်ရာအသံကို ရယူရန် Download ကို နှိပ်ပါ။ ပထမဆုံး ရယူထားသောအသံကို အလိုအလျောက် ရွေးပေးပါမည်။ အသံပြောင်းရန် ရယူထားသော အသံအမည်ကို နှိပ်ပါ။"))
             BurmeseGuideStep(heading: "အခြားဘာသာစကားဖြင့် ဖတ်ပြရန်",
                              detail: Text("Read Aloud တွင် အသံအမည်ကို နှိပ်ပြီး System Voices မှ ဘာသာစကားကို ရွေးပါ။ လိုအပ်သည့်အသံကို Settings → Accessibility တွင် ရယူပါ။ ဘာသာပြန်ရန်နှင့် ဖတ်ပြရန် သီးခြားဒေါင်းလုဒ်များ လိုအပ်နိုင်ပါသည်။ ဖုန်းတွင် ပါဝင်သော အသံများကို နားထောင်ရန်အတွက်သာ အသုံးပြုနိုင်ပါသည်။"))
             BurmeseGuideStep(heading: "MSpeech Lite တွင် နားထောင်ရန်",

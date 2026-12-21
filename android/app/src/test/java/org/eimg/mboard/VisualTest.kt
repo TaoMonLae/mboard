@@ -92,6 +92,7 @@ class VisualTest {
 
     @Test fun savedAudioKeepsPrivateReadingsSeparateFromVoiceNotes() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
+        stageVoice(app, org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         val sample = "မင်္ဂလာပါ။ This is a saved reading."
         val item = org.eimg.mboard.speech.SavedReading(sample, org.eimg.mboard.speech.ReadingVoice.HTET_MYAT, 1.2f)
         item.save(app)
@@ -115,6 +116,7 @@ class VisualTest {
     }
 
     @Test fun floatingReaderFitsAllControlsAtMinimumWidth() {
+        stageVoice(org.robolectric.RuntimeEnvironment.getApplication(), org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         Robolectric.buildActivity(Activity::class.java).setup().use { screen ->
             val ctx = screen.get()
             val panel = SpeechPanel(ctx) {}
@@ -282,6 +284,7 @@ class VisualTest {
     }
 
     @Test fun liteReaderFitsACompactPhone() {
+        stageVoice(org.robolectric.RuntimeEnvironment.getApplication(), org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         Robolectric.buildActivity(VoiceNotes::class.java, tab).setup().use {
             val main = it.get().findViewById<View>(android.R.id.content)
@@ -321,6 +324,7 @@ class VisualTest {
 
     @Config(qualifiers = "w320dp-h640dp-xhdpi")
     @Test fun savedNoteActionsFitWithAnInlineTranslation() {
+        stageVoice(org.robolectric.RuntimeEnvironment.getApplication(), org.eimg.mboard.speech.ReadingVoice.HTET_MYAT)
         val tab = android.content.Intent().putExtra(SPEECH_TAB, true)
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         org.eimg.mboard.speech.Notebook(app).use { notes ->

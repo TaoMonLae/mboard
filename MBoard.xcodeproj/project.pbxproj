@@ -7,11 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1FA000000000000000000010 /* Engine.m in Sources */ = {isa = PBXBuildFile; fileRef = 1FA000000000000000000001; };
+		1FA000000000000000000011 /* MBoardInk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1FA000000000000000000002; };
+		1FA000000000000000000012 /* MBoardInk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1FA000000000000000000002; };
+		1FA000000000000000000013 /* MBoardInk.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1FA000000000000000000002; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CDEC01000000000000000001 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		CDEC01000000000000000002 /* SpeechMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C740000000000000000101; };
 		CDEC01000000000000000003 /* NoteSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEC01000000000000000000; };
 		EE8900000000000000000006 /* NaraMini.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000003; };
-		EE8900000000000000000004 /* nara in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000002; };
 		EE8900000000000000000001 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		EE8900000000000000000000 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		D1C700000000000000000001 /* WebAudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C700000000000000000101 /* WebAudioCapture.swift */; };
@@ -242,6 +245,15 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		1FA000000000000000000021 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (1FA000000000000000000013 /* MBoardInk.framework in Embed Frameworks */,);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CBDC3351C4601093B2C5F62A /* Embed Keyboard Extension */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -257,6 +269,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1FA000000000000000000001 /* Engine.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Handwriting/Engine.m; sourceTree = SOURCE_ROOT; };
+		1FA000000000000000000002 /* MBoardInk.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = MBoardInk.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		1FA000000000000000000003 /* Engine.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Handwriting/Engine.xcconfig; sourceTree = SOURCE_ROOT; };
+		1FA000000000000000000004 /* Exports.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Handwriting/Exports.txt; sourceTree = SOURCE_ROOT; };
 		CDEC01000000000000000000 /* NoteSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteSpeech.swift; sourceTree = "<group>"; };
 		EE8800000000000000000003 /* NaraMini.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "android/app/src/main/assets/licenses/NaraMini.txt"; sourceTree = "<group>"; };
 		EE8800000000000000000002 /* nara */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "android/app/src/main/assets/nara"; sourceTree = "<group>"; };
@@ -398,6 +414,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D31B00000000000000000005 /* SentencePiece.xcframework in Frameworks */,
+				1FA000000000000000000012 /* MBoardInk.framework in Frameworks */,
 				D1C700000000000000000007 /* onnxruntime.xcframework in Frameworks */,
 				124E41D9ABAC7BBADEDE0A50 /* Foundation.framework in Frameworks */,
 			);
@@ -418,6 +435,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D31A00000000000000000005 /* SentencePiece.xcframework in Frameworks */,
+				1FA000000000000000000011 /* MBoardInk.framework in Frameworks */,
 				D1C720000000000000000007 /* onnxruntime.xcframework in Frameworks */,
 				9A4DD56AF10C3DEFC6A8AA65 /* Foundation.framework in Frameworks */,
 			);
@@ -524,6 +542,9 @@
 				BA5E00000000000000000003 /* HandwritingPanel.swift */,
 				BA5E00000000000000000004 /* HandwritingSetup.swift */,
 				BA5E00000000000000000005 /* Ink.xcconfig */,
+				1FA000000000000000000001 /* Engine.m */,
+				1FA000000000000000000003 /* Engine.xcconfig */,
+				1FA000000000000000000004 /* Exports.txt */,
 				BA5E00000000000000000006 /* HandwritingTests.swift */,
 				D314000000000000000000AF /* KeyboardTools.swift */,
 				D314000000000000000000F8 /* ClipboardReader.swift */,
@@ -609,6 +630,7 @@
 			isa = PBXGroup;
 			children = (
 				66B3B494781BA09825586914 /* MBoard.app */,
+				1FA000000000000000000002 /* MBoardInk.framework */,
 				2AA3D9F4716B12774721E86E /* Keyboard.appex */,
 				06A1CFBBED8338631B28627A /* VoiceActivity.appex */,
 				C3D8E29B1218917DF918A5B7 /* MBoardUITests.xctest */,
@@ -686,6 +708,17 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1FA000000000000000000030 /* MBoardInk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1FA000000000000000000040;
+			buildPhases = (1FA000000000000000000022 /* Sources */, BA5E00000000000000000092 /* Handwriting resources */,);
+			buildRules = ();
+			dependencies = ();
+			name = MBoardInk;
+			productName = MBoardInk;
+			productReference = 1FA000000000000000000002 /* MBoardInk.framework */;
+			productType = "com.apple.product-type.framework";
+		};
 		0A9CE68F76480BAABC7C8513 /* MBoard */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5D7A5C937D36EFE3832A1799 /* Build configuration list for PBXNativeTarget "MBoard" */;
@@ -694,12 +727,14 @@
 				D2F61ADD375EC47744C69567 /* Frameworks */,
 				BA5E00000000000000000090 /* Handwriting resources */,
 				3BA1E37C0C647DF5335E58DE /* Resources */,
+				1FA000000000000000000021 /* Embed Frameworks */,
 				CBDC3351C4601093B2C5F62A /* Embed Keyboard Extension */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				C89E8EDCD264F3DC079F537F /* PBXTargetDependency */,
+				1FA000000000000000000031 /* MBoardInk */,
 				4C8FCEA92E4FA78F2365C4D2 /* PBXTargetDependency */,
 			);
 			name = MBoard;
@@ -711,7 +746,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4EA8789611EA03B39B387D64 /* Build configuration list for PBXNativeTarget "Keyboard" */;
 			buildPhases = (
-				EE8900000000000000000008 /* Check Read Aloud assets */,
+				EE8900000000000000000008 /* Copy Read Aloud renderer */,
 				EE5C93C43859BE5872667284 /* Sources */,
 				2D586CD8784DD96ACF3C624C /* Frameworks */,
 				BA5E00000000000000000091 /* Handwriting resources */,
@@ -720,6 +755,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				1FA000000000000000000032 /* MBoardInk */,
 			);
 			name = Keyboard;
 			productName = Keyboard;
@@ -803,6 +839,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				1FA000000000000000000030 /* MBoardInk */,
 				0A9CE68F76480BAABC7C8513 /* MBoard */,
 				64731F30E1C69BD32218F86B /* Keyboard */,
 				E2F87350B20D51695DB4C9A3 /* MBoardUITests */,
@@ -832,7 +869,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AC1900000000000000000041 /* voices in Resources */,
-				EE8900000000000000000004 /* nara in Resources */,
 				EE8900000000000000000006 /* NaraMini.txt in Resources */,
 				D1C700000000000000000005 /* freococo.ort in Resources */,
 				D1C700000000000000000006 /* vocab.json in Resources */,
@@ -884,17 +920,17 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		EE8900000000000000000008 /* Check Read Aloud assets */ = {
+		EE8900000000000000000008 /* Copy Read Aloud renderer */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = ("$(SRCROOT)/android/app/src/main/assets/nara",);
-			name = "Check Read Aloud assets";
+			name = "Copy Read Aloud renderer";
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nfor file in encoder.bin encoder.onnx decoder.bin decoder.onnx voice.json rules.json english.js ort.wasm.min.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do\n    if [ ! -s \"$SCRIPT_INPUT_FILE_0/pack/$file\" ]; then\n        echo \"error: Missing Read Aloud asset $file. Prepare Htet Myat as described in CONTRIBUTING.md.\"\n        exit 1\n    fi\ndone\n";
+			shellScript = "\"$SRCROOT/Scripts/copy-read-aloud.sh\"";
 		};
 		BA5E00000000000000000090 /* Handwriting resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -916,9 +952,20 @@
 			shellPath = /bin/bash;
 			shellScript = "\"$SRCROOT/Scripts/copy-handwriting-resources.sh\"";
 		};
+		BA5E00000000000000000092 /* Handwriting resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			name = "Handwriting resources";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/Scripts/copy-handwriting-resources.sh\"";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1FA000000000000000000022 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (1FA000000000000000000010 /* Engine.m in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 		E0A5791D588AC875895E3612 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1116,6 +1163,8 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		1FA000000000000000000031 /* MBoardInk */ = {isa = PBXTargetDependency; target = 1FA000000000000000000030; };
+		1FA000000000000000000032 /* MBoardInk */ = {isa = PBXTargetDependency; target = 1FA000000000000000000030; };
 		0C6284F161E32B103F0D019B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = MBoard;
@@ -1154,6 +1203,8 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		1FA000000000000000000041 /* Debug */ = {isa = XCBuildConfiguration; baseConfigurationReference = 1FA000000000000000000003; buildSettings = {}; name = Debug; };
+		1FA000000000000000000042 /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReference = 1FA000000000000000000003; buildSettings = {}; name = Release; };
 		17FA9D0FD53A61A3E0B2F318 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1225,6 +1276,7 @@
 				CURRENT_PROJECT_VERSION = 32;
 				CODE_SIGN_ENTITLEMENTS = Shared/MBoard.entitlements;
 				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../Frameworks";
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				SWIFT_OBJC_BRIDGING_HEADER = Translation/Translator.h;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", "-framework", Accelerate, "-framework", WebKit);
@@ -1393,6 +1445,7 @@
 				CURRENT_PROJECT_VERSION = 32;
 				CODE_SIGN_ENTITLEMENTS = Shared/MBoard.entitlements;
 				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../Frameworks";
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				SWIFT_OBJC_BRIDGING_HEADER = Translation/Translator.h;
 				OTHER_LDFLAGS = ("$(inherited)", "-lc++", "-framework", Accelerate, "-framework", WebKit);
@@ -1483,6 +1536,12 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1FA000000000000000000040 /* MBoardInk */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (1FA000000000000000000041, 1FA000000000000000000042,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		062B70BA2B4F5DDCB7CCCD9A /* Build configuration list for PBXNativeTarget "MBoardUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

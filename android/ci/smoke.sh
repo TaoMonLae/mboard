@@ -7,22 +7,26 @@ cd "$(dirname "$0")/.."
     exit 1
 }
 suite=${1:-smoke}
+voices=()
 case "$suite" in
-    smoke|assist|editing|reader|aloud|systemVoice|missingVoice|recordings|saved) ;;
-    voices)
-        folder=$(realpath "${2:?Pass the local voices-v1 folder}")
-        for voice in shoon thazin ko-banyar; do
-            test -s "$folder/nara-$voice-mixed.zip"
-        done
-        ;;
+    smoke|assist|editing|systemVoice|missingVoice|recordings) ;;
+    reader|aloud|saved) voices=(htet-myat) ;;
+    voices) voices=(htet-myat shoon thazin ko-banyar) ;;
     *) exit 2 ;;
 esac
+if (( ${#voices[@]} )); then
+    folder=${2:-../releases/voices-v1}
+    for voice in "${voices[@]}"; do
+        file="$folder/nara-$voice-mixed.zip"
+        test -s "$file" || { echo "Missing $file. Fetch voices-v1 as described in android/README.md." >&2; exit 1; }
+    done
+fi
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm clear org.eimg.mboard
-if [[ $suite = voices ]]; then
+if (( ${#voices[@]} )); then
     adb shell run-as org.eimg.mboard mkdir -p cache
-    for voice in shoon thazin ko-banyar; do
+    for voice in "${voices[@]}"; do
         file="nara-$voice-mixed.zip"
         adb shell -T "run-as org.eimg.mboard tee cache/$file >/dev/null" < "$folder/$file"
     done

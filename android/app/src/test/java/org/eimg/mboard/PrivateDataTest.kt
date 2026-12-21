@@ -208,16 +208,25 @@ class PrivateDataTest {
             controller.recreate()
             assertEquals("မင်္ဂလာပါ။ Hello.", field().text.toString())
             field().setText("a".repeat(2001))
-            assertFalse(views().single { it.contentDescription == "Read text aloud" }.isEnabled)
+            // Setup is available even when the draft cannot be read yet.
+            views().single { it.contentDescription == "Choose a voice" }.performClick()
+            assertEquals("org.eimg.mboard.ui.ReadingVoicesActivity",
+                shadowOf(controller.get()).nextStartedActivity.component?.className)
             assertEquals(2001, field().length())
-            views().single { it.contentDescription == "Voice, Htet Myat" }.performClick()
+            views().single { it.contentDescription == "Voice, Choose voice" }.performClick()
             val picker = ShadowAlertDialog.getLatestAlertDialog()
             assertEquals("Automatic", picker.listView.adapter.getItem(0))
-            assertEquals("Htet Myat", picker.listView.adapter.getItem(1))
+            assertFalse((0 until picker.listView.adapter.count).any { picker.listView.adapter.getItem(it) == "Htet Myat" })
             picker.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("org.eimg.mboard.ui.ReadingVoicesActivity",
                 shadowOf(controller.get()).nextStartedActivity.component?.className)
+            stageVoice(app, ReadingVoice.HTET_MYAT)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(views().single { it.contentDescription == "Read text aloud" }.isEnabled)
+            assertEquals(2001, field().length())
+            field().setText("Hello")
+            assertTrue(views().single { it.contentDescription == "Read text aloud" }.isEnabled)
             Notebook(app).use { assertTrue(it.list().isEmpty()) }
         }
     }

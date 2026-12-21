@@ -192,7 +192,7 @@ class Practice : MBoardActivity() {
 
     private fun updateVoiceLabel() {
         val voice = library.selected
-        voices.text = settingText(ReadingVoicesActivity.TITLE, voice.title + " · " + voice.gender)
+        voices.text = settingText(ReadingVoicesActivity.TITLE, voice?.let { it.title + " · " + it.gender } ?: "Download a voice")
     }
 
     private fun updateThemeLabel() {

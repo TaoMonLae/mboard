@@ -185,6 +185,8 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
                                                name: UIResponder.keyboardDidHideNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
+                                               name: VoiceDownloads.libraryChanged, object: nil)
         tableView.dataSource = self
         tableView.delegate = self
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -270,7 +272,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         content.image = UIImage(systemName: "speaker.wave.2")
         content.imageProperties.reservedLayoutSize = CGSize(width: 42, height: 28)
         let voice = ReadingVoice.selected
-        content.secondaryText = voice.name + " · " + voice.gender
+        content.secondaryText = voice.map { $0.name + " · " + $0.gender } ?? "Download a voice"
         content.secondaryTextProperties.color = .secondaryLabel
         return content
     }
