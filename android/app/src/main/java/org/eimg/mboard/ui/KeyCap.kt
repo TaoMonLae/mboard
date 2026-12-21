@@ -124,8 +124,6 @@ internal class KeyCap(
     private var icon = symbol(key)
     private val smile = if (key.emojiShortcut && !privateField)
         context.getDrawable(R.drawable.ic_smile)?.mutate()?.apply { setTint(palette.ink) } else null
-    private val holdChoices get() = if (smile == null) key.choices else listOfNotNull("Emoji", key.emojiSlide)
-    private val textActions get() = if (smile == null) key.choices else listOfNotNull(key.emojiSlide)
     private var hint = if (prefs.hints && !privateField) key.choices.firstOrNull()?.let(::keyFace) else null
     private val Key.emphasized get() = active || command == Command.ENTER
     private fun faceBackground(color: Int): InsetDrawable {
@@ -327,14 +325,14 @@ internal class KeyCap(
             if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = state
             else info.contentDescription = key.name + ", " + state
         }
-        textActions.forEachIndexed { i, label ->
+        key.choices.forEachIndexed { i, label ->
             info.addAction(AccessibilityNodeInfo.AccessibilityAction(ALTERNATE + i, if (label == "ရ်္") "ရေဖ" else label))
         }
     }
 
     override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
         if (retired) return false
-        textActions.getOrNull(action - ALTERNATE)?.let { alternate ->
+        key.choices.getOrNull(action - ALTERNATE)?.let { alternate ->
             target.feedback(true)
             target.accept(key, alternate)
             return true
@@ -351,9 +349,9 @@ internal class KeyCap(
         }
     }
     private val expand = Runnable {
-        if (isPressed && isShown && held && !privateField) {
+        if (isPressed && isShown && held && !privateField && key.choices.size > 1) {
             expanded = true
-            popup.show(this, holdChoices, smile != null, palette)
+            popup.show(this, key.choices, false, palette)
             popup.track(touchX, touchY, touchX - downX, touchY - downY)
         }
     }
@@ -368,9 +366,8 @@ internal class KeyCap(
             held = true
             target.feedback(true)
             if (!space && !privateField) {
-                val choices = holdChoices
-                popup.show(this, choices.take(1), smile != null, palette)
-                if (choices.size > 1) postDelayed(expand, delay)
+                popup.show(this, key.choices.take(1), smile != null, palette)
+                if (key.choices.size > 1) postDelayed(expand, delay)
             }
         }
     }
@@ -450,8 +447,8 @@ internal class KeyCap(
                 when {
                     repeatOnHold -> Unit
                     swipe -> target.switchLanguage()
-                    long && smile != null && choice == 0 -> target.openEmoji()
-                    long && !space -> target.accept(key, holdChoices[choice])
+                    long && smile != null -> target.openEmoji()
+                    long && !space -> target.accept(key, key.choices[choice])
                     !long -> performClick()
                 }
             }

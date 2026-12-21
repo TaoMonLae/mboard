@@ -335,24 +335,9 @@ final class KeyPopup: UIView {
 
     func showAlternates(_ letter: LetterKey, for key: KeyButton, in board: UIView,
                         start: CGPoint, expansionDelay: TimeInterval) {
-        showMenu(letter.alternatives, defaultIndex: letter.defaultIndex, for: key, in: board,
-                 start: start, expansionDelay: expansionDelay)
-    }
-
-    func showEmojiShortcut(for key: KeyButton, in board: UIView, start: CGPoint, expansionDelay: TimeInterval) {
-        let face = UIImage(systemName: "face.smiling", withConfiguration:
-            UIImage.SymbolConfiguration(pointSize: 28, weight: .medium))
-        var choices = ["Emoji"]
-        if let slide = key.letter?.emojiSlide { choices.append(slide) }
-        showMenu(choices, defaultIndex: 0, for: key, in: board, start: start,
-                 expansionDelay: expansionDelay, symbol: face)
-    }
-
-    private func showMenu(_ choices: [String], defaultIndex: Int, for key: KeyButton, in board: UIView,
-                          start: CGPoint, expansionDelay: TimeInterval, symbol: UIImage? = nil) {
-        guard choices.indices.contains(defaultIndex) else { return }
-        show([choices[defaultIndex]], for: key, in: board, start: start, symbol: symbol)
-        guard isChoosingAlternate(for: key), choices.count > 1 else { return }
+        guard letter.alternatives.indices.contains(letter.defaultIndex) else { return }
+        show([letter.alternatives[letter.defaultIndex]], for: key, in: board, start: start)
+        guard isChoosingAlternate(for: key), letter.alternatives.count > 1 else { return }
         let timer = Timer(timeInterval: expansionDelay, repeats: false) { [weak self, weak key, weak board] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -360,7 +345,7 @@ final class KeyPopup: UIView {
                 guard self.isChoosingAlternate(for: key) else { return }
                 guard self.sourceGeometryIsCurrent else { self.dismiss(); return }
                 let point = self.holdPoint ?? start
-                self.show(choices, for: key, in: board, defaultIndex: defaultIndex, start: start, symbol: symbol)
+                self.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: start)
                 self.track(point)
             }
         }
@@ -428,7 +413,7 @@ final class KeyPopup: UIView {
                                  y: CGFloat(menuRow(index / columns)) * cell.height, width: cell.width, height: cell.height)
             let size = strip ? min(31, cell.height * 0.85) : 31
             label.font = KeyButton.labelFont(for: value, size: size)
-            if index == 0, let symbol {
+            if let symbol {
                 let attachment = NSTextAttachment(image: symbol)
                 attachment.bounds = CGRect(origin: CGPoint(x: 0, y: label.font.descender), size: symbol.size)
                 label.attributedText = NSAttributedString(attachment: attachment)

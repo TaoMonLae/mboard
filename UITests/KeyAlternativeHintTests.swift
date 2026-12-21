@@ -8,8 +8,9 @@ final class KeyAlternativeHintTests: XCTestCase {
     func testBurmeseSlideTargetsReachAddedChoicesAndOriginalStacks() throws {
         let board = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 300))
         let popup = KeyPopup()
-        let rows = KeyboardLayout.letters(.burmese, shift: false, paliSanskrit: true)
+        let rows = KeyboardLayout.letters(.burmese, shift: false, paliSanskrit: true, paO: true)
         for (row, col, expected) in [(0, 1, "၂"), (0, 7, "၈"), (1, 3, "မ္ဖ"), (1, 6, "က္လ"),
+                                     (1, 1, "တွ"), (1, 2, "န္ထ"), (0, 6, "့ႏ"), (0, 7, "ုဲ"), (0, 9, "၀"), (0, 2, "ဋ"),
                                      (0, 6, "ရ်္"), (3, 3, "ၙ"), (2, 2, "ိုက်")] {
             let letter = rows[row][col]
             let key = KeyButton(title: letter.text)
@@ -41,25 +42,6 @@ final class KeyAlternativeHintTests: XCTestCase {
             popup.track(target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: board))
             XCTAssertEqual(popup.selectedAlternate, expected)
             popup.dismiss()
-        }
-    }
-
-    func testPaOPunctuationSlides() {
-        let board = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 280))
-        let letter = KeyboardLayout.burmesePunctuation(shift: false, paO: true).trailing
-        let key = KeyButton(title: LetterKey.label(for: letter.text))
-        key.letter = letter
-        key.frame = CGRect(x: 224, y: 232, width: 36, height: 44)
-        board.addSubview(key)
-        let popup = KeyPopup()
-        popup.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex,
-                   start: CGPoint(x: key.frame.midX, y: key.frame.midY))
-        XCTAssertEqual(popup.selectedAlternate, "။")
-        for (i, expected) in [";", ":", "!", "?", ",", ".", "၊", "။"].enumerated() {
-            let point = CGPoint(x: popup.frame.minX + (CGFloat(i % 4) + 0.5) * popup.bounds.width / 4,
-                                y: popup.frame.minY + (CGFloat(i / 4) + 0.5) * popup.bounds.height / 2)
-            popup.track(point)
-            XCTAssertEqual(popup.selectedAlternate, expected)
         }
     }
 
@@ -175,8 +157,8 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.letters(.english, shift: false).flatMap { $0 }
             + KeyboardLayout.letters(.english, shift: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
-            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod,
-               KeyboardLayout.burmesePunctuation(shift: false, paO: true).trailing]
+            + KeyboardLayout.letters(.burmese, shift: false, paO: true)[0].filter { $0.text == "ႏ" || $0.text == "ꩻ" }
+            + [KeyboardLayout.period, KeyboardLayout.burmesePeriod]
         for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
                                                  (39, 43, 1, 100), (70, 24, 1, 100), (95, 60, 1.3, 100),
                                                  (28, 41, 1, 150), (70, 24, 1, 150), (95, 60, 1.3, 150)] {

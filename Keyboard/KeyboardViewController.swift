@@ -1649,7 +1649,8 @@ final class KeyboardViewController: UIInputViewController {
         case .numpad: letterRows = KeyboardLayout.numpad(myanmar: myanmarDigits)
         case .first, .more: letterRows = KeyboardLayout.symbols(language, second: symbolPage == .more)
         case nil:
-            letterRows = KeyboardLayout.letters(language, shift: shift, numberRow: numberRow, paliSanskrit: paliSanskrit)
+            letterRows = KeyboardLayout.letters(language, shift: shift, numberRow: numberRow,
+                                                paliSanskrit: paliSanskrit, paO: paO)
         }
         if numberRow && symbolPage == nil {
             let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map { digit in
@@ -1776,20 +1777,14 @@ final class KeyboardViewController: UIInputViewController {
             let punctuation: (leading: String, trailing: LetterKey)
             switch symbolPage {
             case .more: punctuation = ("≤", LetterKey("≥"))
-            case nil where language == .burmese:
-                punctuation = KeyboardLayout.burmesePunctuation(shift: shift, paO: paO)
+            case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
             case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
             case .first where language == .english && !isSearchingEmoji:
                 punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
             default: punctuation = (",", LetterKey("."))
             }
             let offersEmoji = symbolPage == nil && !isSearchingEmoji
-            var leading = LetterKey(punctuation.leading)
-            // Emoji search already owns the picker. The comma can be held directly there.
-            if !offersEmoji, let slide = leading.emojiSlide {
-                leading = LetterKey(leading.text, alternatives: [slide])
-            }
-            let leadingKey = letterButton(leading)
+            let leadingKey = letterButton(LetterKey(punctuation.leading))
             if offersEmoji {
                 leadingKey.showEmojiShortcut()
                 let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
@@ -1800,14 +1795,6 @@ final class KeyboardViewController: UIInputViewController {
                     self?.openEmoji()
                     return true
                 }]
-                if let slide = leading.emojiSlide {
-                    leadingKey.accessibilityHint = "Hold for emoji or slide right for " + slide
-                    leadingKey.accessibilityCustomActions?.append(UIAccessibilityCustomAction(name: slide) { [weak self] _ in
-                        self?.clearRecentTap()
-                        self?.insert(slide)
-                        return true
-                    })
-                }
             }
             bottom.addArrangedSubview(leadingKey)
             if languageChoice != .burmeseOnly || isSearchingEmoji {
@@ -1952,15 +1939,11 @@ final class KeyboardViewController: UIInputViewController {
         switch gesture.state {
         case .began:
             cancelGestures()
-            keyPopup.showEmojiShortcut(for: key, in: board, start: gesture.location(in: board),
-                                       expansionDelay: longPressDelay.duration)
-        case .changed, .ended:
-            guard keyPopup.isChoosingAlternate(for: key) else { return }
-            keyPopup.track(gesture.location(in: board))
-            guard gesture.state == .ended, let choice = keyPopup.selectedAlternate else { return }
-            keyPopup.dismiss()
-            if choice == key.letter?.emojiSlide { insert(choice) }
-            else { openEmoji() }
+            let face = UIImage(systemName: "face.smiling", withConfiguration:
+                UIImage.SymbolConfiguration(pointSize: 28, weight: .medium))
+            keyPopup.show(["Emoji"], for: key, in: board, start: gesture.location(in: board), symbol: face)
+        case .ended:
+            if keyPopup.isChoosingAlternate(for: key) { openEmoji() }
         case .cancelled, .failed:
             if keyPopup.isChoosingAlternate(for: key) { keyPopup.dismiss() }
         default: break

@@ -88,8 +88,9 @@ class GestureTest {
     }
 
     @Test fun expandedBurmeseMenusSelectStacksAndHiddenDigits() {
-        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", paliSanskrit = true)
-        for ((label, expected) in listOf("မ" to "မ္ဖ", "ဝ" to "၂")) {
+        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", paliSanskrit = true, paO = true)
+        for ((label, expected, x) in listOf(Triple("မ", "မ္ဖ", 125), Triple("ဝ", "၂", 125),
+                Triple("တ", "တွ", 175), Triple("န", "န္ထ", 175))) {
             val letter = layout.rows().flatten().single { it.label == label }
             val cap = key(letter)
             cap.touch(ACTION_DOWN)
@@ -97,8 +98,8 @@ class GestureTest {
             assertEquals(listOf(letter.choices.first()), visible)
             waitFor(210)
             assertEquals(letter.choices, visible)
-            cap.touch(ACTION_MOVE, 125)
-            cap.touch(ACTION_UP, 125)
+            cap.touch(ACTION_MOVE, x)
+            cap.touch(ACTION_UP, x)
             assertEquals(expected, text.last())
         }
     }
@@ -175,56 +176,33 @@ class GestureTest {
         assertEquals(listOf("၇", "၈"), text)
     }
 
-    @Test fun paOEmojiHoldOffersCommaOnlyAfterExpansion() {
-        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", paO = true)
-        val cap = key(layout.rows().last().single { it.label == "ꩻ" })
-        cap.touch(ACTION_DOWN)
-        waitFor(240)
-        cap.touch(ACTION_UP)
-        assertEquals(1, emoji)
-        cap.touch(ACTION_DOWN)
-        waitFor(250)
-        cap.touch(ACTION_MOVE, 76)
-        waitFor(220)
-        assertEquals("၊", visible[index])
-        cap.touch(ACTION_UP, 76)
-        assertEquals(listOf("၊"), text)
-        cap.touch(ACTION_DOWN)
-        waitFor(460)
-        cap.touch(ACTION_MOVE, 76)
-        cap.touch(ACTION_UP)
-        assertEquals(2, emoji)
-        cap.touch(ACTION_DOWN)
-        waitFor(460)
-        cap.touch(ACTION_CANCEL)
-        assertEquals(2, emoji)
-        assertEquals(listOf("၊"), text)
-        val comma = cap.createAccessibilityNodeInfo().actionList.single { it.label == "၊" }
-        assertTrue(cap.performAccessibilityAction(comma.id, null))
-        assertEquals(listOf("၊", "၊"), text)
-        assertTrue(cap.performLongClick())
-        assertEquals(3, emoji)
-    }
-
-    @Test fun paOPunctuationStartsOnTheLowerRightAndSlidesAcrossBothRows() {
-        val end = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", paO = true)
-            .rows().last().single { it.label == "ႏ" }
-        val cap = key(end)
-        cap.offsetLeftAndRight(252)
-        cap.touch(ACTION_DOWN)
-        waitFor(690)
-        assertEquals("။", visible[index])
-        for ((i, value) in listOf(";", ":", "!", "?", ",", ".", "၊", "။").withIndex()) {
-            cap.touch(ACTION_MOVE, 18 - (3 - i % 4) * 50, if (i < 4) -74 else -26)
-            assertEquals(value, visible[index])
+    @Test fun paOTopRowSlidesAndCommaEmojiShortcut() {
+        val rows = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next",
+            paliSanskrit = true, paO = true).rows()
+        for ((col, expected) in listOf(6 to "့ႏ", 7 to "ုဲ")) {
+            val cap = key(rows.first()[col])
+            cap.offsetLeftAndRight(col * 36)
+            cap.offsetTopAndBottom(40 - cap.top)
+            cap.touch(ACTION_DOWN)
+            waitFor(460)
+            val width = minOf(50, 356 / visible.size)
+            val x = 358 - width * 3 / 2 - cap.left
+            cap.touch(ACTION_MOVE, x, -18)
+            assertEquals(expected, visible[index])
+            cap.touch(ACTION_UP, x, -18)
+            assertEquals(expected, text.last())
         }
-        cap.touch(ACTION_UP, -32, -26)
-        assertEquals(listOf("၊"), text)
+        val comma = key(rows.last().single { it.label == "၊" })
+        comma.touch(ACTION_DOWN)
+        waitFor(460)
+        comma.touch(ACTION_UP)
+        assertEquals(1, emoji)
+        assertEquals(listOf("့ႏ", "ုဲ"), text)
     }
 
     @Test fun slideUpToSecondRowAndCancelOnResize() {
-        val values = listOf("ဣ", "န္တ", "န္ထ", "န္ဒ", "န္ဓ", "န္န")
-        val cap = key(Key("န", values))
+        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next")
+        val cap = key(layout.rows().flatten().single { it.label == "န" })
         cap.touch(ACTION_DOWN)
         waitFor(350)
         cap.touch(ACTION_MOVE, 75, -74)

@@ -128,6 +128,15 @@ internal class KeyPopup(context: Context) : View(context) {
         canvas.drawRoundRect(x, y, right, bottom, r, r, ink)
         ink.color = palette.card or android.graphics.Color.BLACK
         canvas.drawRoundRect(x + 1, y + 1, right - 1, bottom - 1, r, r, ink)
+        if (emoji) {
+            val half = minOf(context.dp(15), cellH / 3)
+            val cx = x0 + cellW / 2
+            val cy = y0 + cellH / 2
+            smile.setTint(palette.ink)
+            smile.setBounds(cx - half, cy - half, cx + half, cy + half)
+            smile.draw(canvas)
+            return
+        }
         choices.forEachIndexed { i, value ->
             val col = if (leftward) columns - 1 - i % columns else i % columns
             val l = x + col * cellW
@@ -138,15 +147,6 @@ internal class KeyPopup(context: Context) : View(context) {
                 canvas.drawRoundRect(l + gap, t + gap, l + cellW - gap, t + cellH - gap, r, r, ink)
             }
             ink.color = if (active) palette.onAccent else palette.ink
-            if (emoji && i == 0) {
-                val half = minOf(context.dp(15), cellH / 3, cellW / 3)
-                val cx = l.toInt() + cellW / 2
-                val cy = t.toInt() + cellH / 2
-                smile.setTint(ink.color)
-                smile.setBounds(cx - half, cy - half, cx + half, cy + half)
-                smile.draw(canvas)
-                return@forEachIndexed
-            }
             val text = keyFace(value)
             ink.textSize = context.dp(if (preview) 32 else 27).toFloat()
             ink.getTextBounds(text, 0, text.length, bounds)

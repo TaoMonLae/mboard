@@ -10,10 +10,7 @@ internal data class Key(
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
     val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false,
     val singleRowHold: Boolean = false
-) {
-    // Emoji opens an action. Its slide shortcut must not become a double-tap alternate.
-    val emojiSlide get() = if (emojiShortcut && label == "ꩻ") "၊" else null
-}
+)
 
 internal data class Layout(
     val my: Boolean, val layer: Layer, val shift: Shift, val field: FieldRules,
@@ -81,7 +78,10 @@ internal object Layouts {
     ).map { it.split(' ') }
     private val topShift = "ဍ္ဎ ကျပ် ဋ္ဌ င်္ ေါ ဩ ၒ ၔ ၐ".split(" ")
     // Include shifted compounds when sizing the base layer so switching Shift cannot move its baseline.
-    val burmeseLegends = (base.flatten() + upper.flatten() + topShift).distinct()
+    // Keep the original top-row keys on a short hold of the corresponding tone.
+    private val paOTones = mapOf("ဋ" to "ႏ", "၏" to "ꩻ")
+    private val paOShortcuts = mapOf("ရ" to "့ႏ", "ဂ" to "ုဲ")
+    val burmeseLegends = (base.flatten() + upper.flatten() + topShift + paOTones.values).distinct()
 
     // Slide choices follow the default alternate. Keep the order in sync with KeyboardLegends.
     private val additionalHolds = mapOf(
@@ -93,7 +93,7 @@ internal object Layouts {
         "ဂ" to "ဂ္ဂ ဂ္ဃ",
         "ဟ" to "ဟ္မ ဟ္ဝ",
         "ဆ" to "ဍ္ဍ ဍ္ဎ",
-        "တ" to "တ္တ တ္ထ",
+        "တ" to "တ္တ တ္ထ တွ",
         "န" to "န္တ န္တွ န္ထ န္ဒ န္ဓ န္န",
         "မ" to "မ္ပ မ္ဖ မ္ဗ မ္ဘ မ္မ",
         "ပ" to "ပ္ပ ပ္ဖ",
@@ -118,16 +118,15 @@ internal object Layouts {
     ).mapValues { it.value.split(' ') }
     // Filter only the slide choices. Shift and brief holds keep their existing positions.
     private val paliSanskritOnly = setOf(
-        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "န္တွ", "န္ထ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
+        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "တွ", "န္တွ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
         "ဏ္ဋ", "ဒ္မ", "ဉ္ဆ", "ဉ္ဈ", "ၓ", "ၖ", "ၗ", "ရ်္", "ၑ", "ၔ", "ၕ", "ၘ", "ၙ", "ၐ"
     )
     private val everydayHolds = additionalHolds.mapValues { (_, values) -> values.filterNot(paliSanskritOnly::contains) }
 
+    // First choice is the short hold. Keep in sync with iOS KeyboardLegends.
     private val accents = mapOf(
-        'a' to "àáâäæãåāǎăą", 'c' to "çćčċ", 'd' to "ďð", 'e' to "éēêëèěẽėę",
-        'g' to "ğġ", 'h' to "ħ", 'i' to "ìíîïǐĩīıį", 'k' to "ķ", 'l' to "łļľ",
-        'n' to "ñńņň", 'o' to "òóôöǒœøõōő", 'r' to "ř", 's' to "ßşșśš",
-        't' to "țťþ", 'u' to "ùúûüǔũūűůų", 'w' to "ŵ", 'y' to "ýŷÿ", 'z' to "źžż"
+        'a' to "ăàáäâã", 'e' to "éèēêë", 'i' to "íìïî", 'o' to "öòóôøõ", 'u' to "ŭùúüû",
+        'c' to "ç", 'n' to "ñ", 's' to "ß", 't' to "ṭ"
     )
     private const val digits = "1234567890"
     private const val localDigits = "၁၂၃၄၅၆၇၈၉၀"
@@ -141,15 +140,16 @@ internal object Layouts {
         fun letter(c: Char) = when {
             !upper -> c
             c == 'ß' -> 'ẞ'
-            c == 'ı' -> 'İ'
             else -> c.uppercaseChar()
         }.toString()
-        line.map { Key(letter(it), accents[it].orEmpty().map(::letter)) }
+        line.map { Key(letter(it), accents[it].orEmpty().map(::letter), singleRowHold = true) }
     }
-    private fun burmese(shift: Boolean, numbers: Boolean, paliSanskrit: Boolean = false) = base.mapIndexed { row, keys ->
+    private fun burmese(shift: Boolean, numbers: Boolean, paliSanskrit: Boolean, paO: Boolean) = base.mapIndexed { row, keys ->
         keys.mapIndexed { column, text ->
             val shifted = if (row == 0 && numbers) topShift.getOrNull(column) ?: text else upper[row][column]
-            if (shift) Key(shifted) else Key(text, buildList {
+            val tone = if (paO) paOTones[text] else null
+            if (shift) Key(shifted) else Key(tone ?: text, buildList {
+                if (tone != null) add(text)
                 // Shift preserves ကျပ် and kinzi even when the brief hold differs.
                 when {
                     text == "ဝ" -> { add("ွ"); add("ကျပ်") }
@@ -159,6 +159,7 @@ internal object Layouts {
                 }
                 val holds = if (paliSanskrit) additionalHolds else everydayHolds
                 addAll(holds[text].orEmpty())
+                if (paO) paOShortcuts[text]?.let { add(it) }
                 if (row == 0 && !numbers) add(shifted)
             }, singleRowHold = row == 0)
         }
@@ -207,7 +208,7 @@ internal object Layouts {
     }
 
     // The ordinary ten-letter row is stable across Shift, symbols and number rows.
-    fun sizingRow(my: Boolean) = if (my) burmese(false, false)[1] else english(false)[0]
+    fun sizingRow(my: Boolean) = if (my) burmese(false, false, paliSanskrit = false, paO = false)[1] else english(false)[0]
 
     fun rows(layout: Layout): List<List<Key>> = with(layout) {
         if (numeric) return pad(this)
@@ -227,7 +228,7 @@ internal object Layouts {
             more -> listOf("~\u0060±•√π÷×\u00a7∆", "£¢€¥^°=≠…—", "%©®™✓\\|").map(::characters)
             !letters -> listOf(if (my) localDigits else digits, "@#\$_&-+()/",
                 "=%<>[]{}", "*\"':;!?").map(::characters)
-            my -> burmese(shift != Shift.OFF, numberRow, paliSanskrit)
+            my -> burmese(shift != Shift.OFF, numberRow, paliSanskrit, paO)
             else -> english(shift != Shift.OFF)
         }
         rows += lines.dropLast(1).mapIndexed { index, line ->
@@ -238,20 +239,17 @@ internal object Layouts {
             else if (more) command(Command.MORE, "123", "First symbols", 1.4f)
             else command(Command.MORE, "÷×", "More symbols", 1.4f)
         rows += listOf(modifier) + lines.last() + erase
-        val paOTones = local && paO && shift == Shift.OFF
         val punctuation = when {
             more -> "≤"
             !letters -> ","
             field.field == Field.EMAIL -> "@"
             field.field == Field.URL -> "/"
-            paOTones -> "ꩻ"
             local -> "၊"
             else -> ","
         }
         val end = when {
             more -> Key("≥")
             // Right-side grids fill from the bottom right, starting at the default.
-            paOTones -> Key("ႏ", listOf("။", "၊", ".", ",", "?", "!", ":", ";"))
             local -> Key("။", listOf(".", ",", "?", "!", ":", ";"))
             else -> Key(".", listOf(",", "?", "!", ":", ";", "@", "#", "/",
                 "&", "%", "+", "\"", "-", "'", "(", ")"))

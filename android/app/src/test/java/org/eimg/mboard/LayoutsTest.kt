@@ -21,20 +21,41 @@ class LayoutsTest {
         assertEquals("ုံး", keys.getValue("ုံ").choices.first())
         assertTrue("က္ခ" in keys.getValue("က").choices)
         assertEquals("္", keys.getValue("်").choices.first())
+        for (shift in Shift.entries) {
+            val accented = normal.copy(my = false, shift = shift).rows().dropLast(1)
+                .flatten().filter { it.choices.isNotEmpty() }
+            val expected = if (shift == Shift.OFF) mapOf(
+                "a" to "ăàáäâã", "e" to "éèēêë", "i" to "íìïî", "o" to "öòóôøõ", "u" to "ŭùúüû",
+                "c" to "ç", "n" to "ñ", "s" to "ß", "t" to "ṭ"
+            ) else mapOf(
+                "A" to "ĂÀÁÄÂÃ", "E" to "ÉÈĒÊË", "I" to "ÍÌÏÎ", "O" to "ÖÒÓÔØÕ", "U" to "ŬÙÚÜÛ",
+                "C" to "Ç", "N" to "Ñ", "S" to "ẞ", "T" to "Ṭ"
+            )
+            assertEquals(expected, accented.associate { it.label to it.choices.joinToString("") })
+            assertTrue(accented.all { it.singleRowHold })
+        }
         val numbers = normal.copy(numberRow = true).rows()
         assertEquals("1", numbers.first().first().choices.single())
     }
 
-    @Test fun paOTonesReplaceOnlyUnshiftedBurmesePunctuation() {
-        for (pali in listOf(true, false)) {
-            val base = normal.copy(paliSanskrit = pali)
+    @Test fun paOTonesAndShortcutsChangeOnlyTheTopLetterRow() {
+        for (pali in listOf(true, false)) for (numbers in listOf(true, false)) {
+            val base = normal.copy(paliSanskrit = pali, numberRow = numbers)
             val paO = base.copy(paO = true)
-            val row = paO.rows().last()
-            assertEquals(base.rows().dropLast(1), paO.rows().dropLast(1))
-            assertEquals("ꩻ", row[1].label)
-            assertTrue(row[1].emojiShortcut)
-            assertEquals("ႏ", row[row.lastIndex - 1].label)
-            assertEquals(listOf("။", "၊", ".", ",", "?", "!", ":", ";"), row[row.lastIndex - 1].choices)
+            val index = if (numbers) 1 else 0
+            val original = base.rows()
+            val rows = paO.rows()
+            val top = rows[index]
+            assertEquals("ဈ ဝ ႏ ုံ ော ဪ ရ ဂ ဟ ꩻ".split(" "), top.map { it.label })
+            assertEquals(original.drop(index + 1), rows.drop(index + 1))
+            for ((i, key) in top.withIndex()) {
+                val prior = original[index][i]
+                val choices = prior.choices.toMutableList()
+                if (i == 2 || i == 9) choices.add(0, prior.label)
+                if (i == 6 || i == 7) choices.add(if (numbers) choices.size else choices.lastIndex,
+                    if (i == 6) "့ႏ" else "ုဲ")
+                assertEquals(choices, key.choices)
+            }
             for (other in listOf(base.copy(shift = Shift.ONCE), base.copy(my = false),
                     base.copy(layer = Layer.SYMBOLS), base.copy(layer = Layer.NUMPAD))) {
                 assertEquals(other.rows(), other.copy(paO = true).rows())
@@ -54,6 +75,10 @@ class LayoutsTest {
                 assertTrue(more.containsAll(choices))
                 assertEquals(more.distinct(), more)
             }
+            assertEquals("ဏ္ဍ တ္တ တ္ထ".split(' '), everyday["တ"])
+            assertEquals("ဏ္ဍ တ္တ တ္ထ တွ".split(' '), extended["တ"])
+            assertEquals("ဣ န္တ န္ထ န္ဒ န္ဓ န္န".split(' '), everyday["န"])
+            assertEquals("ဣ န္တ န္တွ န္ထ န္ဒ န္ဓ န္န".split(' '), extended["န"])
             assertEquals(listOf("ဿ"), everyday["သ"])
             assertEquals(listOf("ဓ", "ူး", "ူ့"), everyday["ူ"])
             assertEquals(listOf("ဤ"), everyday["အ"])

@@ -1603,7 +1603,7 @@ final class TypingTests: XCTestCase {
     }
 
     private func openEmoji(in app: XCUIApplication) {
-        let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊", "key.ꩻ"])).firstMatch
+        let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊"])).firstMatch
         comma.press(forDuration: 0.55)
     }
 
@@ -2640,19 +2640,17 @@ final class TypingTests: XCTestCase {
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertEqual(field.value as? String, "ပအိုဝ်")
         app.buttons["key.ႏ"].tap()
-        app.buttons["Shift"].tap()
         app.buttons["key.၊"].tap()
         app.buttons["key.က"].tap()
         app.buttons["key.ꩻ"].tap()
-        app.buttons["key.ႏ"].press(forDuration: 1.1)
+        app.buttons["key.။"].tap()
         XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။")
-        let tone = app.buttons["key.ꩻ"]
-        let start = tone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 1.1, thenDragTo: start.withOffset(CGVector(dx: 55, dy: 0)))
-        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။၊")
-        tone.press(forDuration: 1.1)
+        app.buttons["key.ႏ"].press(forDuration: 1.1)
+        app.buttons["key.ꩻ"].press(forDuration: 1.1)
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။ဋ၏")
+        app.buttons["key.၊"].press(forDuration: 1.1)
         XCTAssertTrue(app.buttons["Back to Keyboard"].waitForExistence(timeout: 4))
-        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။၊")
+        XCTAssertEqual(field.value as? String, "ပအိုဝ်ႏ၊ကꩻ။ဋ၏")
     }
 
     func testBurmeseHoldAndSlideCompounds() {
@@ -2688,6 +2686,7 @@ final class TypingTests: XCTestCase {
         gaKey.press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔ")
         let hasNumberRow = app.buttons["numberRow.၁"].exists
+        let paOChoice = app.buttons["key.ႏ"].exists ? 1 : 0
         func slideTopRow(_ key: XCUIElement, index: Int, choices: Int) {
             let columns = CGFloat(choices + (hasNumberRow ? 0 : 1))
             let width = min(60, max(51, key.frame.width + 14), (app.frame.width - 4) / columns)
@@ -2697,7 +2696,7 @@ final class TypingTests: XCTestCase {
             // A cell can be centered on the pressed key. Move beyond the tap dead zone.
             origin.press(forDuration: 0.6, thenDragTo: origin.withOffset(CGVector(dx: dx, dy: -20)))
         }
-        slideTopRow(gaKey, index: 2, choices: 3)
+        slideTopRow(gaKey, index: 2, choices: 3 + paOChoice)
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔဂ္ဃ")
 
         for word in [["ဉ", "ပ", "မ", "ာ"], ["၄", "င", "်", "း"], ["၀", "င", "်"], ["၂", "ဝ", "၂", "၆"]] {
@@ -2713,7 +2712,7 @@ final class TypingTests: XCTestCase {
 
         // Pick repha from the same strip with or without the trailing number shortcut.
         app.buttons["Space"].tap()
-        slideTopRow(app.buttons["key.ရ"], index: 4, choices: 6)
+        slideTopRow(app.buttons["key.ရ"], index: 4, choices: 6 + paOChoice)
         ka.tap()
         XCTAssertEqual(field.value as? String, sentence + " ရ်္က")
         app.buttons["Space"].tap()

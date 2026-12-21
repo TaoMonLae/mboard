@@ -5,8 +5,6 @@ struct LetterKey {
     let alternatives: [String]
     var defaultIndex = 0
     var singleRowHold = false
-    // The smiley is an action, so keep its slide shortcut out of double-tap alternates.
-    var emojiSlide: String? { text == "ꩻ" ? "၊" : nil }
     // Keep the original Gboard rows nearest the key when adding more choices.
     var originalHoldGrid: (columns: Int, count: Int)?
 
@@ -80,7 +78,7 @@ enum KeyboardLayout {
         "ဂ": ["ဂ္ဂ", "ဂ္ဃ"],
         "ဟ": ["ဟ္မ", "ဟ္ဝ"],
         "ဆ": ["ဍ္ဍ", "ဍ္ဎ"],
-        "တ": ["တ္တ", "တ္ထ"],
+        "တ": ["တ္တ", "တ္ထ", "တွ"],
         "န": ["န္တ", "န္တွ", "န္ထ", "န္ဒ", "န္ဓ", "န္န"],
         "မ": ["မ္ပ", "မ္ဖ", "မ္ဗ", "မ္ဘ", "မ္မ"],
         "ပ": ["ပ္ပ", "ပ္ဖ"],
@@ -109,7 +107,7 @@ enum KeyboardLayout {
         values.filter { !paliSanskritOnly.contains($0) }
     }
     private static let paliSanskritOnly: Set<String> = [
-        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "န္တွ", "န္ထ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
+        "ဍ္ဍ", "ဍ္ဎ", "ဋ္ဋ", "ိံ", "ဟ္ဝ", "တွ", "န္တွ", "မ္ဖ", "က္လ", "သ္တ", "သ္န", "သ္မ",
         "ဏ္ဋ", "ဒ္မ", "ဉ္ဆ", "ဉ္ဈ", "ၓ", "ၖ", "ၗ", "ရ်္", "ၑ", "ၔ", "ၕ", "ၘ", "ၙ", "ၐ"
     ]
 
@@ -121,21 +119,14 @@ enum KeyboardLayout {
         key.originalHoldGrid = (6, 6)
         return key
     }()
-    // The lower-right cell is the default. Dotted circles are supplied only by label(for:).
-    private static let paOTone = LetterKey("ႏ", alternatives: [";", ":", "!", "?", ",", ".", "၊", "။"],
-                                          defaultIndex: 7)
+    // Keep the original top-row keys on a short hold of the corresponding tone.
+    static let paOTones = ["ဋ": "ႏ", "၏": "ꩻ"]
+    private static let paOShortcuts = ["ရ": "့ႏ", "ဂ": "ုဲ"]
 
-    static func burmesePunctuation(shift: Bool, paO: Bool) -> (leading: String, trailing: LetterKey) {
-        paO && !shift ? ("ꩻ", paOTone) : ("၊", burmesePeriod)
-    }
-
-    // English letter variants from the iOS 27.2 simulator's Keyboard-en.plist.
-    // Keep the captured Gboard accents first on A and E.
+    // First choice is the short hold. Keep in sync with Android Layouts.
     private static let englishAccents: [Character: String] = [
-        "a": "æãåāàáâäǎăą", "c": "çćčċ", "d": "ďð", "e": "ēêëèéěẽėę",
-        "g": "ğġ", "h": "ħ", "i": "ìíîïǐĩīıį", "k": "ķ", "l": "łļľ",
-        "n": "ñńņň", "o": "òóôöǒœøõōő", "r": "ř", "s": "ßşșśš",
-        "t": "țťþ", "u": "ùúûüǔũūűůų", "w": "ŵ", "y": "ýŷÿ", "z": "źžż"
+        "a": "ăàáäâã", "e": "éèēêë", "i": "íìïî", "o": "öòóôøõ", "u": "ŭùúüû",
+        "c": "ç", "n": "ñ", "s": "ß", "t": "ṭ"
     ]
 
     static func numberKeys(_ language: Language, punctuation: Bool) -> [LetterKey] {
@@ -149,25 +140,12 @@ enum KeyboardLayout {
     }
 
     private static func englishKey(_ char: Character, shift: Bool) -> LetterKey {
-        var choices = (englishAccents[char] ?? "").map(String.init)
-        let index: Int
-        switch char {
-        case "a": index = choices.firstIndex(of: "à") ?? 0
-        case "e": index = choices.firstIndex(of: "é") ?? 0
-        default: index = 0
+        let choices = (englishAccents[char] ?? "").map { accent in
+            guard shift else { return String(accent) }
+            return accent == "ß" ? "ẞ" : accent.uppercased()
         }
-        if shift {
-            choices = choices.map {
-                switch $0 {
-                case "ß": return "ẞ"
-                case "ı": return "İ"
-                default: return $0.uppercased()
-                }
-            }
-        }
-        var key = LetterKey(shift ? char.uppercased() : String(char), alternatives: choices,
-                            defaultIndex: index)
-        if char == "a" { key.originalHoldGrid = (4, 8) }
+        var key = LetterKey(shift ? char.uppercased() : String(char), alternatives: choices)
+        key.singleRowHold = true
         return key
     }
 
@@ -181,7 +159,7 @@ enum KeyboardLayout {
     }
 
     static func letters(_ language: Language, shift: Bool, numberRow: Bool = false,
-                        paliSanskrit: Bool = false) -> [[LetterKey]] {
+                        paliSanskrit: Bool = false, paO: Bool = false) -> [[LetterKey]] {
         if language == .english { return shift ? englishUppercase : englishLowercase }
         let holds = paliSanskrit ? additionalBurmeseHolds : everydayBurmeseHolds
         return base.enumerated().map { row, letters in
@@ -192,8 +170,11 @@ enum KeyboardLayout {
                 }
                 let existing = row == 0 ? topHolds[col] : [shifted[row][col]]
                 var choices = existing + (holds[letter] ?? [])
+                let tone = paO ? paOTones[letter] : nil
+                if tone != nil { choices.insert(letter, at: 0) }
+                if paO, let shortcut = paOShortcuts[letter] { choices.append(shortcut) }
                 if row == 0 && !numberRow { choices.append(shifted[0][col]) }
-                var key = LetterKey(letter, alternatives: choices)
+                var key = LetterKey(tone ?? letter, alternatives: choices)
                 key.singleRowHold = row == 0
                 // A fourth column shifts the original stacks left at the right edge.
                 // Keep their horizontal gestures and put the extra choice above.

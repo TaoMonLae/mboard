@@ -1185,7 +1185,7 @@ class KeyboardTest {
         assertEquals("Hello", field.text.toString())
         assertTrue(view.descendants().none { it.contentDescription == "Undo edit" })
         tap("a", "a")
-        assertEquals("Hello à", field.text.toString())
+        assertEquals("Hello ă", field.text.toString())
     }
 
     private fun awaitSuggestion(label: String) {
@@ -1239,10 +1239,18 @@ class KeyboardTest {
             assertEquals("ပအိုဝ်ႏ", field.text.toString())
             tap("Delete")
             assertEquals("ပအိုဝ်", field.text.toString())
-            tap("ႏ", "Shift", "၊", "က", "ꩻ")
-            assertTrue(view.descendants().single { it.contentDescription == "ႏ" }.performLongClick())
-            tap("Shift", "။")
-            assertEquals("ပအိုဝ်ႏ၊ကꩻ။။", field.text.toString())
+            tap("ႏ", "၊", "က", "ꩻ", "။")
+            for (tone in listOf("ႏ", "ꩻ")) {
+                assertTrue(view.descendants().single { it.contentDescription == tone }.performLongClick())
+            }
+            assertEquals("ပအိုဝ်ႏ၊ကꩻ။ဋ၏", field.text.toString())
+            for ((key, shortcut) in listOf("ရ" to "့ႏ", "ဂ" to "ုဲ")) {
+                tap("က")
+                val cap = view.descendants().single { it.contentDescription == key }
+                val action = cap.createAccessibilityNodeInfo().actionList.single { it.label == shortcut }
+                assertTrue(cap.performAccessibilityAction(action.id, null))
+            }
+            assertEquals("ပအိုဝ်ႏ၊ကꩻ။ဋ၏က့ႏကုဲ", field.text.toString())
             toggle.performClick()
             val plain = start()
             tap("၊", "။")
