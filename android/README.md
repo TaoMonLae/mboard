@@ -2,11 +2,15 @@
 
 MBoard is a native system keyboard with a launcher, practice field, MSpeech Lite and an offline translator. It supports Android 8.0+ on **arm64-v8a** and **x86_64**. Typing, suggestions, emoji, Burmese speech recognition and four voice samples are in the APK. The optional 266 MB translation model downloads from GitHub. Allow about 690 MB of free space for installation. The installed model uses 424 MB. No account is required. Internet access supports model downloads and Google ML Kit, which sends usage and diagnostic metrics. Text is translated on the device.
 
-[Download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) · [Release notes and checksums](https://github.com/eimg/mboard/releases/latest)
+### Install or update MBoard 0.7.0
 
-**0.7.0 (build 17) is in preparation.** This guide describes the source candidate. If you used the included Htet Myat voice, download it once after upgrading to 0.7.0. Existing downloads and saved audio remain available.
+[**Get MBoard on Google Play**](https://play.google.com/store/apps/details?id=org.eimg.mboard) for automatic updates. Without Play access, [download MBoard.apk](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) and open it on your device. [Release notes and SHA-256 checksum](https://github.com/eimg/mboard/releases/latest)
 
-The direct APK is **0.6.0 (build 16)**. Install it over 0.5.1 (build 15) to keep your local notes and preferences. It works without the Play Store. Google Play can update this copy when a build higher than 16 is available.
+**Keep your existing installation.** Open the official APK and choose **Update** to keep your notes, saved audio and settings. If you prefer Play, open the listing and tap **Update** when offered. If Android reports a conflict or asks you to uninstall, stop and [contact support](https://eimg.github.io/mboard/android/). Uninstalling erases local data.
+
+Both channels have the same 0.7.0 features. Google Play uses build 17 and the standalone APK uses build 18. If you already have build 17, stay on Play. Play can update build 18 when a higher version code is available for your device and account.
+
+If you used the built-in Htet Myat voice, download it once after updating. Existing voice downloads and saved audio remain available.
 
 ## Keyboard tools
 
@@ -224,6 +228,6 @@ bash tools/check_arm64.sh /tmp/mb-native /path/to/originals /tmp/mb-native/host/
 ## Verification and provenance
 
 - To recreate the phone-sized visual guide after the full check, optionally run `python3 ci/review_pdf.py app/build/reports/previews /tmp/MBoard-visual-review.pdf` with ReportLab (tested with 4.4.9). Choose a new PDF path. The guide uses Android 15 Robolectric renders. Use the device checklist for interaction testing.
-- To save a reproducible Android build, run `bash ci/export.sh 0.7.0-17 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
+- To save a reproducible Android build, run `bash ci/export.sh 0.7.0-18 /existing/output/folder` on a clean `main` checkout after `bash ci/check.sh`. Change the label for each build. Keep the output outside the source tree. The Git bundle contains the full project history. Keep verification reports free of personal data and credentials.
 - Use `bash ci/recheck_export.sh /absolute/path/to/export /tmp/fresh-mboard-check --offline` with a new scratch directory and the same debug key. This checks hashes, compares the standalone source ZIP to the Git bundle, rebuilds and compares the four APKs. To restore the repository, run `git clone -b main /path/to/mboard.bundle /new/path/mboard`.
 - Layout and composition derive from MBoard at ddc30a8. The regression TSV is an exact copy of Tests/Fixtures/GboardBurmese.tsv. Gboard is a Google trademark. No Google keyboard artwork or proprietary keyboard dictionary ships in the APK. MBoard is MIT licensed. See LICENSE, gradle/LICENSE, gradle/NOTICE and app/src/main/assets/licenses. The launcher exposes the runtime notices in **Help & Info**.

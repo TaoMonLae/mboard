@@ -1,10 +1,23 @@
-# MBoard 0.6.0 for Android · GitHub release
+# MBoard 0.7.0 for Android · GitHub release
+
+[Google Play](https://play.google.com/store/apps/details?id=org.eimg.mboard) is recommended for automatic updates. Without Play access, [download MBoard.apk](https://github.com/eimg/mboard/releases/download/v0.7.0/MBoard.apk) · [SHA256SUMS](https://github.com/eimg/mboard/releases/download/v0.7.0/SHA256SUMS) · [Release notes](https://github.com/eimg/mboard/releases/tag/v0.7.0)
+
+Install over the existing official app and choose **Update**. If Android asks you to uninstall, stop and [contact support](https://eimg.github.io/mboard/android/). Uninstalling deletes local data.
+
+## Verification for build 18
+
+- `org.eimg.mboard` 0.7.0 (18), Android 8+, ARM64 and x86_64. Universal APK size 140,968,864 bytes. SHA-256 `fa30ea22242064c8f25b665732fba690ea23472935a6638f839075e908f75128`.
+- Play signing certificate SHA-256 `6e7c40ad42a3cdcf5c221cd7818903cf7275e3dcbbea46da9c96b3a00d4de0ff`, matching 0.6.0. Verified Play source stamp, 16 KB alignment and absence of the Play installer check. The APK’s DEX files, native libraries, profiles and assets match the uploaded bundle.
+- Google Play build 17 and standalone build 18 differ only in version code before signing. Build 18 is for direct distribution. Keep the next Play version code above 18.
+- On an offline Android 15 ARM64 emulator, a clean install and an upgrade from the public 0.6.0 APK passed. The upgrade preserved the original install time, selected keyboard, microphone permission, pinned Saved Text, number row, clipboard preference and saved Htet Myat audio. Host tests covered MSpeech note migration. The emulator check did not include a live recording.
+
+## Previous release · 0.6.0
 
 [Download MBoard.apk](https://github.com/eimg/mboard/releases/download/v0.6.0/MBoard.apk) · [SHA256SUMS](https://github.com/eimg/mboard/releases/download/v0.6.0/SHA256SUMS) · [Release notes](https://github.com/eimg/mboard/releases/tag/v0.6.0)
 
 Published December 18, 2026 from [8ff8ba8](https://github.com/eimg/mboard/commit/8ff8ba831d9de86e20c16776aed0e2fdf955658e). The standalone Play bundle library signed version 16 without a track release or submission. Installer check was restored after upload.
 
-## Verification for build 16
+### Verification for build 16
 
 - `org.eimg.mboard` 0.6.0 (16), Android 8+, ARM64 and x86_64. The universal APK is 208,139,036 bytes. GitHub and local SHA-256: `1c48e8e3b4e4d251e3bce0aceccd58851bc22ddc42b40c7cde814077924eaa6a`.
 - Signing certificate SHA-256: `6e7c40ad42a3cdcf5c221cd7818903cf7275e3dcbbea46da9c96b3a00d4de0ff`, matching 0.5.1. Verified the Play source stamp, absence of installer restrictions, 16 KB alignment and identical code, assets, native libraries and baseline profiles against the upload bundle.

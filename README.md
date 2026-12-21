@@ -7,19 +7,21 @@
 <a href="https://apps.apple.com/app/id6839504034"><img src="docs/images/badges/app-store.svg" alt="Download on the App Store" height="40" align="middle"></a>
 <a href="https://play.google.com/store/apps/details?id=org.eimg.mboard"><img src="docs/images/badges/google-play.png" alt="Get it on Google Play" height="60" align="middle"></a>
 
-[**Download APK**](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk)
+For automatic updates on Android, use [Google Play](https://play.google.com/store/apps/details?id=org.eimg.mboard). If you can’t access Play, [download the official APK](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) from GitHub.
 
 *Android 8.0+ · ARM64 / x86_64 · Free and open source*
 
 MBoard is a native Burmese and English keyboard for iPhone, iPad and Android. Both platforms support offline Burmese voice typing, [continuous voice notes](#mspeech-lite-voice-notes), [Read Aloud](#read-aloud), Saved Text and on-device translation with a downloadable model.
 
-**0.7.0 is in preparation** for iPhone and iPad (build 33) and Android (build 17). This guide describes that source version. The [direct Android download](https://github.com/eimg/mboard/releases/download/v0.6.0/MBoard.apk) is still 0.6.0 (build 16). See the [changelog](CHANGELOG.md) for changes by version.
+**MBoard 0.7.0 for Android** is available on Google Play and GitHub. See the [changelog](CHANGELOG.md) for changes by version.
 
 In 0.7.0, enable Shan, Mon or S’gaw Karen in Keyboard Preferences and hold the globe to choose a layout. If you used the included Htet Myat voice, download it once after upgrading. All four samples play offline.
 
 ## Android
 
-Version 0.6.0 adds Burmese handwriting, a number pad, system voices and shareable audio. [Clipboard history](android/README.md#keyboard-tools) now defaults to on unless you previously turned it off. Install the [0.6.0 APK](https://github.com/eimg/mboard/releases/tag/v0.6.0) over your existing public copy to keep your notes and settings. Google Play can update this copy when a higher build is available.
+**Updating from an earlier APK?** Keep MBoard installed. Tap **Update** on [Google Play](https://play.google.com/store/apps/details?id=org.eimg.mboard) if offered, or open the [latest official APK](https://github.com/eimg/mboard/releases/latest/download/MBoard.apk) and choose **Update**. Updating in place keeps your notes, saved audio and preferences. If Android reports a conflict, [contact support](https://eimg.github.io/mboard/android/) before removing anything. Uninstalling erases local data.
+
+[Android release notes and checksum](https://github.com/eimg/mboard/releases/latest) · [Clipboard history](android/README.md#keyboard-tools)
 
 [Setup and development](android/README.md) · [Android support](https://eimg.github.io/mboard/android/) · [Android privacy policy](https://eimg.github.io/mboard/android/privacy.html)
 

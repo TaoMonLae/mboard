@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 · In preparation · iOS build 33 · Android build 17
+## 0.7.0 · Android on Google Play (17) and GitHub (18) · December 21, 2026 · iOS build 33
 
 - Enable Shan, Mon or S’gaw Karen in Keyboard Preferences. Type with offline suggestions, use Shift or hold a letter for more choices. These layouts start off.
 - Tap the globe or swipe left on Space for the next keyboard. Swipe right for the previous one. Hold the globe to choose a layout directly. Android also lists other enabled keyboard apps.
