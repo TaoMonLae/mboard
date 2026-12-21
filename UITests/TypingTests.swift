@@ -647,7 +647,10 @@ final class TypingTests: XCTestCase {
     private func preferenceChoice(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let table = app.tables["keyboardPreferences"]
         let choice = table.descendants(matching: .any)[identifier]
-        for _ in 0..<4 where !choice.isHittable {
+        // The shorter landscape viewport can take more than four drags to
+        // reach the size controls below the language and typing options.
+        for _ in 0..<10 {
+            if choice.isHittable { return choice }
             if choice.exists, !choice.frame.isEmpty {
                 // A full swipe can skip past the same row in both directions in landscape.
                 let distance = (choice.frame.midY - table.frame.midY) / table.frame.height

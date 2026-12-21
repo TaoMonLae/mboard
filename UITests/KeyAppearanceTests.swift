@@ -5,6 +5,23 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAppearanceTests: XCTestCase {
+    func testRebuiltKeysReceiveSizingEvenAtTheSameHeight() {
+        let area = TypingKeyArea()
+        let first = KeyButton(title: "က", labelPercent: 120)
+        let initialLabel = first.subviews.compactMap { $0 as? UILabel }.first { $0.text == "က" }
+        XCTAssertEqual(initialLabel?.font.pointSize, KeyLabelFit.font(my: true, percent: 120, scale: 1).pointSize)
+        area.keys = [first]
+        area.updateSizing(scale: 1.2, labelPercent: 120)
+        let replacement = KeyButton(title: "ခ")
+        area.keys = [replacement]
+        area.updateSizing(scale: 1.2, labelPercent: 120)
+        XCTAssertEqual(replacement.keyScale, first.keyScale)
+        XCTAssertEqual(replacement.keyScale, 1.2)
+        area.updateSizing(scale: 1.2, labelPercent: 90)
+        let label = replacement.subviews.compactMap { $0 as? UILabel }.first { $0.text == "ခ" }
+        XCTAssertEqual(label?.font.pointSize, KeyLabelFit.font(my: true, percent: 90, scale: 1.2).pointSize)
+    }
+
     func testTapsNearMiddleOfEnglishRowGapReachNearestKey() {
         let area = TypingKeyArea(frame: CGRect(x: 0, y: 0, width: 80, height: 120))
         let upper = KeyButton(title: "q")

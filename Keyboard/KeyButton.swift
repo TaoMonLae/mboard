@@ -4,7 +4,17 @@ import UIKit
 /// Only the gaps between typing keys need additional hit testing. UIKit handles
 /// ordinary key hits, toolbar controls and gesture recognizers as usual.
 final class TypingKeyArea: UIStackView {
-    var keys: [KeyButton] = []
+    var keys: [KeyButton] = [] {
+        didSet { appliedSizing = nil }
+    }
+    private var appliedSizing: (scale: CGFloat, labels: Int)?
+
+    func updateSizing(scale: CGFloat, labelPercent: Int) {
+        // UIKit can negotiate the same height several times during a switch.
+        guard appliedSizing?.scale != scale || appliedSizing?.labels != labelPercent else { return }
+        for key in keys { key.updateSizing(scale: scale, labelPercent: labelPercent) }
+        appliedSizing = (scale, labelPercent)
+    }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event) else { return nil }
@@ -82,10 +92,12 @@ final class KeyButton: UIButton {
         layer.borderColor = KeyColors.ink.resolvedColor(with: traitCollection).cgColor
     }
 
-    init(title: String, symbol: String? = nil, modifier: Bool = false, symbolSize: CGFloat = 17) {
+    init(title: String, symbol: String? = nil, modifier: Bool = false, symbolSize: CGFloat = 17,
+         labelPercent: Int = 100) {
         surface = modifier ? .modifier : .letter
         self.modifier = modifier
         self.symbolSize = symbolSize
+        self.labelPercent = labelPercent
         super.init(frame: .zero)
         layer.cornerRadius = 8
         layer.cornerCurve = .continuous

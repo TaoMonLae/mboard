@@ -867,9 +867,7 @@ final class KeyboardViewController: UIInputViewController {
                                     compact: compact, language: rowGeometry,
                                     numberRow: numberRow && (emojiPicker == nil || isSearchingEmoji),
                                     heightPercent: scale.height, theme: theme)
-        for key in keyArea.keys {
-            key.updateSizing(scale: sizing.keyScale, labelPercent: scale[.labels(for: language)])
-        }
+        keyArea.updateSizing(scale: sizing.keyScale, labelPercent: scale[.labels(for: language)])
         let inset = sizing.verticalThemeInset
         if typingRows.directionalLayoutMargins.top != inset {
             typingRows.directionalLayoutMargins = .init(top: inset, leading: 0, bottom: inset, trailing: 0)
@@ -1432,7 +1430,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func letterButton(_ letter: LetterKey) -> KeyButton {
-        let button = KeyButton(title: LetterKey.label(for: letter.text))
+        let button = KeyButton(title: LetterKey.label(for: letter.text),
+                               labelPercent: (sizeDraft ?? keyboardScale)[.labels(for: language)])
         configureLetter(button, letter)
         button.addTarget(self, action: #selector(showPreview(_:)), for: [.touchDown, .touchDragEnter])
         button.addTarget(self, action: #selector(releasePreview(_:)), for: [.touchDragExit, .touchUpInside, .touchUpOutside, .touchCancel])
