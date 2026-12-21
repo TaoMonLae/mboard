@@ -27,7 +27,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             switch self {
             case .tools: return "Keyboard tools"
             case .paliSanskrit: return "ပါဠိနှင့် သက္ကတ အက္ခရာများ"
-            case .languages: return "အပိုကီးဘုတ်များ · Languages"
+            case .languages: return "တိုင်းရင်းသားဘာသာကီးဘုတ်များ"
             case .paO: return "ပအိုဝ်ႏ အက္ခရာများ"
             case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
@@ -53,7 +53,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     }
 
     private static let allSections: [Section] = [
-        .tools, .capitalization, .keyAlternatives, .alternateGesture, .numberRow, .paliSanskrit, .paO, .languages, .keyboardHeight,
+        .tools, .capitalization, .languages, .keyAlternatives, .alternateGesture, .numberRow, .paliSanskrit, .paO,
+        .keyboardHeight,
         .keycapFontSize, .englishLabelSize, .haptics, .hapticStrength, .tapSound, .tapSoundVolume,
         .longPressDelay, .aaCorrection
     ].filter { KeyboardHaptics.isSupported || ($0 != .haptics && $0 != .hapticStrength) }

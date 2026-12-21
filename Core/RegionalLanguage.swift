@@ -148,6 +148,13 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
     // All other combinations preserve literal language-specific mark sequences.
     private var prebase: String.UnicodeScalarView { (self == .shan ? "ေႄ" : "ေ").unicodeScalars }
 
+    // A tone, asat or virama can extend text committed by a suggestion or host.
+    // Only an explicitly pretyped vowel or medial ra belongs on the next base.
+    private func waitsForBase(_ text: String) -> Bool {
+        guard let first = text.unicodeScalars.first, first == "ြ" || prebase.contains(first) else { return false }
+        return !text.unicodeScalars.contains(where: Self.isBase)
+    }
+
     func boundary(_ text: String, _ key: String) -> Bool {
         let scalars = text.unicodeScalars
         guard !scalars.isEmpty else { return false }
@@ -156,7 +163,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         if scalars.last == "္" || (scalars.last.map(prebase.contains) == true && scalars.dropLast().last == "္") {
             return false
         }
-        return scalars.contains(where: Self.isBase)
+        return !waitsForBase(text)
     }
 
     func append(_ key: String, to text: String) -> String {
@@ -164,7 +171,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         for scalar in key.unicodeScalars {
             let base = Self.isBase(scalar)
             let medial = "ျြွှၞၟၠႂ".unicodeScalars.contains(scalar)
-            if base && !result.unicodeScalars.contains(where: Self.isBase) {
+            if base && waitsForBase(result) {
                 result = String(scalar) + result
             } else if let vowel = result.unicodeScalars.last, prebase.contains(vowel),
                       medial || scalar == "္" || (base && result.unicodeScalars.dropLast().last == "္") {

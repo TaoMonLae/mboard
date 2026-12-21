@@ -175,17 +175,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         selectionStart = info.initialSelStart
         selectionEnd = info.initialSelEnd
         session.begin(minOf(selectionStart, selectionEnd), rules.sensitive)
-        enabledLanguages = if (rules.numeric) emptyList() else RegionalLanguage.entries.filter { prefs.flag(it.code) }
         my = when (rules.field) {
             Field.PASSWORD, Field.EMAIL, Field.URL -> false
             else -> !prefs.englishEnabled || prefs.myanmar
         }
-        session.regional = if (my && rules.prose) {
-            val code = prefs.data.getString("regionalKeyboard", null)
-            enabledLanguages.firstOrNull { it.code == code }.also {
-                if (code != null && it == null) prefs.data.edit().remove("regionalKeyboard").apply()
-            }
-        } else null
+        session.regional = null
         layer = Layer.LETTERS
         shift = Shift.OFF
         val enter = info.imeOptions and IME_FLAG_NO_ENTER_ACTION != 0
@@ -204,6 +198,17 @@ internal class Keyboard : InputMethodService(), TouchTarget {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Returning from Preferences may reopen the same input view without a new field.
+        enabledLanguages = if (rules.numeric) emptyList() else RegionalLanguage.entries.filter { prefs.flag(it.code) }
+        val code = if (my && rules.prose) prefs.data.getString("regionalKeyboard", null) else regional?.code
+        val selected = enabledLanguages.firstOrNull { it.code == code }
+        if (code != null && selected == null && rules.prose) prefs.data.edit().remove("regionalKeyboard").apply()
+        if (selected != regional) {
+            session.finish()
+            session.regional = selected
+            layer = Layer.LETTERS
+            shift = Shift.OFF
+        }
         if (prefs.tapSound == TapSound.MBOARD) tapSounds.prepare() else tapSounds.release()
         savedAudio.busy(this, true)
         clearInteractions()

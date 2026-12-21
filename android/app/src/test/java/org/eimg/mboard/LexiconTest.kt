@@ -85,10 +85,13 @@ class LexiconTest {
         assertTrue(dictionary.lookup(marked, true, Shift.OFF, history, 0).isEmpty())
     }
 
-    @Test fun calculatorIsDecimalBoundedAndBilingual() {
+    @Test fun calculatorIsDecimalBoundedAndPreservesDigitScript() {
         fun result(s: String) = Calculator.offers(at(s)).firstOrNull()?.input
         assertEquals("0.3", result("Cost 0.1 + 0.2="))
         assertEquals("၁၂", result("၃×4="))
+        assertEquals("႑႙", result("႑႒+7="))
+        assertEquals("-2", result("1-႓="))
+        assertEquals("≈႐.႓႓႓႓႓", Calculator.preview(result("႑/႓=")!!) { it.length <= 8 })
         assertEquals("-3", result(" +6 ÷ -2 ="))
         assertEquals("0.333333333333", result("1/3="))
         assertEquals("6", result("1 +\n2*3="))

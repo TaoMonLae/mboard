@@ -126,6 +126,18 @@ final class HostEditingTests: XCTestCase {
             editor.backspace(in: host)
             XCTAssertEqual(host.text, "abc " + shorter)
         }
+        // Simulate resuming after a suggestion, paste or cursor motion.
+        let resumed: [(RegionalLanguage, String, [String], String)] = [
+            (.shan, "မႂ်", ["ႇ", "သ"], "မႂ်ႇသ"),
+            (.mon, "တ", ["္", "ၚ", "ဲ"], "တ္ၚဲ"),
+            (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ")
+        ]
+        for (language, prefix, keys, expected) in resumed {
+            let host = EditingHost(prefix)
+            var editor = BurmeseHostEditor()
+            for key in keys { editor.type(key, regional: language, in: host) }
+            XCTAssertEqual(host.text, expected)
+        }
     }
 
     @MainActor private func insertDictation(_ text: String, in host: EditingHost) throws -> (KeyboardEditUndo, UUID) {

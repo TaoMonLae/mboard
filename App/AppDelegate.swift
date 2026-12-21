@@ -154,7 +154,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         let instructions: [SetupRow] = [
             .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"),
             .instruction("အသံဖြင့် စာရေးခြင်း၊ ကူးထားသောစာကို ဘာသာပြန်ခြင်း စသည့် ဖြည့်စွက်လုပ်ဆောင်ချက်များကို အသုံးပြုနိုင်ရန် Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"),
-            .instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"),
+            .instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ ဘာသာစကားပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က 🌐 ကို နှိပ်ပါ။"),
             .openSettings
         ]
         var sections: [(title: String?, rows: [SetupRow])] = [

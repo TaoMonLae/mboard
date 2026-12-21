@@ -44,12 +44,14 @@ final class KeyButton: UIButton {
     private let keyLabel = UILabel()
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
+    private let symbolSize: CGFloat
     private(set) var keyScale: CGFloat = 1
     private var labelPercent = 100
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
     private var characterGlyphMetrics: GlyphMetrics?
     private var emojiShortcut: UIImageView?
+    private var commaMetrics: GlyphMetrics?
     private var alternativeHint: UILabel?
     private var hintMetrics: GlyphMetrics?
     private var hintedKeyMetrics: GlyphMetrics?
@@ -80,9 +82,10 @@ final class KeyButton: UIButton {
         layer.borderColor = KeyColors.ink.resolvedColor(with: traitCollection).cgColor
     }
 
-    init(title: String, symbol: String? = nil, modifier: Bool = false) {
+    init(title: String, symbol: String? = nil, modifier: Bool = false, symbolSize: CGFloat = 17) {
         surface = modifier ? .modifier : .letter
         self.modifier = modifier
+        self.symbolSize = symbolSize
         super.init(frame: .zero)
         layer.cornerRadius = 8
         layer.cornerCurve = .continuous
@@ -99,7 +102,7 @@ final class KeyButton: UIButton {
         keyLabel.isUserInteractionEnabled = false
         if let symbol {
             setImage(UIImage(systemName: symbol), for: .normal)
-            setPreferredSymbolConfiguration(.init(pointSize: 17, weight: .medium), forImageIn: .normal)
+            setPreferredSymbolConfiguration(.init(pointSize: symbolSize, weight: .medium), forImageIn: .normal)
         } else {
             addSubview(keyLabel)
             setKeyTitle(title)
@@ -143,7 +146,7 @@ final class KeyButton: UIButton {
         keyScale = scale
         self.labelPercent = labelPercent
         updatePrimaryFont()
-        setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
+        setPreferredSymbolConfiguration(.init(pointSize: symbolSize * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
             face.image = UIImage(systemName: "face.smiling", withConfiguration:
                 UIImage.SymbolConfiguration(pointSize: 15 * scale, weight: .medium))
@@ -192,6 +195,11 @@ final class KeyButton: UIButton {
     private func updatePrimaryLabelMetrics() {
         characterLabelMetrics = nil
         characterGlyphMetrics = nil
+        commaMetrics = nil
+        if let title = keyTitle, emojiShortcut != nil, title == "," || title == "၊" {
+            commaMetrics = GlyphMetrics(title, font: keyLabel.font)
+            return
+        }
         if !modifier, let title = keyTitle,
            KeyLabelFit.isMyanmar(title) {
             let font = keyLabel.font!
@@ -222,6 +230,7 @@ final class KeyButton: UIButton {
         face.isAccessibilityElement = false
         addSubview(face)
         emojiShortcut = face
+        updatePrimaryLabelMetrics()
         setNeedsLayout()
     }
 
@@ -251,12 +260,27 @@ final class KeyButton: UIButton {
         }
         if let face = emojiShortcut {
             let side = min(15 * keyScale, bounds.width * 0.5, bounds.height * 0.32)
-            let top = (bounds.height - side) * 0.22
-            face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
-            let textTop = face.frame.maxY
-            label.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+            if let comma = commaMetrics {
+                // Commas sit low on the baseline. Center the visible pair as a unit.
+                let gap = min(4.5 * keyScale, bounds.height * 0.115)
+                let available = max(1, bounds.height - side - gap - 4 * keyScale)
+                let scale = min(1, available / max(1, comma.inkHeight))
+                let height = comma.inkHeight * scale
+                let top = (bounds.height - side - gap - height) / 2
+                face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
+                label.bounds = CGRect(x: 0, y: 0, width: comma.width, height: comma.height)
+                label.center = CGPoint(x: bounds.midX - comma.horizontalOffset * scale,
+                                       y: face.frame.maxY + gap + height / 2 + comma.offset * scale)
+                label.transform = CGAffineTransform(scaleX: scale, y: scale)
+            } else {
+                let top = (bounds.height - side) * 0.22
+                face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
+                let textTop = face.frame.maxY
+                label.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+            }
         }
-        if !modifier, characterLabelMetrics == nil, alternativeHint == nil, label.font.lineHeight > label.bounds.height {
+        if !modifier, characterLabelMetrics == nil, commaMetrics == nil, alternativeHint == nil,
+           label.font.lineHeight > label.bounds.height {
             let factor = label.bounds.height / label.font.lineHeight
             label.bounds.size.height = label.font.lineHeight
             label.transform = CGAffineTransform(scaleX: factor, y: factor)

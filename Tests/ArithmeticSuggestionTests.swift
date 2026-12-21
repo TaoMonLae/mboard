@@ -10,6 +10,7 @@ final class ArithmeticSuggestionTests: XCTestCase {
     func testResultsKeepTheTypedEquationAndUseItsFirstDigitScript() {
         for (input, answer) in [
             ("12+7=", "19"), ("12-7=", "5"), ("12*7=", "84"), ("12/3=", "4"),
+            ("႑႒+7=", "႑႙"), ("၃×႔=", "၁၂"), ("1-႓=", "-2"),
             ("၁၂+၇=", "၁၉"), ("၇-၁၂=", "-၅"), ("၁၂×၇=", "၈၄"), ("၁၂÷၃=", "၄"),
             ("၀.၁ + 0.2 =", "၀.၃"), ("1+၂=", "3"), ("-၂ * -၃=", "၆"),
             ("10/4=", "2.5"), ("1/3=", "0.333333333333"), ("၀/၇=", "၀"),
@@ -39,7 +40,7 @@ final class ArithmeticSuggestionTests: XCTestCase {
     }
 
     func testNarrowPreviewsKeepPrecisionAndMagnitudeClear() throws {
-        for (input, preview) in [("1/3=", "≈0.33333"), ("၁/၃=", "≈၀.၃၃၃၃၃"),
+        for (input, preview) in [("1/3=", "≈0.33333"), ("႑/႓=", "≈႐.႓႓႓႓႓"), ("၁/၃=", "≈၀.၃၃၃၃၃"),
                                  ("-၁/၃=", "≈-၀.၃၃၃၃"), ("၀.၀၀၀၀၀၀၀၀၀၀၁/100000000000=", "၁e-၂၂"),
                                  ("100000000000*100000000000=", "1e22")] {
             let choices = try XCTUnwrap(ArithmeticSuggestion(at: caret(input))).completions

@@ -43,7 +43,7 @@ internal object Shortcuts {
 
 /** A bounded decimal expression, never code evaluation. */
 internal object Calculator {
-    private const val NUMBER = "([+-]?[0-9၀-၉]+(?:\\.[0-9၀-၉]+)?)"
+    private const val NUMBER = "([+-]?[0-9၀-၉႐-႙]+(?:\\.[0-9၀-၉႐-႙]+)?)"
     private val pattern = Regex("(?:^|[\\s(\\[{“‘\"'])(" + NUMBER +
         "\\h*([+*/×÷-])\\h*" + NUMBER + "\\h*=)\\z")
     private fun decimal(raw: String): BigDecimal? {
@@ -52,10 +52,16 @@ internal object Calculator {
     }
 
     private fun ascii(value: String) =
-        value.map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
+        value.map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
 
-    private fun localized(value: String, my: Boolean) = if (!my) value else
-        value.map { if (it in '0'..'9') '၀' + (it - '0') else it }.joinToString("")
+    private fun localized(value: String, firstDigit: Char): String {
+        val zero = when (firstDigit) {
+            in '၀'..'၉' -> '၀'
+            in '႐'..'႙' -> '႐'
+            else -> return value
+        }
+        return value.map { if (it in '0'..'9') zero + (it - '0') else it }.joinToString("")
+    }
 
     // Only shorten the visible label. TalkBack and insertion keep the full decimal.
     fun preview(title: String, fits: (String) -> Boolean): String {
@@ -64,13 +70,13 @@ internal object Calculator {
         if (!longFraction && fits(title)) return title
         if ('=' in title) return title.substringBefore('=') + "=…"
         val number = ascii(answer).toBigDecimalOrNull() ?: return title
-        val my = answer.any { it in '၀'..'၉' }
+        val firstDigit = answer.firstOrNull { it.isDigit() } ?: return title
         for (precision in (if (longFraction) 6 else 8) downTo 1) {
             val rounded = number.round(MathContext(precision, RoundingMode.HALF_EVEN)).stripTrailingZeros()
             val exponent = rounded.precision() - rounded.scale() - 1
             val amount = if (exponent in -3..5) rounded.toPlainString()
                 else rounded.movePointLeft(exponent).toPlainString() + "e" + exponent
-            val label = (if (number.compareTo(rounded) == 0) "" else "≈") + localized(amount, my)
+            val label = (if (number.compareTo(rounded) == 0) "" else "≈") + localized(amount, firstDigit)
             if (fits(label)) return label
         }
         return "…"
@@ -100,8 +106,7 @@ internal object Calculator {
             else -> if (second.signum() == 0) return emptyList()
                 else first.divide(second, MathContext(12, RoundingMode.HALF_EVEN))
         }.stripTrailingZeros().toPlainString()
-        val local = a.first { it.isDigit() } in '၀'..'၉'
-        val answer = localized(result, local)
+        val answer = localized(result, a.first { it.isDigit() })
         return listOf(Candidate(answer, answer, expression.length, kind = Offer.CALC),
             Candidate(expression + answer, answer, kind = Offer.CALC))
     }

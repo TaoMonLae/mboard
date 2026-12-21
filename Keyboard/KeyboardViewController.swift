@@ -1401,8 +1401,9 @@ final class KeyboardViewController: UIInputViewController {
         if vibrate { keyFeedback.play(hapticStrength) }
     }
 
-    private func command(_ title: String, symbol: String? = nil, action: @escaping () -> Void) -> KeyButton {
-        let button = KeyButton(title: title, symbol: symbol, modifier: true)
+    private func command(_ title: String, symbol: String? = nil, symbolSize: CGFloat = 17,
+                         action: @escaping () -> Void) -> KeyButton {
+        let button = KeyButton(title: title, symbol: symbol, modifier: true, symbolSize: symbolSize)
         button.addAction(UIAction { [weak self] _ in
             self?.clearRecentTap()
             self?.playKeyFeedback()
@@ -1840,11 +1841,11 @@ final class KeyboardViewController: UIInputViewController {
             bottom.addArrangedSubview(leadingKey)
             if showsSwitch {
                 let next = nextLanguage
-                let languages = command(next.extra?.title ?? (next.choice == .english ? "abc" : "ကခ")) { [weak self] in
+                let destination = next.extra?.name ?? (next.choice == .english ? "English" : "Burmese")
+                let languages = command("Switch to " + destination, symbol: "globe", symbolSize: 20) { [weak self] in
                     self?.switchTypingLanguage()
                 }
                 languages.surface = .accent
-                languages.accessibilityLabel = "Switch to " + (next.extra?.name ?? (next.choice == .english ? "English" : "Burmese"))
                 bottom.addArrangedSubview(languages)
             }
             trailing = punctuation.trailing

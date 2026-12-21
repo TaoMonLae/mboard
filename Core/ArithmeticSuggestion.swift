@@ -5,7 +5,8 @@ struct ArithmeticSuggestion {
     let expression: String
     let answer: String
 
-    private static let digits = Array("၀၁၂၃၄၅၆၇၈၉")
+    private static let myanmarDigits = Array("၀၁၂၃၄၅၆၇၈၉")
+    private static let shanDigits = Array("႐႑႒႓႔႕႖႗႘႙")
     private static let locale = Locale(identifier: "en_US_POSIX")
 
     private static func decimal(_ text: Substring) -> Decimal? {
@@ -13,12 +14,14 @@ struct ArithmeticSuggestion {
         return Decimal(string: ascii, locale: locale)
     }
 
-    private static func burmeseDigits(in text: String) -> String {
-        String(text.map { $0.wholeNumberValue.map { digits[$0] } ?? $0 })
+    private static func localized(_ text: String, like firstDigit: Character?) -> String {
+        guard let firstDigit,
+              let digits = [myanmarDigits, shanDigits].first(where: { $0.contains(firstDigit) }) else { return text }
+        return String(text.map { $0.wholeNumberValue.map { digits[$0] } ?? $0 })
     }
 
     private static let pattern: NSRegularExpression = {
-        let number = #"([+-]?[0-9၀-၉]+(?:\.[0-9၀-၉]+)?)"#
+        let number = #"([+-]?[0-9၀-၉႐-႙]+(?:\.[0-9၀-၉႐-႙]+)?)"#
         return try! NSRegularExpression(pattern:
             #"(?:^|[\s(\[\{“‘"'])("# + number + #"\h*([+*/×÷-])\h*"# + number + #"\h*=)\z"#)
     }()
@@ -76,11 +79,7 @@ struct ArithmeticSuggestion {
         default: return nil
         }
         expression = String(text[equation])
-        if let firstDigit = first.first(where: \.isNumber), Self.digits.contains(firstDigit) {
-            answer = Self.burmeseDigits(in: result)
-        } else {
-            answer = result
-        }
+        answer = Self.localized(result, like: first.first(where: \.isNumber))
     }
 
     var completions: [Completion] {
@@ -105,13 +104,13 @@ struct ArithmeticSuggestion {
             formatter.exponentSymbol = "e"
             formatter.usesGroupingSeparator = false
             formatter.usesSignificantDigits = true
-            let burmese = choice.title.contains(where: digits.contains)
+            let firstDigit = choice.title.first(where: \.isNumber)
             let number = NSDecimalNumber(decimal: value)
             for precision in (1...(longFraction ? 6 : 8)).reversed() {
                 formatter.maximumSignificantDigits = precision
                 guard let formatted = formatter.string(from: number) else { continue }
                 let exact = Decimal(string: formatted, locale: locale) == value
-                let amount = burmese ? burmeseDigits(in: formatted) : formatted
+                let amount = localized(formatted, like: firstDigit)
                 let title = exact ? amount : "≈" + amount
                 if fits(title) { return title }
             }

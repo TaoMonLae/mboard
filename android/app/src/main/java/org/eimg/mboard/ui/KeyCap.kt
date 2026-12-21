@@ -284,6 +284,14 @@ internal class KeyCap(
         centerX = w * .5f - box.exactCenterX()
         val fm = paint.fontMetrics
         baseline = when {
+            smile != null && (key.label == "," || key.label == "၊") -> {
+                // Center the pair using the comma's ink, leaving room below the descender.
+                val gap = minOf((resources.displayMetrics.density * 4.5f * keyScale).roundToInt(), h * 115 / 1000)
+                val pairHeight = smile.bounds.height() + gap + box.height()
+                val y = spacing.top + (h - spacing.vertical - pairHeight) / 2
+                smile.setBounds(smile.bounds.left, y, smile.bounds.right, y + smile.bounds.height())
+                (smile.bounds.bottom + gap - box.top).toFloat()
+            }
             burmese -> centerY - reference.exactCenterY() * scale
             smile != null || myanmar -> centerY - box.exactCenterY()
             else -> (centerY - (fm.ascent + fm.descent) * .5f)

@@ -24,7 +24,7 @@ private fun TextView.preferenceTypography(horizontal: Int = context.dp(16)) {
 }
 
 // The home page and keyboard reuse these controls with their own typography.
-private fun LinearLayout.preferenceGroup(heading: String, content: LinearLayout.() -> Unit) {
+private fun LinearLayout.preferenceGroup(heading: String? = null, content: LinearLayout.() -> Unit) {
     group(heading, headingSize = 14f) {
         content()
         children.filterIsInstance<TextView>().forEach { it.preferenceTypography() }
@@ -41,6 +41,11 @@ class Preferences : MBoardActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         page("Keyboard Preferences", titleAppearance = android.R.style.TextAppearance_Material_Title) {
+            preferenceGroup {
+                item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
+                    startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
+                }, 0)
+            }
             preferenceGroup("စာရိုက်ရန်") {
                 choose("caps", "အင်္ဂလိပ်စာလုံးကြီးနှင့်စခြင်း", prefs.caps.ordinal,
                     "ပိတ်ထားမည်", "စာကြောင်းအစတွင်သာ", "မြန်မာစာနောက် ပထမဆုံးအင်္ဂလိပ်စာလုံး",
@@ -50,6 +55,9 @@ class Preferences : MBoardActivity() {
                 toggle("correctAA", "◌ာ / ◌ါ ကို အလိုအလျောက်ပြင်ရန်")
                 toggle("spacing", "နှစ်ဘာသာကြား Space ခြားရန်", true)
                 toggle("doubleSpace", "Space နှစ်ချက်ဖြင့် ပုဒ်မထည့်ရန်", true)
+            }
+            preferenceGroup("တိုင်းရင်းသားဘာသာကီးဘုတ်များ") {
+                for (language in RegionalLanguage.entries) toggle(language.code, language.preference)
             }
             preferenceGroup("ကီးဘုတ်ပုံစံ") {
                 toggle("numbers", "၁၂၃ ဂဏန်းတန်း")
@@ -65,12 +73,6 @@ class Preferences : MBoardActivity() {
                     sizing[setting] = button
                     item(button, 0)
                 }
-                item(settingRow("သိမ်းထားသောစာများ", "Saved Text", kind = RowKind.PAGE) {
-                    startActivity(Intent(this@Preferences, SavedTextActivity::class.java))
-                }, 0)
-            }
-            preferenceGroup("အပိုကီးဘုတ်များ · Languages") {
-                for (language in RegionalLanguage.entries) toggle(language.code, language.preference)
             }
             preferenceGroup("အသံနှင့် တုန်ခါမှု") {
                 choice("ခလုတ်နှိပ်သံ", TapSound.entries.map { it.label }, prefs.tapSound.ordinal) {

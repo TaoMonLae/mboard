@@ -1,10 +1,10 @@
 # Shan, Mon and S’gaw Karen keyboards
 
-These opt-in keyboards work with no network connection or model download. In Keyboard Preferences, open **အပိုကီးဘုတ်များ · Languages** and enable the keyboards you use. Tap the language key beside Space or swipe Space to advance. The name on Space identifies the active keyboard.
+These opt-in keyboards work with no network connection or model download. In Keyboard Preferences, open **တိုင်းရင်းသားဘာသာကီးဘုတ်များ** and enable the keyboards you use. Tap the language key beside Space or swipe Space to advance. The name on Space identifies the active keyboard.
 
 ## Layout and composition
 
-We checked the base and Shift rows against Gboard on an Android phone emulator. The base rows keep the same positions. MBoard uses repeated Shift positions for extra letters, puts the shifted character first on holds when it differs from the base, and keeps the top-row digit last when Number Row is off. Shan has its own digits. Mon has a dedicated virama. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys. The shared punctuation and emoji keys stay in place.
+We checked the base and Shift rows against Gboard on an Android phone emulator. The base rows keep the same positions. MBoard uses repeated Shift positions for extra letters, puts the shifted character first on holds when it differs from the base, and keeps the top-row digit last when Number Row is off. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. Mon has a dedicated virama. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys. The shared punctuation and emoji keys stay in place.
 
 | Keyboard | Try typing | With Word Suggestions on |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ We checked the base and Shift rows against Gboard on an Android phone emulator. 
 | Mon · မန် | တ + ◌္ + ၚ + ◌ဲ → တ္ၚဲ | တ → တ္ၚဲ |
 | S’gaw Karen · ကညီ | အ + ◌ိ + ◌ၣ် → အိၣ် | တ → တၢ်ဘျုး |
 
-The dotted circle illustrates a combining mark. It is absent from inserted text. Prefer logical Unicode order, especially between consecutive unspaced syllables. A leading ေ or Shan ႄ can wait for its base at the start of a composition. A medial or stack entered immediately after a prebase vowel moves before it. See [Unicode Technical Note 11](https://www.unicode.org/notes/tn11/UTN11_4.pdf) for Myanmar encoding background. Burmese spelling rules are confined to the Burmese layout.
+The dotted circle illustrates a combining mark. It is absent from inserted text. Prefer logical Unicode order, especially between consecutive unspaced syllables. A leading ေ, Shan ႄ or medial ြ can wait for its base at the start of a composition. A tone, asat or virama added to an already committed word stays with that word when typing continues. A medial or stack entered immediately after a prebase vowel moves before it. See [Unicode Technical Note 11](https://www.unicode.org/notes/tn11/UTN11_4.pdf) for Myanmar encoding background. Burmese spelling rules are confined to the Burmese layout.
 
 ## Sources and reproduction
 

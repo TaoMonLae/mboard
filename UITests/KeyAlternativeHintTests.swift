@@ -123,6 +123,27 @@ final class KeyAlternativeHintTests: XCTestCase {
                       width: CGFloat(maxX - minX + 1) / scale, height: CGFloat(maxY - minY + 1) / scale)
     }
 
+    func testEmojiCommaKeepsInkBetweenFaceAndKeyEdge() throws {
+        for comma in [",", "၊"] {
+            let key = KeyButton(title: comma)
+            key.surface = .transparent
+            key.layer.shadowOpacity = 0
+            key.showEmojiShortcut()
+            let label = try XCTUnwrap(key.subviews.compactMap { $0 as? UILabel }.first)
+            let face = try XCTUnwrap(key.subviews.compactMap { $0 as? UIImageView }.first { $0.image != nil })
+            for (height, percent) in [(41, 100), (41, 150), (24, 150), (32, 75)] {
+                key.frame = CGRect(x: 0, y: 0, width: 36, height: CGFloat(height))
+                key.updateSizing(scale: 1, labelPercent: percent)
+                key.layoutIfNeeded()
+                face.isHidden = true
+                let glyph = try ink(of: label, in: key, minimumAlpha: 32)
+                face.isHidden = false
+                XCTAssertGreaterThan(glyph.minY, face.frame.maxY, comma)
+                XCTAssertLessThan(glyph.maxY, key.bounds.maxY - 0.5, comma)
+            }
+        }
+    }
+
     func testLongArithmeticPreviewsFitNarrowSlotsAndExpandWithMoreRoom() throws {
         let context = HostContext(document: UUID(), before: "၁၂၃၄၅၆၇၈၉၀-၀.၂၅=", after: nil, selection: nil)
         let calculation = try XCTUnwrap(ArithmeticSuggestion(at: context))

@@ -45,6 +45,24 @@ class SessionTest {
         }
     }
 
+    @Test fun regionalMarksAfterCommittedTextStayOnTheirOriginalBase() {
+        for ((language, input, expected) in listOf(
+            Triple(RegionalLanguage.SHAN, "မ ႂ်|ႇ သ", "မႂ်ႇသ"),
+            Triple(RegionalLanguage.MON, "တ|္ ၚ ဲ", "တ္ၚဲ"),
+            Triple(RegionalLanguage.KAREN, "အ ိ|ၣ် တ", "အိၣ်တ"),
+            Triple(RegionalLanguage.MON, "ေ က ္ က ာ", "က္ကော"),
+            Triple(RegionalLanguage.SHAN, "ႄ မ ႇ ⌫", "မႄ")
+        )) {
+            val field = Field()
+            field.session.regional = language
+            for (part in input.split('|')) {
+                field.tap(part)
+                field.session.finish()
+            }
+            assertEquals(input, "A $expected Z", field.value)
+        }
+    }
+
     @Test fun recordedUnicode() {
         val cases = javaClass.getResourceAsStream("/GboardBurmese.tsv")!!.bufferedReader()
             .readLines().filterNot { it.startsWith("#") }

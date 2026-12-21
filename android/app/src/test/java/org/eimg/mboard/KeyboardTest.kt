@@ -1222,10 +1222,12 @@ class KeyboardTest {
         assertEquals("ၵႂႃ", field.text.toString())
         tap("Space", "Switch to Mon", "တ", "္", "Shift", "ၚ", "ဲ")
         assertEquals("ၵႂႃ တ္ၚဲ", field.text.toString())
+        val reopened = start()
+        tap("ၜ")
         prefs.set("mnw", false)
-        val other = start()
+        service.onStartInputView(service.currentInputEditorInfo, false)
         tap("က", "Switch to Shan", "မ")
-        assertEquals("ကမ", other.text.toString())
+        assertEquals("ၜကမ", reopened.text.toString())
     }
 
     @Test fun burmeseSpellingAcrossShiftAndNumberRow() {

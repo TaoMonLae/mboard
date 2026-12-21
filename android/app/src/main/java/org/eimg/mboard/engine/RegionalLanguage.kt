@@ -98,10 +98,14 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
 
     private fun prebase(c: Char?) = c == 'ေ' || this == SHAN && c == 'ႄ'
 
+    // Marks attached to already committed text must stay before the next base.
+    private fun waitsForBase(text: String) =
+        (prebase(text.firstOrNull()) || text.firstOrNull() == 'ြ') && text.none(::base)
+
     fun boundary(text: String, key: String): Boolean {
         if (text.isEmpty() || !base(key.first())) return false
         if (text.last() == '္' || prebase(text.last()) && text.dropLast(1).lastOrNull() == '္') return false
-        return text.any(::base)
+        return !waitsForBase(text)
     }
 
     fun append(text: String, key: String): String {
@@ -109,7 +113,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
         for (c in key) {
             val last = result.lastOrNull()
             result = when {
-                base(c) && result.none(::base) -> c + result
+                base(c) && waitsForBase(result) -> c + result
                 prebase(last) && (c in "ျြွှၞၟၠႂ္" || base(c) && result.dropLast(1).lastOrNull() == '္') ->
                     result.dropLast(1) + c + last
                 else -> result + c
