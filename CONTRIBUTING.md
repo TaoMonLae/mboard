@@ -39,17 +39,14 @@ Check that English translations use system speech and ordinary English reader te
 
 For system voices, use a simulator with Thai speech installed. Run `ShortcutTests/SpeechPreviewTests/testSystemPlaybackSkipsNaraAndStopsCleanly` and, with MBoard enabled, `MBoardUITests/TypingTests/testSystemVoiceReadsThaiDraftWithoutExporting`. Check missing voices and headphone disconnection on hardware before release.
 
-Both keyboards use the same downloadable Mixed INT4/INT8 packs. The build uses the local Lab export for attribution and pronunciation checks. Only renderer assets, rules and samples ship with the apps. From the repository root, prepare the pinned Nara files and ONNX Runtime Web archive before the first mobile build. The last command stages generated assets in ignored directories. If Voice Lab has already prepared the Mixed pack, run just the last command.
+Both keyboards use the same downloadable Mixed INT4/INT8 packs. For a normal build, prepare the pronunciation rules, English dictionary and renderer from the repository root with Python 3.11+ and curl. These commands skip all voice weights and need no Python packages.
 
 ```sh
-uv venv --python 3.12 MacPlayground/.build/quant
-uv pip install --python MacPlayground/.build/quant/bin/python -r MacPlayground/requirements-quant.txt
-MacPlayground/.build/quant/bin/python MacPlayground/fetch.py --mobile
-MacPlayground/.build/quant/bin/python MacPlayground/compress.py --voice htet-myat --profile mixed
-MacPlayground/.build/quant/bin/python android/tools/prepare_nara.py
+python3 Scripts/voices/fetch.py
+python3 android/tools/prepare_nara.py
 ```
 
-The mobile fetch skips the other three voices. The packer verifies the ONNX Runtime Web npm archive and the CMUdict wheel. It reads only the dictionary data and attribution from the wheel. For an offline build, pass the npm archive through `--runtime PATH` and place cmudict 1.1.1 in `MacPlayground/.build/cmudict.whl`. The iOS extension uses a bundled WebKit renderer. Android opens installed graphs and external weights using the existing ONNX Runtime AAR. Both use the same local pronunciation rules. With Node installed, compare the mobile pronunciation output against the pinned Python frontend using `MacPlayground/.build/quant/bin/python android/tools/check_nara.py`.
+The first command verifies the pinned Nara frontend, notices and vocabulary. The second verifies the ONNX Runtime Web npm archive and CMUdict 1.1.1 wheel, then stages the renderer and pronunciation assets. Keep `Scripts/voices/.build/` for offline rebuilds. You can supply the npm archive with `--runtime PATH`. iOS runs the renderer in WebKit. Android uses the ONNX Runtime AAR. With Node installed, run `python3 android/tools/check_nara.py` to compare both platforms’ shared pronunciation code with the pinned Python frontend.
 
 For real playback, download a voice in MBoard on the test simulator first. Fetch the local test packs from the repository root with `gh release download voices-v1 --pattern 'nara-*-mixed.zip' --dir releases/voices-v1 --skip-existing`. Run `ShortcutTests/SpeechPreviewTests` for the real renderer, silent preparation, WebKit recovery and playback. Use `ClipboardReaderTests/testPreviewPasteRejectsChangedClipboardAndAllowsImmediateRetry`, `TypingTests/testReadAloudParagraphPlayback` and `TypingTests/testReadAloudCopiedTextKeepsDraft` with a synthetic clipboard and MBoard enabled. Check that the draft survives. During a requested device pass, check memory, headphone removal, host changes and starting dictation after Stop.
 
@@ -59,15 +56,19 @@ On a phone, save a long passage during playback in another app, dismiss the keyb
 
 For sustained playback, try 500 written units of punctuated Burmese, 1,000 without sentence punctuation and 2,000 mixing Burmese and English. Record the voice and playback speed. Measure time to the first buffer separately from the number and duration of gaps after playback starts. Check Stop and reuse on shorter passages and let the longest passage finish. A lower startup time can come at the cost of more gaps even when memory is available.
 
-Both apps use the four AAC samples and checksum catalog in `android/app/src/main/assets/voices`. Htet Myat was added to the existing `voices-v1` release after the original SHA256SUMS file. Use the catalog to verify all four downloads. When shipping the first build with downloadable Htet Myat, update the release description to distinguish it from earlier builds. To prepare a **new** release on macOS, fetch all four models with `MacPlayground/fetch.py nara`, run `MacPlayground/compress.py --profile mixed`, then `MacPlayground/mobile_voices.py` using the quant environment. The last script uses Node, the mobile pronunciation rules, ONNX Runtime and afconvert. It regenerates the catalog, samples and ZIPs under `releases/voices-v1`. Never replace public assets in place. For a new revision, update the versioned paths and tag together. Keep the Android APK marked latest.
+Both apps use the four AAC samples and checksum catalog in `android/app/src/main/assets/voices`. Htet Myat was added to `voices-v1` after the original SHA256SUMS file. Use the catalog to verify all four downloads. Keep existing public assets intact and the Android APK marked latest.
+
+Only when preparing **new voice packs** on macOS, create a Python 3.12 environment with `Scripts/voices/requirements-quant.txt`. Run the normal preparation above, then use that environment to run `python Scripts/voices/fetch.py --weights`, `python Scripts/voices/compress.py` and `python Scripts/voices/mobile_voices.py /path/to/new-output`. The last script uses Node, ONNX Runtime and afconvert. It requires a new directory and stages the ZIPs and checksums there, with samples and the catalog under `voices/`. Review them before copying anything into the app. Change versioned paths and the tag together for a new revision.
 
 Run `MBOARD_TEST_RELEASE_PACKS=1 swift test --filter ReadingVoiceTests` with all four local release ZIPs present to exercise real installs. On a disposable iPhone simulator set `TEST_RUNNER_MBOARD_TEST_VOICE_DOWNLOAD=1` and run `TypingTests/testReadingVoiceDownload` and `VoiceNotesTests/testReaderPicksUpBackgroundVoiceDownload`. Start with Shoon and Thazin uninstalled. Run `VoiceNotesTests/testFirstVoiceSetupKeepsDraftAndOffersOfflineSamples` on a clean install first. To check the upgrade notice with the background download test, use a disposable simulator with previous MBoard transcripts and no downloaded voices, then set `TEST_RUNNER_MBOARD_TEST_VOICE_UPGRADE=1` before first launch of the new build. The reader test closes the manager during a real Thazin download, checks that the picker refreshes without changing the selected voice, then removes the test download. Use `TEST_RUNNER_MBOARD_TEST_VOICE_KEYBOARD=1` for `TypingTests/testReadingVoiceKeyboard` on a simulator with MBoard enabled and Shoon installed. For Android, set `ANDROID_SERIAL` to a disposable emulator. From `android/` run `bash ci/smoke.sh voices ../releases/voices-v1`. This clears the emulator’s MBoard data and stages all four ZIPs in its debug cache. The suite checks each clip, installs the packs, renders a phrase with all four downloaded voices and tests removal and fallback. Test switching in the Read Aloud header after selecting a downloaded voice and retry after a paused transfer.
 
-For offline voice comparisons on an Apple Silicon Mac, use [MBoard Voice Lab](MacPlayground/README.md). The Freococo TTS comparison pack remains local to the lab.
+When preparing 0.7.0, check upgrades with a downloaded voice and with only the previously bundled Htet Myat. Existing downloads should stay selected. Without an installed voice, check the one-time setup guidance and play each sample offline.
 
 ## Try a change
 
 Use a disposable iOS 17 or later simulator. Set `device` to its UDID, run the app once, enable MBoard in Settings and select it in the practice field with the software keyboard visible. Run UI tests serially. Use fictional notes and a synthetic clipboard.
+
+On a fresh simulator, `TEST_RUNNER_MBOARD_ENABLE_SIM_KEYBOARD=1` lets `TypingTests/testTabletToolbarAndSpace` and `TypingTests/testReadingVoiceKeyboard` enable MBoard through Settings. This leaves the keyboard enabled and does not grant Full Access. The voice test still needs the download and test flag described above.
 
 ```sh
 xcodebuild test -scheme MBoard -destination "id=$device" -parallel-testing-enabled NO \
@@ -97,7 +98,7 @@ Run `MBoardUITests/VoiceNotesTests` for tab switching, recording, retry and disc
 
 Keep the model, vocabulary and licenses in the embedded Keyboard.appex only. To exercise real inference, install a Debug build on the simulator, copy the [Freococo example](https://huggingface.co/freococo/myanmar_asr/resolve/e40d48e354f6ee1b8e15e4fc513cfba7d624e80a/example.mp3) or the matching MSpeech test fixture into its data container as `tmp/voice-note-test.mp3` and set `TEST_RUNNER_MBOARD_TEST_NOTE=1` for xcodebuild. The test uses a temporary history on the simulator only.
 
-Set `TEST_RUNNER_MBOARD_SHORTCUT_AUDIO` to the local Freococo example MP3 and run `ShortcutTests/LongNoteTests` for capture, interruption, recovery and original recordings. Run `testRecordingOptOutSkipsOriginalAudioForBothModes` without an audio fixture to check recording privacy. Use `testContinuousRecorderAndUnifiedHistory` and `testSwitchingTabsStopsStandaloneRecording` for the Lite workflow. Verify keyboard isolation with `MBoardUITests/DirectDictationTests`.
+Copy the Freococo example MP3 to a simulator-readable temporary directory outside Desktop or Documents. Set `TEST_RUNNER_MBOARD_SHORTCUT_AUDIO` to that absolute path and run `ShortcutTests/LongNoteTests` for capture, interruption, recovery and original recordings. Run `testRecordingOptOutSkipsOriginalAudioForBothModes` without an audio fixture to check recording privacy. Use `testContinuousRecorderAndUnifiedHistory` and `testSwitchingTabsStopsStandaloneRecording` for the Lite workflow. Verify keyboard isolation with `MBoardUITests/DirectDictationTests`.
 
 ## Check toolbar translation
 
@@ -190,7 +191,7 @@ For dictation Undo, the core suite covers single-use deletion of Burmese and emo
 
 ## Check continuous dictation
 
-Run the app-hosted `ShortcutTests` target on an iOS 18 or later simulator. To include real recognition and continuation, set `TEST_RUNNER_MBOARD_SHORTCUT_AUDIO` to the absolute path of the Freococo example MP3 described above. The tests use audio buffers and simulated keyboard replies without starting hardware capture. Check that both actions appear under MBoard in Shortcuts.
+Run the app-hosted `ShortcutTests` target on an iOS 18 or later simulator. To include real recognition and continuation, set `TEST_RUNNER_MBOARD_SHORTCUT_AUDIO` to the simulator-readable copy of the Freococo example MP3 described above. The tests use audio buffers and simulated keyboard replies without starting hardware capture. Check that both actions appear under MBoard in Shortcuts.
 
 Device builds need the dedicated App Group shared by MBoard and its keyboard extension. The default is `group.com.eimg.mboard.dictation`. Keep this separate from MBoard’s preferences and themes group. Include the VoiceActivity extension in app signing.
 

@@ -244,7 +244,7 @@ internal class Notebook(app: Context) : SQLiteOpenHelper(app, "voice-notes.db", 
             check(!file.exists() || file.delete())
         }
         writableDatabase.execSQL("UPDATE notes SET audio=NULL, expires=0, offsets=NULL WHERE id=? AND audio=?",
-            arrayOf(id, name))
+            arrayOf<Any>(id, name))
     }
 
     fun deleteAudio(id: Long? = null) {

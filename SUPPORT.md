@@ -13,7 +13,9 @@ When reporting a bug, include your device model, iOS or iPadOS version, and the 
 
 To dismiss the keyboard, tap the keyboard with the down arrow on the idle toolbar. When suggestions or a speech message appear, use **MBoard logo → Hide Keyboard**. Both options preserve typed text.
 
-In version 0.5.1, open **MBoard logo → Saved Text** when the bookmark is hidden by suggestions or Quick Paste. With Full Access off, add or edit entries in **Keyboard Preferences → Saved Text**. Turn off **MBoard logo → Keyboard Options → Quick Paste** to hide the temporary Paste button. Undo appears only when MBoard can verify the insertion.
+In 0.7.0, enable Shan, Mon or S’gaw Karen under **Keyboard Preferences → တိုင်းရင်းသားဘာသာကီးဘုတ်များ**. Hold the globe beside Space to choose a layout. Swipe left on Space for the next one and right for the previous one. To move the cursor, hold Space before dragging. Pa’O and Pali & Sanskrit add choices to the Burmese layout.
+
+Open **MBoard logo → Saved Text** when the bookmark is hidden by suggestions or Quick Paste. With Full Access off, add or edit entries in **Keyboard Preferences → Saved Text**. Turn off **MBoard logo → Keyboard Options → Quick Paste** to hide the temporary Paste button. Undo appears only when MBoard can verify the insertion.
 
 For MSpeech Lite voice notes, check MBoard’s microphone permission and end any active dictation shortcut. Recording notes in the app works without Full Access. If saving fails, copy the transcript before closing the app and try saving again.
 
@@ -25,7 +27,7 @@ For copied text, choose **Read in Burmese** or hold **Translate Draft**. Tap **�
 
 For a single longer note, tap **∞** in MSpeech Lite. The timer counts only active recording time. Tap the down arrow to catch up after scrolling back. Tap the red Stop button and allow time for recognition to finish. Use **Details** to search the note and hold a paragraph to correct it. The regular microphone finishes a quick note when you pause speaking or leave MSpeech.
 
-New quick and continuous notes keep their original audio on this device by default. In **MSpeech → More (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
+New quick and continuous notes keep their original audio on this device by default. In **MSpeech → Menu (…) → Original Recordings**, choose **Off**, **7 days**, **30 days** or **Until I delete them** for future notes. Existing recordings keep their original expiry dates. Delete a single recording from the note menu or all recordings in settings without removing text or translations. Deleting a note also removes its audio.
 
 Tap the waveform to play the original, adjust the speed or seek. In **Details**, tap a timed paragraph to listen from there. **Play Original** also works while editing. Notes without recordings offer **Read Aloud**. Close an inline translation with × or use the translate icon with the left chevron to return to the original in long notes.
 

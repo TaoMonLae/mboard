@@ -582,21 +582,24 @@ class KeyboardTest {
     }
 
     @Test fun keyboardHandoffReservesOnlyTheMissingBarSpace() {
-        val portrait = OpeningBarSpace.Size(0, 1080, 800, 480)
-        val first = OpeningBarSpace(portrait)
+        fun portrait() = OpeningBarSpace().apply { assertTrue(bind(0, 1080, 800, 480)) }
+        val first = portrait()
         for (bottom in listOf(132, 48, 0, 48, 132)) {
+            assertTrue(first.bind(0, 1080, 800, 480))
             first.update(bottom)
             assertEquals(132, bottom + first.extra)
         }
         first.settle(132)
-        val returning = OpeningBarSpace(portrait)
+        val returning = portrait()
         returning.update(48)
         assertEquals(84, returning.extra)
-        val rotated = OpeningBarSpace(portrait.copy(width = 2400, heightDp = 360))
+        assertFalse(first.bind(0, 2400, 360, 480))
+        val rotated = OpeningBarSpace()
+        assertTrue(rotated.bind(0, 2400, 360, 480))
         rotated.update(48)
         assertEquals(0, rotated.extra)
         returning.settle(48)
-        val changedMode = OpeningBarSpace(portrait)
+        val changedMode = portrait()
         changedMode.update(48)
         assertEquals(0, changedMode.extra)
     }

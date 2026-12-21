@@ -1,8 +1,12 @@
 # MBoard for Android · Google Play
 
-The [0.6.0 candidate](../README.md) uses version code 16. The English and Burmese listing text, reviewer instructions, web sources and all 18 screenshots target this build. Test upgrading from the public 0.5.1 APK (15), including clipboard preferences and saved notes.
+The [0.7.0 source candidate](../README.md) uses version code 17. The English and Burmese listings, reviewer instructions and web pages are drafts. All 18 screenshots are from 0.6.0. Review them against the final build before submission.
 
-On December 18, Play Console showed build 15 in production review. Build 16 was uploaded to the standalone bundle library for the [GitHub APK](DIRECT-APK.md) only. It remains a draft with no track release. Installer check was restored. Reserve version code 17 or higher for a new upload. Keep the signed bundle private. Recheck the [microphone foreground service declaration](DATA-SAFETY.md#foreground-service-declaration), [privacy page](web/privacy.html) and [reviewer steps](REVIEW.md) before a Play submission.
+Local checks for build 17 passed on December 21, 2026. They covered 270 host tests, lint, APK packaging, an unsigned app bundle, 12 instrumented runs on an Android 15 emulator and the listing files. Check keyboard switching and navigation bar height on Android 13 and 14 using the [device checklist](../DEVICE_CHECKLIST.md).
+
+Test a signed upgrade from the public [0.6.0 APK](DIRECT-APK.md) (16). Check saved notes, original recordings, clipboard preferences, learned words, voice selection and saved audio. With only the former bundled Htet Myat, check the download prompt and offline samples. Repeat with a previously downloaded voice and verify playback offline.
+
+On December 18, Play Console showed build 15 in production review. Build 16 was uploaded to the standalone bundle library for the [GitHub APK](DIRECT-APK.md) only. It remains a draft with no track release. Installer check was restored. Check version code availability before any upload. Keep the signed bundle private. Recheck the [microphone foreground service declaration](DATA-SAFETY.md#foreground-service-declaration), [privacy page](web/privacy.html) and [reviewer steps](REVIEW.md) before a Play submission.
 
 The [direct APK](DIRECT-APK.md) passed an offline upgrade from 0.5.1 (15) on an ARM64 emulator. Before rollout, verify the support and privacy pages on the publishing branch and review the [data safety changes](DATA-SAFETY.md#candidate-review). Keep debug and unsigned APKs out of public downloads.
 

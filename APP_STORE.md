@@ -7,7 +7,7 @@
 | Bundle ID | com.eimg.mboard |
 | Subtitle | Voice Typing & Translation |
 | Last verified store version | 0.5.0 (30), December 17, 2026 |
-| Release candidate | 0.6.0 (32), app, keyboard and Live Activity extensions · unreleased |
+| Source candidate | 0.7.0 (33), app, keyboard and Live Activity extensions · unreleased |
 | Support | https://github.com/eimg/mboard/blob/main/SUPPORT.md |
 | Privacy policy | https://github.com/eimg/mboard/blob/main/PRIVACY.md |
 | Privacy answers for the previous build | Data Not Collected, no tracking |
@@ -16,9 +16,11 @@
 
 Recheck the archive’s combined privacy report, update App Store Connect disclosures for Google ML Kit and publish the matching policy before submission. The SDK declares unlinked device ID, product interaction, performance, other diagnostic data, other user content and other data types. Complete the [physical-device checks](CONTRIBUTING.md#check-burmese-handwriting) first.
 
-## Source candidate · December 18, 2026
+## Source candidate · December 21, 2026
 
-Build 32 supersedes local build 31. Prepare a fresh archive, export and validation after device and privacy checks. The results below belong to previous builds.
+Build 33 supersedes the local 0.6.0 candidate (32). This is preparation only. Review the existing screenshots against 0.7.0 and complete the device and privacy checks before creating a distribution archive. The signed export and submission records below belong to previous builds.
+
+Local checks passed for the unsigned device build, 220 core tests with all four voice packs, 26 app-hosted tests and 58 distinct UI tests across iPhone and iPad simulators. Simulator checks included first-run voice setup, keyboard switching, editing, translation, dictation controls and saved audio. Live microphone capture and handwriting recognition still need hardware checks.
 
 ## Superseded candidate · December 17, 2026
 
@@ -40,11 +42,11 @@ The submitted build passed 207 Swift package tests. The delayed Paste fix and ne
 
 ## Promotional text
 
-Dictate in Burmese, listen to Burmese and English text offline, and save replies you use often. Download the translation model once to translate drafts and messages.
+Type in Burmese and English or add Shan, Mon and S’gaw Karen. Dictate in Burmese offline. Preview four voices and download one to listen to your drafts.
 
 ## Description
 
-Write a Burmese greeting and an English reply in the same message. Switch between Burmese and English with a tap or a swipe on Space. MBoard works on iPhone and iPad.
+Write a Burmese greeting and an English reply in the same message. Enable Shan, Mon or S’gaw Karen in Keyboard Preferences for offline word suggestions. Hold the globe to choose a layout or swipe left or right on Space to switch. MBoard works on iPhone and iPad.
 
 Speak in Burmese
 Tap the keyboard microphone, speak and pause to insert a phrase. To use voice typing, enable it in MBoard and allow Microphone and Full Access. Speech recognition runs offline with a built-in model.
@@ -68,8 +70,11 @@ Type the Burmese e vowel before or after the consonant. Hold keys for stacked co
 
 Try Burmese handwriting after downloading the model in MBoard. Open လက်ရေး in the keyboard menu, write with a finger or stylus and tap a suggestion. Hold the symbols key for a calculator-style number pad with Myanmar and English digits.
 
-## What’s New in 0.6.0
+## What’s New in 0.7.0
 
+- Add Shan, Mon and S’gaw Karen keyboards with offline suggestions. Hold the globe to choose one, or swipe left and right on Space to move between layouts.
+- Turn on Pa’O or Pali & Sanskrit in Keyboard Preferences. Hold English letters for more accents. Adjust the MBoard tap sound and its volume.
+- Preview four Read Aloud voices offline. Download one for your own text, including Htet Myat if you used it in an earlier build.
 - Write Burmese by hand, or hold the symbols key to open the new number pad.
 - Listen to drafts and translations with installed Apple voices. Save Burmese and English readings with a Nara voice and share them as M4A files.
 - On a wide iPad, compare drafts and translations side by side, browse Saved Text in two columns and read a note beside its history.
@@ -92,7 +97,9 @@ Copy a message, open the MBoard logo menu and tap Read in Burmese. Check the det
 
 Shift and Delete are wider. Key vibrations now default to Gentle. Choose Normal in Keyboard Preferences under Haptic Strength for the previous feel.
 
-## App Review notes for 0.6.0
+## App Review notes for 0.7.0
+
+In Keyboard Preferences, enable Shan, Mon or S’gaw Karen. In the practice field, hold the globe beside Space to choose the layout. With suggestions on, try မ in Shan, တ in Mon or တ in S’gaw Karen. Swipe left on Space for the next layout and right for the previous one.
 
 For handwriting, download the optional Burmese model under လက်ရေး in the app. In the practice field open the MBoard logo menu → လက်ရေး, draw a letter and tap a result to insert it. Recognition works offline after setup.
 
@@ -106,7 +113,7 @@ Both optional Shortcuts actions require Full Access and a visible MBoard keyboar
 
 Typing, draft translation and listening to a draft work without Full Access. Try the speaker in the practice field, or tap the speaker above or to the left of the MSpeech microphone before enabling the keyboard. Playback needs no microphone. Optional voices and the translation model download from GitHub in the app. Quick Paste, pasting into Read Aloud and managing Saved Text from the keyboard require Full Access. Keyboard dictation requires Full Access and microphone permission. Read in Burmese requires Full Access and reads copied text only on request. Download the optional 266 MB model in MBoard → Translation.
 
-## Screenshots prepared for 0.6.0
+## Existing screenshots from 0.6.0
 
 The [iPhone](docs/images/iphone/) and [13-inch iPad](docs/images/ipad/) sets show light typing, dark typing, emoji, a sample translated MSpeech Lite note and direct translation. The keyboard translated နေကောင်းလား with the installed model on both simulators. The original opaque PNG sizes are 1320 × 2868 and 2064 × 2752.
 

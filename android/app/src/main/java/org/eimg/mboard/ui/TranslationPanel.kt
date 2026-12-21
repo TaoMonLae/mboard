@@ -228,7 +228,7 @@ internal class TranslationPanel(context: Context, title: String, close: () -> Un
             val text = draft
             val show = text != null && MeasureSpec.getSize(widthMeasureSpec) >= context.dp(Dimensions.WIDE_PANEL_WIDTH)
                 && resources.configuration.fontScale < 1.5f
-            if (show && text != null && column.childCount == 0) {
+            if (show && column.childCount == 0) {
                 column.addView(context.label(text, 17f, context.colors.muted).apply {
                     setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(8))
                     setLineSpacing(context.dp(5).toFloat(), 1f)

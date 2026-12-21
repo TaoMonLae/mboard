@@ -1,0 +1,98 @@
+{
+  "repo": "YeeNyunn/nara-mini-v1",
+  "revision": "3bb67349a64aa700c48964687f02c69635d4eeb9",
+  "files": {
+    "LICENSE": [
+      11358,
+      "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    ],
+    "NOTICE": [
+      604,
+      "59e47a2292de4030db76b13a67d8886b1b7d2c0f"
+    ],
+    "frontend/__init__.py": [
+      0,
+      "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    ],
+    "frontend/char_map.py": [
+      1500,
+      "050b8a50665ef746f2bb43bfa25bc20a985ebc5b"
+    ],
+    "frontend/english.py": [
+      696,
+      "2741f483130e1464fe233d7feb5c4e8331c0668c"
+    ],
+    "frontend/g2p_my.py": [
+      13306,
+      "09bf5151de707d802c7301c039711305785aa174"
+    ],
+    "frontend/lexicon_exceptions.tsv": [
+      2975,
+      "0a551acb0192392635fe3744ae08e641444a1ec9"
+    ],
+    "frontend/mined_rules.tsv": [
+      34401,
+      "899243e2064c2f99c25dbf1612a3705e31649909"
+    ],
+    "frontend/my_numbers.py": [
+      2584,
+      "37184527f3572076901a26d761a9707101bb2f16"
+    ],
+    "frontend/nara_frontend.py": [
+      850,
+      "fad0b57142960a94cad30603edea5e51bc3377ec"
+    ],
+    "frontend/nara_names.py": [
+      1778,
+      "7a07be9cc87e40ab891aba81060df78f4f6ab481"
+    ],
+    "onnx/htet-myat/decoder.onnx": [
+      111686677,
+      "408df3eb84f516d27a2a09d416572ca58712412148c5fd2fd403df225c727f48"
+    ],
+    "onnx/htet-myat/encoder.onnx": [
+      78268090,
+      "c9ddd2726904c91a56f3dc9bb43bbf3e75a6f472a820e4e61db4e25af617b5bd"
+    ],
+    "onnx/htet-myat/voice.json": [
+      46300,
+      "65cb18cacb438a1da02f57dc2536e3d05bd965e4"
+    ],
+    "onnx/ko-banyar/decoder.onnx": [
+      111686677,
+      "021077f87009fd406c0b83645c94401f03c4f69cd767a5fb8197d3ba659d250c"
+    ],
+    "onnx/ko-banyar/encoder.onnx": [
+      78268090,
+      "272ea5129a268995d17e7c551380fa021300d275f6d1d8c4c4b267bf389f6c77"
+    ],
+    "onnx/ko-banyar/voice.json": [
+      46161,
+      "cf5646cec34a2985240db75dfa101f51c9741d1f"
+    ],
+    "onnx/shoon/decoder.onnx": [
+      111686677,
+      "317c6248bbee3091152333e0d9976c3005bbf30e131552d4fb2585e879291814"
+    ],
+    "onnx/shoon/encoder.onnx": [
+      78268090,
+      "96d01ea2e861cfc38b0423b56f56896404a786382b2af1f4a8299464df6b06ae"
+    ],
+    "onnx/shoon/voice.json": [
+      40669,
+      "624e875f0aa1e92e0a508b78cef4b32ba872ba50"
+    ],
+    "onnx/thazin/decoder.onnx": [
+      111686677,
+      "2fea887904a2e7098757e4a1a111b6c59ceae8f1ce76f78f8600cb0e66e58824"
+    ],
+    "onnx/thazin/encoder.onnx": [
+      78268090,
+      "61f4e9c34624540d8e9ab8163f741b785bc2f17f7db8a98694aa87720d1fa7cd"
+    ],
+    "onnx/thazin/voice.json": [
+      46149,
+      "076e0ed376d944ff16a4f412ee8827c3b4df84c1"
+    ]
+  }
+}

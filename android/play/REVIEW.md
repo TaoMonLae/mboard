@@ -1,4 +1,6 @@
-# MBoard 0.6.0 (16) · review notes
+# MBoard 0.7.0 (17) · draft review notes
+
+In Keyboard Preferences, enable Shan, Mon or S’gaw Karen. In the practice field, hold the globe beside Space to choose the layout. With suggestions on, try မ in Shan, တ in Mon or တ in S’gaw Karen. Swipe left on Space for the next layout and right for the previous one.
 
 For handwriting, download the Burmese model under လက်ရေး in the app. Open Keyboard tools → လက်ရေး, draw a letter and select a candidate. Hold Backspace to remove strokes and then text.
 
@@ -10,7 +12,7 @@ To test MSpeech Lite before keyboard setup, open the MSpeech tab. Tap ∞, allow
 
 For quick notes, tap the round microphone. A pause in speech ends the note. Keyboard dictation inserts a phrase in the current editor and stays out of note history.
 
-Tap the speaker above the keys to hear a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and press Play. The four samples and any downloaded voices work offline without microphone permission. Choose a voice to download from GitHub before playback.
+Tap the speaker above the keys to open a draft. Before activating the keyboard, you can also tap the speaker above or to the left of the MSpeech microphone. Type a sample such as “မင်္ဂလာပါ။ Hello.” and choose a voice to download from GitHub before pressing Play. The four samples and any downloaded voices work offline without microphone permission.
 
 Tap the bookmark for Saved Text. Clipboard history starts on. While enabled, it reads newly copied text from plain and formatted copies while the keyboard service runs, even when hidden. Use invented text. Turn it off in Keyboard Preferences to clear recent copies.
 

@@ -5,16 +5,16 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parents[2]
-lab = root / 'MacPlayground'
-sys.path.insert(0, str(lab / '.build/models/nara'))
+voices = root / 'Scripts/voices'
+sys.path.insert(0, str(voices / '.build/nara'))
 from frontend.my_numbers import verbalize
 from frontend.nara_frontend import phonemize
 
-samples = [(lab / name).read_text().strip() for name in ('Sample.txt', 'Paragraph.txt')]
+samples = [(voices / name).read_text().strip() for name in ('Sample.txt', 'Paragraph.txt')]
 samples += ['မင်္ဂလာပါရှင်။ နေကောင်းလား။', 'ဒီနေ့ ရာသီဥတု အရမ်းကောင်းတယ်။',
             '၁၉၉၀ ခုနှစ်မှာ ငွေ ၅၀၀၀ ကျပ်။']
 folder = root / 'android/app/src/main/assets/nara'
-# Expected English sequences from Nara's US English frontend in Voice Lab.
+# Expected English sequences from Nara's US English frontend.
 mixed = {
     'Hello world!': 'h ə l ˈ O w ˈ ɜ ː ld !',
     'မင်္ဂလာပါ Hello World ဒီနေ့': 'miɴ→ ɡə la→ pa→ h ə l ˈ O w ˈ ɜ ː ld di→ ne↓',
@@ -67,7 +67,7 @@ for (const input of [...inputs, sample, 'qzx'.repeat(600), "AI USB WiFi can't", 
 }
 console.log(JSON.stringify(inputs.map(text => convert(text).join(' '))));
 """
-actual = json.loads(subprocess.check_output(['node', '-e', script, lab / '.build/packs/htet-myat-mixed/voice.json'], cwd=folder,
+actual = json.loads(subprocess.check_output(['node', '-e', script, voices / '.build/nara/onnx/htet-myat/voice.json'], cwd=folder,
                                            input=json.dumps(samples), text=True))
 for sample, result in zip(samples, actual, strict=True):
     expected = mixed[sample] if sample in mixed else phonemize(verbalize(sample))

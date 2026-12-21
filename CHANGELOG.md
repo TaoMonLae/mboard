@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 · In preparation · iOS build 33 · Android build 17
 
-- MBoard now ships four offline samples. Download your preferred Read Aloud voice once, including Htet Myat if you used the previously included voice. Existing downloads and saved audio remain available. On iOS, the app and keyboard also share a single copy of the handwriting engine.
+- Enable Shan, Mon or S’gaw Karen in Keyboard Preferences. Type with offline suggestions, use Shift or hold a letter for more choices. These layouts start off.
+- Tap the globe or swipe left on Space for the next keyboard. Swipe right for the previous one. Hold the globe to choose a layout directly. Android also lists other enabled keyboard apps.
+- Turn on Pa’O or Pali & Sanskrit for extra Burmese keys and holds. English holds now include ă, ŭ, ö and ṭ. Common Burmese spelling sequences are corrected as you type.
+- Adjust the volume of the MBoard key sound. Key spacing and keyboard height are more consistent across layouts. Android adds character previews and dictionary suggestions in more notes and search fields.
+- Preview all four Read Aloud voices offline and download one to read your own text. **If you used the included Htet Myat voice, download it once after updating.** Existing downloads and saved audio remain available. On iOS, the app and keyboard share one copy of the handwriting engine.
 
-- Enable Shan, Mon or S’gaw Karen in Keyboard Preferences on iOS and Android. Switch languages beside Space, use Shift or hold a key for extra letters and tap offline word suggestions. Each keyboard starts off.
-
-## 0.6.0 · Android APK released December 18, 2026 · iOS build 32 in preparation
+## 0.6.0 · Android APK released December 18, 2026 · superseded iOS candidate (32)
 
 ### Both platforms
 

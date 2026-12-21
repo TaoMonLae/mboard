@@ -1,4 +1,4 @@
-"""Stage the local Nara Lab export and the pinned single-threaded Web renderer."""
+"""Stage Nara pronunciation data and the pinned single-threaded Web renderer."""
 import argparse
 import base64
 import hashlib
@@ -10,11 +10,11 @@ import urllib.request
 import nara_english
 
 android = Path(__file__).resolve().parents[1]
-lab = android.parent / 'MacPlayground/.build'
+voices = android.parent / 'Scripts/voices/.build'
 parser = argparse.ArgumentParser()
-parser.add_argument('--runtime', type=Path, default=lab / 'onnxruntime-web-1.24.2.tgz')
+parser.add_argument('--runtime', type=Path, default=voices / 'onnxruntime-web-1.24.2.tgz')
 args = parser.parse_args()
-voice = lab / 'packs/htet-myat-mixed'
+source = voices / 'nara'
 assets = android / 'app/src/main/assets'
 dest = assets / 'nara/pack'
 dest.mkdir(exist_ok=True, parents=True)
@@ -27,12 +27,12 @@ with tarfile.open(args.runtime) as package:
     for name in ('ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'):
         (dest / name).write_bytes(package.extractfile('package/dist/' + name).read())
 (assets / 'licenses/NaraMini.txt').write_text(
-    (voice / 'NOTICE').read_text() + '\nMBoard modifications: Mixed INT4/INT8 compression, windowed inference and bilingual JavaScript frontend.\n\n'
-    + (voice / 'LICENSE').read_text() + '\n\nEnglish pronunciations adapted from CMUdict\n\n'
-    + nara_english.convert(lab / 'cmudict.whl', dest))
+    (source / 'NOTICE').read_text() + '\nMBoard modifications: Mixed INT4/INT8 compression, windowed inference and bilingual JavaScript frontend.\n\n'
+    + (source / 'LICENSE').read_text() + '\n\nEnglish pronunciations adapted from CMUdict\n\n'
+    + nara_english.convert(voices / 'cmudict.whl', dest))
 
-# Use the exact pronunciation data from the pinned Lab frontend.
-sys.path.insert(0, str(lab / 'models/nara'))
+# Use the exact pronunciation data from the pinned Nara frontend.
+sys.path.insert(0, str(voices / 'nara'))
 from frontend import g2p_my as g, char_map, my_numbers
 voicing, schwa = g.load_mined()
 rules = {name: getattr(g, name) for name in

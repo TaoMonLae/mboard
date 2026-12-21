@@ -23,17 +23,34 @@ import kotlin.math.roundToInt
 
 // Android 13/14 can briefly replace the IME navigation bar with a shorter
 // gesture strip. Reserve the difference underneath the keys during handoff.
-internal class OpeningBarSpace(val size: Size) {
-    data class Size(val displayId: Int, val width: Int, val heightDp: Int, val density: Int)
+internal class OpeningBarSpace {
+    private data class Size(var displayId: Int = 0, var width: Int = 0, var heightDp: Int = 0, var density: Int = 0)
 
     private companion object {
         // Process-local dimensions only. Never retain the service or any views.
         var last: Pair<Size, Int>? = null
     }
 
-    private var tallest = last?.takeIf { it.first == size }?.second ?: 0
+    private val size = Size()
+    var measured = false
+        private set
+    private var tallest = 0
     var extra = 0
         private set
+
+    // Width is unknown until the first measure. Bind once per opening, then
+    // reject geometry changes without allocating a new key on each pass.
+    fun bind(displayId: Int, width: Int, heightDp: Int, density: Int): Boolean {
+        if (measured) return size.displayId == displayId && size.width == width &&
+            size.heightDp == heightDp && size.density == density
+        size.displayId = displayId
+        size.width = width
+        size.heightDp = heightDp
+        size.density = density
+        tallest = last?.takeIf { it.first == size }?.second ?: 0
+        measured = true
+        return true
+    }
 
     fun update(bottom: Int) {
         tallest = maxOf(tallest, bottom)
@@ -140,7 +157,6 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
 
     // The IME can show the same view again. Only the service starts a handoff,
     // so nested emoji search rows and theme previews never reserve space.
-    private var opening = false
     private var barSpace: OpeningBarSpace? = null
     private val settleBar = Runnable {
         if (Build.VERSION.SDK_INT >= 33 && isAttachedToWindow && isShown && floating == null) {
@@ -150,36 +166,32 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     }
 
     fun beginOpening() {
-        if (Build.VERSION.SDK_INT !in 33..34 || opening || floating != null) return
-        opening = true
+        if (Build.VERSION.SDK_INT !in 33..34 || barSpace != null || floating != null) return
+        barSpace = OpeningBarSpace()
         requestLayout()
     }
 
     fun endOpening() {
-        if (!opening) return
-        opening = false
+        val space = barSpace ?: return
         removeCallbacks(settleBar)
-        if ((barSpace?.extra ?: 0) > 0) requestLayout()
+        if (space.extra > 0) requestLayout()
         barSpace = null
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (!opening || floating != null || Build.VERSION.SDK_INT < 33 ||
+        val space = barSpace ?: return
+        if (floating != null || Build.VERSION.SDK_INT < 33 ||
             MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.AT_MOST) return
         val bar = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())?.bottom ?: return
         val cfg = resources.configuration
-        val size = OpeningBarSpace.Size(display?.displayId ?: return, measuredWidth, cfg.screenHeightDp, cfg.densityDpi)
-        val space = barSpace ?: OpeningBarSpace(size).also {
-            barSpace = it
-            // Draw immediately. Stop compensating once the system has had time
-            // to settle, including when the navigation mode really did change.
-            postDelayed(settleBar, 600)
-        }
-        if (space.size != size) {
+        val first = !space.measured
+        if (!space.bind(display?.displayId ?: return, measuredWidth, cfg.screenHeightDp, cfg.densityDpi)) {
             endOpening()
             return
         }
+        // Stop compensating once the navigation mode has had time to settle.
+        if (first) postDelayed(settleBar, 600)
         space.update(bar)
         if (space.extra > 0) {
             val limit = MeasureSpec.getSize(heightMeasureSpec)

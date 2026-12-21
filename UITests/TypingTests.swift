@@ -1133,13 +1133,7 @@ final class TypingTests: XCTestCase {
         shoon.tap()
         XCTAssertTrue(shoon.isSelected)
         app.navigationBars.buttons.firstMatch.tap()
-        if ProcessInfo.processInfo.environment["MBOARD_ENABLE_SIM_KEYBOARD"] == "1" {
-            let settings = app.cells["openSettings"]
-            for _ in 0..<3 where !settings.isHittable { app.tables.firstMatch.swipeDown() }
-            settings.tap()
-            openSystemSwitch()
-            app.activate()
-        }
+        enableSimulatorKeyboardIfRequested(in: app)
         let field = app.textViews["practice"]
         for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
         field.tap()
@@ -1498,6 +1492,7 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-lastMBoardTab", "keyboard"]
         app.launch()
+        enableSimulatorKeyboardIfRequested(in: app)
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
@@ -1598,7 +1593,7 @@ final class TypingTests: XCTestCase {
                 let choices = app.descendants(matching: .any).matching(
                     NSPredicate(format: "label BEGINSWITH 'MBoard,' OR (label == 'MBoard' AND elementType == %d)",
                                 XCUIElement.ElementType.button.rawValue))
-                let picker = choices.allElementsBoundByIndex.first(where: \.isHittable)
+                let picker = choices.allElementsBoundByIndex.first { !$0.isSelected && $0.isHittable }
                 picker?.tap()
             }
         }
@@ -1678,6 +1673,17 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "ကမလ")
         delete.press(forDuration: 1.3)
         XCTAssertEqual(field.value as? String, "")
+    }
+
+    private func enableSimulatorKeyboardIfRequested(in app: XCUIApplication) {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["MBOARD_ENABLE_SIM_KEYBOARD"] == "1" else { return }
+        let settings = app.cells["openSettings"]
+        for _ in 0..<5 where !settings.isHittable { app.tables.firstMatch.swipeDown() }
+        settings.tap()
+        openSystemSwitch()
+        app.activate()
+        #endif
     }
 
     private func openSystemSwitch() {

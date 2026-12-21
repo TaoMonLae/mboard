@@ -1145,7 +1145,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             (prefs.alternates == 2 || my && prefs.alternates == 1)
         session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise,
             allowDigits = my && layer == Layer.LETTERS && rules.prose && at?.collapsed == true)
-        if (canRevise && at != null) {
+        if (canRevise) {
             // Verify the actual delta, including reordered Burmese and an inserted gap.
             // A filtered tap can leave a pre-existing identical suffix at the caret.
             val replaced = if (!spaced && session.composing) session.previousSegmentLength else 0

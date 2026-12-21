@@ -18,7 +18,7 @@ pdf = Canvas(str(output), pagesize=(W, H), pageCompression=True)
 pdf.setTitle("MBoard for Android | Visual review")
 pdf.setAuthor("MBoard")
 pdf.setCreator("MBoard Android visual review")
-pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.6.0")
+pdf.setSubject("Keyboard, voice notes and offline translation in MBoard 0.7.0")
 page = 0
 seen = set()
 
@@ -105,7 +105,7 @@ def keys(title, name, intro, action, expectation):
     finish()
 
 
-start("Android   /   0.6.0", "Burmese and English")
+start("Android   /   0.7.0", "Burmese and English")
 paragraph("A visual guide to the MBoard keyboard, voice notes and offline translator.", 112, size=17, lead=22)
 view("Myanmar", 166, 392, 339)
 label("Open a section", 541, 18, bold=True)
@@ -124,7 +124,7 @@ finish()
 phone("Setup", "Enable and choose", "Practice",
       "Install the debug APK on a test profile. Enable MBoard in Android settings, return to the app and choose the keyboard. Keep a second keyboard available.")
 keys("Switch languages", "English",
-     "Tap the language key or swipe Space. Hold Space and drag to move the cursor. This view shows the optional number row and alternate hints.",
+     "Hold the globe to choose a layout. Swipe Space left for next or right for previous. Hold Space before dragging to move the cursor.",
      "Type helo and tap hello. Then type world.",
      "The correction should leave Undo hidden. The keyboard should add a space before world.")
 keys("Burmese alternates", "Shift",
@@ -153,7 +153,7 @@ finish()
 phone("Preferences", "Colors and photos", "Themes",
       "Follow the system, choose a fixed palette or select one photo. MBoard stores a resized copy without the original metadata. You can remove the copy.")
 phone("Speech", "MSpeech Lite", "SpeechTab",
-      "Tap the speaker to listen, the microphone for a quick note or the infinity button to keep recording through pauses. Tap Stop to open the long note.")
+      "Tap the speaker to listen, the microphone for a quick note or the infinity button to keep recording through pauses. Tap Stop to save the note in history.")
 keys("Review before editing", "DraftReview",
      "Tap Translate at the end of your draft. Hold Translate to read copied text in Burmese without editing the draft.",
      "Tap Copy beside Close, then close the review.",

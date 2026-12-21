@@ -29,7 +29,7 @@ class Help : MBoardActivity() {
             ABOUT_MSPEECH -> page(ABOUT_MSPEECH) {
                 step("MSpeech Lite",
                     "MSpeech မြန်မာအသံစာပြောင်းစနစ်မှ အခြေခံလုပ်ဆောင်ချက်များကို MBoard တွင် ပူးတွဲထည့်သွင်းပေးထားခြင်း ဖြစ်ပါသည်။ " +
-                        "အင်တာနက်မလိုဘဲ မြန်မာစကားကို စာအဖြစ် ပြောင်းနိုင်ပြီး မြန်မာစာနှင့် အင်္ဂလိပ်စာကို အသံထွက်ဖတ်ခိုင်းနိုင်ပါသည်။")
+                        "အင်တာနက်မလိုဘဲ မြန်မာစကားကို စာအဖြစ် ပြောင်းနိုင်ပါသည်။ အသံတစ်မျိုးကို ဒေါင်းလုဒ်လုပ်ပြီးလျှင် မြန်မာစာနှင့် အင်္ဂလိပ်စာကို အင်တာနက်မလိုဘဲ အသံထွက်ဖတ်ခိုင်းနိုင်ပါသည်။")
             }
             TYPING -> page(TYPING) { typingTips() }
             READ_ALOUD -> page(READ_ALOUD, titleAppearance = android.R.style.TextAppearance_Material_Title) { readAloudTips() }
@@ -127,7 +127,7 @@ class Help : MBoardActivity() {
         step("Read in Burmese",
             "ကူးထားသောစာကို မြန်မာလို ဘာသာပြန်ရန် MBoard လိုဂိုကို နှိပ်ပြီး Read in Burmese ကို ရွေးပါ။ Translate Draft ကို ဖိထား၍လည်း ရပါသည်။ ဘာသာပြန်ချက်ကို နားထောင်ရန် “အသံထွက်ဖတ်ပြပါ” ကို နှိပ်ပါ။")
         step("Read Aloud",
-            "ရေးထားသောစာကို ဖတ်ပြရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို ဖတ်ပြရန် ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး ▶ ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။")
+            "MBoard → အသံထွက်ဖတ်ပြခြင်း တွင် အသံနမူနာ ၄ မျိုးကို နားထောင်ပြီး နှစ်သက်ရာအသံကို တစ်ကြိမ် ဒေါင်းလုဒ်လုပ်ပါ။ ရေးထားသောစာကို ဖတ်ပြရန် စပီကာပုံကို နှိပ်ပါ။ ကူးထားသောစာကို ဖတ်ပြရန် ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ဖတ်နှုန်းကို ရွေးပြီး ▶ ကို နှိပ်ပါ။ ဘာသာပြန်မော်ဒယ် မလိုပါ။")
         group {
             guideRow(READ_ALOUD, R.drawable.ic_read_aloud)
             guideRow(TRANSLATION, R.drawable.ic_translate)
@@ -137,7 +137,7 @@ class Help : MBoardActivity() {
         step("ဘာသာစကားပြောင်းရန်",
             "Space ဘေးက ကမ္ဘာလုံးပုံကို ဖိထားပြီး သုံးချင်တဲ့ ကီးဘုတ်ကို ရွေးပါ။ နောက်တစ်ခုကို ပြောင်းဖို့ ကမ္ဘာလုံးပုံကို နှိပ်ပါ ဒါမှမဟုတ် Space ပေါ်မှာ ဘယ်ဘက်ကို အမြန်ဆွဲပါ။ အရင်တစ်ခုကို ပြန်သွားဖို့ ညာဘက်ကို အမြန်ဆွဲပါ။ အပေါ်ပိုင်းမှာ တခြားကီးဘုတ်တွေကို ရွေးနိုင်ပါတယ်။ အင်္ဂလိပ်စာလုံးကြီး ဆက်တိုက်ရိုက်ရန် Shift ကို နှစ်ချက်နှိပ်ပါ။")
         step("မြန်မာကီးဘုတ်သာ သုံးရန်",
-            "MBoard လိုဂိုကို နှိပ်ပြီး English keyboard ကို ပိတ်ပါ။ ပြန်ဖွင့်ရန် ထိုနေရာကိုပင် နှိပ်ပါ။ အခြားကီးဘုတ်သို့ ပြောင်းရန် Select keyboard ကို နှိပ်ပါ။")
+            "MBoard လိုဂိုကို နှိပ်ပြီး English keyboard ကို ပိတ်ပါ။ Keyboard Preferences မှာလည်း ရှမ်း၊ မွန်နဲ့ စကောကရင် ကီးဘုတ်တွေကို ပိတ်ပါ။ အခြားကီးဘုတ်သို့ ပြောင်းရန် Select keyboard ကို နှိပ်ပါ။")
         step("သိမ်းထားသောစာများ",
             "MBoard → Keyboard Preferences → Saved Text တွင် စာများကို သိမ်းထားနိုင်ပါသည်။ ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်ပြီး ထည့်လိုသောစာကို တို့ပါ။ စာအပြည့်အစုံကို ကြည့်ရန် ဖိထားပါ။")
         step("မကြာသေးမီက ကူးထားသောစာများ",
@@ -198,7 +198,7 @@ class Help : MBoardActivity() {
                 "It reads nearby text to compose words and suggest completions. Ordinary fields that disable suggestions or provide autocomplete can still show bundled dictionary suggestions without learned words or personal shortcuts. " +
                 "It skips composition and suggestion reads in password and private fields. If you start dictation in a private text field, MBoard checks context for insertion and Undo.")
         step("Data on your device",
-            "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning is off by default. " +
+            "MBoard stores your settings, shortcuts and recent emoji on this device. Word learning starts off. When enabled, MBoard can remember accepted words by language and which words you use together. " +
                 "You can delete shortcuts, learned words and recent emoji in Keyboard Preferences. " +
                 "You can remove the resized copy of your keyboard photo in Themes. MBoard excludes its data from Android backups.")
         step("Quick Paste",
@@ -223,7 +223,10 @@ class Help : MBoardActivity() {
             "Save Audio keeps the passage, voice, speed and date on this device. MBoard prepares the audio offline. " +
                 "Share only with apps you trust. Delete individual readings or clear them all in Saved Audio. Clearing voice notes keeps saved readings.")
         step("Read Aloud voices",
-            "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and playback run offline. No text or audio is sent.")
+            "Optional downloads contact GitHub and its file delivery service, which receive a file request and your IP address. Samples and downloaded Nara voices work offline. GitHub receives no text or audio.")
+        step("System voices",
+            "When you play a passage or translation with a system voice, the Android speech engine receives the text. " +
+                "MBoard requests installed voices marked for offline use. The engine has its own privacy policy. Opening voice setup sends no passage text.")
         step("Downloads and Google ML Kit",
             "MBoard uses internet access to download the English and Burmese model from GitHub and additional language packs from Google. " +
                 "ML Kit recognizes Burmese handwriting, identifies copied languages and translates other languages through English on your device. " +
@@ -233,7 +236,7 @@ class Help : MBoardActivity() {
             "Download the optional Burmese model from Google in MBoard or the keyboard. Only the strokes you draw in the pad go to the recognizer. MBoard keeps them in memory and clears them when you insert a suggestion, clear the pad or leave it. Manage the model in MBoard → လက်ရေး.")
         step("Translation and sharing",
             "MSpeech Lite automatically saves new translations with the note. Uncertain results, unchanged text and replacements require manual saving. " +
-            "Translation and Burmese speech run on this device. Paste and Read in Burmese each request clipboard text when used. Read Aloud keeps no audio or text history. " +
+            "Translation and Burmese speech run on this device. Paste and Read in Burmese each request clipboard text when used. Read Aloud saves text and audio only when you choose Save Audio. " +
                 "Copy puts text on the system clipboard. Share sends it to the app you choose. The app you type into receives inserted text.")
         step("Keeping and deleting data",
             "MBoard uses private Android app storage. Turning off learning keeps existing words. Deleting a note removes its translations. Removing a model keeps saved text. " +
