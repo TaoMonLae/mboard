@@ -135,7 +135,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 insets
             }
         }
-        render(true)
+        // A new presentation builds the keys in onStartInputView, after the field,
+        // language and shift state are known. Only a live replacement needs them now.
+        if (active) render(true)
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -317,7 +319,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         super.onFinishInput()
     }
 
+    override fun onWindowShown() {
+        super.onWindowShown()
+        surface?.beginOpening()
+    }
+
     override fun onWindowHidden() {
+        surface?.endOpening()
         closeField(hiding = true)
         super.onWindowHidden()
     }
@@ -337,6 +345,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
     }
 
     override fun onDestroy() {
+        surface?.endOpening()
         tapSounds.release()
         closeField()
         recentClips.stop()

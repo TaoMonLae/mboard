@@ -29,6 +29,7 @@ import org.eimg.mboard.editor.WordStore
 import org.eimg.mboard.engine.Shortcut
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
+import org.eimg.mboard.ui.OpeningBarSpace
 import org.eimg.mboard.ui.SavedText
 import org.eimg.mboard.ui.Snippet
 import org.eimg.mboard.ui.dp
@@ -566,6 +567,38 @@ class KeyboardTest {
         val background = icon.background as android.graphics.drawable.RippleDrawable
         assertEquals(1, background.numberOfLayers)
         assertNotNull(background.findDrawableByLayerId(android.R.id.mask))
+    }
+
+    @Test fun inputViewWaitsForTheFieldButLiveReplacementIsReadyImmediately() {
+        val original = view as Keys
+        assertFalse(original.descendants().any { it is org.eimg.mboard.ui.KeyCap })
+        val field = start(InputType.TYPE_CLASS_NUMBER)
+        val digit = original.descendants().single { it.contentDescription == "1" }
+        val replacement = service.onCreateInputView() as Keys
+        digit.performClick()
+        assertEquals("", field.text.toString())
+        assertTrue(replacement.descendants().single { it.contentDescription == "1" }.performClick())
+        assertEquals("1", field.text.toString())
+    }
+
+    @Test fun keyboardHandoffReservesOnlyTheMissingBarSpace() {
+        val portrait = OpeningBarSpace.Size(0, 1080, 800, 480)
+        val first = OpeningBarSpace(portrait)
+        for (bottom in listOf(132, 48, 0, 48, 132)) {
+            first.update(bottom)
+            assertEquals(132, bottom + first.extra)
+        }
+        first.settle(132)
+        val returning = OpeningBarSpace(portrait)
+        returning.update(48)
+        assertEquals(84, returning.extra)
+        val rotated = OpeningBarSpace(portrait.copy(width = 2400, heightDp = 360))
+        rotated.update(48)
+        assertEquals(0, rotated.extra)
+        returning.settle(48)
+        val changedMode = OpeningBarSpace(portrait)
+        changedMode.update(48)
+        assertEquals(0, changedMode.extra)
     }
 
     @Test fun bottomRowAndPanelsReserveTheFullImeBarOnce() {

@@ -2,9 +2,11 @@ package org.eimg.mboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -18,6 +20,30 @@ import org.eimg.mboard.engine.Layout
 import org.eimg.mboard.engine.RegionalLanguage
 import org.eimg.mboard.engine.Layer
 import kotlin.math.roundToInt
+
+// Android 13/14 can briefly replace the IME navigation bar with a shorter
+// gesture strip. Reserve the difference underneath the keys during handoff.
+internal class OpeningBarSpace(val size: Size) {
+    data class Size(val displayId: Int, val width: Int, val heightDp: Int, val density: Int)
+
+    private companion object {
+        // Process-local dimensions only. Never retain the service or any views.
+        var last: Pair<Size, Int>? = null
+    }
+
+    private var tallest = last?.takeIf { it.first == size }?.second ?: 0
+    var extra = 0
+        private set
+
+    fun update(bottom: Int) {
+        tallest = maxOf(tallest, bottom)
+        extra = tallest - bottom
+    }
+
+    fun settle(bottom: Int) {
+        last = size to bottom
+    }
+}
 
 /** Lay out every page against the active letter keyboard, including emoji search. */
 internal class LetterRows(private val context: Context, private val my: Boolean, numbers: Boolean) {
@@ -112,9 +138,59 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     private val container: FrameLayout get() = floating?.content ?: this
     val boardHeight get() = floating?.content?.height?.takeIf { it > 0 } ?: normalHeight
 
+    // The IME can show the same view again. Only the service starts a handoff,
+    // so nested emoji search rows and theme previews never reserve space.
+    private var opening = false
+    private var barSpace: OpeningBarSpace? = null
+    private val settleBar = Runnable {
+        if (Build.VERSION.SDK_INT >= 33 && isAttachedToWindow && isShown && floating == null) {
+            rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())?.let { barSpace?.settle(it.bottom) }
+        }
+        endOpening()
+    }
+
+    fun beginOpening() {
+        if (Build.VERSION.SDK_INT !in 33..34 || opening || floating != null) return
+        opening = true
+        requestLayout()
+    }
+
+    fun endOpening() {
+        if (!opening) return
+        opening = false
+        removeCallbacks(settleBar)
+        if ((barSpace?.extra ?: 0) > 0) requestLayout()
+        barSpace = null
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (!opening || floating != null || Build.VERSION.SDK_INT < 33 ||
+            MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.AT_MOST) return
+        val bar = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())?.bottom ?: return
+        val cfg = resources.configuration
+        val size = OpeningBarSpace.Size(display?.displayId ?: return, measuredWidth, cfg.screenHeightDp, cfg.densityDpi)
+        val space = barSpace ?: OpeningBarSpace(size).also {
+            barSpace = it
+            // Draw immediately. Stop compensating once the system has had time
+            // to settle, including when the navigation mode really did change.
+            postDelayed(settleBar, 600)
+        }
+        if (space.size != size) {
+            endOpening()
+            return
+        }
+        space.update(bar)
+        if (space.extra > 0) {
+            val limit = MeasureSpec.getSize(heightMeasureSpec)
+            setMeasuredDimension(measuredWidthAndState, minOf(measuredHeight + space.extra, limit))
+        }
+    }
+
     // Only the top-level IME can float. Emoji search also uses Keys.
     fun setFloating(enabled: Boolean, dock: () -> Unit) {
         if (enabled == (floating != null)) return
+        endOpening()
         cancelTouch()
         container.removeView(body)
         floating?.let { removeView(it) }
@@ -159,6 +235,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
     fun cancelTouch() = caps.forEach { it.cancelTouch() }
 
     fun retire() {
+        endOpening()
         toolbarWidthChanged = null
         caps.forEach { it.retire() }
         toolbar(emptyList())

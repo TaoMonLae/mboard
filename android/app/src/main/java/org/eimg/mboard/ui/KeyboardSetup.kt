@@ -22,20 +22,25 @@ internal fun KeyboardSetup(step: Int, enable: () -> Unit, choose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SetupCard(step: Int, compact: Boolean, enable: () -> Unit, choose: () -> Unit) {
     var expanded by remember(step) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    // Keep the practice field in place when the selected keyboard changes.
+    val showSummary = step == 2 || (step == 1 && WindowInsets.isImeVisible)
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.secondaryContainer) {
-        AnimatedContent(step == 2 && !expanded) { ready ->
-            if (ready) {
-                Surface(onClick = { expanded = true }, color = colors.secondaryContainer) {
+        AnimatedContent(showSummary && !expanded) { summary ->
+            if (summary) {
+                Surface(onClick = { if (step == 2) expanded = true else choose() }, color = colors.secondaryContainer) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_keyboard), null, tint = colors.primary)
-                        Text("MBoard selected", Modifier.weight(1f).padding(horizontal = 12.dp),
+                        Text(if (step == 2) "MBoard selected" else "Choose keyboard",
+                            Modifier.weight(1f).padding(horizontal = 12.dp),
                             style = MaterialTheme.typography.titleMedium)
-                        Text("Manage", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                        if (step == 2) Text("Manage", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                        else Icon(painterResource(R.drawable.ic_down), null, tint = colors.primary)
                     }
                 }
             } else {
