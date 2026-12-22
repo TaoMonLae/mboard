@@ -73,13 +73,24 @@ class LayoutsTest {
 
     @Test fun monDirectKeysAndStacks() {
         for (numbers in listOf(false, true)) {
-            val rows = normal.copy(regional = RegionalLanguage.MON, numberRow = numbers).rows()
-            assertEquals("ဆတနမအပကၚသစ", rows[if (numbers) 2 else 1].joinToString("") { it.label })
+            val layout = normal.copy(regional = RegionalLanguage.MON, numberRow = numbers)
+            val rows = layout.rows().drop(if (numbers) 1 else 0)
+            val upper = layout.copy(shift = Shift.ONCE).rows().drop(if (numbers) 1 else 0)
+            fun letters(lines: List<List<Key>>) = lines.take(3).map { row ->
+                row.filter { it.command == Command.TYPE }.joinToString(" ") { it.label }
+            }
+            assertEquals(listOf("ဆ တ န မ အ ပ က ၚ သ စ ဟ", "ေ ျ ိ ် ါ ဴ ြ ု ူ း ဍ", "ဖ ထ ခ လ ဘ ည ာ ယ"), letters(rows))
+            assertEquals(listOf("ၛ ဝ ဣ ၟ ဳ ၠ ဥ ၝ ဿ ဏ ဨ", "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ ဵ", "ဇ ဌ ဃ ဠ ၜ ဉ ၞ ဋ"), letters(upper))
             val keys = rows.flatten().associate { it.label to it.choices }
-            assertEquals(listOf("င", "ၚ်", "ၚ်္"), keys["ၚ"])
-            assertEquals(listOf("္ၚ", "္တ", "္က") + if (numbers) emptyList() else listOf("၀"), keys["္"])
-            assertEquals("ွ", keys["ဝ"]?.first())
+            assertEquals(listOf("ၝ", "င", "ၚ်", "ၚ်္") + if (numbers) emptyList() else listOf("၈"), keys["ၚ"])
+            assertEquals(listOf("ဨ"), keys["ဟ"])
+            assertEquals(listOf("္ၚ", "္တ", "္က"), keys["္"])
+            assertEquals(listOf("။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"), keys["ရ"])
             assertEquals("္", keys["်"]?.first())
+            for ((line, pair) in listOf(rows.last() to ("္" to "ရ"), upper.last() to ("ဩ" to "။"))) {
+                val space = line.indexOfFirst { it.command == Command.SPACE }
+                assertEquals(pair, line[space - 1].label to line[space + 1].label)
+            }
         }
     }
 
@@ -92,9 +103,9 @@ class LayoutsTest {
             assertEquals(listOf("ၾ", "႟"), keys["ၺ"])
             assertEquals(punctuation + "ꧦ", keys["။"])
         }
-        for (language in listOf(RegionalLanguage.MON, RegionalLanguage.KAREN)) {
-            assertEquals(punctuation, normal.copy(regional = language).rows().last().single { it.label == "။" }.choices)
-        }
+        assertEquals(punctuation, normal.copy(regional = RegionalLanguage.KAREN).rows().last().single { it.label == "။" }.choices)
+        assertEquals(punctuation, normal.copy(regional = RegionalLanguage.MON, shift = Shift.ONCE)
+            .rows().last().single { it.label == "။" }.choices)
     }
 
     @Test fun paOTonesAndShortcutsChangeOnlyTheTopLetterRow() {

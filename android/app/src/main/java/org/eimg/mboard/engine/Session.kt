@@ -134,7 +134,7 @@ internal class Session(private val editor: Editor) {
             start = -1
             editor.delete()
         } else {
-            val next = text.dropLast(1)
+            val next = if (regional == RegionalLanguage.MON) RegionalLanguage.monBackspace(text) else text.dropLast(1)
             if (next == waPrefix) waPrefix = ""
             update(next)
         }

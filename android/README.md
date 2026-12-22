@@ -133,7 +133,7 @@ For routine work, run the affected classes alongside the editing checks above. F
 
 For Eastern and Western Pwo, `LayoutsTest.pwoInventoryAndHolds` checks the shared [character inventory](app/src/test/resources/Pwo.tsv) with Number Row on and off. Run `SessionTest` and `KeyboardTest` for composition and switching. The default emulator smoke test composes ကြော by adding ြ after ော in Eastern Pwo, holds ထ for ၦ in Western Pwo, deletes a tone mark and switches back to Burmese.
 
-For Mon, `LayoutsTest.monDirectKeysAndStacks` checks holds with and without Number Row. `KeyboardTest.regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard` types မန် and တ္ၚဲ without Shift and မၞိဟ် with Shift. For Shan, `LayoutsTest.shanSlideChoicesPreserveShortHoldsAndDigits` checks both Number Row settings. `KeyboardTest.regionalCompletionsFollowTheActiveKeyboard` selects ꧦ, ၹ and ႟ through accessibility actions and checks vowel placement in the editor.
+For Mon, `LayoutsTest.monDirectKeysAndStacks` checks holds with and without Number Row. `KeyboardTest.regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard` types မန် on the base layer and တ္ၚဲ and မၞိဟ် using Shift. `VisualTest.nativeKeyboardLabelsAndGeometry` checks both Mon layers at 320 dp. For Shan, `LayoutsTest.shanSlideChoicesPreserveShortHoldsAndDigits` checks both Number Row settings. `KeyboardTest.regionalCompletionsFollowTheActiveKeyboard` selects ꧦ, ၹ and ႟ through accessibility actions and checks vowel placement in the editor.
 
 For keyboard switching, `KeyboardTest` checks transient navigation bar changes, matching screen sizes and immediate input after replacing an active keyboard view. See the device checklist for a switch between two keyboard apps.
 

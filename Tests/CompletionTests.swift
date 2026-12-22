@@ -64,8 +64,13 @@ final class CompletionTests: XCTestCase {
             XCTAssertEqual(Array((prefix + match.suffix).utf8), Array(word.utf8))
             XCTAssertTrue(list.matches(before: prefix, after: "က", learned: []).isEmpty)
             let rows = language.rows(shift: false, numberRow: false)
-            XCTAssertEqual(rows.map { $0.count }, language == .mon ? [10, 10, 10, 8] : [10, 10, 7])
-            let keys = rows.flatMap { $0 }.flatMap { [$0.text] + $0.alternatives }
+            XCTAssertEqual(rows.map { $0.count }, language == .mon ? [11, 11, 8] : [10, 10, 7])
+            var letters = rows.flatMap { $0 }
+            if language == .mon {
+                let space = RegionalLanguage.monSpaceKeys(shift: false)
+                letters += [space.left, space.right]
+            }
+            let keys = letters.flatMap { [$0.text] + $0.alternatives }
             let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Core/Resources/" + language.rawValue + ".txt")
             let required = Set(try String(contentsOf: path, encoding: .utf8).unicodeScalars).subtracting(["\n"])

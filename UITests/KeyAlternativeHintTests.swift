@@ -234,7 +234,9 @@ final class KeyAlternativeHintTests: XCTestCase {
     }
 
     func testAllDefaultHintsKeepTheirFullGlyphsInsideKeys() throws {
+        let mon = RegionalLanguage.monSpaceKeys(shift: false)
         let regional = RegionalLanguage.allCases.flatMap { $0.rows(shift: false, numberRow: false).flatMap { $0 } }
+            + [mon.left, mon.right]
         let keys = KeyboardLayout.letters(.burmese, shift: false).flatMap { $0 }
             + regional
             + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }
@@ -244,7 +246,7 @@ final class KeyAlternativeHintTests: XCTestCase {
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
             + KeyboardLayout.letters(.burmese, shift: false, paO: true)[0].filter { $0.text == "ႏ" || $0.text == "ꩻ" }
             + [KeyboardLayout.period, KeyboardLayout.burmesePeriod(), KeyboardLayout.burmesePeriod(regional: .shan)]
-        for (width, height, scale, percent) in [(CGFloat(28), CGFloat(41), CGFloat(1), 100),
+        for (width, height, scale, percent) in [(CGFloat(25), CGFloat(41), CGFloat(1), 100),
                                                  (39, 43, 1, 100), (70, 24, 1, 100), (95, 60, 1.3, 100),
                                                  (28, 41, 1, 150), (70, 24, 1, 150), (95, 60, 1.3, 150)] {
             for letter in keys where !letter.alternatives.isEmpty {

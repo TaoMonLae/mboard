@@ -266,7 +266,10 @@ internal object Layouts {
             local -> "၊"
             else -> ","
         }
+        // Mon Anonta 1.0.5 (see RegionalWords-LICENSE). Keep the two thumb keys beside Space.
+        val mon = letters && regional == RegionalLanguage.MON
         val end = when {
+            mon && shift == Shift.OFF -> Key("ရ", listOf("။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"))
             more -> Key("≥")
             // Right-side grids fill from the bottom right, starting at the default.
             local -> Key("။", buildList {
@@ -283,6 +286,7 @@ internal object Layouts {
             Key(punctuation, emojiShortcut = letters && !field.sensitive),
             Key("Switch to " + (nextLanguage ?: if (my) "English" else "Burmese"),
                 command = Command.LANGUAGE, weight = 1.2f, active = true).takeIf { languageSwitch },
+            if (!mon) null else if (shift == Shift.OFF) Key("္", listOf("္ၚ", "္တ", "္က")) else Key("ဩ"),
             command(Command.SPACE, regional?.title ?: if (my) "မြန်မာ" else "English", "Space", spaceWeight),
             end, enter(action)
         )

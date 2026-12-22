@@ -367,7 +367,11 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val upperSpacing = letterRows?.spacingFor(layout.layer) ?: KeySpacing(context.dp(4), context.dp(4))
         val bottomSpacing = letterRows?.spacing ?: upperSpacing
         for ((index, line) in lines.withIndex()) {
-            val spacing = if (index == lines.lastIndex) bottomSpacing else upperSpacing
+            val spacing = when {
+                index == lines.lastIndex -> bottomSpacing
+                line.size == 11 -> KeySpacing(context.dp(2), upperSpacing.vertical, upperSpacing.top)
+                else -> upperSpacing
+            }
             val strip = context.row()
             rows.addView(strip, -1, 0)
             for (key in line) {

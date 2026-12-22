@@ -9,7 +9,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
     WESTERN_PWO("pwo", "အနောက်ပိုး", "Western Pwo Karen", "အနောက်ပိုးကရင် · ဖျိၩ့");
 
     val hasDictionary get() = this != EASTERN_PWO && this != WESTERN_PWO
-    val fourRows get() = this == MON || this == EASTERN_PWO
+    val fourRows get() = this == EASTERN_PWO
 
     private class Keys(val base: List<String>, val shift: List<String>, val extra: Map<String, String>)
 
@@ -32,28 +32,24 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "ႄ" to "ႄႇ"
             ))
         MON -> Keys(listOf(
-                "ဍ ဝ ၜ ံ ဲ ဒ ရ ဂ ဟ ္",
-                "ဆ တ န မ အ ပ က ၚ သ စ",
-                "ေ ျ ိ ် ါ ဴ ြ ု ူ း",
+                "ဆ တ န မ အ ပ က ၚ သ စ ဟ",
+                "ေ ျ ိ ် ါ ဴ ြ ု ူ း ဍ",
                 "ဖ ထ ခ လ ဘ ည ာ ယ"
             ), listOf(
-                "ဎ ွ ၝ ့ ဵ ဓ ရ ဃ ဨ ္ၚ",
-                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ င ဿ ဏ",
-                "ဗ ှ ီ ္ ါ ံ ဲ ဒ ူ ဂ",
-                "ဇ ဌ ခ ဠ ၜ ဉ ၞ ဋ"
+                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ ၝ ဿ ဏ ဨ",
+                "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ ဵ",
+                "ဇ ဌ ဃ ဠ ၜ ဉ ၞ ဋ"
             ), mapOf(
-                "ၜ" to "ဉ",
-                "္" to "္တ ္က",
                 "တ" to "တ္တ တ္ထ",
                 "အ" to "ဤ ဧ ဩ ဪ",
                 "ပ" to "ပ္ပ",
                 "က" to "ဦ က္က က္ခ",
-                "ၚ" to "ၚ် ၚ်္",
+                "ၚ" to "င ၚ် ၚ်္",
                 "စ" to "ဈ",
                 "ေ" to "ော ေါ ေဲ",
                 "ိ" to "ို",
                 "်" to "က် ၚ် န် မ် တ် ပ်",
-                "ါ" to "ွ",
+                "း" to "့",
                 "ု" to "ုံ",
                 "ဖ" to "င",
                 "ခ" to "ၚ် ၚ်္"
@@ -121,13 +117,23 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
             if (shift) Key(alternate) else Key(key, buildList {
                 if (alternate != key) add(alternate)
                 keys.extra[key]?.let { addAll(it.split(' ')) }
-                if (row == 0 && !numberRow) add(digits[col].toString())
+                if (row == 0 && !numberRow && col < digits.length) add(digits[col].toString())
             }, singleRowHold = row == 0)
         }
     }
 
     companion object {
-        fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
+        fun monBackspace(text: String): String {
+            val previous = text.getOrNull(text.lastIndex - 1)
+            return when {
+                text.endsWith('ေ') && previous != null && (base(previous) || previous in "ျြွှၞၟၠ") ->
+                    text.dropLast(2) + 'ေ'
+                previous == '္' && base(text.last()) -> text.dropLast(2)
+                else -> text.dropLast(1)
+            }
+        }
+
+        fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၐ'..'ၑ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
             c in 'ၥ'..'ၦ' || c in 'ၮ'..'ၰ' ||
             c in 'ၵ'..'ႁ' || c in '\uA9E0'..'\uA9E4' || c in '\uAA60'..'\uAA6F'
         fun letterOrMark(c: Char) = base(c) || c in 'ါ'..'ှ' || c in 'ၞ'..'ၭ' || c in 'ႂ'..'ႋ'
@@ -153,15 +159,48 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
         return !waitsForBase(text)
     }
 
+    // Anonta ordering. Keep tall AA with ဲ and ံ, and ဥ္ vs ဉ္, literal:
+    // both spellings occur in the dictionary.
+    private fun monOrdered(c: Char, text: String, vowel: Int): String? {
+        val last = text.lastOrNull() ?: return null
+        if (last == 'ဥ') {
+            if (c == 'ီ') return text.dropLast(1) + 'ဦ'
+            if (c == '်' || c == 'ာ') return text.dropLast(1) + 'ဉ' + c
+        }
+        var offset = 0
+        if (c in "ျြွှ") {
+            offset = vowel
+            val before = text.getOrNull(text.lastIndex - vowel)
+            val prior = text.getOrNull(text.lastIndex - vowel - 1)
+            if (c == 'ှ' && before == '်' && prior != null && (base(prior) || prior == 'ာ')) {
+                offset++
+            } else {
+                if (c != 'ှ' && before == 'ှ') offset++
+                if (c in "ျြ" && text.getOrNull(text.lastIndex - offset) == 'ွ') offset++
+            }
+        } else if (c == '်' && (last == 'ေ' || text.getOrNull(text.lastIndex - vowel) == 'ၚ')) {
+            offset = vowel
+        } else if (last in "ဲံ" && c in "ာုူိီဳဵ" || last in "ုူ" && c in "ိီဳဵ" ||
+            last == 'ံ' && c == 'ဲ' || last == 'း' && c == 'ဴ') {
+            offset = 1
+        }
+        if (offset == 0) return null
+        return text.dropLast(offset) + c + text.takeLast(offset)
+    }
+
     fun append(text: String, key: String): String {
         var result = text
         for (c in key) {
             val vowel = vowelLength(result)
+            if (this == MON) {
+                val ordered = monOrdered(c, result, vowel)
+                if (ordered != null) {
+                    result = ordered
+                    continue
+                }
+            }
             val start = result.length - vowel
             result = when {
-                // A pretyped vowel follows the entire Mon kinzi, including the ၚ်္ shortcut.
-                this == MON && c == '္' && result.startsWith("ၚေ") && result.endsWith('်') &&
-                    vowelLength(result.dropLast(1)) == result.length - 2 -> "ၚ်္" + result.substring(1, result.lastIndex)
                 base(c) && waitsForBase(result) -> c + result
                 vowel > 0 && (c in "ျြွှၞၟၠႂ္" || base(c) && result.getOrNull(start - 1) == '္') ->
                     result.substring(0, start) + c + result.substring(start)

@@ -2735,12 +2735,18 @@ final class TypingTests: XCTestCase {
                 }
                 text += "ꧦၹႄ႟"
             } else if name == "Mon" {
-                // The language name and a virama stack should need only base keys.
-                for word in ["မန်", "တ္ၚဲ"] {
-                    app.buttons["Space"].tap()
-                    for scalar in word.unicodeScalars { app.buttons["key." + String(scalar)].tap() }
-                    text += " " + word
-                }
+                app.buttons["Space"].tap()
+                for key in ["မ", "န", "်"] { app.buttons["key." + key].tap() }
+                app.buttons["Space"].tap()
+                for key in ["တ", "္", "ၚ"] { app.buttons["key." + key].tap() }
+                app.buttons["Shift"].tap()
+                app.buttons["key.ဲ"].tap()
+                app.buttons["Space"].tap()
+                for key in ["ေ", "က"] { app.buttons["key." + key].tap() }
+                app.buttons["Delete"].firstMatch.tap()
+                app.buttons["key.ရ"].tap()
+                app.buttons["key.ရ"].press(forDuration: 1.1)
+                text += " မန် တ္ၚဲ ရေ။"
             }
             XCTAssertEqual(field.value as? String, text)
             app.buttons["Space"].tap()

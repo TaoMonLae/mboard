@@ -4,18 +4,22 @@ These opt-in keyboards work with no network connection or model download. In Key
 
 ## Layout and composition
 
-Hold a key for its shifted character and other choices. When Number Row is off, each top-row menu ends with a digit. Punctuation and emoji stay in place.
+Hold a key for its shifted character and other choices. When Number Row is off, the first ten top-row menus end with digits.
 
-**Mon** uses the main letter positions of [Mon Anonta](https://keyman.com/en/keyboards/mon_anonta) and a supplementary row for MBoard. The row starting with ဆ also matches the [Mon Linux layout](https://github.com/TaoMonLae/mon_keyboard_linux) through စ. Type **မန်** and **တ္ၚဲ** without Shift. The last key on the top row is the virama (◌္).
+**Mon** follows the mobile letter rows of [Mon Anonta 1.0.5](https://github.com/keymanapp/keyboards/tree/7225701d383cf8317f595bfd73481fcd87524f44/release/m/mon_anonta). The two longer rows use narrower gaps to leave room for the letters on small phones. The dotted circles below show where a mark attaches.
 
-| Row | Mon base keys from left to right |
-|---|---|
-| 1 | ဍ ဝ ၜ ◌ံ ◌ဲ ဒ ရ ဂ ဟ ◌္ |
-| 2 | ဆ တ န မ အ ပ က ၚ သ စ |
-| 3 | ◌ေ ◌ျ ◌ိ ◌် ◌ါ ◌ဴ ◌ြ ◌ု ◌ူ ◌း |
-| 4 | ဖ ထ ခ လ ဘ ည ◌ာ ယ |
+| Row | Base | Shift |
+| --- | --- | --- |
+| 1 | ဆ တ န မ အ ပ က ၚ သ စ ဟ | ၛ ဝ ဣ ◌ၟ ◌ဳ ◌ၠ ဥ ၝ ဿ ဏ ဨ |
+| 2 | ◌ေ ◌ျ ◌ိ ◌် ◌ါ ◌ဴ ◌ြ ◌ု ◌ူ ◌း ဍ | ဗ ◌ှ ◌ီ ◌္ ◌ွ ◌ံ ◌ဲ ဒ ဓ ဂ ◌ဵ |
+| 3 | ဖ ထ ခ လ ဘ ည ◌ာ ယ | ဇ ဌ ဃ ဠ ၜ ဉ ◌ၞ ဋ |
+| Beside Space | ◌္ Space ရ | ဩ Space ။ |
 
-Tap **ၚ** for Mon nga (U+105A). Hold it for **င**, or slide to **ၚ်** or **ၚ်္**. The last choice inserts Mon kinzi. At the start of a composition, **◌ေ + ၚ်္ + ခ** produces **ၚ်္ခေ**. Hold **ဝ** for **◌ွ** and **◌်** for **◌္**.
+- Try **တ္ၚဲ** by tapping **တ**, **◌္** and **ၚ**, then holding **◌ြ** for **◌ဲ**. Shift gives the same final mark.
+- Tap **ၚ** for Mon nga (U+105A). Hold for **ၝ** or slide to **င**, **ၚ်** or **ၚ်္**. The last choice inserts Mon kinzi. At the start of a composition, **◌ေ + ၚ်္ + ခ** produces **ၚ်္ခေ**.
+- Hold **ရ** for **။**. MBoard keeps its separate **၊** key and emoji shortcut.
+
+While composing, Backspace removes the last consonant and its virama together in a final stack. Before a final **◌ေ** it removes the preceding base or medial and keeps the vowel. For example, type **◌ေ**, **က**, Backspace and **ရ** to get **ရေ**. MBoard orders medials and vowel signs without inserting a zero-width space. It preserves both orders of **◌ါ** with **◌ဲ** or **◌ံ** and keeps **ဥ္** distinct from **ဉ္** because both forms occur in the dictionary.
 
 Shan and S’gaw Karen keep the base positions checked against Gboard on Android. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys.
 
@@ -34,7 +38,7 @@ The dotted circle illustrates a combining mark. It is absent from inserted text.
 | Language | Upstream input | Shipped | License supplied by upstream |
 | --- | --- | ---: | --- |
 | Shan | [ShanNLP, words_shn.txt](https://github.com/NoerNova/ShanNLP/blob/a9aa288863fcc7482ae63a6d5928f8d218f35bf3/shannlp/corpus/words_shn.txt) | 28,854 | Apache 2.0 |
-| Mon | [MonDictDB, word_1.js through word_3.js](https://github.com/Barnista/MonDictDB/tree/a112735f8800694a6adc8d14c4d9d3f4a4833caf/docs/assets/database) | 23,365 | MIT |
+| Mon | [MonDictDB, word_1.js through word_3.js](https://github.com/Barnista/MonDictDB/tree/a112735f8800694a6adc8d14c4d9d3f4a4833caf/docs/assets/database) and [Anonta Mon word list](https://github.com/keymanapp/lexical-models/tree/c848c9990180ad5bea270889e37bf5873fb52fd3/release/ait/ait.mnw.mon) | 24,265 | MIT |
 | S’gaw Karen | [Myanmar Karen Word Lists, sgaw-word-list.txt](https://github.com/dangerchitthu/myanmar-karen-word-lists/blob/7f8dae1889c874f08a547f19ad4a84b95b043935/sgaw-word-list.txt) | 10,561 | BSD 3-Clause |
 
 The [builder](../Scripts/build-regional-words.py) pins commits and verifies every input against a SHA-256 digest. Run from the repository root with Python 3.
@@ -46,7 +50,9 @@ python3 Scripts/build-regional-words.py --check
 python3 Scripts/build-regional-words.py
 ```
 
-The builder extracts dictionary headwords separately from the ranking samples. For Mon it parses text rows marked `mnw`, removes numbered sense suffixes and never executes JavaScript or SQL. The Karen input excludes Pwo lists and generated syllable combinations. Each entry must have 2–40 Unicode scalars, start with a base, use the permitted repertoire and end without an isolated virama. Exact duplicates collapse. The tests check that the layouts expose the resulting character sets. Both apps ship [the notices](../Core/Resources/RegionalWords-LICENSE.txt).
+The builder extracts dictionary headwords separately from the ranking samples. For MonDictDB it parses text rows marked `mnw`, removes numbered sense suffixes and never executes JavaScript or SQL. The Karen input excludes Pwo lists and generated syllable combinations. Each entry must have 2–40 Unicode scalars, start with a base, use the permitted repertoire and end without an isolated virama. Exact duplicates collapse. The tests check that the layouts expose the resulting character sets. Both apps ship [the notices](../Core/Resources/RegionalWords-LICENSE.txt).
+
+For Mon, the builder keeps all 23,365 earlier entries. It reads the first field of each non-comment row in Anonta’s word list and filters out duplicates and unsupported forms. It counts matches for the 5,977 remaining candidates alongside the existing words in the Mon Wikipedia sample below. The 900 additions each matched at least twice. The builder counts again with the final vocabulary to rank suggestions. Both apps use MBoard’s offline completion engine.
 
 ## What suggestions can do
 
@@ -74,7 +80,7 @@ For each isolated headword, find the shortest prefix that offers it among the fi
 | Keyboard | Entries with a shorter path | Median steps saved across all entries |
 | --- | ---: | ---: |
 | Shan | 26,226 | 3 |
-| Mon | 18,639 | 2 |
+| Mon | 19,200 | 2 |
 | S’gaw Karen | 8,765 | 3 |
 
 This checks the built-in ranking against its own vocabulary. It cannot predict how often a person will see a useful suggestion. It ignores unknown words, multi-character keys, Shift, holds, preceding words and personal ranking.

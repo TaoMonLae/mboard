@@ -693,9 +693,22 @@ class VisualTest {
         assertTrue(cap("Space").height > cap("က").height)
         val oldHeight = keys.boardHeight
         val english = Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Done")
+        // The service otherwise replaces the manually rendered language on width changes.
+        val refresh = keys.toolbarWidthChanged
+        keys.toolbarWidthChanged = null
+        for (shift in listOf(Shift.OFF, Shift.ONCE)) {
+            keys.render(english.copy(my = true, regional = RegionalLanguage.MON, shift = shift))
+            capture("Mon$shift", keys, service.dp(320), keys.boardHeight)
+            val caps = keys.descendants().filterIsInstance<KeyCap>().toList()
+            assertTrue(caps.all { it.width >= service.dp(28) && it.height >= service.dp(40) })
+            assertTrue(cap("Space").width >= service.dp(100))
+            assertTrue(cap(if (shift == Shift.OFF) "ရ" else "ဩ").isClickable)
+            assertEquals(oldHeight, keys.boardHeight)
+        }
         keys.render(english)
         assertEquals(oldHeight, keys.boardHeight)
         capture("EnglishLetters", keys, 720, keys.boardHeight)
+        keys.toolbarWidthChanged = refresh
         val enGap = insets(cap("q"))
         assertEquals(myGap.left + myGap.right, enGap.left + enGap.right)
         assertTrue(enGap.top + enGap.bottom > myGap.top + myGap.bottom)

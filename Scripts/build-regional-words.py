@@ -29,6 +29,9 @@ SOURCES = {
             "sgaw-word-list.txt"),
 }
 HASHES = {
+    "keyboards-LICENSE.md": "5d4e89ab6adf2f4f25c749660ea4e9b2af22f569c1a8c9ef6ad275796721662b",
+    "lexical-models-LICENSE.md": "ad407ab113db44681d4f8e7d1f0562c3f4ef7fa3a7e86b4108b6bf7aff5e24c7",
+    "lexical-models-wordlist.tsv": "a5b6a5eb719e652b23cff82200143770011087d3fefba843a46ac53ecf72f18b",
     "MonDictDB-word_1.js": "a05bdafeaf11c2ef81ee9516c812a5a3d64de4dd9a0b5f21a3c48a4fb16e869c",
     "MonDictDB-word_2.js": "f3b1221cfaae7fb3eb4760bf8195cb6cddf6631260c40a101a2fb43574483a2d",
     "MonDictDB-word_3.js": "83001311ee2506d0b5975ad42428b8fd6787fa98dd0e3b7ac3a1916490ad34c7",
@@ -95,6 +98,25 @@ def check_priorities(tag, words):
     return priorities
 
 
+def add_anonta(cache, words, notices):
+    model = "keymanapp/lexical-models"
+    version = "c848c9990180ad5bea270889e37bf5873fb52fd3"
+    folder = "release/ait/ait.mnw.mon"
+    for repo, rev, path, purpose in [
+        ("keymanapp/keyboards", "7225701d383cf8317f595bfd73481fcd87524f44",
+         "release/m/mon_anonta", "Mon Anonta keyboard layout and typing rules adapted by MBoard."),
+        (model, version, folder, "Mon word list filtered and ranked by MBoard."),
+    ]:
+        license_text = read(cache, repo, rev, path + "/LICENSE.md")
+        notices.append(f"{purpose}\nhttps://github.com/{repo}/tree/{rev}/{path}\n\n{license_text.strip()}")
+    source = read(cache, model, version, folder + "/source/wordlist.tsv")
+    entries = {line.partition("\t")[0] for line in source.splitlines() if line and not line.startswith("#")}
+    candidates = {w for w in entries - words if valid("mnw", w)}
+    # Count against the full candidate set first so fragments don't outrank longer matches.
+    evidence = frequencies("mnw", words | candidates, cache)
+    words.update(w for w in candidates if evidence[w] >= 2)
+
+
 def build(cache):
     cache.mkdir(parents=True, exist_ok=True)
     outputs = ROOT / "Core/Resources", ROOT / "android/app/src/main/assets"
@@ -112,6 +134,8 @@ def build(cache):
             if not valid(tag, word) or word in source:
                 raise ValueError(f"Recheck {tag} addition: {word}")
             words.add(word)
+        if tag == "mnw":
+            add_anonta(cache, words, notices)
         priorities = check_priorities(tag, words)
         counts = frequencies(tag, words, cache)
         # A headword that starts many compounds is a useful short completion.

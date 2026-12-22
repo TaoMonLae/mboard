@@ -114,11 +114,23 @@ final class HostEditingTests: XCTestCase {
             (.shan, ["ၵ", "ႂ", "ႃ", "ႇ"], "ၵႂႃႇ", "ၵႂႃ"),
             (.shan, ["ႄ", "မ", "ႇ"], "မႄႇ", "မႄ"),
             (.shan, ["မ", "ႂ်", "ႇ", "သ", "ုင်"], "မႂ်ႇသုင်", "မႂ်ႇသုင"),
+            (.mon, ["ဂ", "်", "ှ"], "ဂှ်", "ဂှ"),
+            (.mon, ["ဥ", "ီ"], "ဦ", ""),
+            (.mon, ["ဥ", "ာ"], "ဉာ", "ဉ"),
+            (.mon, ["ဥ", "်"], "ဉ်", "ဉ"),
+            (.mon, ["က", "ု", "ိ"], "ကို", "ကိ"),
+            (.mon, ["ေ", "က", "ှ", "ွ", "ျ"], "ကျွှေ", "ကျွေ"),
+            (.mon, ["ေ", "စ", "်", "ှ"], "စှ်ေ", "စှ်"),
+            (.mon, ["တ", "္", "ၚ"], "တ္ၚ", "တ"),
+            (.mon, ["ေ", "က"], "ကေ", "ေ"),
+            (.mon, ["ပ", "ဲ", "ါ"], "ပဲါ", "ပဲ"),
+            (.mon, ["ဥ", "္", "စ"], "ဥ္စ", "ဥ"),
+            (.mon, ["က", "ံ", "ာ"], "ကာံ", "ကာ"),
             (.mon, ["တ", "္", "ၚ", "ဲ"], "တ္ၚဲ", "တ္ၚ"),
             (.mon, ["ေ", "က", "္", "က", "ာ"], "က္ကော", "က္ကေ"),
             (.mon, ["မ", "ၞ", "ိ"], "မၞိ", "မၞ"),
-            (.mon, ["ေ", "ၚ်္", "ခ"], "ၚ်္ခေ", "ၚ်္ခ"),
-            (.mon, ["ေ", "ၚ", "်", "္", "ခ"], "ၚ်္ခေ", "ၚ်္ခ"),
+            (.mon, ["ေ", "ၚ်္", "ခ"], "ၚ်္ခေ", "ၚ်္ေ"),
+            (.mon, ["ေ", "ၚ", "်", "္", "ခ"], "ၚ်္ခေ", "ၚ်္ေ"),
             (.mon, ["ော", "ၚ်္", "ခ"], "ၚ်္ခော", "ၚ်္ခေ"),
             (.mon, ["က", "ေါ", "ၠ"], "ကၠေါ", "ကၠေ"),
             (.mon, ["ေ", "က", "ၠ", "ာ", "န်"], "ကၠောန်", "ကၠောန"),
@@ -141,6 +153,16 @@ final class HostEditingTests: XCTestCase {
             XCTAssertEqual(host.text, "abc " + expected)
             editor.backspace(in: host)
             XCTAssertEqual(host.text, "abc " + shorter)
+        }
+        for hidesMark in [true, false] {
+            let host = EditingHost("တ ", right: "မ")
+            host.excludesMark = hidesMark
+            host.deletesScalar = hidesMark
+            var editor = BurmeseHostEditor()
+            for key in ["ေ", "က"] { editor.type(key, regional: .mon, in: host) }
+            editor.backspace(in: host)
+            editor.type("ခ", regional: .mon, in: host)
+            XCTAssertEqual(host.text, "တ ခေမ")
         }
         // Simulate resuming after a suggestion, paste or cursor motion.
         let resumed: [(RegionalLanguage, String, [String], String)] = [

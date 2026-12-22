@@ -350,6 +350,10 @@ struct BurmeseComposition {
 
     mutating func backspace() {
         guard !text.isEmpty else { return }
+        if regional == .mon {
+            text = RegionalLanguage.monBackspace(text)
+            return
+        }
         text.unicodeScalars.removeLast()
         if !waPrefix.isEmpty, text == waPrefix { waPrefix = "" }
     }
@@ -1029,11 +1033,24 @@ struct BurmeseHostEditor {
 
     mutating func backspace(in host: BurmeseEditHost) {
         let raw = host.context
+        let owned = owns(raw)
+        var next = pending
+        next.backspace()
+        // Mon can remove a stack or a consonant before ေ. Only rewrite a
+        // verified owned range. Never try to adopt an earlier host syllable.
+        let monRewrite = pending.regional == .mon &&
+            !next.text.unicodeScalars.elementsEqual(pending.text.unicodeScalars.dropLast())
+        if monRewrite, owned, !isMarked, plainAnchor != nil,
+           raw.selection?.isEmpty != false, endsWith(raw.before, plainText) {
+            writeFromEnd(next, in: host)
+            if pending.isEmpty { self = Self() }
+            return
+        }
         // WebKit excludes the active mark from its surrounding text. An
         // ordinary delete followed by a repair can then insert the base twice.
-        if isMarked, owns(raw), excludesMark(raw),
-           raw.selection?.isEmpty != false {
-            pending.backspace()
+        if isMarked, owned, raw.selection?.isEmpty != false,
+           excludesMark(raw) || monRewrite && next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
+            pending = next
             host.mark(markedText)
             if markedText.isEmpty {
                 host.unmark()
@@ -1045,7 +1062,6 @@ struct BurmeseHostEditor {
             return
         }
         // Leave real selections and edits outside the owned mark to the host.
-        let owned = owns(raw)
         if isMarked, owner?.document == raw.document { host.unmark() }
         let active = pending
         let omitsMark = hostOmitsMark
@@ -1071,11 +1087,9 @@ struct BurmeseHostEditor {
         // Continue composing only the surviving part of our own segment.
         // Pasted text, selections and moved carets are never adopted.
         guard ownsSuffix, let anchor = expectedAnchor else { return }
-        var survivor = active
-        survivor.backspace()
-        guard !survivor.isEmpty, let finalLeft = host.context.before,
-              endsWith(finalLeft, survivor.text) else { return }
-        pending = survivor
+        guard !next.isEmpty, let finalLeft = host.context.before,
+              endsWith(finalLeft, next.text) else { return }
+        pending = next
         hostOmitsMark = omitsMark
         plainAnchor = anchor
         owner = host.context

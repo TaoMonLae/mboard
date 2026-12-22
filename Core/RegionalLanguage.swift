@@ -6,7 +6,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
     case easternPwo = "kjp", westernPwo = "pwo"
 
     var hasDictionary: Bool { self != .easternPwo && self != .westernPwo }
-    var fourRows: Bool { self == .mon || self == .easternPwo }
+    var fourRows: Bool { self == .easternPwo }
 
     var title: String {
         switch self {
@@ -66,28 +66,24 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
             ])
         case .mon:
             return Map(base: [
-                "ဍ ဝ ၜ ံ ဲ ဒ ရ ဂ ဟ ္",
-                "ဆ တ န မ အ ပ က ၚ သ စ",
-                "ေ ျ ိ ် ါ ဴ ြ ု ူ း",
+                "ဆ တ န မ အ ပ က ၚ သ စ ဟ",
+                "ေ ျ ိ ် ါ ဴ ြ ု ူ း ဍ",
                 "ဖ ထ ခ လ ဘ ည ာ ယ"
             ], shift: [
-                "ဎ ွ ၝ ့ ဵ ဓ ရ ဃ ဨ ္ၚ",
-                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ င ဿ ဏ",
-                "ဗ ှ ီ ္ ါ ံ ဲ ဒ ူ ဂ",
-                "ဇ ဌ ခ ဠ ၜ ဉ ၞ ဋ"
+                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ ၝ ဿ ဏ ဨ",
+                "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ ဵ",
+                "ဇ ဌ ဃ ဠ ၜ ဉ ၞ ဋ"
             ], extra: [
-                "ၜ": "ဉ",
-                "္": "္တ ္က",
                 "တ": "တ္တ တ္ထ",
                 "အ": "ဤ ဧ ဩ ဪ",
                 "ပ": "ပ္ပ",
                 "က": "ဦ က္က က္ခ",
-                "ၚ": "ၚ် ၚ်္",
+                "ၚ": "င ၚ် ၚ်္",
                 "စ": "ဈ",
                 "ေ": "ော ေါ ေဲ",
                 "ိ": "ို",
                 "်": "က် ၚ် န် မ် တ် ပ်",
-                "ါ": "ွ",
+                "း": "့",
                 "ု": "ုံ",
                 "ဖ": "င",
                 "ခ": "ၚ် ၚ်္"
@@ -150,6 +146,13 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         }
     }
 
+    // Mon Anonta 1.0.5 (see RegionalWords-LICENSE). Keep the two thumb keys beside Space.
+    static func monSpaceKeys(shift: Bool) -> (left: LetterKey, right: LetterKey) {
+        if shift { return (LetterKey("ဩ"), KeyboardLayout.burmesePeriod()) }
+        return (LetterKey("္", alternatives: ["္ၚ", "္တ", "္က"]),
+                LetterKey("ရ", alternatives: ["။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"]))
+    }
+
     var digits: String { self == .shan ? "႑႒႓႔႕႖႗႘႙႐" : "၁၂၃၄၅၆၇၈၉၀" }
 
     func rows(shift: Bool, numberRow: Bool) -> [[LetterKey]] {
@@ -166,7 +169,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 if shift { return LetterKey(alternate) }
                 var choices = key == alternate ? [] : [alternate]
                 choices += map.extra[key].map(split) ?? []
-                if row == 0 && !numberRow { choices.append(numbers[col]) }
+                if row == 0 && !numberRow && col < numbers.count { choices.append(numbers[col]) }
                 var letter = LetterKey(key, alternatives: choices)
                 letter.singleRowHold = row == 0
                 return letter
@@ -176,7 +179,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
 
     static func isBase(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
-        case 0x1000...0x102A, 0x103F, 0x105A...0x105D, 0x1061, 0x1065...0x1066, 0x106E...0x1070,
+        case 0x1000...0x102A, 0x103F, 0x1050...0x1051, 0x105A...0x105D, 0x1061, 0x1065...0x1066, 0x106E...0x1070,
              0x1075...0x1081,
              0xA9E0...0xA9E4, 0xAA60...0xAA6F: return true
         default: return false
@@ -217,18 +220,59 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         return !waitsForBase(text)
     }
 
+    // Anonta ordering, scoped to the owned syllable. The dictionary contains
+    // both orders of tall AA with ဲ and ံ, and both ဥ္ and ဉ္, so keep those literal.
+    private static func monOrdered(_ mark: Unicode.Scalar, in text: String, vowel: Int) -> String? {
+        let scalars = text.unicodeScalars
+        guard let last = scalars.last else { return nil }
+        if last == "ဥ" {
+            if mark == "ီ" { return String(scalars.dropLast()) + "ဦ" }
+            if mark == "်" || mark == "ာ" { return String(scalars.dropLast()) + "ဉ" + String(mark) }
+        }
+        var offset = 0
+        if "ျြွှ".unicodeScalars.contains(mark) {
+            offset = vowel
+            let before = scalars.dropLast(vowel)
+            if mark == "ှ", before.last == "်",
+               let base = before.dropLast().last, isBase(base) || base == "ာ" {
+                offset += 1
+            } else {
+                if mark != "ှ" && before.last == "ှ" { offset += 1 }
+                if (mark == "ျ" || mark == "ြ") && scalars.dropLast(offset).last == "ွ" { offset += 1 }
+            }
+        } else if mark == "်" && (last == "ေ" || scalars.dropLast(vowel).last == "ၚ") {
+            offset = vowel
+        } else if ("ဲံ".unicodeScalars.contains(last) && "ာုူိီဳဵ".unicodeScalars.contains(mark))
+                    || ("ုူ".unicodeScalars.contains(last) && "ိီဳဵ".unicodeScalars.contains(mark))
+                    || (last == "ံ" && mark == "ဲ") || (last == "း" && mark == "ဴ") {
+            offset = 1
+        }
+        guard offset > 0 else { return nil }
+        var result = text
+        let index = scalars.index(scalars.endIndex, offsetBy: -offset)
+        result.unicodeScalars.insert(mark, at: index)
+        return result
+    }
+
+    static func monBackspace(_ text: String) -> String {
+        let scalars = text.unicodeScalars
+        let prefix = scalars.dropLast()
+        if scalars.last == "ေ", let previous = prefix.last,
+           isBase(previous) || "ျြွှၞၟၠ".unicodeScalars.contains(previous) {
+            return String(prefix.dropLast()) + "ေ"
+        }
+        if prefix.last == "္", let last = scalars.last, isBase(last) { return String(prefix.dropLast()) }
+        return String(prefix)
+    }
+
     func append(_ key: String, to text: String) -> String {
         var result = text
         for scalar in key.unicodeScalars {
             let base = Self.isBase(scalar)
             let medial = "ျြွှၞၟၠႂ".unicodeScalars.contains(scalar)
             let length = vowelLength(result.unicodeScalars)
-            // Keep a pretyped vowel after the whole Mon kinzi, whether typed
-            // one mark at a time or with the ၚ်္ shortcut.
-            if self == .mon, scalar == "္", result.unicodeScalars.last == "်",
-               result.unicodeScalars.starts(with: "ၚေ".unicodeScalars),
-               vowelLength(String(result.unicodeScalars.dropLast()).unicodeScalars) == result.unicodeScalars.count - 2 {
-                result = "ၚ်္" + String(result.unicodeScalars.dropFirst().dropLast())
+            if self == .mon, let ordered = Self.monOrdered(scalar, in: result, vowel: length) {
+                result = ordered
             } else if base && waitsForBase(result) {
                 result = String(scalar) + result
             } else if length > 0,

@@ -36,12 +36,21 @@ final class CoreTests: XCTestCase {
     func testRegionalMonDirectKeysAndStacks() {
         for numbers in [false, true] {
             let rows = RegionalLanguage.mon.rows(shift: false, numberRow: numbers)
-            XCTAssertEqual(rows[1].map(\.text).joined(), "ဆတနမအပကၚသစ")
-            let keys = Dictionary(uniqueKeysWithValues: rows.flatMap { $0 }.map { ($0.text, $0.alternatives) })
-            XCTAssertEqual(keys["ၚ"], ["င", "ၚ်", "ၚ်္"])
-            XCTAssertEqual(keys["္"], ["္ၚ", "္တ", "္က"] + (numbers ? [] : ["၀"]))
-            XCTAssertEqual(keys["ဝ"]?.first, "ွ")
-            XCTAssertEqual(keys["်"]?.first, "္")
+            XCTAssertEqual(rows.map { $0.map(\.text).joined(separator: " ") }, [
+                "ဆ တ န မ အ ပ က ၚ သ စ ဟ", "ေ ျ ိ ် ါ ဴ ြ ု ူ း ဍ", "ဖ ထ ခ လ ဘ ည ာ ယ"
+            ])
+            let upper = RegionalLanguage.mon.rows(shift: true, numberRow: numbers)
+            XCTAssertEqual(upper.map { $0.map(\.text).joined(separator: " ") }, [
+                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ ၝ ဿ ဏ ဨ", "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ ဵ", "ဇ ဌ ဃ ဠ ၜ ဉ ၞ ဋ"
+            ])
+            let space = RegionalLanguage.monSpaceKeys(shift: false)
+            XCTAssertEqual(space.left.text, "္")
+            XCTAssertEqual(space.left.alternatives, ["္ၚ", "္တ", "္က"])
+            XCTAssertEqual(space.right.text, "ရ")
+            XCTAssertEqual(space.right.alternatives, ["။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"])
+            XCTAssertEqual(rows[0][7].alternatives, ["ၝ", "င", "ၚ်", "ၚ်္"] + (numbers ? [] : ["၈"]))
+            XCTAssertEqual(rows[0][10].alternatives, ["ဨ"])
+            XCTAssertEqual(rows[1][3].alternatives.first, "္")
         }
     }
 
