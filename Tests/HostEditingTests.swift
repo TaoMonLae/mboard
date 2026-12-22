@@ -134,6 +134,8 @@ final class HostEditingTests: XCTestCase {
             (.mon, ["ော", "ၚ်္", "ခ"], "ၚ်္ခော", "ၚ်္ခေ"),
             (.mon, ["က", "ေါ", "ၠ"], "ကၠေါ", "ကၠေ"),
             (.mon, ["ေ", "က", "ၠ", "ာ", "န်"], "ကၠောန်", "ကၠောန"),
+            (.mon, ["ေ", "ၠ", "က", "ာ", "န်"], "ကၠောန်", "ကၠောန"),
+            (.mon, ["ော", "ၞ", "ဇ", "်"], "ဇၞော်", "ဇၞော"),
             (.karen, ["တၢ်", "ဘ", "ျ", "ု", "း"], "တၢ်ဘျုး", "တၢ်ဘျု"),
             (.karen, ["လ", "ံ", "ာ်"], "လံာ်", "လံာ"),
             (.karen, ["မ့ၢ်", "ဧါ"], "မ့ၢ်ဧါ", "မ့ၢ်ဧ"),
@@ -163,12 +165,29 @@ final class HostEditingTests: XCTestCase {
             editor.backspace(in: host)
             editor.type("ခ", regional: .mon, in: host)
             XCTAssertEqual(host.text, "တ ခေမ")
+
+            // The first တ was already committed. Deleting a stack must
+            // leave it intact even when the proxy hides an empty left edge.
+            for keys in [["္ၚ"], ["္", "ၚ"]] {
+                let narrow = EditingHost("တ", right: "မ")
+                narrow.excludesMark = hidesMark
+                narrow.nilAtEmptyEdges = true
+                var stack = BurmeseHostEditor()
+                for key in keys + ["ဲ"] { stack.type(key, regional: .mon, in: narrow) }
+                XCTAssertEqual(narrow.text, "တ္ၚဲမ")
+                stack.backspace(in: narrow)
+                XCTAssertEqual(narrow.text, "တ္ၚမ")
+                stack.backspace(in: narrow)
+                stack.finish(in: narrow)
+                XCTAssertEqual(narrow.text, "တမ")
+            }
         }
         // Simulate resuming after a suggestion, paste or cursor motion.
         let resumed: [(RegionalLanguage, String, [String], String)] = [
             (.shan, "မႂ်ႇသုင်ꧦ", ["ႄ", "ၹ"], "မႂ်ႇသုင်ꧦၹႄ"),
             (.shan, "မႂ်", ["ႇ", "သ"], "မႂ်ႇသ"),
             (.mon, "တ", ["္", "ၚ", "ဲ"], "တ္ၚဲ"),
+            (.mon, "က", ["ၠ", "ေ", "ခ"], "ကၠေခ"),
             (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ"),
             (.easternPwo, "ၯာင်", ["ႋ", "ၰ"], "ၯာင်ႋၰ"),
             (.westernPwo, "ခၧ", ["ၪ", "့", "ၥ"], "ခၧၪ့ၥ")

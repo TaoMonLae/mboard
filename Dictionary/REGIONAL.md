@@ -20,6 +20,8 @@ Hold a key for its shifted character and other choices. When Number Row is off, 
 - Hold **ရ** and release for **။**. Keep holding **ရ** to see the full row **၊ ။ ၎ ၐ ၑ ဎ ဩ**.
 - MBoard uses the standard **၊** key before the globe in place of Anonta’s extra virama key. Tap for a comma or hold to open emoji.
 
+You can enter **ကၠောန်** with **◌ေ** first. Both **◌ေ + ◌ၠ + က** and **◌ေ + က + ◌ၠ** give **ကၠေ**. Then type **◌ာ** and **န်**.
+
 While composing, Backspace removes the last consonant and its virama together in a final stack. Before a final **◌ေ** it removes the preceding base or medial and keeps the vowel. For example, type **◌ေ**, **က**, Backspace and **ရ** to get **ရေ**. MBoard orders medials and vowel signs without inserting a zero-width space. It preserves both orders of **◌ါ** with **◌ဲ** or **◌ံ** and keeps **ဥ္** distinct from **ဉ္** because both forms occur in the dictionary.
 
 Shan and S’gaw Karen keep the base positions checked against Gboard on Android. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys.

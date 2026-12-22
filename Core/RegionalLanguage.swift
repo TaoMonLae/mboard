@@ -273,7 +273,14 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
             let base = Self.isBase(scalar)
             let medial = "ျြွှၞၟၠႂ".unicodeScalars.contains(scalar)
             let length = vowelLength(result.unicodeScalars)
-            if self == .mon, let ordered = Self.monOrdered(scalar, in: result, vowel: length) {
+            // Keep a pretyped ေ at the front until a base arrives. Otherwise
+            // a medial such as ၠ hides it from waitsForBase. Replay the marks
+            // on the new base in the same order as consonant-first input.
+            if self == .mon, result.unicodeScalars.first == "ေ", medial {
+                result.unicodeScalars.append(scalar)
+            } else if self == .mon, base, result.unicodeScalars.first == "ေ", waitsForBase(result) {
+                result = append(result, to: String(scalar))
+            } else if self == .mon, let ordered = Self.monOrdered(scalar, in: result, vowel: length) {
                 result = ordered
             } else if base && waitsForBase(result) {
                 result = String(scalar) + result

@@ -2713,8 +2713,11 @@ final class TypingTests: XCTestCase {
                 let toggle = app.switches[code]
                 let previous = toggle.value as? String == "1"
                 old.append(previous)
-                if previous != enabled { toggle.tap() }
-                XCTAssertEqual(toggle.value as? String, enabled ? "1" : "0")
+                guard previous != enabled else { continue }
+                toggle.tap()
+                // UIKit can publish the switch value after the tap returns.
+                let state = NSPredicate(format: "value == %@", enabled ? "1" : "0")
+                wait(for: [XCTNSPredicateExpectation(predicate: state, object: toggle)], timeout: 4)
             }
             returnToPractice(in: app)
             return old

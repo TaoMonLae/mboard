@@ -1002,9 +1002,13 @@ struct BurmeseHostEditor {
             owner = updated
             return
         }
-        // The exact digit sequences may replace their first character.
-        // Keep the native mark so completion needs no multi-character delete.
-        if next.text == "၄" || next.text == "၀" {
+        // Keep replaceable digits native. In Mon a leading virama belongs
+        // to a stack on committed text. Also keep the mark if we cannot
+        // verify both the syllable and a preceding neighbor. A grapheme
+        // delete there can swallow the upper consonant or the neighbor.
+        let protectMon = next.regional == .mon &&
+            (next.text.unicodeScalars.first == "္" || boundary?.isEmpty != false || hostOmitsMark)
+        if next.text == "၄" || next.text == "၀" || protectMon {
             owner = updated
             return
         }
@@ -1049,7 +1053,8 @@ struct BurmeseHostEditor {
         // WebKit excludes the active mark from its surrounding text. An
         // ordinary delete followed by a repair can then insert the base twice.
         if isMarked, owned, raw.selection?.isEmpty != false,
-           excludesMark(raw) || monRewrite && next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
+           excludesMark(raw) || (pending.regional == .mon &&
+                next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars)) {
             pending = next
             host.mark(markedText)
             if markedText.isEmpty {
