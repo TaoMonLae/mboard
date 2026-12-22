@@ -1060,8 +1060,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 if (edits.onDelete) return undo()
                 writing?.clear(forDelete = true)
                 edits.forget()
-                session.align(editor.read(96))
-                session.backspace()
+                val at = editor.read(96)
+                session.align(at)
+                // KEYCODE_DEL can remove just the accent. Treat the two-unit Rawang
+                // choices as one edit, with no second delete after a rejected write.
+                if (!session.composing && at?.collapsed == true && Typing.endsInRawangTone(at.left)) {
+                    edits.apply(at, 2, "", remember = false)
+                } else session.backspace()
                 manualLower = false
                 autoShift()
             }
@@ -1141,7 +1146,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         if (manualLower && value == "i" && at != null) lowerIAt = at.position + if (spaced) 2 else 1
-        val canRevise = regional == null && tap && at?.collapsed == true && key.choices.isNotEmpty() &&
+        val canRevise = regional == null && tap && !key.holdOnly && at?.collapsed == true && key.choices.isNotEmpty() &&
             (prefs.alternates == 2 || my && prefs.alternates == 1)
         session.type(value, prefs.correctAA && rules.prose, at?.left.orEmpty(), mayReviseWa = canRevise,
             allowDigits = my && layer == Layer.LETTERS && rules.prose && at?.collapsed == true)

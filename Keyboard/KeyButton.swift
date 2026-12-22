@@ -324,13 +324,13 @@ final class KeyButton: UIButton {
 final class KeyPopup: UIView {
     private weak var source: KeyButton?
     private var options: [String] = []
-    // The top strip can be shorter than the Myanmar fallback font's line height.
+    // The top strip can clip Myanmar descenders and accents above Latin capitals.
     // Move only the ink that would clip, preserving the cell and its hit target.
     private final class ChoiceLabel: UILabel {
         var fitsStrip = false
 
         override func drawText(in rect: CGRect) {
-            guard fitsStrip, let text, KeyLabelFit.isMyanmar(text) else {
+            guard fitsStrip, let text else {
                 return super.drawText(in: rect)
             }
             let glyph = GlyphMetrics(text, font: font)
@@ -400,15 +400,17 @@ final class KeyPopup: UIView {
         source = key
         sourceFrame = keyFrame
         boardBounds = board.bounds
-        options = values
+        // Extend right-edge strips to the left so existing targets stay nearest the key.
+        let leading = values.count > 1 ? key.letter?.leadingHoldChoices ?? 0 : 0
+        options = leading == 0 ? values : Array(values.suffix(leading) + values.dropLast(leading))
         holdStart = start
         holdPoint = start
         let isCharacterHold = start != nil && symbol == nil
         backgroundColor = isCharacterHold ? key.palette.alternate : key.palette.letter
         layer.shadowRadius = isCharacterHold ? 4 : 2
         layer.shadowOffset = CGSize(width: 0, height: isCharacterHold ? 3 : 1)
-        self.defaultIndex = defaultIndex
-        selected = defaultIndex
+        self.defaultIndex = defaultIndex + leading
+        selected = self.defaultIndex
         cell = CGSize(width: min(availableWidth, min(60, max(51, keyFrame.width + 14))),
                       height: min(48, keyFrame.height + 6))
         let originalGrid = start == nil || values.count == 1 ? nil : key.letter?.originalHoldGrid
@@ -430,7 +432,7 @@ final class KeyPopup: UIView {
         layer.removeAllAnimations()
         frame = CGRect(origin: CGPoint(x: x, y: max(2, keyFrame.minY - size.height - 2)), size: size)
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
-        for (index, value) in values.enumerated() {
+        for (index, value) in options.enumerated() {
             if index == labels.count {
                 let label = ChoiceLabel()
                 label.textAlignment = .center

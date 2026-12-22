@@ -112,6 +112,7 @@ internal class KeyCap(
     val spacing: KeySpacing = KeySpacing(context.dp(4), context.dp(4))
 ) : Button(context) {
     val singleRowHold get() = key.singleRowHold
+    val leadingHoldChoices get() = key.leadingHoldChoices
     private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
 
     private var legend = keyFace(key.label)

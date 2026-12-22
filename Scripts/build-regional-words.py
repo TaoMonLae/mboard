@@ -6,7 +6,10 @@ import re
 from statistics import median
 import sys
 import tempfile
+import unicodedata
 from urllib.request import urlopen
+
+from word_frequencies import frequencies, ranked
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
@@ -35,7 +38,11 @@ HASHES = {
     "ShanNLP-LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "myanmar-karen-word-lists-LICENSE.txt": "c033a33f7280f7f7e42bc0d81a64a2a63ae5b778b0ae8c18507a80cf7ee3c4de",
 }
-# Priority hints, only when present in the source. These are not corpus frequencies.
+# MBoard priorities outside the upstream headwords. Require explicit review for any new gaps.
+ADDITIONS = {"mnw": {"ရာမည", "မအရေဝ်"}, "ksw": {"ဂီၤလၢအဂ့ၤ", "အဂ့ၤ", "အခဲအံၤ"}}
+# Quarantine exact doubled marks. Never deduplicate marks globally across languages.
+EXCLUSIONS = {"shn": {"သႅင််ရိုင်း", "သႅင််မတ်းမီႈ", "ၶိုၼ်းးသိမ်းဢဝ်"}}
+
 PRIORITY = {
     "shn": "မႂ်ႇသုင် ၶွပ်ႈၸႂ် မိူင်း တႆး လိၵ်ႈ ၵႂႃႇ ၵူၼ်း မႂ်ႇ သုင် ၶႃႈ ၵိၼ် ၶဝ်ႈ ၼႆႉ ဝၼ်း ႁဝ်း သူ ၸႂ် ႁၵ်ႉ ၵၢၼ် ၸိုဝ်ႈ ၸၢႆး ၼၢင်း ယဝ်ႉ မီး တီႈ ပဵၼ် လႄႈ ႁႂ်ႈ ၼႂ်း ဢၼ် ၶဝ် တႃႇ ပီႈ ၼွင်ႉ သႃႇ ႁိူၼ်း မႃး လႆႈ ၵူႈ ႁူႉ ၵႂၢမ်း ႁဵတ်း",
     "mnw": "မၚ်္ဂလ မန် ဂကူ တ္ၚဲ ဒုၚ် ဘာသာ ဂလာန် ဗွဲ မိက် လိက် ကျာ် အရေဝ် တၠ ခိုဟ် စိုတ် ရာမည ဍုၚ် တၚ်ဂုဏ် ကောန် ပ္ဍဲ ဂွံ ဍာ် ဂှ် ပရေၚ် ညး မွဲ ကဵု ဟွံ အာ ဒှ် မိ မအရေဝ် မၞိဟ် သ္ၚိ မု နကဵု စိုပ် ပိုဲ နွံ ဗှ် သွက်",
@@ -43,7 +50,7 @@ PRIORITY = {
 }
 # Only offer words reachable on the respective layouts.
 LETTERS = {
-    "shn": "ငတထပမယရလဝသဢိုီူေဵံ့း်ျြွၢၵၶၷၸၺၻၼၽၾၿႀႁႂႃႄႅႆႇႈႉႊ",
+    "shn": "ငတထပမယရလဝသဢိုီူေဵံ့း်ျြွၢၵၶၷၸၹၺၻၼၽၾၿႀႁႂႃႄႅႆႇႈႉႊ",
     "mnw": "ကခဂဃငစဆဇဈဉညဋဌဍဎဏတထဒဓနပဖဗဘမယရလဝသဟဠအဣဤဥဦဧဨဩဪါာိီုူေဲဳဴဵံ့း္်ျြွှဿၚၛၜၝၞၟၠ",
     "ksw": "ကခဂဃငစဆညတထဒနပဖဘမယရလဝသဟအဧါာိီုူဲံ့း်ျြွှၠၡၢၣၤ",
 }
@@ -73,25 +80,55 @@ def extract(tag, chunks):
         yield from chunks[0].splitlines()
 
 
+def valid(tag, word):
+    return (2 <= len(word) <= 40 and all(c in LETTERS[tag] for c in word)
+            and ("က" <= word[0] <= "ဪ" or word[0] in "ၚၛၜၝဿၡၵၶၷၸၹၺၻၼၽၾၿႀႁ")
+            and not word.endswith("္") and unicodedata.normalize("NFC", word) == word
+            and not (tag == "shn" and ("််" in word or "းး" in word)))
+
+
+def check_priorities(tag, words):
+    priorities = PRIORITY[tag].split()
+    missing = set(priorities) - set(words)
+    if missing or len(priorities) != len(set(priorities)):
+        raise ValueError(f"Missing or duplicate {tag} priorities: {sorted(missing)}")
+    return priorities
+
+
 def build(cache):
+    cache.mkdir(parents=True, exist_ok=True)
     outputs = ROOT / "Core/Resources", ROOT / "android/app/src/main/assets"
     notices = []
     for tag, (repo, rev, license_path, *paths) in SOURCES.items():
         license_text = read(cache, repo, rev, license_path)
         notices.append(f"{repo} · https://github.com/{repo}/tree/{rev}\n"
                        f"Filtered, deduplicated and reordered by MBoard.\n\n{license_text.strip()}")
-        alphabet = set(LETTERS[tag])
-        words = {word for word in extract(tag, [read(cache, repo, rev, p) for p in paths])
-                 if 2 <= len(word) <= 40 and set(word) <= alphabet
-                 and ("က" <= word[0] <= "ဪ" or word[0] in "ၚၛၜၝဿၡၵၶၷၸၺၻၼၽၾၿႀႁ")
-                 and not word.endswith("္")}
+        source = set(extract(tag, [read(cache, repo, rev, p) for p in paths]))
+        excluded = EXCLUSIONS.get(tag, set())
+        if not excluded <= source:
+            raise ValueError(f"Recheck {tag} exclusions")
+        words = {w for w in source - excluded if valid(tag, w)}
+        for word in ADDITIONS.get(tag, set()):
+            if not valid(tag, word) or word in source:
+                raise ValueError(f"Recheck {tag} addition: {word}")
+            words.add(word)
+        priorities = check_priorities(tag, words)
+        counts = frequencies(tag, words, cache)
         # A headword that starts many compounds is a useful short completion.
         starts = Counter(w[:i] for w in words for i in range(2, len(w)) if w[:i] in words)
-        order = {w: i for i, w in enumerate(PRIORITY[tag].split())}
-        ranked = sorted(words, key=lambda w: (order.get(w, 1000), -starts[w], len(w), w))
-        print(tag, len(words), *ranked[:6])
+        ordered = ranked(words, priorities, counts, starts)
+        print(tag, len(words), *ordered[:6])
         for folder in (outputs[0], outputs[1] / "language"):
-            (folder / f"{tag}.txt").write_text("\n".join(ranked) + "\n", encoding="utf-8")
+            (folder / f"{tag}.txt").write_text("\n".join(ordered) + "\n", encoding="utf-8")
+    notices.append("""Ranking uses aggregate word counts, with MBoard priority additions.
+Shan Wikipedia contributors via NoerNova/ShanNLP (shnwiki_freq.txt)
+https://shn.wikipedia.org/
+Mon Wikipedia contributors via MonDevHub/MonCorpusCollection (wikipedia_shard_001)
+https://github.com/MonDevHub/MonCorpusCollection/blob/830b1b37710ccda8c6f4864118d9afb535bffc17/provenance/wikipedia_urls.txt
+S’gaw Karen contributors to Wikimedia Incubator
+https://incubator.wikimedia.org/wiki/Special:PrefixIndex/Wp/ksw/
+Wikimedia text under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+No article text is bundled. MBoard filters and reorders existing headwords.""")
     for folder in (outputs[0], outputs[1] / "licenses"):
         (folder / "RegionalWords-LICENSE.txt").write_text("\n\n".join(notices) + "\n", encoding="utf-8")
 
@@ -109,10 +146,11 @@ def check():
         words = data.decode("utf-8").splitlines()
         if not words or len(set(words)) != len(words):
             raise ValueError(f"Empty or duplicate entries in {name}")
+        check_priorities(name[:-4], words)
         counts = Counter()
         saved = []
         for word in words:
-            if not 2 <= len(word) <= 40 or not set(word) <= set(LETTERS[name[:-4]]):
+            if not valid(name[:-4], word):
                 raise ValueError(f"Invalid entry in {name}: {word}")
             first = len(word)
             for length in range(1, len(word)):

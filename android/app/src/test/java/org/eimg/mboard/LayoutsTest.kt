@@ -25,17 +25,33 @@ class LayoutsTest {
             val accented = normal.copy(my = false, shift = shift).rows().dropLast(1)
                 .flatten().filter { it.choices.isNotEmpty() }
             val expected = if (shift == Shift.OFF) mapOf(
-                "a" to "ăàáäâã", "e" to "éèēêë", "i" to "íìïî", "o" to "öòóôøõ", "u" to "ŭùúüû",
-                "c" to "ç", "n" to "ñ", "s" to "ß", "t" to "ṭ"
+                "a" to "ăàáäâã", "e" to "éèēêë", "i" to "íìïî", "o" to "öòóôøõø̀ǿ", "u" to "ŭùúüû",
+                "c" to "ç", "n" to "ñ", "s" to "ß", "v" to "v̀v́", "t" to "ṭ"
             ) else mapOf(
-                "A" to "ĂÀÁÄÂÃ", "E" to "ÉÈĒÊË", "I" to "ÍÌÏÎ", "O" to "ÖÒÓÔØÕ", "U" to "ŬÙÚÜÛ",
-                "C" to "Ç", "N" to "Ñ", "S" to "ẞ", "T" to "Ṭ"
+                "A" to "ĂÀÁÄÂÃ", "E" to "ÉÈĒÊË", "I" to "ÍÌÏÎ", "O" to "ÖÒÓÔØÕØ̀Ǿ", "U" to "ŬÙÚÜÛ",
+                "C" to "Ç", "N" to "Ñ", "S" to "ẞ", "V" to "V̀V́", "T" to "Ṭ"
             )
             assertEquals(expected, accented.associate { it.label to it.choices.joinToString("") })
+            val v = accented.single { it.label == "v" || it.label == "V" }
+            assertEquals(if (shift == Shift.OFF) listOf("v̀", "v́") else listOf("V̀", "V́"), v.choices)
+            assertTrue(v.holdOnly)
+            assertEquals(8, accented.single { it.label.equals("o", true) }.choices.size)
             assertTrue(accented.all { it.singleRowHold })
         }
         val numbers = normal.copy(numberRow = true).rows()
         assertEquals("1", numbers.first().first().choices.single())
+    }
+
+    @Test fun monDirectKeysAndStacks() {
+        for (numbers in listOf(false, true)) {
+            val rows = normal.copy(regional = RegionalLanguage.MON, numberRow = numbers).rows()
+            assertEquals("ဆတနမအပကၚသစ", rows[if (numbers) 2 else 1].joinToString("") { it.label })
+            val keys = rows.flatten().associate { it.label to it.choices }
+            assertEquals(listOf("င", "ၚ်", "ၚ်္"), keys["ၚ"])
+            assertEquals(listOf("္ၚ", "္တ", "္က") + if (numbers) emptyList() else listOf("၀"), keys["္"])
+            assertEquals("ွ", keys["ဝ"]?.first())
+            assertEquals("္", keys["်"]?.first())
+        }
     }
 
     @Test fun shanSlideChoicesPreserveShortHoldsAndDigits() {

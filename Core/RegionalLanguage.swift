@@ -56,33 +56,31 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
             ])
         case .mon:
             return Map(base: [
-                "က ခ စ ဆ ဌ ဍ ဏ တ ထ ပ",
-                "ဖ သ ၜ ဠ အ ဣ ဥ ဨ ံ ်",
-                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
-                "ျ ၞ ၟ ဴ ဳ ု ေ ဲ"
+                "ဍ ဝ ၜ ံ ဲ ဒ ရ ဂ ဟ ္",
+                "ဆ တ န မ အ ပ က ၚ သ စ",
+                "ေ ျ ိ ် ါ ဴ ြ ု ူ း",
+                "ဖ ထ ခ လ ဘ ည ာ ယ"
             ], shift: [
-                "မ ၚ ဇ ၛ ဎ ဒ ဓ ရ ၝ လ",
-                "ဂ ယ န ဗ ဟ ည ဃ ဘ ဵ ့",
-                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
-                "ျ ၞ ၟ ဴ ဳ ူ ေ ဲ"
+                "ဎ ွ ၝ ့ ဵ ဓ ရ ဃ ဨ ္ၚ",
+                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ င ဿ ဏ",
+                "ဗ ှ ီ ္ ါ ံ ဲ ဒ ူ ဂ",
+                "ဇ ဌ ခ ဠ ၜ ဉ ၞ ဋ"
             ], extra: [
-                "က": "က္က က္ခ",
-                "ခ": "ၚ် ၚ်္",
-                "စ": "ဈ",
-                "ဌ": "ဋ",
-                "တ": "တ္တ တ္ထ",
-                "ပ": "ပ္ပ",
-                "ဖ": "င",
-                "ွ": "ဝ",
-                "သ": "ဿ",
                 "ၜ": "ဉ",
+                "္": "္တ ္က",
+                "တ": "တ္တ တ္ထ",
                 "အ": "ဤ ဧ ဩ ဪ",
-                "ဥ": "ဦ",
+                "ပ": "ပ္ပ",
+                "က": "ဦ က္က က္ခ",
+                "ၚ": "ၚ် ၚ်္",
+                "စ": "ဈ",
                 "ေ": "ော ေါ ေဲ",
                 "ိ": "ို",
-                "ု": "ုံ",
                 "်": "က် ၚ် န် မ် တ် ပ်",
-                "္": "္ၚ ္တ ္က"
+                "ါ": "ွ",
+                "ု": "ုံ",
+                "ဖ": "င",
+                "ခ": "ၚ် ၚ်္"
             ])
         case .karen:
             return Map(base: [
@@ -173,7 +171,11 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         for scalar in key.unicodeScalars {
             let base = Self.isBase(scalar)
             let medial = "ျြွှၞၟၠႂ".unicodeScalars.contains(scalar)
-            if base && waitsForBase(result) {
+            // Keep a pretyped vowel after the whole Mon kinzi, whether typed
+            // one mark at a time or with the ၚ်္ shortcut.
+            if self == .mon && scalar == "္" && result == "ၚေ်" {
+                result = "ၚ်္ေ"
+            } else if base && waitsForBase(result) {
                 result = String(scalar) + result
             } else if let vowel = result.unicodeScalars.last, prebase.contains(vowel),
                       medial || scalar == "္" || (base && result.unicodeScalars.dropLast().last == "္") {

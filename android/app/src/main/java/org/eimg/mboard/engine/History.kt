@@ -50,7 +50,9 @@ internal class History {
         if (prediction && previous.isNullOrBlank()) return emptyList()
         val needle = prefix.lowercase()
         return words.values.asSequence().filter {
-            it.regional == regional && it.word.startsWith(needle, true) && it.uses >= (if (it.word.lowercase() in common) 2 else 3) &&
+            // Regional history only contains confirmed suggestion picks, never typed passages.
+            it.regional == regional && it.word.startsWith(needle, true) &&
+                (regional != null || it.uses >= (if (it.word.lowercase() in common) 2 else 3)) &&
                 (!prediction || previous?.lowercase() in it.context.keys)
         }.sortedByDescending { word ->
             (word.weight + 2 * (word.context[previous?.lowercase()] ?: 0.0)) * word.decay(day)

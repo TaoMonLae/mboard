@@ -76,6 +76,37 @@ class LexiconTest {
         assertEquals("အဆင်ပြေလား", query("ဒီနေ့ ", true).first())
     }
 
+    @Test fun suggestionReplay() {
+        val replay = System.getenv("MBOARD_REPLAY")?.let { File(it) }
+        val file = replay?.resolve("queries.tsv") ?: File("src/test/resources/Suggestions.tsv")
+        val lists = mutableMapOf<RegionalLanguage, RegionalWordList>()
+        val output = StringBuilder()
+        val lines = file.readLines()
+        assertTrue(lines.isNotEmpty())
+        for (line in lines) {
+            val row = line.split('\t')
+            val window = at(row[1])
+            val matches = if (row[0] == "my") {
+                dictionary.lookup(window, true, Shift.OFF, history, 0)
+            } else {
+                val lang = RegionalLanguage.entries.single { it.code == row[0] }
+                lists.getOrPut(lang) {
+                    RegionalWordList(File("src/main/assets/language/${lang.code}.txt").readLines())
+                }.matches(window, history, lang, 0)
+            }
+            for (target in row.drop(2)) {
+                assertTrue(line, if (target == "-") matches.isEmpty() else matches.any { it.title == target })
+            }
+            if (replay != null) {
+                output.appendLine(matches.joinToString("\t") {
+                    check(it.input.startsWith(window.left.takeLast(it.before)))
+                    it.title + "=" + it.input.drop(it.before)
+                })
+            }
+        }
+        replay?.resolve("android.tsv")?.writeText(output.toString())
+    }
+
     @Test fun burmesePhrasesAndBoundaries() {
         assertEquals("မင်္ဂလာပါ", query("မင်္ဂ", true).first())
         assertTrue("မြန်မာစာ" in query("မြန်မာ", true))
@@ -121,12 +152,12 @@ class LexiconTest {
     @Test fun regionalWordsAndLearningStayWithTheirKeyboard() {
         for (language in RegionalLanguage.entries) {
             val keys = language.rows(shift = false, numberRow = false).flatten()
-            val reachable = keys.flatMap { listOf(it.label) + it.choices }.joinToString("").toSet()
+            val reachable = keys.flatMap { listOf(it.label) + it.choices }.mapNotNull { it.singleOrNull() }.toSet()
             val words = File("src/main/assets/language/${language.code}.txt").readLines()
             assertTrue(words.isNotEmpty() && words.all { word -> word.all { it in reachable } })
         }
         val karen = RegionalLanguage.KAREN
-        repeat(3) { history.learn("တၢ်", null, 10, regional = karen) }
+        history.learn("တၢ်", null, 10, regional = karen)
         val bytes = ByteArrayOutputStream()
         history.save(DataOutputStream(bytes))
         val restored = History()

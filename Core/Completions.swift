@@ -531,23 +531,21 @@ enum Completions {
     private static let everydayEnglish = Set(english.map(key))
     static func isEverydayEnglish(_ word: String) -> Bool { everydayEnglish.contains(key(word)) }
 
-    // Everyday phrases take precedence over the alphabetical word-break dictionary.
-    private static let conversational = """
-    မင်္ဂလာပါ မင်္ဂလာ မြန်မာ မြန်မာစာ မြန်မာနိုင်ငံ ကျောင်း ကျောင်းသား
-    ကျောင်းသူ ကျေးဇူး ကျေးဇူးတင်ပါတယ် ကျေးဇူးပါ နေကောင်းလား နေကောင်းပါတယ်
-    ကောင်းပါတယ် ကောင်းတယ် ဟုတ်ကဲ့ ဟုတ်ပါတယ် အဆင်ပြေလား အဆင်ပြေပါတယ် အဆင်ပြေတယ်
-    မနက်ဖြန် မနက်ခင်း ဒီနေ့ ဒီည နောက်မှ ပြန်တွေ့မယ် စာအုပ်
-    ရန်ကုန် မန္တလေး အိမ် အလုပ် စကားပြော ကွန်ပျူတာ
-    ဘယ်မှာလဲ ဘယ်တော့လဲ ဘယ်အချိန်လဲ ဘယ်လောက်လဲ ဘယ်လိုလဲ ဘာလုပ်နေလဲ
-    စားပြီးပြီလား စားပြီးပြီ မစားရသေးဘူး ရောက်ပြီလား ရောက်ပြီ ရောက်တော့မယ်
-    လာနေပြီ လာတော့မယ် ခဏစောင့်ပါ ခဏလေး စောင့်နေတယ် စောင့်ပေးပါ
-    ရပါတယ် ရတယ် မရသေးဘူး မသိသေးဘူး သိပါပြီ နားလည်ပါတယ်
-    အခု အခုပဲ အိမ်ပြန်ရောက်ပြီ ပြန်လာပြီ ပြန်ခေါ်မယ် ပြီးရင်ပြောမယ်
-    ပို့ပေးပါ ဖုန်းဆက်မယ် သတိရတယ် ဂရုစိုက်ပါ တောင်းပန်ပါတယ်
-    နောက်မှပြောမယ် တွေ့ရတာဝမ်းသာပါတယ် ကိစ္စမရှိပါဘူး အရမ်းကောင်းတယ်
-    """.split(whereSeparator: \.isWhitespace).map(String.init)
+    private static let conversationalWords = Set(bundledWords("conversational"))
+    private static let burmeseRanked = Dictionary(grouping: bundledWords("BurmeseRanked")) {
+        $0.unicodeScalars.first!
+    }
 
-    private static let conversationalWords = Set(conversational)
+    private static func bundledWords(_ name: String) -> [String] {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: name, withExtension: "txt"),
+              let data = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return data.split(separator: "\n").map(String.init)
+    }
 
     static func englishPrefix(in text: String) -> String {
         let tail = text.reversed().prefix(while: EnglishToken.part).reversed()
@@ -634,10 +632,17 @@ enum Completions {
                 for word in english where result.count < 3 { add(word) }
                 for word in apple where result.count < 3 { add(word) }
             } else {
-                for word in conversational where result.count < 3 { add(word) }
+                if let initial = prefix.unicodeScalars.first, let words = burmeseRanked[initial] {
+                    for word in words {
+                        if result.count == 3 { break }
+                        add(word)
+                    }
+                }
                 if result.count < 3 {
                     for word in BurmeseWordList.shared.matches(prefix) { add(word) }
                 }
+                // A completed expression can extend, but don't restart inside its final particle.
+                if conversationalWords.contains(prefix) { return result }
             }
             if !result.isEmpty { return result }
         }

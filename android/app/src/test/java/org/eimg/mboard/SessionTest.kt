@@ -51,6 +51,13 @@ class SessionTest {
             Triple(RegionalLanguage.MON, "တ|္ ၚ ဲ", "တ္ၚဲ"),
             Triple(RegionalLanguage.KAREN, "အ ိ|ၣ် တ", "အိၣ်တ"),
             Triple(RegionalLanguage.MON, "ေ က ္ က ာ", "က္ကော"),
+            Triple(RegionalLanguage.MON, "ေ ၚ်္ ခ", "ၚ်္ခေ"),
+            Triple(RegionalLanguage.MON, "ေ ၚ ် ္ ခ ⌫ ေ", "ၚ်္ခေ"),
+            Triple(RegionalLanguage.MON, "ေ က ၠ ာ န် ⌫", "ကၠောန"),
+            Triple(RegionalLanguage.KAREN, "တၢ် ဘ ျ ု း", "တၢ်ဘျုး"),
+            Triple(RegionalLanguage.KAREN, "လ ံ ာ် ⌫", "လံာ"),
+            Triple(RegionalLanguage.KAREN, "မ့ၢ် ဧါ ⌫", "မ့ၢ်ဧ"),
+            Triple(RegionalLanguage.SHAN, "မ ႂ် ႇ သ ုင် ⌫", "မႂ်ႇသုင"),
             Triple(RegionalLanguage.SHAN, "ႄ မ ႇ ⌫", "မႄ")
         )) {
             val field = Field()

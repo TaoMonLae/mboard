@@ -2,6 +2,11 @@
 
 ## 0.7.1 · Unreleased
 
+- Type Rawang letters on the English keyboard on iOS and Android. Hold **V** for **v̀** or slide right for **v́**. Hold **O** and slide to the two leftmost choices for **ø̀** and **ǿ**. Release in place for **ö** as before. Shift gives **V̀ V́ Ø̀ Ǿ**.
+- Offline suggestions for Burmese, Shan, Mon and S’gaw Karen now give common words more space. After **ကျွန်**, look for **ကျွန်တော်** and **ကျွန်မ**. Finishing **ကျေးဇူးတင်ပါတယ်** stops unrelated suggestions from **တယ်**.
+- iOS now offers the same 28 Burmese conversation prompts after Space as Android. Android avoids starting a word inside a consonant stack. With Word learning enabled, a single accepted Shan, Mon or S’gaw Karen suggestion can move up on that keyboard.
+
+- Mon on iOS and Android now uses an Anonta-style layout. Type **မန်** and **တ္ၚဲ** without Shift. Tap **ၚ** on the row starting with **ဆ**, or hold it and slide to **ၚ်္** for Mon kinzi. A leading **ေ** now follows the complete kinzi and consonant.
 - On the Shan keyboard for iOS and Android, hold **ၸ** and slide to **ၹ**, **ၺ** to **႟**, or **။** to **ꧦ**. Taps, Shift and short holds stay the same.
 
 ## 0.7.0 · Android on Google Play (17) and GitHub (18) · December 21, 2026 · iOS build 33

@@ -41,12 +41,7 @@ struct NextWordContext: Equatable {
         }
     }
 
-    private static let burmese = [
-        "မင်္ဂလာပါ": ["နေကောင်းလား"],
-        "ဟုတ်ကဲ့": ["ကျေးဇူးတင်ပါတယ်"],
-        "မနက်ဖြန်": ["ပြန်တွေ့မယ်"],
-        "နောက်မှ": ["ပြန်ခေါ်မယ်", "ပြန်တွေ့မယ်"]
-    ]
+    private static let burmese = table("BurmeseNextWords")
 
     private static let phrases: [String: [String]] = {
         var result = [String: [String]]()
@@ -62,13 +57,15 @@ struct NextWordContext: Equatable {
         return result
     }()
 
-    private static let corpus: [String: [String]] = {
+    private static let corpus = table("EnglishNextWords")
+
+    private static func table(_ name: String) -> [String: [String]] {
         #if SWIFT_PACKAGE
         let bundle = Bundle.module
         #else
         let bundle = Bundle.main
         #endif
-        guard let url = bundle.url(forResource: "EnglishNextWords", withExtension: "tsv"),
+        guard let url = bundle.url(forResource: name, withExtension: "tsv"),
               let table = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
         var result = [String: [String]]()
         for line in table.split(separator: "\n") {
@@ -76,7 +73,7 @@ struct NextWordContext: Equatable {
             if let key = columns.first { result[String(key)] = columns.dropFirst().map(String.init) }
         }
         return result
-    }()
+    }
 
     private static func englishWords(after last: String, previous: String?) -> [String] {
         for key in [previous.map { $0 + " " + last }, last].compactMap({ $0 }) {

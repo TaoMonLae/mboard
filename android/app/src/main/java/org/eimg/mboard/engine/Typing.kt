@@ -31,9 +31,26 @@ internal fun Char.isLatinLetter() = this in 'a'..'z' || this in 'A'..'Z' ||
 internal object Typing {
     private const val END = ".!?။…\n\r"
 
+    // A Rawang tone is part of its Latin base, including at a mixed-script boundary.
+    private fun String.finalBase(): Char? {
+        val last = lastOrNull() ?: return null
+        return if (last == '\u0300' || last == '\u0301') {
+            getOrNull(lastIndex - 1)?.takeIf { it.isLatinLetter() }
+        } else last
+    }
+
+    fun endsInRawangTone(text: String): Boolean {
+        val base = text.getOrNull(text.lastIndex - 1) ?: return false
+        return when (text.last()) {
+            '\u0300' -> base in "vVøØ"
+            '\u0301' -> base in "vV"
+            else -> false
+        }
+    }
+
     fun needsSpace(window: Window?, key: String): Boolean {
         if (window == null || !window.collapsed || key.isEmpty()) return false
-        val a = window.left.lastOrNull() ?: return false
+        val a = window.left.finalBase() ?: return false
         val b = key.first()
         return a.isLatinLetter() && b.isMyanmarWord() || a.isMyanmarWord() && b.isLatinLetter()
     }
@@ -69,7 +86,7 @@ internal object Typing {
         Lexicon.safeStart(at.left.dropLast(1), at.hasStart) && Shortcuts.rightBoundary(at.right) &&
         at.right.firstOrNull() !in listOf('\'', '’')
 
-    fun spaceAfterWord(left: String) = left.lastOrNull()?.let {
+    fun spaceAfterWord(left: String) = left.finalBase()?.let {
         it.isLetterOrDigit() || it.isMyanmarWord() || it in ")]}’”\"'"
     } == true
 }

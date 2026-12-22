@@ -1135,6 +1135,21 @@ class KeyboardTest {
         assertEquals("Hi", field.text.toString())
     }
 
+    @Test fun rawangHoldsKeepDoubleVLiteralAndDoubleOUnchanged() {
+        prefs.myanmar = false
+        prefs.set("alternates", 2)
+        val field = start(text = "a")
+        tap("v", "v", "o", "o")
+        assertEquals("avvö", field.text.toString())
+        fun hold(label: String) = view.descendants().single { it.contentDescription == label }.performLongClick()
+        assertTrue(hold("v"))
+        assertTrue(hold("o"))
+        assertEquals("avvöv̀ö", field.text.toString())
+        field.setSelection(6)
+        tap("Delete")
+        assertEquals("avvöö", field.text.toString())
+    }
+
     @Test fun rejectedTapCannotArmAnAlternateOnExistingText() {
         prefs.myanmar = false
         prefs.set("alternates", 2)
@@ -1268,8 +1283,9 @@ class KeyboardTest {
         service.switchLanguage(service.languages.first())
         tap("Switch to Shan", "ၵ", "Shift", "ႂ", "Shift", "ႃ", "ႇ", "Delete")
         assertEquals("ၵႂႃ", field.text.toString())
-        tap("Space", "Switch to Mon", "တ", "္", "Shift", "ၚ", "ဲ")
-        assertEquals("ၵႂႃ တ္ၚဲ", field.text.toString())
+        tap("Space", "Switch to Mon", "မ", "န", "်", "Space", "တ", "္", "ၚ", "ဲ")
+        tap("Space", "မ", "Shift", "ၞ", "ိ", "ဟ", "်")
+        assertEquals("ၵႂႃ မန် တ္ၚဲ မၞိဟ်", field.text.toString())
         val reopened = start()
         tap("ၜ")
         prefs.set("mnw", false)

@@ -5,7 +5,8 @@ import kotlin.math.abs
 /** Loaded once on the dictionary worker. Neither the engine nor its tests need Android. */
 internal class Lexicon(read: (String) -> List<String>) {
     private val myanmar = read("BurmeseWords.txt").sorted()
-    private val conversational = read("conversational.txt")
+    private val conversational = read("conversational.txt").toSet()
+    private val burmeseRanked = read("BurmeseRanked.txt").groupBy { it.first() }
     private val continuations = read("BurmeseNextWords.tsv").associate {
         val row = it.split('\t')
         row.first() to row.drop(1)
@@ -61,11 +62,12 @@ internal class Lexicon(read: (String) -> List<String>) {
     }
 
     private fun burmese(at: Window, history: History, day: Long): List<Candidate> {
-        val run = at.left.takeLastWhile { it.isMyanmarWord() }.takeLast(32)
+        val run = at.left.takeLast(48).takeLastWhile { it.isMyanmarWord() }
         if (run.isEmpty() || at.right.firstOrNull()?.isMyanmarWord() == true) return emptyList()
         val found = linkedMapOf<String, Candidate>()
         for (i in run.indices) {
             if (run[i] !in 'က'..'ဪ' && run[i] !in '၌'..'၏') continue
+            if (i > 0 && run[i - 1] == '္') continue
             val prefix = run.substring(i)
             fun offer(word: String) {
                 if (word != prefix && word.startsWith(prefix) && !at.right.startsWith(word.drop(prefix.length))) {
@@ -73,14 +75,18 @@ internal class Lexicon(read: (String) -> List<String>) {
                 }
             }
             history.rank(prefix, null, day, common).forEach(::offer)
-            for (word in conversational) offer(word)
+            for (word in burmeseRanked[run[i]].orEmpty()) {
+                if (found.size == 3) break
+                offer(word)
+            }
             if (found.size >= 3) break
             val n = myanmar.binarySearch(prefix)
             var j = if (n < 0) -1 - n else n + 1
             while (j < myanmar.size && found.size < 3 && myanmar[j].startsWith(prefix)) {
                 offer(myanmar[j++])
             }
-            if (found.size >= 3) break
+            // Keep the longest matching prefix. Don't restart inside a complete phrase.
+            if (found.isNotEmpty() || prefix in conversational) break
         }
         return found.values.take(3)
     }

@@ -1483,7 +1483,8 @@ final class KeyboardViewController: UIInputViewController {
             playKeyFeedback(for: .alternatesOnly)
             return
         }
-        guard regional == nil, symbolPage != .numpad, alternateGesture.enablesDoubleTap(for: language), !UIAccessibility.isVoiceOverRunning,
+        guard regional == nil, symbolPage != .numpad, !letter.holdOnly,
+              alternateGesture.enablesDoubleTap(for: language), !UIAccessibility.isVoiceOverRunning,
               letter.alternatives.indices.contains(letter.defaultIndex),
               automaticUndoTask == nil, cursorMoveTask == nil, translationCaretTask == nil else {
             insert(letter.text)

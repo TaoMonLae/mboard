@@ -27,33 +27,31 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "ႄ" to "ႄႇ"
             ))
         MON -> Keys(listOf(
-                "က ခ စ ဆ ဌ ဍ ဏ တ ထ ပ",
-                "ဖ သ ၜ ဠ အ ဣ ဥ ဨ ံ ်",
-                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
-                "ျ ၞ ၟ ဴ ဳ ု ေ ဲ"
+                "ဍ ဝ ၜ ံ ဲ ဒ ရ ဂ ဟ ္",
+                "ဆ တ န မ အ ပ က ၚ သ စ",
+                "ေ ျ ိ ် ါ ဴ ြ ု ူ း",
+                "ဖ ထ ခ လ ဘ ည ာ ယ"
             ), listOf(
-                "မ ၚ ဇ ၛ ဎ ဒ ဓ ရ ၝ လ",
-                "ဂ ယ န ဗ ဟ ည ဃ ဘ ဵ ့",
-                "ှ ွ ၠ ြ ာ ါ ိ ီ း ္",
-                "ျ ၞ ၟ ဴ ဳ ူ ေ ဲ"
+                "ဎ ွ ၝ ့ ဵ ဓ ရ ဃ ဨ ္ၚ",
+                "ၛ ဝ ဣ ၟ ဳ ၠ ဥ င ဿ ဏ",
+                "ဗ ှ ီ ္ ါ ံ ဲ ဒ ူ ဂ",
+                "ဇ ဌ ခ ဠ ၜ ဉ ၞ ဋ"
             ), mapOf(
-                "က" to "က္က က္ခ",
-                "ခ" to "ၚ် ၚ်္",
-                "စ" to "ဈ",
-                "ဌ" to "ဋ",
-                "တ" to "တ္တ တ္ထ",
-                "ပ" to "ပ္ပ",
-                "ဖ" to "င",
-                "ွ" to "ဝ",
-                "သ" to "ဿ",
                 "ၜ" to "ဉ",
+                "္" to "္တ ္က",
+                "တ" to "တ္တ တ္ထ",
                 "အ" to "ဤ ဧ ဩ ဪ",
-                "ဥ" to "ဦ",
+                "ပ" to "ပ္ပ",
+                "က" to "ဦ က္က က္ခ",
+                "ၚ" to "ၚ် ၚ်္",
+                "စ" to "ဈ",
                 "ေ" to "ော ေါ ေဲ",
                 "ိ" to "ို",
-                "ု" to "ုံ",
                 "်" to "က် ၚ် န် မ် တ် ပ်",
-                "္" to "္ၚ ္တ ္က"
+                "ါ" to "ွ",
+                "ု" to "ုံ",
+                "ဖ" to "င",
+                "ခ" to "ၚ် ၚ်္"
             ))
         KAREN -> Keys(listOf(
                 "ပ န ယ မ က ါ ၢ ီ လဲၣ် ဧါ",
@@ -115,6 +113,8 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
         for (c in key) {
             val last = result.lastOrNull()
             result = when {
+                // A pretyped vowel follows the entire Mon kinzi, including the ၚ်္ shortcut.
+                this == MON && c == '္' && result == "ၚေ်" -> "ၚ်္ေ"
                 base(c) && waitsForBase(result) -> c + result
                 prebase(last) && (c in "ျြွှၞၟၠႂ္" || base(c) && result.dropLast(1).lastOrNull() == '္') ->
                     result.dropLast(1) + c + last

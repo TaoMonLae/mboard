@@ -3,6 +3,37 @@ import XCTest
 @testable import MBoardCore
 
 final class CompletionTests: XCTestCase {
+    func testSuggestionReplay() throws {
+        // The same cases ship with the standalone Android test project.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let fixture = root.appendingPathComponent("android/app/src/test/resources/Suggestions.tsv")
+        let replay = ProcessInfo.processInfo.environment["MBOARD_REPLAY"].map { URL(fileURLWithPath: $0) }
+        let file = replay?.appendingPathComponent("queries.tsv") ?? fixture
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+        XCTAssertFalse(lines.isEmpty)
+        var output = ""
+        for line in lines {
+            let row = line.split(separator: "\t").map(String.init)
+            let prefix = row[1]
+            let matches: [Completion]
+            if row[0] == "my" {
+                matches = Completions.matches(before: prefix, after: "", language: .burmese)
+            } else {
+                let language = try XCTUnwrap(RegionalLanguage(rawValue: row[0]))
+                matches = RegionalWordList.load(language).matches(before: prefix, after: "", learned: [])
+            }
+            for target in row.dropFirst(2) {
+                XCTAssertTrue(target == "-" ? matches.isEmpty : matches.contains { $0.title == target }, String(line))
+            }
+            if replay != nil {
+                output += matches.map { $0.title + "=" + $0.suffix }.joined(separator: "\t") + "\n"
+            }
+        }
+        if let replay {
+            try output.write(to: replay.appendingPathComponent("ios.tsv"), atomically: true, encoding: .utf8)
+        }
+    }
+
     func testRegionalLearningStaysWithItsKeyboard() throws {
         var history = LearnedWords()
         history.record("တၢ်", language: .burmese, regional: .karen)
@@ -38,7 +69,9 @@ final class CompletionTests: XCTestCase {
             let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Core/Resources/" + language.rawValue + ".txt")
             let required = Set(try String(contentsOf: path, encoding: .utf8).unicodeScalars).subtracting(["\n"])
-            XCTAssertTrue(required.subtracting(keys.joined().unicodeScalars).isEmpty)
+            // A scalar inside a whole-word shortcut may still be impossible to type alone.
+            let standalone = Set(keys.filter { $0.unicodeScalars.count == 1 }.compactMap { $0.unicodeScalars.first })
+            XCTAssertEqual(required.subtracting(standalone), [], language.rawValue)
         }
     }
 
@@ -67,7 +100,13 @@ final class CompletionTests: XCTestCase {
         for text in ["", "thank", "thank. ", "user@thank ", "https://thank ", "thank\n", "xqzv ", "နောက်မှ "] {
             XCTAssertTrue(words(text, .english).isEmpty, text)
         }
-        XCTAssertEqual(words("ဟုတ်ကဲ့ မနက်ဖြန် ", .burmese), ["ပြန်တွေ့မယ်"])
+        XCTAssertEqual(words("ဟုတ်ကဲ့ မနက်ဖြန် ", .burmese).first, "ပြန်တွေ့မယ်")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let table = root.appendingPathComponent("Core/Resources/BurmeseNextWords.tsv")
+        for line in try String(contentsOf: table, encoding: .utf8).split(separator: "\n") {
+            let row = line.split(separator: "\t").map(String.init)
+            XCTAssertEqual(words(row[0] + " ", .burmese), Array(row.dropFirst()))
+        }
         for text in ["မနက်ဖြန်", "သွားမနက်ဖြန် ", "မနက်ဖြန်။ ", "မနက်ဖြန်\n", "good "] {
             XCTAssertTrue(words(text, .burmese).isEmpty, text)
         }

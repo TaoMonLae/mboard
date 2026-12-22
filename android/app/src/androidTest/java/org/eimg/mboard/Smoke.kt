@@ -770,6 +770,7 @@ class Smoke : Instrumentation() {
                 publicSpeechSample()
                 return@runCatching
             }
+            if (suite == "smoke") Prefs(targetContext).set("mnw", true)
             // Selecting before am instrument can leave Android waiting for the killed IME.
             if (selectIme) {
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
@@ -954,9 +955,21 @@ class Smoke : Instrumentation() {
                 tap("Space")
                 tap("A")
                 expect("က A")
+                tap("v", longPress = true)
+                tap("o", longPress = true)
+                expect("က Av̀ö")
+                tap("Delete")
+                tap("Delete")
+                expect("က A")
                 runOnMainSync { activity.field.setSelection(0, 1) }
                 tap("B")
                 expect("B A")
+                if (suite == "smoke") {
+                    tap("Switch to Mon")
+                    for (key in "မန်") tap(key.toString())
+                    expect("B မန် A")
+                    runOnMainSync { activity.field.setSelection(2, 5) }
+                }
                 tap("Switch to Burmese")
                 tap("ခ")
                 expect("B ခ A")

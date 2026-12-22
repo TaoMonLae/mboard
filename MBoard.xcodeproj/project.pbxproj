@@ -116,6 +116,9 @@
 		A92C40000000000000000001 /* RegionalWords-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C40000000000000000000 /* RegionalWords-LICENSE.txt */; };
 		B23000000000000000000004 /* EnglishNextWords.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000005 /* EnglishNextWords.tsv */; };
 		1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */ = {isa = PBXBuildFile; fileRef = B43471751BD84EC694A00C3B /* BurmeseWords.txt */; };
+		B23000000000000000000010 /* BurmeseNextWords.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000020 /* BurmeseNextWords.tsv */; };
+		B23000000000000000000011 /* BurmeseRanked.txt in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000021 /* BurmeseRanked.txt */; };
+		B23000000000000000000012 /* conversational.txt in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000022 /* conversational.txt */; };
 		A92C30000000000000000000 /* ksw.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C30000000000000000001 /* ksw.txt */; };
 		A92C20000000000000000000 /* mnw.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C20000000000000000001 /* mnw.txt */; };
 		A92C10000000000000000000 /* shn.txt in Resources */ = {isa = PBXBuildFile; fileRef = A92C10000000000000000001 /* shn.txt */; };
@@ -347,6 +350,9 @@
 		A92C40000000000000000000 /* RegionalWords-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "../../Core/Resources/RegionalWords-LICENSE.txt"; sourceTree = "<group>"; };
 		B23000000000000000000005 /* EnglishNextWords.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/EnglishNextWords.tsv; sourceTree = "<group>"; };
 		B43471751BD84EC694A00C3B /* BurmeseWords.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/BurmeseWords.txt; sourceTree = "<group>"; };
+		B23000000000000000000020 /* BurmeseNextWords.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/BurmeseNextWords.tsv; sourceTree = "<group>"; };
+		B23000000000000000000021 /* BurmeseRanked.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/BurmeseRanked.txt; sourceTree = "<group>"; };
+		B23000000000000000000022 /* conversational.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/conversational.txt; sourceTree = "<group>"; };
 		A92C30000000000000000001 /* ksw.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/ksw.txt; sourceTree = "<group>"; };
 		A92C20000000000000000001 /* mnw.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/mnw.txt; sourceTree = "<group>"; };
 		A92C10000000000000000001 /* shn.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/shn.txt; sourceTree = "<group>"; };
@@ -490,6 +496,9 @@
 				A92C40000000000000000000 /* RegionalWords-LICENSE.txt */,
 				B23000000000000000000005 /* EnglishNextWords.tsv */,
 				B43471751BD84EC694A00C3B /* BurmeseWords.txt */,
+				B23000000000000000000020 /* BurmeseNextWords.tsv */,
+				B23000000000000000000021 /* BurmeseRanked.txt */,
+				B23000000000000000000022 /* conversational.txt */,
 				A92C30000000000000000001 /* ksw.txt */,
 				A92C20000000000000000001 /* mnw.txt */,
 				A92C10000000000000000001 /* shn.txt */,
@@ -886,6 +895,9 @@
 				A92C40000000000000000001 /* RegionalWords-LICENSE.txt in Resources */,
 				B23000000000000000000004 /* EnglishNextWords.tsv in Resources */,
 				1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */,
+				B23000000000000000000010 /* BurmeseNextWords.tsv in Resources */,
+				B23000000000000000000011 /* BurmeseRanked.txt in Resources */,
+				B23000000000000000000012 /* conversational.txt in Resources */,
 				A92C30000000000000000000 /* ksw.txt in Resources */,
 				A92C20000000000000000000 /* mnw.txt in Resources */,
 				A92C10000000000000000000 /* shn.txt in Resources */,

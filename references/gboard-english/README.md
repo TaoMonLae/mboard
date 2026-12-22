@@ -18,7 +18,7 @@ The highlighted defaults were 3, à, and comma respectively. These three menus w
 
 ### MBoard’s English letter holds
 
-MBoard uses 30 alternatives on nine English keys. Short holds give ă, é, í, ö, ŭ, ç, ñ, ß and ṭ on A, E, I, O, U, C, N, S and T respectively. Longer holds show the remaining vowel choices in the same row. Shift gives the corresponding capitals, including ẞ. See the [product specification](../../PROJECT_SPEC.md) for the full list.
+MBoard uses 34 alternatives on ten English keys. Short holds give ă, é, í, ö, ŭ, ç, ñ, ß, ṭ and v̀ on A, E, I, O, U, C, N, S, T and V respectively. Hold V longer and slide right for v́. The O strip shows ø̀ and ǿ to the left of ö, ò, ó, ô, ø and õ. Shift gives the corresponding capitals, including ẞ. See the [product specification](../../PROJECT_SPEC.md) for the full list.
 
 ## Emoji picker
 

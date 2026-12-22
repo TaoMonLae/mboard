@@ -48,17 +48,18 @@ class GestureTest {
 
     private val choice = Key("က", listOf("၌", "က္က", "က္ခ"))
     private val space = Key("မြန်မာ", command = Command.SPACE)
-    private fun key(value: Key, secret: Boolean = false, target: TouchTarget = listener): KeyCap {
+    private fun key(value: Key, secret: Boolean = false, target: TouchTarget = listener,
+                    boardWidth: Int = 360, left: Int = 0, top: Int = 150): KeyCap {
         popup = KeyPopup(activity)
         val cap = KeyCap(activity, value, target, Prefs(activity), secret, light, 20, popup,
             BurmeseMetrics(activity, 20))
         val root = FrameLayout(activity)
-        root.addView(cap, FrameLayout.LayoutParams(36, 44).apply { topMargin = 150 })
+        root.addView(cap, FrameLayout.LayoutParams(boardWidth / 10, 44).apply { leftMargin = left; topMargin = top })
         root.addView(popup, -1, -1)
-        activity.setContentView(root, FrameLayout.LayoutParams(360, 264))
-        root.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+        activity.setContentView(root, FrameLayout.LayoutParams(boardWidth, 264))
+        root.measure(View.MeasureSpec.makeMeasureSpec(boardWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(264, View.MeasureSpec.EXACTLY))
-        root.layout(0, 0, 360, 264)
+        root.layout(0, 0, boardWidth, 264)
         return cap
     }
     private fun waitFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
@@ -201,6 +202,30 @@ class GestureTest {
         assertEquals(listOf("A"), visible)
         first.touch(ACTION_CANCEL)
         assertTrue(visible.isEmpty())
+    }
+
+    @Test fun englishToneSlidesKeepTheOriginalRightEdgeAndShortHold() {
+        for (width in listOf(320, 360, 430)) for (numbers in listOf(false, true)) {
+            val layout = Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), numbers, "Next")
+            val value = layout.rows().flatten().single { it.label == "o" }
+            val cap = key(value, boardWidth = width, left = width * 8 / 10, top = if (numbers) 84 else 40)
+            cap.touch(ACTION_DOWN, cap.width / 2)
+            waitFor(690)
+            cap.touch(ACTION_UP, cap.width / 2)
+            assertEquals("ö", text.last())
+            val targets = listOf("ø̀", "ǿ", "ö", "ò", "ó", "ô", "ø", "õ")
+            for ((i, target) in targets.withIndex()) {
+                cap.touch(ACTION_DOWN, cap.width / 2)
+                waitFor(690)
+                val cell = minOf((width - 4) / targets.size, (cap.width + 14).coerceAtLeast(50))
+                assertTrue(cell >= cap.width)
+                val x = width - 2 - (targets.size - i) * cell + cell / 2 - cap.left
+                cap.touch(ACTION_MOVE, x, -18)
+                assertEquals(target, visible[index])
+                cap.touch(ACTION_UP, x, -18)
+                assertEquals(target, text.last())
+            }
+        }
     }
 
     @Test fun topRowSlidesKeepDigitsOnTheRight() {

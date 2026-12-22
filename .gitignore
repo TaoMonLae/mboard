@@ -1,4 +1,5 @@
 .build/
+/Scripts/__pycache__/
 DerivedData/
 xcuserdata/
 .DS_Store

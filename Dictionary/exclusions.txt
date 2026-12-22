@@ -3,3 +3,9 @@
 လားပုပ်
 လားပုပ်ထား
 ဝ၂
+# Leading vowel/stack marks with no reliable standalone headword.
+ေရေလက်ဝါး
+ေဩာင်း
+ေဩာ်
+ေဩာ်လဲ
+္ဒကိုးလိုးကန့်လန့်

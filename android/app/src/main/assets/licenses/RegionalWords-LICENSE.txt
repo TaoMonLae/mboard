@@ -258,3 +258,13 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Ranking uses aggregate word counts, with MBoard priority additions.
+Shan Wikipedia contributors via NoerNova/ShanNLP (shnwiki_freq.txt)
+https://shn.wikipedia.org/
+Mon Wikipedia contributors via MonDevHub/MonCorpusCollection (wikipedia_shard_001)
+https://github.com/MonDevHub/MonCorpusCollection/blob/830b1b37710ccda8c6f4864118d9afb535bffc17/provenance/wikipedia_urls.txt
+S’gaw Karen contributors to Wikimedia Incubator
+https://incubator.wikimedia.org/wiki/Special:PrefixIndex/Wp/ksw/
+Wikimedia text under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+No article text is bundled. MBoard filters and reorders existing headwords.

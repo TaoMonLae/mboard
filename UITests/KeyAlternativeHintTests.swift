@@ -5,6 +5,48 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAlternativeHintTests: XCTestCase {
+    func testEnglishAccentStripKeepsDefaultAndFitsNarrowBoards() throws {
+        for width: CGFloat in [320, 360, 390, 430] {
+            let board = UIView(frame: CGRect(x: 0, y: 0, width: width, height: 252))
+            let popup = KeyPopup()
+            for shift in [false, true] {
+                let rows = KeyboardLayout.letters(.english, shift: shift)
+                let letter = rows[0][8]
+                let key = KeyButton(title: letter.text)
+                key.letter = letter
+                board.addSubview(key)
+                for y: CGFloat in [38, 80] {
+                    key.frame = CGRect(x: width * 0.8, y: y, width: width / 10, height: 42)
+                    let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
+                    popup.show(letter.alternatives, for: key, in: board, start: start)
+                    XCTAssertTrue(board.bounds.contains(popup.frame))
+                    XCTAssertLessThanOrEqual(popup.frame.maxY, key.frame.minY)
+                    popup.track(start)
+                    XCTAssertEqual(popup.selectedAlternate, shift ? "Ö" : "ö")
+                    let labels = popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }
+                    let expected = shift ? "Ø̀ǾÖÒÓÔØÕ" : "ø̀ǿöòóôøõ"
+                    XCTAssertEqual(labels.compactMap(\.text), expected.map(String.init))
+                    for label in labels {
+                        XCTAssertGreaterThanOrEqual(label.bounds.width, key.bounds.width)
+                        let center = CGPoint(x: label.bounds.midX, y: label.bounds.midY)
+                        popup.track(label.convert(center, to: board))
+                        XCTAssertEqual(popup.selectedAlternate, label.text)
+                    }
+                    // Render on the most constrained board, including the capital tone marks.
+                    if width == 320 && y == 38 {
+                        for label in labels.prefix(2) {
+                            let rendered = try ink(of: label, in: label)
+                            XCTAssertGreaterThan(rendered.minY, 0)
+                            XCTAssertLessThan(rendered.maxY, label.bounds.height)
+                        }
+                    }
+                    popup.dismiss()
+                }
+                key.removeFromSuperview()
+            }
+        }
+    }
+
     func testBurmeseSlideTargetsReachAddedChoicesAndOriginalStacks() throws {
         let board = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 300))
         let popup = KeyPopup()

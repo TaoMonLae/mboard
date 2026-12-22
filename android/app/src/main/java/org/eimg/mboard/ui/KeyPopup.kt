@@ -23,6 +23,7 @@ internal class KeyPopup(context: Context) : View(context) {
     private var cellW = 1
     private var cellH = 1
     private var leftward = false
+    private var leading = 0
     private val gap = context.dp(2)
     private var x0 = 0
     private var y0 = 0
@@ -88,7 +89,9 @@ internal class KeyPopup(context: Context) : View(context) {
         // Fit the strip in the toolbar and keep digits at the right edge on both sides.
         if (strip) cellH = minOf(cellH, (anchor.top - 2 * gap).coerceAtLeast(1))
         leftward = !strip && !face && anchor.centerX() > width / 2
-        val start = if (leftward) columns - 1 else 0
+        // Extend O to the left, keeping the original six choices nearest the right edge.
+        leading = if (strip && count > 1) key.leadingHoldChoices else 0
+        val start = if (leftward) columns - 1 else leading
         x0 = (anchor.centerX() - cellW * start - cellW / 2)
             .coerceIn(gap, (width - gap - columns * cellW).coerceAtLeast(gap))
         y0 = (anchor.top - rows * cellH - gap).coerceAtLeast(gap)
@@ -102,7 +105,7 @@ internal class KeyPopup(context: Context) : View(context) {
             val column = ((x + anchor.left - x0) / cellW).toInt().coerceIn(0, columns - 1)
             val row = if (abs(dy) < slop) rows - 1
                 else ((y + anchor.top - y0) / cellH).toInt().coerceIn(0, rows - 1)
-            val offset = if (leftward) columns - 1 - column else column
+            val offset = if (leftward) columns - 1 - column else (column + columns - leading) % columns
             ((rows - 1 - row) * columns + offset).coerceAtMost(choices.lastIndex)
         }
         if (next != selected) {
@@ -138,7 +141,7 @@ internal class KeyPopup(context: Context) : View(context) {
             return
         }
         choices.forEachIndexed { i, value ->
-            val col = if (leftward) columns - 1 - i % columns else i % columns
+            val col = if (leftward) columns - 1 - i % columns else (i + leading) % columns
             val l = x + col * cellW
             val t = y + (rows - 1 - i / columns) * cellH
             val active = choices.size > 1 && i == selected

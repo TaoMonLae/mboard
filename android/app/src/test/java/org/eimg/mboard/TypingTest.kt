@@ -69,6 +69,11 @@ class TypingTest {
             assertTrue(Typing.needsSpace(at(word), "a"))
             assertTrue(Typing.spaceAfterWord(word))
         }
+        for (accent in listOf("v̀", "v́", "ø̀", "ǿ", "V̀", "V́", "Ø̀", "Ǿ")) {
+            assertTrue(Typing.needsSpace(at(accent), "က"))
+            assertTrue(Typing.needsSpace(at("က"), accent))
+            assertTrue(Typing.spaceAfterWord(accent))
+        }
         assertTrue(Typing.needsSpace(at("Hi"), "ေ"))
         assertFalse(Typing.needsSpace(at("hi "), "က"))
         assertFalse(Typing.needsSpace(at("က"), "9"))

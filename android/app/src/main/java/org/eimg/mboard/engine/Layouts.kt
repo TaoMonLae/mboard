@@ -9,7 +9,7 @@ internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
     val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false,
-    val singleRowHold: Boolean = false
+    val singleRowHold: Boolean = false, val leadingHoldChoices: Int = 0, val holdOnly: Boolean = false
 )
 
 internal data class Layout(
@@ -125,9 +125,12 @@ internal object Layouts {
     private val everydayHolds = additionalHolds.mapValues { (_, values) -> values.filterNot(paliSanskritOnly::contains) }
 
     // First choice is the short hold. Keep in sync with iOS KeyboardLegends.
+    // Keep each base and tone together as a single choice, including decomposed accents.
     private val accents = mapOf(
-        'a' to "ăàáäâã", 'e' to "éèēêë", 'i' to "íìïî", 'o' to "öòóôøõ", 'u' to "ŭùúüû",
-        'c' to "ç", 'n' to "ñ", 's' to "ß", 't' to "ṭ"
+        'a' to listOf("ă", "à", "á", "ä", "â", "ã"), 'e' to listOf("é", "è", "ē", "ê", "ë"),
+        'i' to listOf("í", "ì", "ï", "î"), 'o' to listOf("ö", "ò", "ó", "ô", "ø", "õ", "ø̀", "ǿ"),
+        'u' to listOf("ŭ", "ù", "ú", "ü", "û"), 'v' to listOf("v̀", "v́"),
+        'c' to listOf("ç"), 'n' to listOf("ñ"), 's' to listOf("ß"), 't' to listOf("ṭ")
     )
     private const val digits = "1234567890"
     private const val localDigits = "၁၂၃၄၅၆၇၈၉၀"
@@ -138,12 +141,15 @@ internal object Layouts {
         command(Command.ENTER, label, if (label == "↵") "Return" else label, width, true)
     private fun characters(line: String) = line.map { Key(it.toString()) }
     private fun english(upper: Boolean) = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { line ->
-        fun letter(c: Char) = when {
-            !upper -> c
-            c == 'ß' -> 'ẞ'
-            else -> c.uppercaseChar()
-        }.toString()
-        line.map { Key(letter(it), accents[it].orEmpty().map(::letter), singleRowHold = true) }
+        fun letter(s: String) = when {
+            !upper -> s
+            s == "ß" -> "ẞ"
+            else -> s.uppercase()
+        }
+        line.map {
+            Key(letter(it.toString()), accents[it].orEmpty().map(::letter), singleRowHold = true,
+                leadingHoldChoices = if (it == 'o') 2 else 0, holdOnly = it == 'v')
+        }
     }
     private fun burmese(shift: Boolean, numbers: Boolean, paliSanskrit: Boolean, paO: Boolean) = base.mapIndexed { row, keys ->
         keys.mapIndexed { column, text ->

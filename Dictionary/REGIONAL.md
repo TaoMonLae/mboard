@@ -4,7 +4,20 @@ These opt-in keyboards work with no network connection or model download. In Key
 
 ## Layout and composition
 
-We checked the base and Shift rows against Gboard on an Android phone emulator. The base rows keep the same positions. MBoard uses repeated Shift positions for extra letters, puts the shifted character first on holds when it differs from the base, and keeps the top-row digit last when Number Row is off. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. Mon has a dedicated virama. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys. The shared punctuation and emoji keys stay in place.
+Hold a key for its shifted character and other choices. When Number Row is off, each top-row menu ends with a digit. Punctuation and emoji stay in place.
+
+**Mon** uses the main letter positions of [Mon Anonta](https://keyman.com/en/keyboards/mon_anonta) and a supplementary row for MBoard. The row starting with ဆ also matches the [Mon Linux layout](https://github.com/TaoMonLae/mon_keyboard_linux) through စ. Type **မန်** and **တ္ၚဲ** without Shift. The last key on the top row is the virama (◌္).
+
+| Row | Mon base keys from left to right |
+|---|---|
+| 1 | ဍ ဝ ၜ ◌ံ ◌ဲ ဒ ရ ဂ ဟ ◌္ |
+| 2 | ဆ တ န မ အ ပ က ၚ သ စ |
+| 3 | ◌ေ ◌ျ ◌ိ ◌် ◌ါ ◌ဴ ◌ြ ◌ု ◌ူ ◌း |
+| 4 | ဖ ထ ခ လ ဘ ည ◌ာ ယ |
+
+Tap **ၚ** for Mon nga (U+105A). Hold it for **င**, or slide to **ၚ်** or **ၚ်္**. The last choice inserts Mon kinzi. At the start of a composition, **◌ေ + ၚ်္ + ခ** produces **ၚ်္ခေ**. Hold **ဝ** for **◌ွ** and **◌်** for **◌္**.
+
+Shan and S’gaw Karen keep the base positions checked against Gboard on Android. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys.
 
 On Shan, keep holding the key until the full menu opens, then slide to the character and lift. Hold **ၸ** for Shan Za (**ၹ**), **ၺ** for the Shan exclamation symbol (**႟**) or **။** for the reduplication mark (**ꧦ**). Lifting without sliding still types **ꩡ**, **ၾ** or `.` respectively.
 
@@ -18,11 +31,11 @@ The dotted circle illustrates a combining mark. It is absent from inserted text.
 
 ## Sources and reproduction
 
-| Language | Upstream input | Retained | License supplied by upstream |
+| Language | Upstream input | Shipped | License supplied by upstream |
 | --- | --- | ---: | --- |
-| Shan | [ShanNLP, words_shn.txt](https://github.com/NoerNova/ShanNLP/blob/a9aa288863fcc7482ae63a6d5928f8d218f35bf3/shannlp/corpus/words_shn.txt) | 28,857 | Apache 2.0 |
-| Mon | [MonDictDB, word_1.js through word_3.js](https://github.com/Barnista/MonDictDB/tree/a112735f8800694a6adc8d14c4d9d3f4a4833caf/docs/assets/database) | 23,363 | MIT |
-| S’gaw Karen | [Myanmar Karen Word Lists, sgaw-word-list.txt](https://github.com/dangerchitthu/myanmar-karen-word-lists/blob/7f8dae1889c874f08a547f19ad4a84b95b043935/sgaw-word-list.txt) | 10,558 | BSD 3-Clause |
+| Shan | [ShanNLP, words_shn.txt](https://github.com/NoerNova/ShanNLP/blob/a9aa288863fcc7482ae63a6d5928f8d218f35bf3/shannlp/corpus/words_shn.txt) | 28,854 | Apache 2.0 |
+| Mon | [MonDictDB, word_1.js through word_3.js](https://github.com/Barnista/MonDictDB/tree/a112735f8800694a6adc8d14c4d9d3f4a4833caf/docs/assets/database) | 23,365 | MIT |
+| S’gaw Karen | [Myanmar Karen Word Lists, sgaw-word-list.txt](https://github.com/dangerchitthu/myanmar-karen-word-lists/blob/7f8dae1889c874f08a547f19ad4a84b95b043935/sgaw-word-list.txt) | 10,561 | BSD 3-Clause |
 
 The [builder](../Scripts/build-regional-words.py) pins commits and verifies every input against a SHA-256 digest. Run from the repository root with Python 3.
 
@@ -33,15 +46,26 @@ python3 Scripts/build-regional-words.py --check
 python3 Scripts/build-regional-words.py
 ```
 
-The builder reads headwords only. For Mon it parses text rows marked `mnw`, removes numbered sense suffixes and never executes JavaScript or SQL. The Karen input excludes Pwo lists and generated syllable combinations. Each entry must have 2–40 Unicode scalars, start with a base, use the permitted repertoire and end without an isolated virama. Exact duplicates collapse. The tests check that the layouts expose the resulting character sets. Both apps ship [the notices](../Core/Resources/RegionalWords-LICENSE.txt).
+The builder extracts dictionary headwords separately from the ranking samples. For Mon it parses text rows marked `mnw`, removes numbered sense suffixes and never executes JavaScript or SQL. The Karen input excludes Pwo lists and generated syllable combinations. Each entry must have 2–40 Unicode scalars, start with a base, use the permitted repertoire and end without an isolated virama. Exact duplicates collapse. The tests check that the layouts expose the resulting character sets. Both apps ship [the notices](../Core/Resources/RegionalWords-LICENSE.txt).
 
 ## What suggestions can do
 
-A short manually chosen list puts familiar examples first when they occur in the source. Remaining words rank by how many longer entries start with them, then by length and scalar order. This ranks headwords without relying on a conversation corpus. It can overvalue dictionary compounds and miss everyday spellings. No language-specific spellcheck or next-word prediction is included.
+The [ranking builder](../Scripts/word_frequencies.py) uses the following inputs only during generation. The apps bundle ordered words. They never download these sources or send typing data to them.
+
+| Keyboard | Frequency evidence |
+| --- | --- |
+| Burmese | [OpenSLR 80](https://www.openslr.org/80/), 2,530 transcriptions in `line_index_female.tsv` |
+| Shan | [ShanNLP’s Shan Wikipedia counts](https://github.com/NoerNova/ShanNLP/blob/a9aa288863fcc7482ae63a6d5928f8d218f35bf3/shannlp/corpus/shnwiki_freq.txt) |
+| Mon | [Mon Wikipedia via MonCorpusCollection](https://github.com/MonDevHub/MonCorpusCollection/tree/830b1b37710ccda8c6f4864118d9afb535bffc17/shards), first Wikipedia shard only |
+| S’gaw Karen | [Wikimedia Incubator](https://incubator.wikimedia.org/wiki/Special:PrefixIndex/Wp/ksw/), 45 pinned revisions |
+
+For the three unsegmented sources the builder takes the longest recognized headword at each position and skips unknown characters. It uses only repeat observations for frequency ranking. A curated choice leads each initial where available, with space for frequent alternatives. Other curated stems precede their derivatives. Regional ties and unobserved words use the number of longer compounds, length and scalar order. Burmese keeps a separate 2,280-entry ranked subset ahead of the mapped dictionary. Counts can favor formal writing, especially in the small Karen sample. The tests compare results on [held-out examples](../CONTRIBUTING.md#compare-suggestions). The regional keyboards offer completions without spelling correction or next-word prediction.
+
+The builder checks every priority against the shipped vocabulary. Five MBoard priorities supplement the source lists. The Mon sample contains ရာမည and မအရေဝ်. The Karen sample contains အဂ့ၤ and အခဲအံၤ. The [Karen greeting](https://en.wiktionary.org/wiki/ဂီၤလၢအဂ့ၤ) is also an explicit choice. We omit three Shan entries with doubled asat or tone marks pending review. The Shan filter accepts ၹ, although the pinned headword list has no matching entry. Preserve repeated marks in languages where they are meaningful, such as ၢၢ် in Karen.
 
 At a word end the keyboard checks up to 40 scalars of adjacent text. It prefers the longest prefix that can be completed and tries progressively shorter suffixes for unspaced text. For example, အိၣ်တ can continue an existing compound. In ကညီတ the final တ can start a fresh suggestion. Mark sequences must match exactly. iOS appends the missing scalars and Android verifies and replaces the matching prefix as a unit. Changing keyboards discards stale suggestions.
 
-The keyboard keeps only the most recent extra dictionary in its cache. Accepted completions can move up within their language under the existing learning controls. On iOS one accepted choice can affect the order. Android Word learning starts off and requires three picks for these entries when enabled. The keyboards never learn an arbitrary passage as a new regional word. Clear Learned Words includes these choices.
+The keyboard keeps only the most recent extra dictionary in its cache. Accepted completions can move up within their language under the existing learning controls. One accepted choice can affect the order on either platform. Android Word learning starts off. The keyboards never learn an arbitrary passage as a new regional word. Clear Learned Words includes these choices.
 
 ### Offline sanity check
 
@@ -49,23 +73,24 @@ For each isolated headword, find the shortest prefix that offers it among the fi
 
 | Keyboard | Entries with a shorter path | Median steps saved across all entries |
 | --- | ---: | ---: |
-| Shan | 26,658 | 3 |
-| Mon | 19,107 | 2 |
-| S’gaw Karen | 8,810 | 3 |
+| Shan | 26,226 | 3 |
+| Mon | 18,639 | 2 |
+| S’gaw Karen | 8,765 | 3 |
 
 This checks the built-in ranking against its own vocabulary. It cannot predict how often a person will see a useful suggestion. It ignores unknown words, multi-character keys, Shift, holds, preceding words and personal ranking.
 
-## Native-speaker pilot
+## Feedback from daily use
 
-Before promoting any of these keyboards as ready for daily use, ask regular writers of each language to try familiar greetings, names, dates, a long unspaced message and a sentence that switches to Burmese and English. Compare a second pass with suggestions off. Use invented or public examples and collect no private conversations. Check both platforms for the following.
+When [reporting a typing issue](../CONTRIBUTING.md#report-a-typing-issue), include a short invented example and the keyboard you usually use. Greetings, questions and replies help us check shortcuts that appear less often in published text. For a more detailed comparison, try the same text with suggestions off.
 
 - Which everyday letters are awkward to find or require a hold too often?
+- For Mon, where do you usually find **ၚ**, **◌္** and **◌ၞ**? Which combinations take extra steps?
 - For Shan writers, is **။** a natural place to find **ꧦ**? Try it after a word and check how it appears in another app.
 - Does each stack, vowel and tone survive copy and paste into a different app? Does deletion remove the intended mark?
 - For 20 everyday words chosen by the writer, how many appear early enough to save taps? Track missing entries separately from poor ranking and incorrect word boundaries.
 - Can the writer reach emoji and punctuation, return to the original language, and type comfortably with the other keyboards disabled?
 
-Review corrections with native writers before changing the priority list. Keep additions traceable to a source that permits redistribution.
+Use feedback from regular writers to review the priority list. Keep additions traceable to a source that permits redistribution.
 
 ## Pa’O feasibility
 

@@ -2734,6 +2734,13 @@ final class TypingTests: XCTestCase {
                     key.press(forDuration: 1.2, thenDragTo: key.withOffset(CGVector(dx: 54, dy: 0)))
                 }
                 text += "ꧦၹႄ႟"
+            } else if name == "Mon" {
+                // The language name and a virama stack should need only base keys.
+                for word in ["မန်", "တ္ၚဲ"] {
+                    app.buttons["Space"].tap()
+                    for scalar in word.unicodeScalars { app.buttons["key." + String(scalar)].tap() }
+                    text += " " + word
+                }
             }
             XCTAssertEqual(field.value as? String, text)
             app.buttons["Space"].tap()
@@ -3545,6 +3552,36 @@ final class TypingTests: XCTestCase {
         space.press(forDuration: 0.6, thenDragTo: space.withOffset(CGVector(dx: 15, dy: 0)))
         app.buttons["key.။"].tap()
         XCTAssertEqual(field.value as? String, "မ။ကို။")
+    }
+
+    func testRawangToneEntryAndDeletion() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launch()
+        let field = app.textViews["practice"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        selectKeyboard("English", in: app)
+        let a = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.a")).firstMatch
+        a.tap()
+        let prefix = field.value as? String ?? ""
+        let o = app.buttons["key.o"]
+        let v = app.buttons["key.v"]
+        v.press(forDuration: 1.2)
+        o.press(forDuration: 1.2)
+        XCTAssertEqual(field.value as? String, prefix + "v̀ö")
+        app.buttons["Delete"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, prefix)
+        // Both additions sit at the left edge of the expanded strip on a phone.
+        let start = o.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let left = app.coordinate(withNormalizedOffset: .zero)
+        for x: CGFloat in [24, 74] {
+            let target = left.withOffset(CGVector(dx: x, dy: start.screenPoint.y))
+            start.press(forDuration: 1.2, thenDragTo: target)
+        }
+        XCTAssertEqual(field.value as? String, prefix + "ø̀ǿ")
     }
 
     func testBurmeseAndEnglishInTextView() throws {

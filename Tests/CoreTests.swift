@@ -3,6 +3,18 @@ import XCTest
 @testable import MBoardCore
 
 final class CoreTests: XCTestCase {
+    func testRegionalMonDirectKeysAndStacks() {
+        for numbers in [false, true] {
+            let rows = RegionalLanguage.mon.rows(shift: false, numberRow: numbers)
+            XCTAssertEqual(rows[1].map(\.text).joined(), "ဆတနမအပကၚသစ")
+            let keys = Dictionary(uniqueKeysWithValues: rows.flatMap { $0 }.map { ($0.text, $0.alternatives) })
+            XCTAssertEqual(keys["ၚ"], ["င", "ၚ်", "ၚ်္"])
+            XCTAssertEqual(keys["္"], ["္ၚ", "္တ", "္က"] + (numbers ? [] : ["၀"]))
+            XCTAssertEqual(keys["ဝ"]?.first, "ွ")
+            XCTAssertEqual(keys["်"]?.first, "္")
+        }
+    }
+
     func testRegionalShanSlideChoicesPreserveShortHoldsAndDigits() throws {
         for numbers in [false, true] {
             let keys = RegionalLanguage.shan.rows(shift: false, numberRow: numbers).flatMap { $0 }
@@ -60,6 +72,10 @@ final class CoreTests: XCTestCase {
         }
         for left in ["က ", "က။", "က၁", "🙂", "", "Hello"] {
             XCTAssertFalse(needsSpace(left, "a", .english), left)
+        }
+        for accent in ["v̀", "v́", "ø̀", "ǿ", "V̀", "V́", "Ø̀", "Ǿ"] {
+            XCTAssertTrue(needsSpace(accent, "က", .burmese))
+            XCTAssertTrue(needsSpace("က", accent, .english))
         }
         XCTAssertFalse(needsSpace("hello ", "က", .burmese))
         XCTAssertFalse(needsSpace("hello", "က", .burmese, selection: "world"))
@@ -195,12 +211,16 @@ final class CoreTests: XCTestCase {
         for shift in [false, true] {
             let rows = KeyboardLayout.letters(.english, shift: shift)
             let expected = shift
-                ? ["A": "ĂÀÁÄÂÃ", "E": "ÉÈĒÊË", "I": "ÍÌÏÎ", "O": "ÖÒÓÔØÕ", "U": "ŬÙÚÜÛ",
-                   "C": "Ç", "N": "Ñ", "S": "ẞ", "T": "Ṭ"]
-                : ["a": "ăàáäâã", "e": "éèēêë", "i": "íìïî", "o": "öòóôøõ", "u": "ŭùúüû",
-                   "c": "ç", "n": "ñ", "s": "ß", "t": "ṭ"]
+                ? ["A": "ĂÀÁÄÂÃ", "E": "ÉÈĒÊË", "I": "ÍÌÏÎ", "O": "ÖÒÓÔØÕØ̀Ǿ", "U": "ŬÙÚÜÛ",
+                   "C": "Ç", "N": "Ñ", "S": "ẞ", "V": "V̀V́", "T": "Ṭ"]
+                : ["a": "ăàáäâã", "e": "éèēêë", "i": "íìïî", "o": "öòóôøõø̀ǿ", "u": "ŭùúüû",
+                   "c": "ç", "n": "ñ", "s": "ß", "v": "v̀v́", "t": "ṭ"]
             let accented = rows.joined().filter { !$0.alternatives.isEmpty }
             XCTAssertEqual(Dictionary(uniqueKeysWithValues: accented.map { ($0.text, $0.alternatives.joined()) }), expected)
+            let v = accented.first { $0.text.lowercased() == "v" }
+            XCTAssertEqual(v?.alternatives, shift ? ["V̀", "V́"] : ["v̀", "v́"])
+            XCTAssertTrue(v?.holdOnly == true)
+            XCTAssertEqual(rows[0][8].alternatives.count, 8)
             XCTAssertTrue(accented.allSatisfy { $0.defaultIndex == 0 && $0.singleRowHold })
             for language in [Language.english, .burmese] {
                 for key in KeyboardLayout.letters(language, shift: shift).joined() {
