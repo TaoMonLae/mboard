@@ -2748,7 +2748,12 @@ final class TypingTests: XCTestCase {
         }
         app.buttons["Switch to Eastern Pwo Karen"].tap()
         for key in ["ၯ", "ာ", "င", "်", "ႋ"] { app.buttons["key." + key].tap() }
-        text += "ၯာင်ႋ "
+        // Slide from ေ to ော, then add the medial before both signs.
+        app.buttons["key.က"].tap()
+        let vowel = app.buttons["key.ေ"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        vowel.press(forDuration: 1.2, thenDragTo: vowel.withOffset(CGVector(dx: 54, dy: 0)))
+        app.buttons["key.ြ"].tap()
+        text += "ၯာင်ႋကြော "
         app.buttons["Space"].tap()
         app.buttons["Switch to Western Pwo Karen"].tap()
         app.buttons["Shift"].tap()

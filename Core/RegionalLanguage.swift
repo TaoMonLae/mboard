@@ -192,6 +192,15 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
     // All other combinations preserve literal language-specific mark sequences.
     private var prebase: String.UnicodeScalarView { (self == .shan ? "ေႄ" : "ေ").unicodeScalars }
 
+    // ော, ေါ and ေဲ each travel as a unit, whether tapped or picked from a hold.
+    private func vowelLength(_ text: String.UnicodeScalarView) -> Int {
+        guard let last = text.last else { return 0 }
+        if prebase.contains(last) { return 1 }
+        if self == .easternPwo || self == .mon,
+           "ာါဲ".unicodeScalars.contains(last), text.dropLast().last == "ေ" { return 2 }
+        return 0
+    }
+
     // A tone, asat or virama can extend text committed by a suggestion or host.
     // Only an explicitly pretyped vowel or medial ra belongs on the next base.
     private func waitsForBase(_ text: String) -> Bool {
@@ -204,9 +213,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         guard !scalars.isEmpty else { return false }
         if scalars.count >= 64 { return true }
         guard let first = key.unicodeScalars.first, Self.isBase(first) else { return false }
-        if scalars.last == "္" || (scalars.last.map(prebase.contains) == true && scalars.dropLast().last == "္") {
-            return false
-        }
+        if scalars.dropLast(vowelLength(scalars)).last == "္" { return false }
         return !waitsForBase(text)
     }
 
@@ -215,17 +222,19 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         for scalar in key.unicodeScalars {
             let base = Self.isBase(scalar)
             let medial = "ျြွှၞၟၠႂ".unicodeScalars.contains(scalar)
+            let length = vowelLength(result.unicodeScalars)
             // Keep a pretyped vowel after the whole Mon kinzi, whether typed
             // one mark at a time or with the ၚ်္ shortcut.
-            if self == .mon && scalar == "္" && result == "ၚေ်" {
-                result = "ၚ်္ေ"
+            if self == .mon, scalar == "္", result.unicodeScalars.last == "်",
+               result.unicodeScalars.starts(with: "ၚေ".unicodeScalars),
+               vowelLength(String(result.unicodeScalars.dropLast()).unicodeScalars) == result.unicodeScalars.count - 2 {
+                result = "ၚ်္" + String(result.unicodeScalars.dropFirst().dropLast())
             } else if base && waitsForBase(result) {
                 result = String(scalar) + result
-            } else if let vowel = result.unicodeScalars.last, prebase.contains(vowel),
-                      medial || scalar == "္" || (base && result.unicodeScalars.dropLast().last == "္") {
-                result.unicodeScalars.removeLast()
-                result.unicodeScalars.append(scalar)
-                result.unicodeScalars.append(vowel)
+            } else if length > 0,
+                      medial || scalar == "္" || (base && result.unicodeScalars.dropLast(length).last == "္") {
+                let start = result.unicodeScalars.index(result.endIndex, offsetBy: -length)
+                result.unicodeScalars.insert(scalar, at: start)
             } else {
                 result.unicodeScalars.append(scalar)
             }

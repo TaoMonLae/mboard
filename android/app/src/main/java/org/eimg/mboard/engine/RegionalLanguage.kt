@@ -135,26 +135,36 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
 
     private fun prebase(c: Char?) = c == 'ေ' || this == SHAN && c == 'ႄ'
 
+    // Keep both signs of ော, ေါ or ေဲ together when inserting a medial or stack.
+    private fun vowelLength(text: String): Int = when {
+        prebase(text.lastOrNull()) -> 1
+        (this == EASTERN_PWO || this == MON) && text.getOrNull(text.length - 2) == 'ေ' &&
+            text.last() in "ာါဲ" -> 2
+        else -> 0
+    }
+
     // Marks attached to already committed text must stay before the next base.
     private fun waitsForBase(text: String) =
         (prebase(text.firstOrNull()) || text.firstOrNull() == 'ြ') && text.none(::base)
 
     fun boundary(text: String, key: String): Boolean {
         if (text.isEmpty() || !base(key.first())) return false
-        if (text.last() == '္' || prebase(text.last()) && text.dropLast(1).lastOrNull() == '္') return false
+        if (text.getOrNull(text.lastIndex - vowelLength(text)) == '္') return false
         return !waitsForBase(text)
     }
 
     fun append(text: String, key: String): String {
         var result = text
         for (c in key) {
-            val last = result.lastOrNull()
+            val vowel = vowelLength(result)
+            val start = result.length - vowel
             result = when {
                 // A pretyped vowel follows the entire Mon kinzi, including the ၚ်္ shortcut.
-                this == MON && c == '္' && result == "ၚေ်" -> "ၚ်္ေ"
+                this == MON && c == '္' && result.startsWith("ၚေ") && result.endsWith('်') &&
+                    vowelLength(result.dropLast(1)) == result.length - 2 -> "ၚ်္" + result.substring(1, result.lastIndex)
                 base(c) && waitsForBase(result) -> c + result
-                prebase(last) && (c in "ျြွှၞၟၠႂ္" || base(c) && result.dropLast(1).lastOrNull() == '္') ->
-                    result.dropLast(1) + c + last
+                vowel > 0 && (c in "ျြွှၞၟၠႂ္" || base(c) && result.getOrNull(start - 1) == '္') ->
+                    result.substring(0, start) + c + result.substring(start)
                 else -> result + c
             }
         }

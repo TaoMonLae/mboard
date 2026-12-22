@@ -973,14 +973,14 @@ class Smoke : Instrumentation() {
                     expect("B မန် A")
                     runOnMainSync { activity.field.setSelection(2, 5) }
                     tap("Switch to Eastern Pwo Karen")
-                    for (key in "ၯာင်ႋ") tap(key.toString())
-                    expect("B ၯာင်ႋ A")
+                    for (key in "ၯာင်ႋကောြ") tap(key.toString())
+                    expect("B ၯာင်ႋကြော A")
                     tap("Switch to Western Pwo Karen")
-                    tap("Shift")
-                    for (key in "ၦၧၪ့") tap(key.toString())
-                    expect("B ၯာင်ႋၦၧၪ့ A")
+                    tap("ထ", longPress = true)
+                    for (key in "ၧၪ့") tap(key.toString())
+                    expect("B ၯာင်ႋကြောၦၧၪ့ A")
                     tap("Delete")
-                    expect("B ၯာင်ႋၦၧၪ A")
+                    expect("B ၯာင်ႋကြောၦၧၪ A")
                     runOnMainSync { activity.field.setSelection(2, activity.field.length() - 2) }
                 }
                 tap("Switch to Burmese")
