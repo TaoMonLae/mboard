@@ -15,6 +15,7 @@
 		CDEC01000000000000000002 /* SpeechMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C740000000000000000101; };
 		CDEC01000000000000000003 /* NoteSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEC01000000000000000000; };
 		EE8900000000000000000006 /* NaraMini.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000003; };
+		EE8900000000000000000091 /* PwoKeyboards.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000090; };
 		EE8900000000000000000001 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		EE8900000000000000000000 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8800000000000000000000; };
 		D1C700000000000000000001 /* WebAudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C700000000000000000101 /* WebAudioCapture.swift */; };
@@ -278,6 +279,7 @@
 		1FA000000000000000000004 /* Exports.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Handwriting/Exports.txt; sourceTree = SOURCE_ROOT; };
 		CDEC01000000000000000000 /* NoteSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteSpeech.swift; sourceTree = "<group>"; };
 		EE8800000000000000000003 /* NaraMini.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "android/app/src/main/assets/licenses/NaraMini.txt"; sourceTree = "<group>"; };
+		EE8800000000000000000090 /* PwoKeyboards.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "android/app/src/main/assets/licenses/PwoKeyboards.txt"; sourceTree = "<group>"; };
 		EE8800000000000000000002 /* nara */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "android/app/src/main/assets/nara"; sourceTree = "<group>"; };
 		EE8800000000000000000000 /* ReadAloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Keyboard/ReadAloud.swift"; sourceTree = "<group>"; };
 		D1C700000000000000000101 /* WebAudioCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebAudioCapture.swift"; sourceTree = "<group>"; };
@@ -558,6 +560,7 @@
 				D314000000000000000000AF /* KeyboardTools.swift */,
 				D314000000000000000000F8 /* ClipboardReader.swift */,
 				EE8800000000000000000003 /* NaraMini.txt */,
+				EE8800000000000000000090 /* PwoKeyboards.txt */,
 				EE8800000000000000000002 /* nara */,
 				EE8800000000000000000000 /* ReadAloud.swift */,
 				B19000000000000000000006 /* MBoard.entitlements */,
@@ -879,6 +882,7 @@
 			files = (
 				AC1900000000000000000041 /* voices in Resources */,
 				EE8900000000000000000006 /* NaraMini.txt in Resources */,
+				EE8900000000000000000091 /* PwoKeyboards.txt in Resources */,
 				D1C700000000000000000005 /* freococo.ort in Resources */,
 				D1C700000000000000000006 /* vocab.json in Resources */,
 				D1C700000000000000000008 /* Model-LICENSE.txt in Resources */,

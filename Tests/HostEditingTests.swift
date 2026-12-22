@@ -123,7 +123,11 @@ final class HostEditingTests: XCTestCase {
             (.karen, ["တၢ်", "ဘ", "ျ", "ု", "း"], "တၢ်ဘျုး", "တၢ်ဘျု"),
             (.karen, ["လ", "ံ", "ာ်"], "လံာ်", "လံာ"),
             (.karen, ["မ့ၢ်", "ဧါ"], "မ့ၢ်ဧါ", "မ့ၢ်ဧ"),
-            (.karen, ["အ", "ိ", "ၣ်"], "အိၣ်", "အိၣ")
+            (.karen, ["အ", "ိ", "ၣ်"], "အိၣ်", "အိၣ"),
+            (.easternPwo, ["ေ", "ၮ", "ၠ", "ႋ"], "ၮၠေႋ", "ၮၠေ"),
+            (.easternPwo, ["ၯ", "ာ", "င", "်", "ႋ"], "ၯာင်ႋ", "ၯာင်"),
+            (.westernPwo, ["ခ", "ၧ", "ၪ့"], "ခၧၪ့", "ခၧၪ"),
+            (.westernPwo, ["ၦ", "ၨ", "ၬ"], "ၦၨၬ", "ၦၨ")
         ]
         for (language, keys, expected, shorter) in cases {
             let host = EditingHost("abc ")
@@ -138,7 +142,9 @@ final class HostEditingTests: XCTestCase {
             (.shan, "မႂ်ႇသုင်ꧦ", ["ႄ", "ၹ"], "မႂ်ႇသုင်ꧦၹႄ"),
             (.shan, "မႂ်", ["ႇ", "သ"], "မႂ်ႇသ"),
             (.mon, "တ", ["္", "ၚ", "ဲ"], "တ္ၚဲ"),
-            (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ")
+            (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ"),
+            (.easternPwo, "ၯာင်", ["ႋ", "ၰ"], "ၯာင်ႋၰ"),
+            (.westernPwo, "ခၧ", ["ၪ", "့", "ၥ"], "ခၧၪ့ၥ")
         ]
         for (language, prefix, keys, expected) in resumed {
             let host = EditingHost(prefix)

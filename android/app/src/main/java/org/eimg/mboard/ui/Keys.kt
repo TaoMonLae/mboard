@@ -17,7 +17,6 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import org.eimg.mboard.engine.Dimensions
 import org.eimg.mboard.engine.Calculator
 import org.eimg.mboard.engine.Layout
-import org.eimg.mboard.engine.RegionalLanguage
 import org.eimg.mboard.engine.Layer
 import kotlin.math.roundToInt
 
@@ -364,7 +363,7 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val percent = labelPercent ?: prefs.labelPercent(layout.my)
         val font = (size.font * percent / 100f).roundToInt()
         val metrics = BurmeseMetrics(context, font)
-        letterRows = if (layout.numeric) null else LetterRows(context, layout.my && (layout.regional == null || layout.regional == RegionalLanguage.MON), layout.numberRow)
+        letterRows = if (layout.numeric) null else LetterRows(context, layout.my && layout.regional?.fourRows != false, layout.numberRow)
         val upperSpacing = letterRows?.spacingFor(layout.layer) ?: KeySpacing(context.dp(4), context.dp(4))
         val bottomSpacing = letterRows?.spacing ?: upperSpacing
         for ((index, line) in lines.withIndex()) {

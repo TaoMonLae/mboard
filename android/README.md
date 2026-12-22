@@ -17,6 +17,7 @@ If you used the built-in Htet Myat voice, download it once after updating. Exist
 - Hold **◌ော** and slide to **◌ေါ်**, **◌ော့** or **◌ေါ့**. Try **န** + **◌ဲ့** (hold **◌ါ**) for **နဲ့**, or **ပ** + **◌ြီး** (hold **◌ြ**) for **ပြီး**. Hold **◌ုံ** for **◌ုံး**. Slide on **◌ူ** for **◌ူး** or **◌ူ့**. For kinzi (**င်္**), hold **င** and slide. Hold **အ** for **ဤ**. Use the symbol pages or numpad for arithmetic.
 - Turn on **Keyboard Preferences → ပါဠိနှင့် သက္ကတ အက္ခရာများ** (Pali & Sanskrit) for more Burmese long-press choices. Hold **မ** and slide to **မ္ဖ**, or hold **ရ**, **လ** or **ယ** for Sanskrit characters. For ရေဖ (repha), hold **ရ** and slide to the mark above the dotted circle between **◌ၗ** and **ၑ**, then type the consonant. The setting starts off. You can always stack manually with **◌္**.
 - In **Keyboard Preferences → တိုင်းရင်းသားဘာသာကီးဘုတ်များ**, enable **ရှမ်း · တႆး**, **မွန် · မန်** or **စကောကရင် · ကညီ**. Hold the globe beside Space to choose an enabled keyboard directly. Hold a letter for more choices. With Word Suggestions on, try **မ → မႂ်ႇသုင်** in Shan, **တ → တ္ၚဲ** in Mon or **တ → တၢ်ဘျုး** in S’gaw Karen. Suggestions work offline.
+- In the **0.7.1 development build**, enable **အရှေ့ပိုးကရင် · ဖၠုံ** (Eastern Pwo Karen) or **အနောက်ပိုးကရင် · ဖျိၩ့** (Western Pwo Karen) in the same section. Both start off and support typing without dictionary suggestions. In Eastern Pwo, hold **ၯ** for **ၮ**. In Western Pwo, hold **ထ** for **ၦ**.
 - Enable **Keyboard Preferences → ပအိုဝ်ႏ အက္ခရာများ** for Pa’O. On the top letter row, tap **ႏ** (third key) and **ꩻ** (last key) to type **နီခွိုꩻပအိုဝ်ႏ**. Hold them for **ဋ** and **၏** respectively. Hold **ရ** and slide to **◌့ႏ**, or hold **ဂ** and slide to **◌ုဲ**. Tap **၊** and **။** for punctuation. Hold **၊** for emoji.
 - Touch a character to see it above your finger. Hold to see its alternate. Command keys and sensitive fields skip character previews.
 - **Keyboard Preferences → ခလုတ်နှိပ်သံ** offers Off (default), System and MBoard. System follows Android Touch sounds. MBoard works with Touch sounds off. Tap **Tap Sound Volume** to preview and save Soft, Normal (default) or Strong. Silent, vibrate and muted system audio still silence the click.
@@ -46,7 +47,7 @@ If you used the built-in Htet Myat voice, download it once after updating. Exist
 
 If an additional language pack is missing or fails, tap **Show English** to preview your draft or MSpeech note in English. Your original text and preferred language stay the same. To keep a new English preview with a note, tap **Save translation with note**.
 
-For a wider Burmese spacebar in ordinary text, turn off **English keyboard** in **Keyboard tools** and disable the three regional layouts in **Keyboard Preferences**. Use **Select keyboard** there while the globe is hidden. **Clear learned words** asks for confirmation and keeps shortcuts and emoji. In the emoji grid, hold Delete to erase from the editor. During search, Delete edits the query only.
+For a wider Burmese spacebar in ordinary text, turn off **English keyboard** in **Keyboard tools** and disable all regional layouts in **Keyboard Preferences**. Use **Select keyboard** there while the globe is hidden. **Clear learned words** asks for confirmation and keeps shortcuts and emoji. In the emoji grid, hold Delete to erase from the editor. During search, Delete edits the query only.
 
 Scroll through emoji or tap one of the nine category icons. Hold an emoji for available skin tones. Search in English or Burmese, for example `flag`, `မင်္ဂလာပါ` or `ဟားဟား`. When the results exceed the preview, tap **All** for the full grid. Emoji availability depends on the phone’s fonts.
 
@@ -120,7 +121,7 @@ Work from this directory in the repository or the top level of the standalone ZI
 # Run from android/ or the extracted source root.
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest --tests '*SessionTest' --tests '*EditsTest'
-# Burmese composition, Pa’O, Pali & Sanskrit, Shan, Mon, S’gaw Karen, Shift, Number Row and dictionaries
+# Burmese composition, Pa’O, Pali & Sanskrit, regional keyboards, Shift, Number Row and dictionaries
 ./gradlew :app:testDebugUnitTest --tests '*SessionTest' --tests '*TypingTest' --tests '*KeyboardTest' --tests '*LayoutsTest' --tests '*GestureTest' --tests '*LexiconTest'
 ```
 
@@ -129,6 +130,8 @@ For Rawang entry on the English keyboard, `LayoutsTest` covers both cases, `Gest
 The dictionary tests replay [shared suggestion examples](app/src/test/resources/Suggestions.tsv) with empty history. In the full MBoard checkout, run `python3 Scripts/check-suggestions.py` from the repository root after building both test projects to compare ordered titles and insertions with iOS. The standalone Android tests work without Swift.
 
 For routine work, run the affected classes alongside the editing checks above. For Saved Audio, include `SavedAudioTest` and `PrivateDataTest` for storage, menu navigation and clearing date filters across pages. For feature changes, add the matching emulator flow below. Use an existing fixture or boundary case before adding a new test. Keep separate regressions for distinct risks to editor contents, privacy and saved data. Remove temporary visual checks when the layout settles.
+
+For Eastern and Western Pwo, `LayoutsTest.pwoInventoryAndHolds` checks the shared [character inventory](app/src/test/resources/Pwo.tsv) with Number Row on and off. Run `SessionTest` and `KeyboardTest` for composition and switching. The default emulator smoke test types on both layouts, deletes a Western Pwo tone mark and switches back to Burmese.
 
 For Mon, `LayoutsTest.monDirectKeysAndStacks` checks holds with and without Number Row. `KeyboardTest.regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard` types မန် and တ္ၚဲ without Shift and မၞိဟ် with Shift. For Shan, `LayoutsTest.shanSlideChoicesPreserveShortHoldsAndDigits` checks both Number Row settings. `KeyboardTest.regionalCompletionsFollowTheActiveKeyboard` selects ꧦ, ၹ and ႟ through accessibility actions and checks vowel placement in the editor.
 

@@ -298,7 +298,7 @@ final class KeyboardViewController: UIInputViewController {
     private var regional: RegionalLanguage? { isSearchingEmoji ? nil : regionalChoice }
     private var typingCode: String { regional?.rawValue ?? language.rawValue }
     private var rowGeometry: Language {
-        regional == .shan || regional == .karen ? .english : language
+        regional?.fourRows == false ? .english : language
     }
     private var showsSwitch: Bool { isSearchingEmoji || languageChoice != .burmeseOnly || !enabledLanguages.isEmpty }
     private struct TypingLayout: Equatable {
@@ -2977,6 +2977,7 @@ final class KeyboardViewController: UIInputViewController {
             addSuggestion(Completion(title: replacement.input, suffix: "", action: .keepShortcut(replacement.input)),
                           context: context, language: mode)
         }
+        guard regional?.hasDictionary != false else { return }
         if mode == .english {
             guard token != nil || prediction != nil, selected.isEmpty else { return }
         } else if before.isEmpty && selected.isEmpty { return }

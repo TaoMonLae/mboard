@@ -4,7 +4,12 @@ package org.eimg.mboard.engine
 internal enum class RegionalLanguage(val code: String, val title: String, val label: String, val preference: String) {
     SHAN("shn", "တႆး", "Shan", "ရှမ်း · တႆး"),
     MON("mnw", "မန်", "Mon", "မွန် · မန်"),
-    KAREN("ksw", "ကညီ", "S’gaw Karen", "စကောကရင် · ကညီ");
+    KAREN("ksw", "ကညီ", "S’gaw Karen", "စကောကရင် · ကညီ"),
+    EASTERN_PWO("kjp", "အရှေ့ပိုး", "Eastern Pwo Karen", "အရှေ့ပိုးကရင် · ဖၠုံ"),
+    WESTERN_PWO("pwo", "အနောက်ပိုး", "Western Pwo Karen", "အနောက်ပိုးကရင် · ဖျိၩ့");
+
+    val hasDictionary get() = this != EASTERN_PWO && this != WESTERN_PWO
+    val fourRows get() = this == MON || this == EASTERN_PWO
 
     private class Keys(val base: List<String>, val shift: List<String>, val extra: Map<String, String>)
 
@@ -74,6 +79,37 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "စ" to "စံး",
                 "ခ" to "ခါ"
             ))
+        // Eastern Pwo Karen Unicode Team positions adapted to ten columns. See PwoKeyboards.txt.
+        EASTERN_PWO -> Keys(listOf(
+                "ဍ ဝ ဏ ရ ၜ ဟ ္ ႋ ၯ ၰ",
+                "ဆ တ န မ အ ပ က င သ စ",
+                "ေ ျ ိ ် ါ ့ ြ ု ူ း",
+                "ဖ ထ ခ လ ဘ ည ာ ယ"
+            ), listOf(
+                "ဎ ဠ ဋ ရ ္ၜ ဟ ္တ ႋ ၮ ၰ",
+                "ဈ တ ၞ ၟ အ ါဲ ဥ ၚ ဴ စ",
+                "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ",
+                "ဇ ဌ ဃ ၠ ယှ ဉ ာ ယ"
+            ), mapOf(
+                "္" to "္က ္ၚ ္စ ္ဍ",
+                "ေ" to "ော ေါ ေဲ",
+                "ိ" to "ို",
+                "ု" to "ုံ"
+            ))
+        // Western Pwo keeps the mobile consonant rows and puts compound tones on holds.
+        WESTERN_PWO -> Keys(listOf(
+                "ဆ တ န မ အ ပ က င ၥ စ",
+                "ၪ ၩ ီ ၫ ါ ့ ဲ ု ဒ ၧ",
+                "ဖ ထ ခ လ ဘ ယ ၭ"
+            ), listOf(
+                "ၡ ဝ န မ အ ပ က ဧ ဟ ဏ",
+                "ျ ှ ိ ၠ ွ ံ ြ ူ ဂ း",
+                "ဇ ၦ ဎ ၨ ၬ ရ ည"
+            ), mapOf(
+                "ၪ" to "ၪ့",
+                "ၩ" to "ၩ့",
+                "ၫ" to "ၫ့"
+            ))
     } }
 
     val digits get() = if (this == SHAN) "႑႒႓႔႕႖႗႘႙႐" else "၁၂၃၄၅၆၇၈၉၀"
@@ -92,8 +128,9 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
 
     companion object {
         fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
+            c in 'ၥ'..'ၦ' || c in 'ၮ'..'ၰ' ||
             c in 'ၵ'..'ႁ' || c in '\uA9E0'..'\uA9E4' || c in '\uAA60'..'\uAA6F'
-        fun letterOrMark(c: Char) = base(c) || c in 'ါ'..'ှ' || c in 'ၞ'..'ၤ' || c in 'ႂ'..'ႊ'
+        fun letterOrMark(c: Char) = base(c) || c in 'ါ'..'ှ' || c in 'ၞ'..'ၭ' || c in 'ႂ'..'ႋ'
     }
 
     private fun prebase(c: Char?) = c == 'ေ' || this == SHAN && c == 'ႄ'

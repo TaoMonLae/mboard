@@ -150,7 +150,7 @@ class LexiconTest {
     }
 
     @Test fun regionalWordsAndLearningStayWithTheirKeyboard() {
-        for (language in RegionalLanguage.entries) {
+        for (language in RegionalLanguage.entries.filter { it.hasDictionary }) {
             val keys = language.rows(shift = false, numberRow = false).flatten()
             val reachable = keys.flatMap { listOf(it.label) + it.choices }.mapNotNull { it.singleOrNull() }.toSet()
             val words = File("src/main/assets/language/${language.code}.txt").readLines()

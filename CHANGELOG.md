@@ -2,6 +2,8 @@
 
 ## 0.7.1 · Unreleased
 
+- Enable Eastern Pwo Karen and Western Pwo Karen independently in Keyboard Preferences on iOS and Android. Hold the globe to switch between enabled layouts. Both start off and support typing without dictionary suggestions.
+
 - Type Rawang letters on the English keyboard on iOS and Android. Hold **V** for **v̀** or slide right for **v́**. Hold **O** and slide to the two leftmost choices for **ø̀** and **ǿ**. Release in place for **ö** as before. Shift gives **V̀ V́ Ø̀ Ǿ**.
 - Offline suggestions for Burmese, Shan, Mon and S’gaw Karen now give common words more space. After **ကျွန်**, look for **ကျွန်တော်** and **ကျွန်မ**. Finishing **ကျေးဇူးတင်ပါတယ်** stops unrelated suggestions from **တယ်**.
 - iOS now offers the same 28 Burmese conversation prompts after Space as Android. Android avoids starting a word inside a consonant stack. With Word learning enabled, a single accepted Shan, Mon or S’gaw Karen suggestion can move up on that keyboard.

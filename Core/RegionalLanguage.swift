@@ -3,12 +3,18 @@ import Foundation
 /// Opt-in Myanmar-script keyboards. Burmese still owns the default layout.
 enum RegionalLanguage: String, CaseIterable, Sendable {
     case shan = "shn", mon = "mnw", karen = "ksw"
+    case easternPwo = "kjp", westernPwo = "pwo"
+
+    var hasDictionary: Bool { self != .easternPwo && self != .westernPwo }
+    var fourRows: Bool { self == .mon || self == .easternPwo }
 
     var title: String {
         switch self {
         case .shan: return "တႆး"
         case .mon: return "မန်"
         case .karen: return "ကညီ"
+        case .easternPwo: return "အရှေ့ပိုး"
+        case .westernPwo: return "အနောက်ပိုး"
         }
     }
 
@@ -17,6 +23,8 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         case .shan: return "Shan"
         case .mon: return "Mon"
         case .karen: return "S’gaw Karen"
+        case .easternPwo: return "Eastern Pwo Karen"
+        case .westernPwo: return "Western Pwo Karen"
         }
     }
 
@@ -25,6 +33,8 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         case .shan: return "ရှမ်း · တႆး"
         case .mon: return "မွန် · မန်"
         case .karen: return "စကောကရင် · ကညီ"
+        case .easternPwo: return "အရှေ့ပိုးကရင် · ဖၠုံ"
+        case .westernPwo: return "အနောက်ပိုးကရင် · ဖျိၩ့"
         }
     }
 
@@ -104,6 +114,39 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 "စ": "စံး",
                 "ခ": "ခါ"
             ])
+        // Eastern Pwo Karen Unicode Team positions adapted to ten columns. See PwoKeyboards.txt.
+        case .easternPwo:
+            return Map(base: [
+                "ဍ ဝ ဏ ရ ၜ ဟ ္ ႋ ၯ ၰ",
+                "ဆ တ န မ အ ပ က င သ စ",
+                "ေ ျ ိ ် ါ ့ ြ ု ူ း",
+                "ဖ ထ ခ လ ဘ ည ာ ယ"
+            ], shift: [
+                "ဎ ဠ ဋ ရ ္ၜ ဟ ္တ ႋ ၮ ၰ",
+                "ဈ တ ၞ ၟ အ ါဲ ဥ ၚ ဴ စ",
+                "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ",
+                "ဇ ဌ ဃ ၠ ယှ ဉ ာ ယ"
+            ], extra: [
+                "္": "္က ္ၚ ္စ ္ဍ",
+                "ေ": "ော ေါ ေဲ",
+                "ိ": "ို",
+                "ု": "ုံ"
+            ])
+        // Western Pwo keeps the mobile consonant rows and puts compound tones on holds.
+        case .westernPwo:
+            return Map(base: [
+                "ဆ တ န မ အ ပ က င ၥ စ",
+                "ၪ ၩ ီ ၫ ါ ့ ဲ ု ဒ ၧ",
+                "ဖ ထ ခ လ ဘ ယ ၭ"
+            ], shift: [
+                "ၡ ဝ န မ အ ပ က ဧ ဟ ဏ",
+                "ျ ှ ိ ၠ ွ ံ ြ ူ ဂ း",
+                "ဇ ၦ ဎ ၨ ၬ ရ ည"
+            ], extra: [
+                "ၪ": "ၪ့",
+                "ၩ": "ၩ့",
+                "ၫ": "ၫ့"
+            ])
         }
     }
 
@@ -133,7 +176,8 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
 
     static func isBase(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
-        case 0x1000...0x102A, 0x103F, 0x105A...0x105D, 0x1061, 0x1075...0x1081,
+        case 0x1000...0x102A, 0x103F, 0x105A...0x105D, 0x1061, 0x1065...0x1066, 0x106E...0x1070,
+             0x1075...0x1081,
              0xA9E0...0xA9E4, 0xAA60...0xAA6F: return true
         default: return false
         }
@@ -141,7 +185,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
 
     static func isLetterOrMark(_ scalar: Unicode.Scalar) -> Bool {
         isBase(scalar) || (0x102B...0x103E).contains(scalar.value) ||
-            (0x105E...0x1064).contains(scalar.value) || (0x1082...0x108A).contains(scalar.value)
+            (0x105E...0x106D).contains(scalar.value) || (0x1082...0x108B).contains(scalar.value)
     }
 
     // Keep a pretyped vowel with its base, including a stack typed after it.

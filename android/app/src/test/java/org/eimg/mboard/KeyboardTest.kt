@@ -26,6 +26,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import org.eimg.mboard.editor.WordStore
+import org.eimg.mboard.engine.RegionalLanguage
 import org.eimg.mboard.engine.Shortcut
 import org.eimg.mboard.ui.Prefs
 import org.eimg.mboard.ui.Keys
@@ -1252,7 +1253,7 @@ class KeyboardTest {
     }
 
     @Test fun regionalCompletionsFollowTheActiveKeyboard() {
-        for (code in listOf("shn", "mnw", "ksw")) prefs.set(code, true)
+        for (language in RegionalLanguage.entries) prefs.set(language.code, true)
         val field = start()
         tap("Switch to English", "Switch to Shan", "မ")
         awaitSuggestion("မႂ်ႇသုင်")
@@ -1268,8 +1269,11 @@ class KeyboardTest {
         awaitSuggestion("တ္ၚဲ")
         tap("တ္ၚဲ", "Space", "Switch to S’gaw Karen", "တ")
         awaitSuggestion("တၢ်ဘျုး")
-        tap("တၢ်ဘျုး", "Space", "Switch to Burmese", "က")
-        assertEquals("မႂ်ႇသုင်ꧦၹႄ႟ တ္ၚဲ တၢ်ဘျုး က", field.text.toString())
+        tap("တၢ်ဘျုး", "Space", "Switch to Eastern Pwo Karen", "ၯ", "ာ", "င", "်", "ႋ")
+        tap("Space", "Switch to Western Pwo Karen", "Shift", "ၦ", "ၧ", "ၪ", "့")
+        assertTrue(field.text.endsWith("ၦၧၪ့"))
+        tap("Delete", "Switch to Burmese", "က")
+        assertEquals("မႂ်ႇသုင်ꧦၹႄ႟ တ္ၚဲ တၢ်ဘျုး ၯာင်ႋ ၦၧၪက", field.text.toString())
     }
 
     @Test fun regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard() {

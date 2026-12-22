@@ -42,6 +42,35 @@ class LayoutsTest {
         assertEquals("1", numbers.first().first().choices.single())
     }
 
+    @Test fun pwoInventoryAndHolds() {
+        val lines = javaClass.getResourceAsStream("/Pwo.tsv")!!.bufferedReader().use { it.readLines() }
+        for (line in lines) {
+            val (code, required) = line.split('\t')
+            val language = RegionalLanguage.entries.single { it.code == code }
+            assertFalse(language.hasDictionary)
+            assertTrue(required.all(RegionalLanguage::letterOrMark))
+            for (numbers in listOf(false, true)) {
+                val rows = language.rows(shift = false, numberRow = numbers)
+                val widths = if (language == RegionalLanguage.EASTERN_PWO) listOf(10, 10, 10, 8) else listOf(10, 10, 7)
+                assertEquals(widths, rows.map { it.size })
+                val keys = rows.flatten()
+                val outputs = keys.flatMap { listOf(it.label) + it.choices }
+                for (c in required) assertTrue(c.toString(), c.toString() in outputs)
+                for ((key, digit) in rows.first().zip(language.digits.toList())) {
+                    assertEquals(!numbers, key.choices.lastOrNull() == digit.toString())
+                }
+                val shifted = language.rows(shift = true, numberRow = numbers).flatten()
+                for ((key, upper) in keys.zip(shifted)) {
+                    if (key.label != upper.label) assertEquals(upper.label, key.choices.first())
+                }
+                if (language == RegionalLanguage.WESTERN_PWO) {
+                    assertEquals("ၦ", keys.single { it.label == "ထ" }.choices.first())
+                    assertEquals(listOf("ျ", "ၪ့"), keys.single { it.label == "ၪ" }.choices)
+                }
+            }
+        }
+    }
+
     @Test fun monDirectKeysAndStacks() {
         for (numbers in listOf(false, true)) {
             val rows = normal.copy(regional = RegionalLanguage.MON, numberRow = numbers).rows()

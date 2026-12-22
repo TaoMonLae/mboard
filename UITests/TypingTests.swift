@@ -2676,7 +2676,7 @@ final class TypingTests: XCTestCase {
         func languages(_ values: [Bool]) -> [Bool] {
             openKeyboardPreferences(in: app)
             var old = [Bool]()
-            for (code, enabled) in zip(["shn", "mnw", "ksw"], values) {
+            for (code, enabled) in zip(["shn", "mnw", "ksw", "kjp", "pwo"], values) {
                 _ = preferenceChoice(code + "Row", in: app)
                 let toggle = app.switches[code]
                 let previous = toggle.value as? String == "1"
@@ -2689,7 +2689,7 @@ final class TypingTests: XCTestCase {
         }
         selectKeyboard("Burmese", in: app)
         let suggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
-        let old = languages([true, true, true])
+        let old = languages([true, true, true, true, true])
         defer {
             _ = languages(old)
             setMenuChoice("Word Suggestions", enabled: suggestions, in: app)
@@ -2746,6 +2746,17 @@ final class TypingTests: XCTestCase {
             app.buttons["Space"].tap()
             text += " "
         }
+        app.buttons["Switch to Eastern Pwo Karen"].tap()
+        for key in ["ၯ", "ာ", "င", "်", "ႋ"] { app.buttons["key." + key].tap() }
+        text += "ၯာင်ႋ "
+        app.buttons["Space"].tap()
+        app.buttons["Switch to Western Pwo Karen"].tap()
+        app.buttons["Shift"].tap()
+        for key in ["ၦ", "ၧ", "ၪ", "့"] { app.buttons["key." + key].tap() }
+        XCTAssertEqual(field.value as? String, text + "ၦၧၪ့")
+        app.buttons["Delete"].tap()
+        text += "ၦၧၪ"
+        XCTAssertEqual(field.value as? String, text)
         app.buttons["Switch to Burmese"].tap()
         app.buttons["key.က"].tap()
         XCTAssertEqual(field.value as? String, text + "က")

@@ -102,7 +102,9 @@ internal object WordStore {
             val prefs = Prefs(app)
             val results = try {
                 val direct = Lexicon.direct(at, my, saved)
-                if (direct != null) direct else if (regional != null) {
+                if (direct != null) direct
+                else if (regional?.hasDictionary == false) emptyList()
+                else if (regional != null) {
                     val words = regionalList?.takeIf { it.first == regional }?.second ?:
                         app.assets.open("language/${regional.code}.txt").bufferedReader().use {
                             RegionalWordList(it.readLines())

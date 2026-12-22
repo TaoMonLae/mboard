@@ -3,6 +3,36 @@ import XCTest
 @testable import MBoardCore
 
 final class CoreTests: XCTestCase {
+    func testRegionalPwoInventoryAndHolds() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("android/app/src/test/resources/Pwo.tsv")
+        for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
+            let fields = line.split(separator: "\t")
+            let language = try XCTUnwrap(RegionalLanguage(rawValue: String(fields[0])))
+            let required = Set(fields[1].unicodeScalars)
+            XCTAssertFalse(language.hasDictionary)
+            XCTAssertTrue(required.allSatisfy(RegionalLanguage.isLetterOrMark))
+            for numbers in [false, true] {
+                let rows = language.rows(shift: false, numberRow: numbers)
+                XCTAssertEqual(rows.map(\.count), language == .easternPwo ? [10, 10, 10, 8] : [10, 10, 7])
+                let keys = rows.flatMap { $0 }
+                let outputs = keys.flatMap { [$0.text] + $0.alternatives }
+                for scalar in required { XCTAssertTrue(outputs.contains(String(scalar)), String(scalar)) }
+                for (key, digit) in zip(rows[0], language.digits) {
+                    XCTAssertEqual(key.alternatives.last == String(digit), !numbers)
+                }
+                let shifted = language.rows(shift: true, numberRow: numbers).flatMap { $0 }
+                for (key, upper) in zip(keys, shifted) where key.text != upper.text {
+                    XCTAssertEqual(key.alternatives.first, upper.text)
+                }
+                if language == .westernPwo {
+                    XCTAssertEqual(keys.first { $0.text == "ထ" }?.alternatives.first, "ၦ")
+                    XCTAssertEqual(keys.first { $0.text == "ၪ" }?.alternatives, ["ျ", "ၪ့"])
+                }
+            }
+        }
+    }
+
     func testRegionalMonDirectKeysAndStacks() {
         for numbers in [false, true] {
             let rows = RegionalLanguage.mon.rows(shift: false, numberRow: numbers)

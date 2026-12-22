@@ -392,6 +392,7 @@ struct CreditsView: View {
                     license("Google ML Kit · Digital Ink", "Handwriting-Notices")
                 }
                 license("Burmese Word List", "BurmeseWords-LICENSE")
+                license("Pwo Karen Keyboards", "PwoKeyboards")
                 license("Shan, Mon and S’gaw Karen Word Lists", "RegionalWords-LICENSE")
                 license("Unicode Emoji and CLDR", "Unicode-LICENSE")
                 Link("Tatoeba · English Sentences (CC0)", destination: URL(string: "https://downloads.tatoeba.org/exports/per_language/eng/")!)
