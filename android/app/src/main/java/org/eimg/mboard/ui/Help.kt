@@ -140,6 +140,8 @@ class Help : MBoardActivity() {
             "MBoard လိုဂိုကို နှိပ်ပြီး English keyboard ကို ပိတ်ပါ။ Keyboard Preferences မှာလည်း ရှမ်း၊ မွန်နဲ့ စကောကရင် ကီးဘုတ်တွေကို ပိတ်ပါ။ အခြားကီးဘုတ်သို့ ပြောင်းရန် Select keyboard ကို နှိပ်ပါ။")
         step("သိမ်းထားသောစာများ",
             "MBoard → Keyboard Preferences → Saved Text တွင် စာများကို သိမ်းထားနိုင်ပါသည်။ ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်ပြီး ထည့်လိုသောစာကို တို့ပါ။ စာအပြည့်အစုံကို ကြည့်ရန် ဖိထားပါ။")
+        step("Quick Paste",
+            "စာ သို့မဟုတ် ဝဘ်လင့်ခ်ကို ကူးပြီး တစ်မိနစ်အတွင်း MBoard လိုဂိုဘေးရှိ ကလစ်ဘုတ်ပုံကို နှိပ်ပါ။ ပုံနှင့်အတူ စာပါလျှင် စာကိုသာ ထည့်ပေးပါသည်။ Quick Paste မရလျှင် စာရေးသည့်နေရာကို ဖိထားပြီး Paste ကို ရွေးပါ။")
         step("မကြာသေးမီက ကူးထားသောစာများ",
             "Clipboard history ကို မူလအတိုင်း ဖွင့်ထားပါသည်။ စာကူးပြီး ကီးဘုတ်ပေါ်ရှိ စာညှပ်ပုံကို နှိပ်လျှင် Recently copied တွင် တွေ့ရပါမည်။ ကူးထားသောစာ ၁၀ ခုအထိ တစ်နာရီကြာ မှတ်ထားပေးပါမည်။ ဆက်သိမ်းထားလိုသည့်စာကို ဖိထားပြီး Save ကို နှိပ်ပါ။ Keyboard Preferences တွင် Clipboard history ကို ပိတ်လျှင် ယာယီမှတ်ထားသောစာများ ပျက်သွားပါမည်။")
         step("ကီးဘုတ်ကို ရွှေ့ရန်",
@@ -207,7 +209,8 @@ class Help : MBoardActivity() {
                 "Turn off Quick Paste in the logo menu or Keyboard Preferences.")
         step("Clipboard history",
             "On by default. While enabled, MBoard automatically reads newly copied text " +
-                "while the keyboard service runs, even when hidden. It keeps only the text of formatted copies. " +
+                "while the keyboard service runs, even when hidden. It keeps the text of formatted copies and standalone web links. " +
+                "It uses the caption when supplied with a link or image. It never opens links or attachments. " +
                 "It skips restricted fields and copies marked sensitive. " +
                 "Other apps may leave secrets unmarked. Up to 10 distinct copies stay in memory for up to an hour. " +
                 "Turn it off in Keyboard Preferences to clear them. Hold a recent copy to delete it or save it permanently on this device.")

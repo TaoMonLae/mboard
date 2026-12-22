@@ -12,6 +12,7 @@ import android.content.ClipboardManager
 import android.graphics.Insets
 import android.graphics.Rect
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -1684,6 +1685,61 @@ class KeyboardTest {
         assertTrue(SavedText(activity).load()!!.isEmpty())
     }
 
+    @Test fun quickPasteAndHistoryPreferCaptionsAndAcceptStandaloneWebLinks() {
+        val clipboard = historyClipboard()
+        val field = start()
+        val link = Uri.parse("https://example.org/post?id=42%20a#reply")
+        val http = Uri.parse("http://example.org/a")
+        val international = Uri.parse("https://münchen.example/စာ")
+        val clips = listOf(
+            ClipData("post", arrayOf("text/plain", "text/uri-list"),
+                ClipData.Item("စာ\nCaption", null, link)) to "စာ\nCaption",
+            ClipData("picture", arrayOf("text/plain", "image/png"),
+                ClipData.Item("Label", null, Uri.parse("content://test/clip"))) to "Label",
+            ClipData.newRawUri("link", link) to link.toString(),
+            ClipData.newRawUri("link", http) to http.toString(),
+            ClipData.newRawUri("link", international) to international.toString()
+        )
+        for ((clip, expected) in clips) {
+            clipboard.setPrimaryClip(clip)
+            tap("Quick Paste")
+            assertEquals(expected, field.text.toString())
+            tap("Undo paste")
+        }
+        tap("Saved Text")
+        assertEquals(clips.map { it.second }.reversed(), historyRows())
+    }
+
+    @Test fun longQuickPasteIsUndoableWithoutExpandingHistoryOrTruncating() {
+        var repeated: Long? = null
+        val clipboard = historyClipboard { repeated }
+        val field = start(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, text = "abc")
+        field.setSelection(1, 2)
+        val article = "ကခ👋".repeat(4096)
+        clipboard.setPrimaryClip(ClipData.newPlainText("article", article))
+        tap("Quick Paste")
+        assertEquals("a${article}c", field.text.toString())
+        tap("Undo paste")
+        assertEquals("abc", field.text.toString())
+        val oversized = ClipData.newPlainText("too long", article + "က")
+        clipboard.setPrimaryClip(oversized)
+        tap("Quick Paste")
+        assertEquals("abc", field.text.toString())
+        val hint = view.descendants().filterIsInstance<TextView>().single {
+            it.accessibilityLiveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE && it.text.contains("Paste")
+        }
+        // A second notification for the same copy must not erase the instructions.
+        repeated = clipboard.primaryClipDescription!!.timestamp
+        clipboard.setPrimaryClip(oversized)
+        assertNotNull(hint.parent)
+        repeated = null
+        clipboard.setPrimaryClip(ClipData.newPlainText("retry", article))
+        assertNull(hint.parent)
+        tap("Quick Paste", "Undo paste")
+        tap("Saved Text")
+        assertTrue(historyRows().isEmpty())
+    }
+
     @Test fun historyCapturesCopiesBeforeFieldFocusButSkipsRestrictedEditors() {
         val clipboard = historyClipboard()
         prefs.set("quickPaste", false)
@@ -1727,12 +1783,16 @@ class KeyboardTest {
             }
         })
         clipboard.setPrimaryClip(ClipData.newHtmlText("blank", " ", "<b>hidden</b>"))
-        clipboard.setPrimaryClip(ClipData("mixed", arrayOf("text/html"),
-            ClipData.Item("label", "<b>label</b>", null, android.net.Uri.parse("content://test/clip"))))
+        clipboard.setPrimaryClip(ClipData("blank", arrayOf("text/uri-list"),
+            ClipData.Item(" ", null, Uri.parse("https://example.org"))))
+        clipboard.setPrimaryClip(ClipData.newPlainText("invalid", "a\uD800b"))
         clipboard.setPrimaryClip(ClipData("intent", arrayOf("text/plain"),
             ClipData.Item("label", android.content.Intent(), null)))
         clipboard.setPrimaryClip(ClipData.newPlainText("two", "a").apply { addItem(ClipData.Item("b")) })
-        clipboard.setPrimaryClip(ClipData.newRawUri("uri", android.net.Uri.parse("content://test/clip")))
+        for (uri in listOf("content://test/clip", "file:///tmp/test", "mailto:user@example.org",
+            "https:///no-host", "https://bad host/path", "javascript:alert(1)")) {
+            clipboard.setPrimaryClip(ClipData.newRawUri("uri", Uri.parse(uri)))
+        }
         assertTrue(historyRows().isEmpty())
         copyText("safe")
         assertEquals(listOf("safe"), historyRows())

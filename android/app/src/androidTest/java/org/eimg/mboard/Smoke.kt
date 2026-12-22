@@ -186,7 +186,8 @@ class Smoke : Instrumentation() {
         )).use { input -> check(input.bufferedReader().readText().contains("Status: ok")) { "Probe start" } }
         // The selected IME can write a synthetic clip on the disposable emulator.
         val clipboard = targetContext.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("Test", "မင်္ဂလာပါ 👋"))
+        clipboard.setPrimaryClip(ClipData("Post", arrayOf("text/plain", "text/uri-list"),
+            ClipData.Item("မင်္ဂလာပါ 👋", null, android.net.Uri.parse("https://example.org/post"))))
         field("prose", "က")
         checkBottomRow()
         fun onToolbar(name: String) = uiAutomation.windows.firstOrNull {

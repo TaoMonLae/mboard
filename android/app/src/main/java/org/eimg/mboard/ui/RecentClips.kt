@@ -77,14 +77,8 @@ internal class RecentClips(private val context: Context, private val main: Handl
             if (stamp <= lastCopy) return
             lastCopy = stamp
             val data = clipboard.primaryClip ?: return
-            if (QuickPaste.recentText(data.description, lifetime = LIFETIME) != stamp || data.itemCount != 1) return
-            val item = data.getItemAt(0)
-            if (item.uri != null || item.intent != null) return
-            // Keep only the source app's text. Never parse HTML or resolve external content.
-            val raw = item.text ?: return
-            if (raw.length !in 1..4096) return
-            val text = raw.toString()
-            if (text.isBlank() || '\u0000' in text) return
+            if (QuickPaste.recentText(data.description, lifetime = LIFETIME) != stamp) return
+            val text = data.keyboardText(4096) ?: return
             val age = System.currentTimeMillis() - stamp
             if (age !in 0 until LIFETIME) return
             Clip(text, SystemClock.elapsedRealtime() + LIFETIME - age)

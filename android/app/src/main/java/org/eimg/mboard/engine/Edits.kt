@@ -55,7 +55,7 @@ internal class VerifiedEdits(private val port: EditPort) {
     fun insertExplicitText(value: String, current: () -> Boolean): Boolean {
         forget()
         val before = port.readForExplicitEdit(48)
-        if (!wellFormed(value) || !current() || !port.write(value)) return false
+        if (!value.isWellFormedUtf16() || !current() || !port.write(value)) return false
         if (before == null) return true
         val expected = before.afterInsertion(value)
         if (expected.matches(port.readForExplicitEdit(value.length + 48)) && current() &&
@@ -80,7 +80,7 @@ internal class VerifiedEdits(private val port: EditPort) {
         val prefix = expected.left.dropLast(before)
         val suffix = expected.right.drop(after)
         val original = expected.left.takeLast(before) + expected.right.take(after)
-        if (!wellFormed(value) || !wellFormed(original) ||
+        if (!value.isWellFormedUtf16() || !original.isWellFormedUtf16() ||
             splitsCluster(prefix, original + suffix) || splitsCluster(prefix + original, suffix) ||
             splitsCluster(prefix, value + suffix) || splitsCluster(prefix + value, suffix))
             return Result.STALE
@@ -126,16 +126,6 @@ internal class VerifiedEdits(private val port: EditPort) {
     }
 
     // Guard automatic edits at common cluster boundaries. Normal Delete stays host-native.
-    private fun wellFormed(value: String): Boolean {
-        var index = 0
-        while (index < value.length) {
-            val point = value.codePointAt(index)
-            if (point in 0xd800..0xdfff) return false
-            index += Character.charCount(point)
-        }
-        return true
-    }
-
     private fun splitsCluster(left: String, right: String): Boolean {
         if (left.lastOrNull()?.isHighSurrogate() == true ||
             right.firstOrNull()?.isLowSurrogate() == true) return true
@@ -157,4 +147,14 @@ internal class VerifiedEdits(private val port: EditPort) {
     }
 
     companion object { const val MAX = 32768 }
+}
+
+internal fun String.isWellFormedUtf16(): Boolean {
+    var index = 0
+    while (index < length) {
+        val point = codePointAt(index)
+        if (point in 0xd800..0xdfff) return false
+        index += Character.charCount(point)
+    }
+    return true
 }

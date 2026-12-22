@@ -76,6 +76,11 @@ class EditsTest {
         assertEquals("Hello x", value)
         assertEquals(2, writes)
         assertEquals(0, batches)
+        accept = true
+        assertTrue(edits.insertExplicitText("article".repeat(1000)) { true })
+        assertEquals("Hello xa", value)
+        assertEquals(3, writes)
+        assertFalse(edits.canUndo)
     }
 
     @Test fun refuseSelectionOrPartialSurrogate() = with(Buffer("က😀")) {

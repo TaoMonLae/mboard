@@ -878,9 +878,15 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val text = quickPaste.take(timestamp)
         if (!current()) return
         if (text == null) {
-            android.widget.Toast.makeText(this, "Copy one text item up to 4096 characters.",
-                android.widget.Toast.LENGTH_SHORT).show()
-            toolbar()
+            // Android can suppress toasts from the IME. The next toolbar refresh replaces this hint.
+            val hint = label("Hold the text field → Paste", 14f, surface?.palette?.ink ?: panelPalette.ink).apply {
+                gravity = android.view.Gravity.CENTER
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            toolbar(pasteHint = hint)
+            main.postDelayed({ if (active && hint.parent != null) toolbar() }, 4000)
             return
         }
         session.finish()
@@ -894,7 +900,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         render()
     }
 
-    private fun toolbar() {
+    private fun toolbar(pasteHint: View? = null) {
         ink?.let {
             surface?.toolbar(it.tools)
             return
@@ -908,7 +914,11 @@ internal class Keyboard : InputMethodService(), TouchTarget {
         val paste = quickPaste.offer?.takeIf { !busy && active && rules.canInsertText && prefs.quickPaste }
         val suggesting = offers.isNotEmpty() && !speech &&
             !edits.dictationUndo && !edits.explicitTextUndo
-        val compact = if (speech) !speechToolsExpanded else !expandedToolbar && (busy || paste != null)
+        val compact = when {
+            pasteHint != null -> true
+            speech -> !speechToolsExpanded
+            else -> !expandedToolbar && (busy || paste != null)
+        }
         val wide = surface?.wideToolbar == true
         val wideSuggestions = compact && suggesting && wide
         val showUndo = compact && edits.canUndo && !speech
@@ -965,7 +975,9 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 }
             }
         }
-        if (compact && (speech || (suggesting && !wideSuggestions))) {
+        if (pasteHint != null) {
+            tools += Tool("", content = pasteHint)
+        } else if (compact && (speech || (suggesting && !wideSuggestions))) {
             tools += Tool("", "Show toolbar", width, icon = R.drawable.ic_show_toolbar) {
                 feedback(false)
                 if (speech) speechToolsExpanded = true

@@ -1,9 +1,38 @@
 package org.eimg.mboard.ui
 
+import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
+import org.eimg.mboard.engine.isWellFormedUtf16
+import java.net.IDN
+import java.net.URI
+
+/** Use supplied text even alongside a URI. Never open a provider or parse HTML. */
+internal fun ClipData.keyboardText(limit: Int): String? {
+    if (itemCount != 1) return null
+    val item = getItemAt(0)
+    if (item.intent != null) return null
+    val raw = item.text ?: item.uri?.toString() ?: return null
+    if (raw.length !in 1..limit) return null
+    val text = raw.toString()
+    if (text.isBlank() || '\u0000' in text || !text.isWellFormedUtf16()) return null
+    if (item.text == null && !isWebLink(text)) return null
+    return text
+}
+
+private fun isWebLink(text: String): Boolean = runCatching {
+    val link = URI(text)
+    if (!link.scheme.equals("https", true) && !link.scheme.equals("http", true)) return false
+    if (!link.host.isNullOrEmpty()) return true
+    // URI only recognizes ASCII domain names. Validate an international host without rewriting the paste.
+    val authority = link.rawAuthority ?: return false
+    val host = authority.substringBefore(':')
+    if (host.none { it.code > 127 }) return false
+    val ascii = IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES)
+    URI("https://" + ascii + authority.removePrefix(host)).host != null
+}.getOrDefault(false)
 
 /** Keep only the copy time. Listen for metadata changes only while an eligible editor is visible. */
 internal class QuickPaste(private val context: Context, private val main: Handler, private val redraw: () -> Unit) {
@@ -15,8 +44,10 @@ internal class QuickPaste(private val context: Context, private val main: Handle
 
     private val changed = ClipboardManager.OnPrimaryClipChangedListener {
         if (watching) {
+            val previous = offer
             refresh()
-            redraw()
+            // Android can notify again after classification. Keep the fallback hint for the same copy.
+            if (offer != previous) redraw()
         }
     }
     private val expire = Runnable {
@@ -61,7 +92,9 @@ internal class QuickPaste(private val context: Context, private val main: Handle
         dismiss()
         return runCatching {
             if (recentText(clipboard.primaryClipDescription) != timestamp) return null
-            context.explicitPaste(4096, timestamp)?.takeIf { it.isNotBlank() }
+            val clip = clipboard.primaryClip ?: return null
+            if (recentText(clip.description) != timestamp) return null
+            clip.keyboardText(16_384)
         }.getOrNull()
     }
 
@@ -70,9 +103,8 @@ internal class QuickPaste(private val context: Context, private val main: Handle
 
         fun recentText(description: ClipDescription?, now: Long = System.currentTimeMillis(),
             lifetime: Long = LIFETIME): Long? {
-            // HTML and other formatted copies can supply Item.text without advertising text/plain.
+            // A URI list may contain a web link or a caption. Inspect the item only on tap or for history.
             if (description == null || !description.hasMimeType("text/*") ||
-                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST) ||
                 description.hasMimeType(ClipDescription.MIMETYPE_TEXT_INTENT) ||
                 description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
             return description.timestamp.takeIf { it > 0 && now - it in 0 until lifetime }
