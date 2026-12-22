@@ -43,14 +43,18 @@ final class CoreTests: XCTestCase {
             XCTAssertEqual(upper.map { $0.map(\.text).joined(separator: " ") }, [
                 "ၛ ဝ ဣ ၟ ဳ ၠ ဥ ၝ ဿ ဏ ဨ", "ဗ ှ ီ ္ ွ ံ ဲ ဒ ဓ ဂ ဵ", "ဇ ဌ ဃ ဠ ၜ ဉ ၞ ဋ"
             ])
-            let space = RegionalLanguage.monSpaceKeys(shift: false)
-            XCTAssertEqual(space.left.text, "္")
-            XCTAssertEqual(space.left.alternatives, ["္ၚ", "္တ", "္က"])
-            XCTAssertEqual(space.right.text, "ရ")
-            XCTAssertEqual(space.right.alternatives, ["။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"])
+            let ra = RegionalLanguage.monRa()
+            XCTAssertEqual(ra.text, "ရ")
+            XCTAssertTrue(ra.singleRowHold)
+            let choices = ra.alternatives
+            let leading = ra.leadingHoldChoices
+            XCTAssertEqual(choices.first, "။")
+            XCTAssertEqual(Array(choices.suffix(leading) + choices.dropLast(leading)),
+                           ["၊", "။", "၎", "ၐ", "ၑ", "ဎ", "ဩ"])
             XCTAssertEqual(rows[0][7].alternatives, ["ၝ", "င", "ၚ်", "ၚ်္"] + (numbers ? [] : ["၈"]))
             XCTAssertEqual(rows[0][10].alternatives, ["ဨ"])
             XCTAssertEqual(rows[1][3].alternatives.first, "္")
+            XCTAssertTrue(["္ၚ", "္တ", "္က"].allSatisfy(rows[1][3].alternatives.contains))
         }
     }
 

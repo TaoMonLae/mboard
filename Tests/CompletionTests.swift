@@ -66,10 +66,7 @@ final class CompletionTests: XCTestCase {
             let rows = language.rows(shift: false, numberRow: false)
             XCTAssertEqual(rows.map { $0.count }, language == .mon ? [11, 11, 8] : [10, 10, 7])
             var letters = rows.flatMap { $0 }
-            if language == .mon {
-                let space = RegionalLanguage.monSpaceKeys(shift: false)
-                letters += [space.left, space.right]
-            }
+            if language == .mon { letters.append(RegionalLanguage.monRa()) }
             let keys = letters.flatMap { [$0.text] + $0.alternatives }
             let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Core/Resources/" + language.rawValue + ".txt")

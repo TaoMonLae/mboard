@@ -13,11 +13,12 @@ Hold a key for its shifted character and other choices. When Number Row is off, 
 | 1 | ဆ တ န မ အ ပ က ၚ သ စ ဟ | ၛ ဝ ဣ ◌ၟ ◌ဳ ◌ၠ ဥ ၝ ဿ ဏ ဨ |
 | 2 | ◌ေ ◌ျ ◌ိ ◌် ◌ါ ◌ဴ ◌ြ ◌ု ◌ူ ◌း ဍ | ဗ ◌ှ ◌ီ ◌္ ◌ွ ◌ံ ◌ဲ ဒ ဓ ဂ ◌ဵ |
 | 3 | ဖ ထ ခ လ ဘ ည ◌ာ ယ | ဇ ဌ ဃ ဠ ၜ ဉ ◌ၞ ဋ |
-| Beside Space | ◌္ Space ရ | ဩ Space ။ |
+| Bottom row | ၁၂၃ ၊ Globe Space ရ Enter | ၁၂၃ ၊ Globe Space ။ Enter |
 
-- Try **တ္ၚဲ** by tapping **တ**, **◌္** and **ၚ**, then holding **◌ြ** for **◌ဲ**. Shift gives the same final mark.
+- To type **တ္ၚဲ**, tap **တ**, hold **◌်** for **◌္**, tap **ၚ**, then hold **◌ြ** for **◌ဲ**. Both marks are also on Shift. Hold **◌်** longer for the stack shortcuts **◌္ၚ**, **◌္တ** and **◌္က**.
 - Tap **ၚ** for Mon nga (U+105A). Hold for **ၝ** or slide to **င**, **ၚ်** or **ၚ်္**. The last choice inserts Mon kinzi. At the start of a composition, **◌ေ + ၚ်္ + ခ** produces **ၚ်္ခေ**.
-- Hold **ရ** for **။**. MBoard keeps its separate **၊** key and emoji shortcut.
+- Hold **ရ** and release for **။**. Keep holding **ရ** to see the full row **၊ ။ ၎ ၐ ၑ ဎ ဩ**.
+- MBoard uses the standard **၊** key before the globe in place of Anonta’s extra virama key. Tap for a comma or hold to open emoji.
 
 While composing, Backspace removes the last consonant and its virama together in a final stack. Before a final **◌ေ** it removes the preceding base or medial and keeps the vowel. For example, type **◌ေ**, **က**, Backspace and **ရ** to get **ရေ**. MBoard orders medials and vowel signs without inserting a zero-width space. It preserves both orders of **◌ါ** with **◌ဲ** or **◌ံ** and keeps **ဥ္** distinct from **ဉ္** because both forms occur in the dictionary.
 

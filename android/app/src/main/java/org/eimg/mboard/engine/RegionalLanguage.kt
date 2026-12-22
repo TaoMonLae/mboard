@@ -48,7 +48,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "စ" to "ဈ",
                 "ေ" to "ော ေါ ေဲ",
                 "ိ" to "ို",
-                "်" to "က် ၚ် န် မ် တ် ပ်",
+                "်" to "က် ၚ် န် မ် တ် ပ် ္ၚ ္တ ္က",
                 "း" to "့",
                 "ု" to "ုံ",
                 "ဖ" to "င",

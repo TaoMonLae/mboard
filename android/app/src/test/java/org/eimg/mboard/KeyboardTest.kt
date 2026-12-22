@@ -1329,10 +1329,12 @@ class KeyboardTest {
         assertEquals(listOf("Burmese", "Shan", "Mon"), service.languages.map { it.label })
         service.switchLanguage(service.adjacentLanguage(previous = true))
         assertEquals("Mon", service.currentLanguage.label)
+        val comma = view.descendants().single { it.contentDescription == "၊" }
+        assertTrue(comma.createAccessibilityNodeInfo().actionList.any { it.label == "Emoji" })
         service.switchLanguage(service.languages.first())
         tap("Switch to Shan", "ၵ", "Shift", "ႂ", "Shift", "ႃ", "ႇ", "Delete")
         assertEquals("ၵႂႃ", field.text.toString())
-        tap("Space", "Switch to Mon", "မ", "န", "်", "Space", "တ", "္", "ၚ", "Shift", "ဲ")
+        tap("Space", "Switch to Mon", "မ", "န", "်", "Space", "တ", "Shift", "္", "ၚ", "Shift", "ဲ")
         tap("Space", "မ", "Shift", "ၞ", "ိ", "ဟ", "်")
         assertEquals("ၵႂႃ မန် တ္ၚဲ မၞိဟ်", field.text.toString())
         val reopened = start()

@@ -11,7 +11,7 @@
 - Offline suggestions for Burmese, Shan, Mon and S’gaw Karen now give common words more space. After **ကျွန်**, look for **ကျွန်တော်** and **ကျွန်မ**. Finishing **ကျေးဇူးတင်ပါတယ်** stops unrelated suggestions from **တယ်**.
 - iOS now offers the same 28 Burmese conversation prompts after Space as Android. Android avoids starting a word inside a consonant stack. With Word learning enabled, a single accepted Shan, Mon or S’gaw Karen suggestion can move up on that keyboard.
 
-- Mon on iOS and Android now follows the three-row Anonta mobile layout. Find **◌္** and **ရ** beside Space. Hold **ြ** for **ဲ** in **တ္ၚဲ**, **ရ** for **။**, or slide from **ၚ** to **ၚ်္** for Mon kinzi. Backspace can remove a stack in one tap or keep a pretyped **ေ** while you replace the consonant.
+- Mon on iOS and Android now follows the three-row Anonta mobile layout. Hold **◌်** for **◌္** or use Shift. Find **ရ** to the right of Space and hold it for **။**. Hold **၊** before the globe for emoji. Hold **ြ** for **ဲ** in **တ္ၚဲ** or slide from **ၚ** to **ၚ်္** for Mon kinzi. Backspace can remove a stack in one tap or keep a pretyped **ေ** while you replace the consonant.
 - Mon offline suggestions now include 900 more words from the Anonta list, bringing the total to 24,265.
 - On the Shan keyboard for iOS and Android, hold **ၸ** and slide to **ၹ**, **ၺ** to **႟**, or **။** to **ꧦ**. Taps, Shift and short holds stay the same.
 

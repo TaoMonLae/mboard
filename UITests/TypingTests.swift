@@ -2746,18 +2746,30 @@ final class TypingTests: XCTestCase {
                 }
                 text += "ꧦၹႄ႟"
             } else if name == "Mon" {
+                let emojiKey = app.buttons["key.၊"]
+                XCTAssertLessThan(emojiKey.frame.maxX, monGlobe.frame.midX)
+                emojiKey.press(forDuration: 1.1)
+                XCTAssertTrue(app.buttons["Back to Keyboard"].waitForExistence(timeout: 4))
+                app.buttons["Back to Keyboard"].tap()
                 app.buttons["Space"].tap()
                 for key in ["မ", "န", "်"] { app.buttons["key." + key].tap() }
                 app.buttons["Space"].tap()
-                for key in ["တ", "္", "ၚ"] { app.buttons["key." + key].tap() }
+                app.buttons["key.တ"].tap()
+                app.buttons["key.်"].press(forDuration: 1.1)
+                app.buttons["key.ၚ"].tap()
                 app.buttons["Shift"].tap()
+                XCTAssertTrue(emojiKey.exists)
                 app.buttons["key.ဲ"].tap()
                 app.buttons["Space"].tap()
                 for key in ["ေ", "က"] { app.buttons["key." + key].tap() }
                 app.buttons["Delete"].firstMatch.tap()
                 app.buttons["key.ရ"].tap()
+                let ra = app.buttons["key.ရ"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let comma = app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: 12, dy: ra.screenPoint.y))
+                ra.press(forDuration: 1.2, thenDragTo: comma)
                 app.buttons["key.ရ"].press(forDuration: 1.1)
-                text += " မန် တ္ၚဲ ရေ။"
+                text += " မန် တ္ၚဲ ရေ၊။"
             }
             XCTAssertEqual(field.value as? String, text)
             app.buttons["Space"].tap()

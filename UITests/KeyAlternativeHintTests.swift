@@ -234,9 +234,8 @@ final class KeyAlternativeHintTests: XCTestCase {
     }
 
     func testAllDefaultHintsKeepTheirFullGlyphsInsideKeys() throws {
-        let mon = RegionalLanguage.monSpaceKeys(shift: false)
         let regional = RegionalLanguage.allCases.flatMap { $0.rows(shift: false, numberRow: false).flatMap { $0 } }
-            + [mon.left, mon.right]
+            + [RegionalLanguage.monRa()]
         let keys = KeyboardLayout.letters(.burmese, shift: false).flatMap { $0 }
             + regional
             + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }

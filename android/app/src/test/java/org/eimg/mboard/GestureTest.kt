@@ -150,6 +150,20 @@ class GestureTest {
         }
     }
 
+    @Test fun monPunctuationOnNarrowBoards() {
+        val layout = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", regional = RegionalLanguage.MON)
+        val ra = key(layout.rows().last().single { it.label == "ရ" }, boardWidth = 320, left = 228)
+        ra.touch(ACTION_DOWN)
+        waitFor(690)
+        ra.touch(ACTION_UP)
+        assertEquals("။", text.last())
+        ra.touch(ACTION_DOWN)
+        waitFor(690)
+        ra.touch(ACTION_MOVE, 20 - ra.left, -18)
+        ra.touch(ACTION_UP, 20 - ra.left, -18)
+        assertEquals("၊", text.last())
+    }
+
     @Test fun quickTapHoldSlideAndCancellation() {
         val cap = key(choice)
         cap.touch(ACTION_DOWN)

@@ -1824,8 +1824,6 @@ final class KeyboardViewController: UIInputViewController {
             globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
             bottom.addArrangedSubview(globe)
         }
-        let monKeys = regional == .mon && symbolPage == nil ? RegionalLanguage.monSpaceKeys(shift: shift) : nil
-        bottom.spacing = monKeys == nil ? KeyboardSizing.columnSpacing : 3
         var trailing: LetterKey?
         if symbolPage == .numpad {
             let punctuation = command("!?#") { [weak self] in self?.showPage(.first) }
@@ -1845,6 +1843,7 @@ final class KeyboardViewController: UIInputViewController {
             let punctuation: (leading: String, trailing: LetterKey)
             switch symbolPage {
             case .more: punctuation = ("≤", LetterKey("≥"))
+            case nil where regional == .mon && !shift: punctuation = ("၊", RegionalLanguage.monRa())
             case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod(regional: regional))
             case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
             case .first where language == .english && !isSearchingEmoji:
@@ -1882,8 +1881,7 @@ final class KeyboardViewController: UIInputViewController {
                 languages.surface = .accent
                 bottom.addArrangedSubview(languages)
             }
-            if let monKeys { bottom.addArrangedSubview(letterButton(monKeys.left)) }
-            trailing = monKeys?.right ?? punctuation.trailing
+            trailing = punctuation.trailing
         }
         let space = command(isSearchingEmoji ? "Emoji search" : (regional?.title ?? language.title)) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
@@ -1932,7 +1930,6 @@ final class KeyboardViewController: UIInputViewController {
             case enter: fraction = symbolPage == .numpad ? 0.17 : 0.14
             case _ where symbolPage == .numpad: fraction = 0.14
             case symbols: fraction = 0.11
-            case _ where monKeys != nil && needsInputModeSwitchKey: fraction = 0.083
             default: fraction = 0.09
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true

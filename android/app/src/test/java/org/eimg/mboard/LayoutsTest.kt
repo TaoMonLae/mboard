@@ -84,12 +84,19 @@ class LayoutsTest {
             val keys = rows.flatten().associate { it.label to it.choices }
             assertEquals(listOf("ၝ", "င", "ၚ်", "ၚ်္") + if (numbers) emptyList() else listOf("၈"), keys["ၚ"])
             assertEquals(listOf("ဨ"), keys["ဟ"])
-            assertEquals(listOf("္ၚ", "္တ", "္က"), keys["္"])
-            assertEquals(listOf("။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"), keys["ရ"])
+            assertTrue(keys.getValue("်").containsAll(listOf("္ၚ", "္တ", "္က")))
+            val ra = rows.last().single { it.label == "ရ" }
+            assertTrue(ra.singleRowHold)
+            assertEquals("။", ra.choices.first())
+            assertEquals(listOf("၊", "။", "၎", "ၐ", "ၑ", "ဎ", "ဩ"),
+                ra.choices.takeLast(ra.leadingHoldChoices) + ra.choices.dropLast(ra.leadingHoldChoices))
             assertEquals("္", keys["်"]?.first())
-            for ((line, pair) in listOf(rows.last() to ("္" to "ရ"), upper.last() to ("ဩ" to "။"))) {
+            for ((line, end) in listOf(rows.last() to "ရ", upper.last() to "။")) {
                 val space = line.indexOfFirst { it.command == Command.SPACE }
-                assertEquals(pair, line[space - 1].label to line[space + 1].label)
+                assertEquals("၊", line[space - 2].label)
+                assertTrue(line[space - 2].emojiShortcut)
+                assertEquals(Command.LANGUAGE, line[space - 1].command)
+                assertEquals(end, line[space + 1].label)
             }
         }
     }

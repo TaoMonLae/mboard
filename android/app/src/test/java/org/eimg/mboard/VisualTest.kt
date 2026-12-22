@@ -713,8 +713,9 @@ class VisualTest {
             capture("Mon$shift", keys, service.dp(320), keys.boardHeight)
             val caps = keys.descendants().filterIsInstance<KeyCap>().toList()
             assertTrue(caps.all { it.width >= service.dp(28) && it.height >= service.dp(40) })
-            assertTrue(cap("Space").width >= service.dp(100))
-            assertTrue(cap(if (shift == Shift.OFF) "ရ" else "ဩ").isClickable)
+            assertTrue(cap("Space").width >= service.dp(110))
+            assertTrue(cap(if (shift == Shift.OFF) "ရ" else "။").isClickable)
+            assertTrue(cap("၊").right <= cap("Switch to English").left)
             assertEquals(oldHeight, keys.boardHeight)
         }
         keys.render(english)

@@ -82,7 +82,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 "စ": "ဈ",
                 "ေ": "ော ေါ ေဲ",
                 "ိ": "ို",
-                "်": "က် ၚ် န် မ် တ် ပ်",
+                "်": "က် ၚ် န် မ် တ် ပ် ္ၚ ္တ ္က",
                 "း": "့",
                 "ု": "ုံ",
                 "ဖ": "င",
@@ -146,11 +146,13 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         }
     }
 
-    // Mon Anonta 1.0.5 (see RegionalWords-LICENSE). Keep the two thumb keys beside Space.
-    static func monSpaceKeys(shift: Bool) -> (left: LetterKey, right: LetterKey) {
-        if shift { return (LetterKey("ဩ"), KeyboardLayout.burmesePeriod()) }
-        return (LetterKey("္", alternatives: ["္ၚ", "္တ", "္က"]),
-                LetterKey("ရ", alternatives: ["။", "၊", "၎", "ၐ", "ၑ", "ဎ", "ဩ"]))
+    // Mon Anonta 1.0.5 (see RegionalWords-LICENSE).
+    static func monRa() -> LetterKey {
+        // Show ၊ first in Anonta's strip while keeping ။ on a short hold.
+        var ra = LetterKey("ရ", alternatives: ["။", "၎", "ၐ", "ၑ", "ဎ", "ဩ", "၊"])
+        ra.singleRowHold = true
+        ra.leadingHoldChoices = 1
+        return ra
     }
 
     var digits: String { self == .shan ? "႑႒႓႔႕႖႗႘႙႐" : "၁၂၃၄၅၆၇၈၉၀" }

@@ -996,9 +996,13 @@ class Smoke : Instrumentation() {
                 if (suite == "smoke") {
                     tap("Switch to Mon")
                     for (key in "မန်") tap(key.toString())
-                    for (key in "တ္ၚရ") tap(key.toString())
+                    tap("တ")
+                    tap("်", longPress = true)
+                    tap("ၚ")
+                    tap("၊")
+                    tap("ရ")
                     tap("ရ", longPress = true)
-                    expect("B မန်တ္ၚရ။ A")
+                    expect("B မန်တ္ၚ၊ရ။ A")
                     runOnMainSync { activity.field.setSelection(2, activity.field.length() - 2) }
                     tap("Switch to Eastern Pwo Karen")
                     for (key in "ၯာင်ႋကောြ") tap(key.toString())
