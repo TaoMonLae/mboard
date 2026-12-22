@@ -51,9 +51,21 @@ class VisualTest {
     @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tabletInkAndNoteSelection() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
-        val ink = InkPanel(app, KeyboardTest.TestInk(), app.colors.ink, { true }, { true }, { true }, {}, {}, {})
+        val ink = InkPanel(app, KeyboardTest.TestInk(), app.colors.ink, { true }, { true }, { true }, {}, "↵", {}, {}, {})
         ink.begin()
         capture("TabletInk", ink, 1000, 264)
+        val pad = ink.descendants().filterIsInstance<InkPad>().single()
+        val enter = ink.descendants().single { it.contentDescription == "Return" }
+        val actions = enter.parent as android.widget.LinearLayout
+        assertTrue(actions.left >= pad.right)
+        assertTrue(enter.height >= app.dp(48))
+        capture("ShortTabletInk", ink, 1000, 230)
+        assertTrue(actions.top >= pad.bottom)
+        assertTrue(enter.height >= app.dp(48))
+        capture("CompactInk", ink, 280, 212)
+        for (i in 0 until actions.childCount) {
+            assertTrue(actions.getChildAt(i).width >= app.dp(48))
+        }
         ink.dispose()
 
         val text = "မင်္ဂလာပါ။"

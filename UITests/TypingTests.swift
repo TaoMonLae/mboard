@@ -1556,9 +1556,9 @@ final class TypingTests: XCTestCase {
         #if targetEnvironment(simulator)
         let hint = app.staticTexts["ဒီမှာ ရေးပါ"]
         XCTAssertTrue(hint.waitForExistence(timeout: 3))
-        let actions = ["Undo stroke", "Clear handwriting", "Space", "Backspace"].map { app.buttons[$0].frame }
-        if wide {
-            XCTAssertGreaterThan(actions[0].minX, hint.frame.maxX)
+        let enter = app.buttons["inkReturn"]
+        let actions = ["Undo stroke", "Clear handwriting", "Space", "inkReturn", "Backspace"].map { app.buttons[$0].frame }
+        if wide && actions[0].minX > hint.frame.maxX {
             for (a, b) in zip(actions, actions.dropFirst()) {
                 XCTAssertEqual(a.midX, b.midX, accuracy: 1)
                 XCTAssertGreaterThanOrEqual(b.height, 44)
@@ -1566,12 +1566,23 @@ final class TypingTests: XCTestCase {
             }
         } else {
             XCTAssertGreaterThan(actions[0].minY, hint.frame.maxY)
+            for (a, b) in zip(actions, actions.dropFirst()) {
+                XCTAssertGreaterThanOrEqual(b.minX, a.maxX)
+                XCTAssertGreaterThanOrEqual(b.width, 44)
+            }
         }
         hint.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).press(forDuration: 0.1,
             thenDragTo: hint.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.65)))
         XCTAssertTrue(hint.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(enter.isEnabled)
         app.buttons["Backspace"].tap()
         XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        XCTAssertTrue(enter.isEnabled)
+        enter.tap()
+        enter.tap()
+        XCTAssertEqual(field.value as? String, "\n\n")
+        app.buttons["Backspace"].tap()
+        app.buttons["Backspace"].tap()
         app.buttons["Space"].tap()
         XCTAssertEqual(field.value as? String, " ")
         app.buttons["Backspace"].tap()

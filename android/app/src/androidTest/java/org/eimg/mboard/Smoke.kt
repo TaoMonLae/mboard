@@ -21,6 +21,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
+import org.eimg.mboard.handwriting.BurmeseInk
+import org.eimg.mboard.handwriting.InkModel
+import org.eimg.mboard.handwriting.InkState
 import org.eimg.mboard.translation.Direction
 import org.eimg.mboard.translation.Languages
 import org.eimg.mboard.ui.Keys
@@ -905,6 +908,29 @@ class Smoke : Instrumentation() {
                     tap("Redo")
                     expect("one two\nabc xyz")
                     tap("Close panel")
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        // Exercise the real IME and editor without a model download or recognition.
+                        runOnMainSync {
+                            val buttons = ArrayList<View>()
+                            WindowInspector.getGlobalWindowViews().forEach {
+                                it.findViewsWithText(buttons, "Keyboard tools", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                            }
+                            val keyboard = buttons.first { it.isShown }.context as Keyboard
+                            keyboard.handwritingModel = object : InkModel by BurmeseInk {
+                                override fun observe(context: android.content.Context, listener: (InkState) -> Unit) {
+                                    listener(InkState.READY)
+                                }
+                            }
+                            activity.field.setSelection(activity.field.length())
+                        }
+                        tap("Keyboard tools")
+                        tap("လက်ရေး")
+                        tap("Return")
+                        expect("one two\nabc xyz\n")
+                        tap("Backspace")
+                        expect("one two\nabc xyz")
+                        tap("Back to keyboard")
+                    }
                     return@runCatching
                 }
                 if (suite == "assist") {

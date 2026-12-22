@@ -52,6 +52,9 @@ final class HandwritingPanel: KeyboardToolPanel {
     private let pad = HandwritingPad()
     private let choices = UIStackView()
     private let actions = UIStackView()
+    private let enter = UIButton(type: .system)
+    private var hostAllowsReturn = true
+    private var canEnter: Bool { hostAllowsReturn && pad.lines.isEmpty }
     private lazy var bottomActions = [
         pad.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
         pad.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -4),
@@ -74,7 +77,7 @@ final class HandwritingPanel: KeyboardToolPanel {
     private var debounce: Task<Void, Never>?
     private var repeatingDelete: Task<Void, Never>?
 
-    init(globe: UIButton?, current: @escaping () -> Bool, edit: @escaping (String?) -> Void,
+    init(globe: UIButton?, theme: KeyboardTheme = .system, current: @escaping () -> Bool, edit: @escaping (String?) -> Void,
          close: @escaping () -> Void) {
         self.current = current
         self.edit = edit
@@ -105,6 +108,13 @@ final class HandwritingPanel: KeyboardToolPanel {
         action("arrow.uturn.backward", "Undo stroke") { $0.pad.undo() }
         action("trash", "Clear handwriting") { $0.pad.clear() }
         action(nil, "Space") { $0.edit(" ") }
+        action("return", "Return", button: enter) { panel in
+            if panel.canEnter { panel.edit("\n") }
+        }
+        enter.accessibilityIdentifier = "inkReturn"
+        enter.overrideUserInterfaceStyle = theme.style
+        enter.backgroundColor = theme.palette.accent
+        enter.layer.cornerRadius = 12
         let delete = action("delete.left", "Backspace") { $0.backspace() }
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdBackspace(_:)))
         hold.minimumPressDuration = 0.4
@@ -174,6 +184,24 @@ final class HandwritingPanel: KeyboardToolPanel {
 
     private var canEdit: Bool { live && current() && !pad.drawing && pad.isUserInteractionEnabled }
 
+    func updateReturn(type: UIReturnKeyType?, enabled: Bool) {
+        hostAllowsReturn = enabled
+        let (label, symbol): (String, String)
+        switch type {
+        case .search: (label, symbol) = ("Search", "magnifyingglass")
+        case .send: (label, symbol) = ("Send", "paperplane")
+        case .go: (label, symbol) = ("Go", "arrow.right")
+        case .next: (label, symbol) = ("Next", "arrow.right.to.line")
+        case .done: (label, symbol) = ("Done", "checkmark")
+        default: (label, symbol) = ("Return", "return")
+        }
+        if enter.accessibilityLabel != label {
+            enter.accessibilityLabel = label
+            enter.setImage(UIImage(systemName: symbol), for: .normal)
+        }
+        enter.isEnabled = canEnter
+    }
+
     private func backspace() {
         if pad.lines.isEmpty { edit(nil) } else { pad.undo() }
     }
@@ -194,8 +222,8 @@ final class HandwritingPanel: KeyboardToolPanel {
     }
 
     @discardableResult
-    private func action(_ symbol: String?, _ label: String, tap: @escaping (HandwritingPanel) -> Void) -> UIButton {
-        let button = UIButton(type: .system)
+    private func action(_ symbol: String?, _ label: String, button: UIButton = UIButton(type: .system),
+                        tap: @escaping (HandwritingPanel) -> Void) -> UIButton {
         button.accessibilityLabel = label
         button.isExclusiveTouch = true
         button.tintColor = .label
@@ -215,6 +243,7 @@ final class HandwritingPanel: KeyboardToolPanel {
     }
 
     private func changed() {
+        enter.isEnabled = canEnter
         revision &+= 1
         debounce?.cancel()
         queued = false

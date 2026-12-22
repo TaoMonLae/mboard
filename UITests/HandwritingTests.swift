@@ -32,7 +32,7 @@ final class HandwritingTests: XCTestCase {
         panel.start(Reader())
         let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
         let actions = try XCTUnwrap(globe.superview as? UIStackView)
-        for (width, height, side) in [(680, 320, true), (679, 320, false), (900, 240, false), (900, 320, true)] {
+        for (width, height, side) in [(680, 360, true), (679, 360, false), (900, 320, false), (900, 360, true)] {
             panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
             panel.layoutIfNeeded()
             XCTAssertEqual(actions.axis, side ? .vertical : .horizontal)
@@ -42,7 +42,10 @@ final class HandwritingTests: XCTestCase {
             } else {
                 XCTAssertLessThan(pad.frame.maxY, actions.frame.minY)
             }
-            XCTAssertGreaterThanOrEqual(globe.frame.height, 44)
+            for key in actions.arrangedSubviews {
+                XCTAssertGreaterThanOrEqual(key.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(key.frame.width, 44)
+            }
             if pad.lines.isEmpty {
                 pad.begin(InkSample(point: CGPoint(x: 10, y: 10), milliseconds: 100))
                 pad.end()
@@ -91,7 +94,12 @@ final class HandwritingTests: XCTestCase {
         panel.start(reader)
         let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
         XCTAssertGreaterThan(pad.bounds.height, 60)
+        let enter = try XCTUnwrap(buttons(panel).first { $0.accessibilityIdentifier == "inkReturn" })
+        panel.updateReturn(type: .send, enabled: true)
+        XCTAssertEqual(enter.accessibilityLabel, "Send")
         try await draw(pad)
+        XCTAssertFalse(enter.isEnabled)
+        enter.sendActions(for: .touchUpInside)
         try await draw(pad)
         XCTAssertEqual(reader.counts, [1])
         try XCTUnwrap(reader.pending.first)(["old"])
@@ -103,10 +111,16 @@ final class HandwritingTests: XCTestCase {
         XCTAssertEqual(choices.compactMap(\.currentTitle), ["ခ", "က", "ဂ"])
         XCTAssertTrue(edits.isEmpty)
         let choice = try XCTUnwrap(choices.first { $0.currentTitle == "က" })
+        XCTAssertFalse(enter.isEnabled)
         choice.sendActions(for: .touchUpInside)
         choice.sendActions(for: .touchUpInside)
         XCTAssertEqual(edits, ["က"])
         XCTAssertTrue(pad.lines.isEmpty)
+        XCTAssertTrue(enter.isEnabled)
+        panel.updateReturn(type: .search, enabled: false)
+        XCTAssertFalse(enter.isEnabled)
+        enter.sendActions(for: .touchUpInside)
+        XCTAssertEqual(edits, ["က"])
     }
 
     func testRevocationAndRetirementDiscardChoicesAndStrokes() async throws {

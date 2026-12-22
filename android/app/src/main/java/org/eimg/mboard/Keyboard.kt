@@ -472,6 +472,12 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 quickPaste.dismiss()
                 editor.delete()
             }
+        }, returnLabel = returnLabel, enter = {
+            if (current() && editor.usable) {
+                feedback(false)
+                quickPaste.dismiss()
+                sendReturn()
+            }
         }, close = ::dismiss, refresh = ::toolbar)
         ink = panel
         board.inputPanel(panel)
@@ -1076,10 +1082,7 @@ internal class Keyboard : InputMethodService(), TouchTarget {
                 edits.forget()
                 session.finish()
                 if (!editor.usable) return
-                val id = customAction ?: action
-                if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
-                    runCatching { currentInputConnection?.performEditorAction(id) }
-                } else runCatching { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
+                sendReturn()
                 if (layer != Layer.NUMPAD) layer = Layer.LETTERS
                 autoShift()
             }
@@ -1094,6 +1097,13 @@ internal class Keyboard : InputMethodService(), TouchTarget {
             }
         }
         render()
+    }
+
+    private fun sendReturn() {
+        val id = customAction ?: action
+        if (customAction != null || id in IME_ACTION_GO..IME_ACTION_PREVIOUS) {
+            runCatching { currentInputConnection?.performEditorAction(id) }
+        } else runCatching { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
     }
 
     private fun input(value: String, key: Key, last: Tap?, now: Long, tap: Boolean) {

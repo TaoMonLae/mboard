@@ -141,7 +141,7 @@ Finish direct keyboard dictation before triggering the shortcut. It checks that 
 
 ## Burmese handwriting on iPhone and iPad
 
-On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. Tap the back arrow to resume typing.
+On iPhone or iPad, open **MBoard → လက်ရေး** to download the Burmese handwriting model (about 12 MB). You can also remove it there. In an ordinary text field, tap the MBoard logo and choose **လက်ရေး**. Wide iPads also show a pen on the idle toolbar. When there is room, the editing buttons move to the right to give you a taller writing area. Write a word with a finger or Apple Pencil, then tap the suggestion you want. The Burmese model can sometimes read clear English words. Backspace removes a stroke first. After choosing a word or clearing the pad, tap **↵** to start a new line without leaving handwriting. Some apps show an action such as Send or Search instead. Tap the back arrow to resume typing.
 
 Recognition runs on the device. See [privacy](PRIVACY.md#handwriting) for ML Kit diagnostics and [device validation](CONTRIBUTING.md#check-burmese-handwriting) for the remaining checks.
 

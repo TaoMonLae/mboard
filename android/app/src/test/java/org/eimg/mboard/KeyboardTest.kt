@@ -195,6 +195,51 @@ class KeyboardTest {
         assertEquals(160f, pad.areaHeight, .01f)
     }
 
+    @Test fun handwritingReturnWaitsForInkAndUsesTheEditorAction() {
+        val ink = TestInk()
+        service.handwritingModel = ink
+        val actions = mutableListOf<Int>()
+        val keys = mutableListOf<Int>()
+        fun open(options: Int): View {
+            start(options = options) {
+                object : InputConnectionWrapper(it, false) {
+                    override fun performEditorAction(actionCode: Int) = actions.add(actionCode)
+                    override fun sendKeyEvent(event: KeyEvent): Boolean {
+                        if (event.action == KeyEvent.ACTION_DOWN) keys.add(event.keyCode)
+                        return true
+                    }
+                }
+            }
+            tap("Keyboard tools", "လက်ရေး")
+            return view.descendants().filterIsInstance<InkPanel>().single()
+        }
+        val panel = open(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+        val enter = panel.descendants().single { it.contentDescription == "Return" }
+        stroke { assertFalse(enter.isEnabled) }
+        enter.performClick()
+        assertTrue(keys.isEmpty())
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(355, java.util.concurrent.TimeUnit.MILLISECONDS)
+        ink.results.removeFirst()(listOf("က"))
+        assertFalse(enter.isEnabled)
+        tap("က")
+        assertTrue(enter.isEnabled)
+        tap("Return", "Return")
+        assertEquals(listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ENTER), keys)
+        assertTrue(actions.isEmpty())
+        assertTrue(view.descendants().any { it === panel })
+
+        val send = open(EditorInfo.IME_ACTION_SEND).descendants().single { it.contentDescription == "Send" }
+        stroke()
+        send.performClick()
+        assertTrue(actions.isEmpty())
+        tap("Clear handwriting", "Send")
+        open(EditorInfo.IME_ACTION_SEARCH)
+        send.performClick()
+        tap("Search")
+        assertEquals(listOf(EditorInfo.IME_ACTION_SEND, EditorInfo.IME_ACTION_SEARCH), actions)
+        assertEquals(2, keys.size)
+    }
+
     @Test fun handwritingNeverFollowsFocusAndDoesNotStartInRestrictedFields() {
         val ink = TestInk()
         service.handwritingModel = ink

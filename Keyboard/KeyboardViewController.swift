@@ -1222,8 +1222,10 @@ final class KeyboardViewController: UIInputViewController {
         globe?.setImage(UIImage(systemName: "globe"), for: .normal)
         globe?.tintColor = .label
         globe?.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-        let panel = HandwritingPanel(globe: globe, current: current, edit: { [weak self] text in
+        let panel = HandwritingPanel(globe: globe, theme: theme, current: current, edit: { [weak self] text in
             guard let self, current() else { return }
+            if text == "\n", !canReturn { return }
+            let dismissAfterSearch = text == "\n" && textDocumentProxy.returnKeyType == .search
             playKeyFeedback()
             caseChoice = nil
             deferredSpace = DeferredEnglishSpace()
@@ -1231,9 +1233,11 @@ final class KeyboardViewController: UIInputViewController {
             if let text { textDocumentProxy.insertText(text) }
             else { textDocumentProxy.deleteBackward() }
             didType()
+            if dismissAfterSearch { dismissKeyboard() }
         }, close: { [weak self] in self?.closeTool() })
         presentTool(panel, document: document)
         guard current() else { closeTool(); return }
+        panel.updateReturn(type: textDocumentProxy.returnKeyType, enabled: canReturn)
         panel.begin()
     }
 
@@ -1982,6 +1986,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateReturnAvailability() {
+        (toolPanel as? HandwritingPanel)?.updateReturn(type: textDocumentProxy.returnKeyType, enabled: canReturn)
         guard let returnButton else { return }
         let enabled = canReturn
         guard returnButton.isEnabled != enabled else { return }

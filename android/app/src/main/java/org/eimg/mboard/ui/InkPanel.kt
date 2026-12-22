@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import org.eimg.mboard.R
@@ -17,11 +18,16 @@ import org.eimg.mboard.handwriting.InkState
 internal class InkPanel(
     context: Context, private val model: InkModel, statusColor: Int, private val current: () -> Boolean,
     private val wide: () -> Boolean, private val insert: (String) -> Boolean, private val delete: () -> Unit,
+    private val returnLabel: String, private val enter: () -> Unit,
     private val close: () -> Unit, private val refresh: () -> Unit
 ) : LinearLayout(context) {
     private val main = Handler(Looper.getMainLooper())
     private val actions = context.row()
     private val pad = InkPad(context, ::changed)
+    private var enterButton: View? = null
+    private val canEnter get() = !pad.drawing && pad.strokes.isEmpty()
+    // Leave each icon at least 48 dp even on a 280 dp floating keyboard.
+    private val spaceWeight = 1.5f
     private val listener: (InkState) -> Unit = { display(it) }
     private var reader: InkReader? = null
     private var screen = 0L
@@ -74,6 +80,7 @@ internal class InkPanel(
         running = false
         reader?.close()
         reader = null
+        enterButton = null
         pad.clear()
     }
 
@@ -116,7 +123,23 @@ internal class InkPanel(
                 isSoundEffectsEnabled = false
                 background = context.ripple(context.colors.card, 12)
                 setTextColor(context.colors.ink)
-            }, 2f, height = context.dp(40))
+            }, spaceWeight, height = -1)
+            fun submit() {
+                if (live() && canEnter) enter()
+            }
+            val key = if (returnLabel == "↵") {
+                context.iconButton(R.drawable.ic_return, "Return", tap = ::submit)
+            } else context.action(returnLabel, tap = ::submit).apply {
+                contentDescription = returnLabel
+                setPadding(0, 0, 0, 0)
+                isSoundEffectsEnabled = false
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
+            }
+            key.background = context.ripple(context.colors.soft, 12)
+            enterButton = key
+            weighted(key, height = -1)
             fun backspace() {
                 if (pad.drawing || pad.strokes.isNotEmpty()) pad.undo() else delete()
             }
@@ -146,7 +169,8 @@ internal class InkPanel(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Reflow without replacing the pad, its reader, or any active candidates.
-        val side = reader != null && wide() && MeasureSpec.getSize(heightMeasureSpec) - paddingBottom >= context.dp(48) * 4
+        val side = reader != null && wide() &&
+            MeasureSpec.getSize(heightMeasureSpec) - paddingBottom >= context.dp(48) * actions.childCount
         if (reader != null && side != (orientation == HORIZONTAL)) {
             orientation = if (side) HORIZONTAL else VERTICAL
             actions.orientation = if (side) VERTICAL else HORIZONTAL
@@ -163,11 +187,11 @@ internal class InkPanel(
             }
             for (i in 0 until actions.childCount) {
                 val button = actions.getChildAt(i)
-                val space = button is android.widget.Button
+                val space = button is android.widget.Button && button !== enterButton
                 (button.layoutParams as LayoutParams).apply {
                     width = if (side) -1 else 0
-                    height = if (side) 0 else if (space) context.dp(40) else -1
-                    weight = if (!side && space) 2f else 1f
+                    height = if (side) 0 else -1
+                    weight = if (!side && space) spaceWeight else 1f
                 }
             }
         }
@@ -186,6 +210,10 @@ internal class InkPanel(
         main.removeCallbacks(read)
         queued = false
         if (disposed || reader == null) return
+        enterButton?.apply {
+            isEnabled = canEnter
+            alpha = if (isEnabled) 1f else .45f
+        }
         message(context.getString(R.string.burmese_handwriting))
         if (!pad.drawing && pad.strokes.isNotEmpty()) main.postDelayed(read, 350)
     }
