@@ -1225,7 +1225,8 @@ final class KeyboardViewController: UIInputViewController {
         let panel = HandwritingPanel(globe: globe, theme: theme, current: current, edit: { [weak self] text in
             guard let self, current() else { return }
             if text == "\n", !canReturn { return }
-            let dismissAfterSearch = text == "\n" && textDocumentProxy.returnKeyType == .search
+            let dismissAfterSearch = text == "\n" &&
+                [.search, .google, .yahoo].contains(textDocumentProxy.returnKeyType ?? .default)
             playKeyFeedback()
             caseChoice = nil
             deferredSpace = DeferredEnglishSpace()

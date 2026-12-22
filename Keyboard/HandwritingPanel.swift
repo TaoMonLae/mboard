@@ -89,7 +89,6 @@ final class HandwritingPanel: KeyboardToolPanel {
         heading.accessibilityIdentifier = "inkStatus"
         choices.distribution = .fillEqually
         actions.distribution = .fillEqually
-        actions.spacing = 4
         for child in [choices, pad, actions] {
             child.translatesAutoresizingMaskIntoConstraints = false
             addSubview(child)
@@ -128,8 +127,12 @@ final class HandwritingPanel: KeyboardToolPanel {
         // Keep the same pad and controls when the keyboard window changes size.
         let count = CGFloat(actions.arrangedSubviews.count)
         let room = bounds.height - TranslationButton.headerTopInset - TranslationButton.headerButtonSize - 9
+        let spare = room - 44 * count
         let side = UIDevice.current.userInterfaceIdiom == .pad && pad.isUserInteractionEnabled
-            && bounds.width >= KeyboardPanelLayout.wideWidth && room >= 44 * count + actions.spacing * (count - 1)
+            && bounds.width >= KeyboardPanelLayout.wideWidth && spare >= 0
+        // With the globe visible, reduce gaps before giving up the taller pad.
+        let gap = side ? min(4, floor(spare / (count - 1))) : 4
+        if actions.spacing != gap { actions.spacing = gap }
         if side != (actions.axis == .vertical) {
             NSLayoutConstraint.deactivate(side ? bottomActions : sideActions)
             actions.axis = side ? .vertical : .horizontal
@@ -188,9 +191,13 @@ final class HandwritingPanel: KeyboardToolPanel {
         hostAllowsReturn = enabled
         let (label, symbol): (String, String)
         switch type {
-        case .search: (label, symbol) = ("Search", "magnifyingglass")
+        case .search, .google, .yahoo: (label, symbol) = ("Search", "magnifyingglass")
         case .send: (label, symbol) = ("Send", "paperplane")
         case .go: (label, symbol) = ("Go", "arrow.right")
+        case .join: (label, symbol) = ("Join", "person.badge.plus")
+        case .route: (label, symbol) = ("Route", "arrow.triangle.turn.up.right.diamond")
+        case .continue: (label, symbol) = ("Continue", "arrow.right.circle")
+        case .emergencyCall: (label, symbol) = ("Emergency Call", "phone")
         case .next: (label, symbol) = ("Next", "arrow.right.to.line")
         case .done: (label, symbol) = ("Done", "checkmark")
         default: (label, symbol) = ("Return", "return")

@@ -32,7 +32,8 @@ final class HandwritingTests: XCTestCase {
         panel.start(Reader())
         let pad = try XCTUnwrap(panel.subviews.compactMap { $0 as? HandwritingPad }.first)
         let actions = try XCTUnwrap(globe.superview as? UIStackView)
-        for (width, height, side) in [(680, 360, true), (679, 360, false), (900, 320, false), (900, 360, true)] {
+        for (width, height, side) in [(680, 360, true), (834, 343, true), (679, 360, false),
+                                      (900, 320, false), (834, 343, true), (900, 360, true)] {
             panel.frame = CGRect(x: 0, y: 0, width: width, height: height)
             panel.layoutIfNeeded()
             XCTAssertEqual(actions.axis, side ? .vertical : .horizontal)
@@ -53,6 +54,22 @@ final class HandwritingTests: XCTestCase {
             XCTAssertEqual(pad.lines.count, 1)
         }
         panel.retire()
+    }
+
+    func testHandwritingIdentifiesHostActions() throws {
+        let panel = HandwritingPanel(globe: nil, current: { true }, edit: { _ in }, close: {})
+        panel.start(Reader())
+        let enter = try XCTUnwrap(buttons(panel).first { $0.accessibilityIdentifier == "inkReturn" })
+        let actions: [(UIReturnKeyType, String)] = [
+            (.join, "Join"), (.route, "Route"), (.continue, "Continue"), (.emergencyCall, "Emergency Call"),
+            (.google, "Search"), (.yahoo, "Search"), (.search, "Search"), (.send, "Send"),
+            (.next, "Next"), (.go, "Go"), (.done, "Done"), (.default, "Return")
+        ]
+        for (type, label) in actions {
+            panel.updateReturn(type: type, enabled: true)
+            XCTAssertEqual(enter.accessibilityLabel, label)
+            XCTAssertNotNil(enter.currentImage, label)
+        }
     }
 
     func testNarrowingPadKeepsInkAndFurtherTouchesInOneCoordinateSpace() {

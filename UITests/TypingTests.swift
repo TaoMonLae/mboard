@@ -1603,6 +1603,27 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "က")
     }
 
+    #if targetEnvironment(simulator)
+    func testHandwritingAutomaticSend() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-lastMBoardTab", "keyboard"]
+        app.launchEnvironment["MBOARD_TEST_AUTOMATIC_RETURN"] = "1"
+        app.launch()
+        app.textViews["practice"].tap()
+        selectKeyboard("Burmese", in: app)
+        menuChoice("လက်ရေး", in: app).tap()
+        let send = app.buttons["inkReturn"]
+        XCTAssertTrue(send.waitForExistence(timeout: 4))
+        XCTAssertEqual(send.label, "Send")
+        XCTAssertFalse(send.isEnabled)
+        app.buttons["Space"].tap()
+        XCTAssertTrue(send.isEnabled)
+        app.buttons["Backspace"].tap()
+        XCTAssertFalse(send.isEnabled)
+    }
+    #endif
+
     func testHandwritingSetup() {
         continueAfterFailure = false
         let app = XCUIApplication()
