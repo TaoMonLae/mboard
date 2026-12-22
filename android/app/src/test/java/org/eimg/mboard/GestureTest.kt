@@ -204,26 +204,47 @@ class GestureTest {
         assertTrue(visible.isEmpty())
     }
 
-    @Test fun englishToneSlidesKeepTheOriginalRightEdgeAndShortHold() {
-        for (width in listOf(320, 360, 430)) for (numbers in listOf(false, true)) {
-            val layout = Layout(false, Layer.LETTERS, Shift.OFF, FieldRules(), numbers, "Next")
-            val value = layout.rows().flatten().single { it.label == "o" }
-            val cap = key(value, boardWidth = width, left = width * 8 / 10, top = if (numbers) 84 else 40)
-            cap.touch(ACTION_DOWN, cap.width / 2)
-            waitFor(690)
-            cap.touch(ACTION_UP, cap.width / 2)
-            assertEquals("ö", text.last())
-            val targets = listOf("ø̀", "ǿ", "ö", "ò", "ó", "ô", "ø", "õ")
-            for ((i, target) in targets.withIndex()) {
+    @Test fun englishToneSlidesKeepPreviousTargetsAndShortHolds() {
+        val strips = mapOf(
+            "a" to listOf("ă", "à", "á", "ā", "ä", "â", "ã"),
+            "i" to listOf("ī", "í", "ì", "ï", "î"),
+            "o" to listOf("ø̀", "ǿ", "ö", "ò", "ō", "ó", "ô", "ø", "õ"),
+            "u" to listOf("ū", "ŭ", "ù", "ú", "ü", "û")
+        )
+        for (width in listOf(320, 360, 390, 430)) for (numbers in listOf(false, true)) {
+            val shift = if (numbers) Shift.ONCE else Shift.OFF
+            val layout = Layout(false, Layer.LETTERS, shift, FieldRules(), numbers, "Next")
+            val keys = layout.rows().flatten().associateBy { it.label.lowercase() }
+            for ((label, targets) in strips) {
+                val value = keys.getValue(label)
+                val left = if (label == "a") width / 20 else width * "qwertyuiop".indexOf(label) / 10
+                val cap = key(value, boardWidth = width, left = left, top = if (numbers) 84 else 40)
                 cap.touch(ACTION_DOWN, cap.width / 2)
                 waitFor(690)
-                val cell = minOf((width - 4) / targets.size, (cap.width + 14).coerceAtLeast(50))
+                cap.touch(ACTION_UP, cap.width / 2)
+                assertEquals(value.choices.first(), text.last())
+
+                // Reuse the centers of the old strip, including both Rawang targets.
+                val old = targets.filterNot { it in "āīōū" }
+                val unit = minOf((width - 4) / old.size, (cap.width + 14).coerceAtLeast(50))
+                val origin = (cap.width / 2 - unit * old.indexOf(value.choices.first().lowercase()) - unit / 2 + left)
+                    .coerceIn(2, width - 2 - old.size * unit)
+                val extendsLeft = label == "u" || label == "i"
+                val cell = if (extendsLeft) unit.toFloat() else unit * old.size.toFloat() / targets.size
                 assertTrue(cell >= cap.width)
-                val x = width - 2 - (targets.size - i) * cell + cell / 2 - cap.left
-                cap.touch(ACTION_MOVE, x, -18)
-                assertEquals(target, visible[index])
-                cap.touch(ACTION_UP, x, -18)
-                assertEquals(target, text.last())
+                val start = origin - left - if (extendsLeft) unit else 0
+                for ((values, x0, step) in listOf(Triple(old, origin - left, unit.toFloat()), Triple(targets, start, cell))) {
+                    for ((i, target) in values.withIndex()) {
+                        val expected = if (shift == Shift.OFF) target else target.uppercase()
+                        val x = x0 + ((i + 0.5f) * step).toInt()
+                        cap.touch(ACTION_DOWN, cap.width / 2)
+                        waitFor(690)
+                        cap.touch(ACTION_MOVE, x, -18)
+                        assertEquals("$label at $width dp", expected, visible[index])
+                        cap.touch(ACTION_UP, x, -18)
+                        assertEquals(expected, text.last())
+                    }
+                }
             }
         }
     }

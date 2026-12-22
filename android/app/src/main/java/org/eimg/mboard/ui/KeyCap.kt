@@ -113,6 +113,7 @@ internal class KeyCap(
 ) : Button(context) {
     val singleRowHold get() = key.singleRowHold
     val leadingHoldChoices get() = key.leadingHoldChoices
+    val holdWidthInCells get() = key.holdWidthInCells
     private fun scaled(dp: Int) = (dp * keyScale).roundToInt()
 
     private var legend = keyFace(key.label)

@@ -3598,6 +3598,10 @@ final class TypingTests: XCTestCase {
             start.press(forDuration: 1.2, thenDragTo: target)
         }
         XCTAssertEqual(field.value as? String, prefix + "ø̀ǿ")
+        // The middle of the O strip is the new macron, with the Rawang targets unchanged.
+        let middle = left.withOffset(CGVector(dx: app.frame.width / 2, dy: start.screenPoint.y))
+        start.press(forDuration: 1.2, thenDragTo: middle)
+        XCTAssertEqual(field.value as? String, prefix + "ø̀ǿō")
     }
 
     func testBurmeseAndEnglishInTextView() throws {

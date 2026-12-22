@@ -416,19 +416,22 @@ final class KeyPopup: UIView {
         let originalGrid = start == nil || values.count == 1 ? nil : key.letter?.originalHoldGrid
         let preferredColumns = originalGrid?.columns ?? (values.count > 4 ? (values.count + 1) / 2 : values.count)
         let strip = isCharacterHold && key.letter?.singleRowHold == true
+        let span = strip && values.count > 1 ? key.letter?.holdWidthInCells : nil
         if strip {
             // Fit the strip above the source key, using the toolbar on the top row.
             columns = values.count
-            cell.width = min(cell.width, availableWidth / CGFloat(columns))
+            cell.width = min(cell.width, availableWidth / CGFloat(span ?? columns))
             cell.height = min(cell.height, max(1, keyFrame.minY - 4))
         } else {
             columns = min(preferredColumns, max(1, Int(availableWidth / cell.width)))
         }
         rowCount = (values.count + columns - 1) / columns
         originalRows = originalGrid.map { ($0.count + columns - 1) / columns } ?? 0
-        let size = CGSize(width: CGFloat(columns) * cell.width, height: CGFloat(rowCount) * cell.height)
+        // Anchor A and O on the previous strip, then share its width with the middle macron.
+        let size = CGSize(width: CGFloat(span ?? columns) * cell.width, height: CGFloat(rowCount) * cell.height)
         let alignedX = keyFrame.midX - (CGFloat(selected % columns) + 0.5) * cell.width
         let x = min(max(2, alignedX), board.bounds.width - size.width - 2)
+        cell.width = size.width / CGFloat(columns)
         layer.removeAllAnimations()
         frame = CGRect(origin: CGPoint(x: x, y: max(2, keyFrame.minY - size.height - 2)), size: size)
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath

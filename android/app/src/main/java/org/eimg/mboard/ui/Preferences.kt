@@ -56,13 +56,18 @@ class Preferences : MBoardActivity() {
                 toggle("spacing", "နှစ်ဘာသာကြား Space ခြားရန်", true)
                 toggle("doubleSpace", "Space နှစ်ချက်ဖြင့် ပုဒ်မထည့်ရန်", true)
             }
-            preferenceGroup("တိုင်းရင်းသားဘာသာကီးဘုတ်များ") {
+            val paliTitle = "ပါဠိနှင့် သက္ကတ အက္ခရာများ"
+            preferenceGroup(paliTitle) {
+                item(settingSwitch("အပိုအက္ခရာနှင့် ပါဌ်ဆင့်များ", prefs.paliSanskrit) {
+                    prefs.set("paliSanskrit", it)
+                }.apply { contentDescription = paliTitle }, 0)
+            }
+            preferenceGroup("တိုင်းရင်းသားဘာသာစကားများ") {
                 for (language in RegionalLanguage.entries) toggle(language.code, language.preference)
+                toggle("paO", settingText("ပအိုဝ်ႏ", "မြန်မာကီးဘုတ်တွင် ꩻ နှင့် ႏ ထည့်ရန်"))
             }
             preferenceGroup("ကီးဘုတ်ပုံစံ") {
                 toggle("numbers", "၁၂၃ ဂဏန်းတန်း")
-                toggle("paliSanskrit", "ပါဠိနှင့် သက္ကတ အက္ခရာများ")
-                toggle("paO", "ပအိုဝ်ႏ အက္ခရာများ (ꩻ နှင့် ႏ)")
                 toggle("hints", "အစားထိုးအက္ခရာများ ပြရန်")
                 choose("alternates", "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး", prefs.alternates,
                     "အသုံးမပြုပါ", "မြန်မာအတွက်သာ အသုံးပြုမည်", "နှစ်ဘာသာလုံး အသုံးပြုမည်")
@@ -157,7 +162,7 @@ class Preferences : MBoardActivity() {
         soundSettings.text = settingText("Android အသံဆက်တင်", reasons.joinToString(" · "))
     }
 
-    private fun LinearLayout.toggle(key: String, caption: String, default: Boolean = false) {
+    private fun LinearLayout.toggle(key: String, caption: CharSequence, default: Boolean = false) {
         item(settingSwitch(caption, prefs.flag(key, default)) {
             prefs.set(key, it)
             if (key == "numbers" || key == "hints") updateSizing()

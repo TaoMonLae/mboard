@@ -9,7 +9,8 @@ internal data class Key(
     val label: String, val choices: List<String> = emptyList(), val command: Command = Command.TYPE,
     val name: String = label, val weight: Float = 1f, val active: Boolean = false,
     val locked: Boolean = false, val emojiShortcut: Boolean = false, val numpadShortcut: Boolean = false,
-    val singleRowHold: Boolean = false, val leadingHoldChoices: Int = 0, val holdOnly: Boolean = false
+    val singleRowHold: Boolean = false, val leadingHoldChoices: Int = 0, val holdOnly: Boolean = false,
+    val holdWidthInCells: Int? = null
 )
 
 internal data class Layout(
@@ -127,9 +128,9 @@ internal object Layouts {
     // First choice is the short hold. Keep in sync with iOS KeyboardLegends.
     // Keep each base and tone together as a single choice, including decomposed accents.
     private val accents = mapOf(
-        'a' to listOf("ă", "à", "á", "ä", "â", "ã"), 'e' to listOf("é", "è", "ē", "ê", "ë"),
-        'i' to listOf("í", "ì", "ï", "î"), 'o' to listOf("ö", "ò", "ó", "ô", "ø", "õ", "ø̀", "ǿ"),
-        'u' to listOf("ŭ", "ù", "ú", "ü", "û"), 'v' to listOf("v̀", "v́"),
+        'a' to listOf("ă", "à", "á", "ā", "ä", "â", "ã"), 'e' to listOf("é", "è", "ē", "ê", "ë"),
+        'i' to listOf("í", "ì", "ï", "î", "ī"), 'o' to listOf("ö", "ò", "ō", "ó", "ô", "ø", "õ", "ø̀", "ǿ"),
+        'u' to listOf("ŭ", "ù", "ú", "ü", "û", "ū"), 'v' to listOf("v̀", "v́"),
         'c' to listOf("ç"), 'n' to listOf("ñ"), 's' to listOf("ß"), 't' to listOf("ṭ")
     )
     private const val digits = "1234567890"
@@ -148,7 +149,17 @@ internal object Layouts {
         }
         line.map {
             Key(letter(it.toString()), accents[it].orEmpty().map(::letter), singleRowHold = true,
-                leadingHoldChoices = if (it == 'o') 2 else 0, holdOnly = it == 'v')
+                leadingHoldChoices = when (it) {
+                    'o' -> 2
+                    'i', 'u' -> 1
+                    else -> 0
+                },
+                holdOnly = it == 'v',
+                holdWidthInCells = when (it) {
+                    'a' -> 6
+                    'o' -> 8
+                    else -> null
+                })
         }
     }
     private fun burmese(shift: Boolean, numbers: Boolean, paliSanskrit: Boolean, paO: Boolean) = base.mapIndexed { row, keys ->

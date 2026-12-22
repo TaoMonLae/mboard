@@ -2,9 +2,11 @@
 
 ## 0.7.1 · Unreleased
 
+- In Keyboard Preferences on iOS and Android, find Pali & Sanskrit above **တိုင်းရင်းသားဘာသာစကားများ** and Pa’O at the end of that group. Pa’O still adds ꩻ and ႏ to the Burmese keyboard. Existing choices carry over.
 - Enable Eastern Pwo Karen and Western Pwo Karen independently in Keyboard Preferences on iOS and Android. Hold the globe to switch between enabled layouts. Both start off and support typing without dictionary suggestions.
 - On Eastern Pwo and Mon, adding a medial or stacked consonant now keeps both vowel signs together. For example, typing **က** + **ော** + **ြ** gives **ကြော**.
 
+- Type **ā ē ī ō ū** for Parauk Wa on the English keyboard. Hold a vowel and slide to the letter with a bar above it. Shift gives **Ā Ē Ī Ō Ū**. Short holds still give **ă é í ö ŭ**.
 - Type Rawang letters on the English keyboard on iOS and Android. Hold **V** for **v̀** or slide right for **v́**. Hold **O** and slide to the two leftmost choices for **ø̀** and **ǿ**. Release in place for **ö** as before. Shift gives **V̀ V́ Ø̀ Ǿ**.
 - Offline suggestions for Burmese, Shan, Mon and S’gaw Karen now give common words more space. After **ကျွန်**, look for **ကျွန်တော်** and **ကျွန်မ**. Finishing **ကျေးဇူးတင်ပါတယ်** stops unrelated suggestions from **တယ်**.
 - iOS now offers the same 28 Burmese conversation prompts after Space as Android. Android avoids starting a word inside a consonant stack. With Word learning enabled, a single accepted Shan, Mon or S’gaw Karen suggestion can move up on that keyboard.

@@ -103,7 +103,7 @@ final class CoreTests: XCTestCase {
         for left in ["က ", "က။", "က၁", "🙂", "", "Hello"] {
             XCTAssertFalse(needsSpace(left, "a", .english), left)
         }
-        for accent in ["v̀", "v́", "ø̀", "ǿ", "V̀", "V́", "Ø̀", "Ǿ"] {
+        for accent in ["v̀", "v́", "ø̀", "ǿ", "V̀", "V́", "Ø̀", "Ǿ", "ā", "ī", "ō", "ū", "Ā", "Ī", "Ō", "Ū"] {
             XCTAssertTrue(needsSpace(accent, "က", .burmese))
             XCTAssertTrue(needsSpace("က", accent, .english))
         }
@@ -241,16 +241,16 @@ final class CoreTests: XCTestCase {
         for shift in [false, true] {
             let rows = KeyboardLayout.letters(.english, shift: shift)
             let expected = shift
-                ? ["A": "ĂÀÁÄÂÃ", "E": "ÉÈĒÊË", "I": "ÍÌÏÎ", "O": "ÖÒÓÔØÕØ̀Ǿ", "U": "ŬÙÚÜÛ",
+                ? ["A": "ĂÀÁĀÄÂÃ", "E": "ÉÈĒÊË", "I": "ÍÌÏÎĪ", "O": "ÖÒŌÓÔØÕØ̀Ǿ", "U": "ŬÙÚÜÛŪ",
                    "C": "Ç", "N": "Ñ", "S": "ẞ", "V": "V̀V́", "T": "Ṭ"]
-                : ["a": "ăàáäâã", "e": "éèēêë", "i": "íìïî", "o": "öòóôøõø̀ǿ", "u": "ŭùúüû",
+                : ["a": "ăàáāäâã", "e": "éèēêë", "i": "íìïîī", "o": "öòōóôøõø̀ǿ", "u": "ŭùúüûū",
                    "c": "ç", "n": "ñ", "s": "ß", "v": "v̀v́", "t": "ṭ"]
             let accented = rows.joined().filter { !$0.alternatives.isEmpty }
             XCTAssertEqual(Dictionary(uniqueKeysWithValues: accented.map { ($0.text, $0.alternatives.joined()) }), expected)
             let v = accented.first { $0.text.lowercased() == "v" }
             XCTAssertEqual(v?.alternatives, shift ? ["V̀", "V́"] : ["v̀", "v́"])
             XCTAssertTrue(v?.holdOnly == true)
-            XCTAssertEqual(rows[0][8].alternatives.count, 8)
+            XCTAssertEqual(rows[0][8].alternatives.count, 9)
             XCTAssertTrue(accented.allSatisfy { $0.defaultIndex == 0 && $0.singleRowHold })
             for language in [Language.english, .burmese] {
                 for key in KeyboardLayout.letters(language, shift: shift).joined() {

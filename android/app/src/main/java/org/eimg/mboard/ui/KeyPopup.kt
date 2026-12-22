@@ -20,7 +20,7 @@ internal class KeyPopup(context: Context) : View(context) {
     private var palette = context.colors
     private var columns = 1
     private var rows = 1
-    private var cellW = 1
+    private var cellW = 1f
     private var cellH = 1
     private var leftward = false
     private var leading = 0
@@ -84,16 +84,19 @@ internal class KeyPopup(context: Context) : View(context) {
         }
         columns = if (strip) count else minOf(preferred, (available / context.dp(40)).coerceAtLeast(1))
         rows = (count + columns - 1) / columns
-        cellW = minOf(available / columns, (key.width + context.dp(14)).coerceIn(context.dp(50), context.dp(60)))
+        // Anchor A and O on the previous strip, then share its width with the middle macron.
+        val span = if (strip && count > 1) key.holdWidthInCells ?: columns else columns
+        val unit = minOf(available / span, (key.width + context.dp(14)).coerceIn(context.dp(50), context.dp(60)))
         cellH = minOf(context.dp(48), key.height + context.dp(6), (height - 2 * gap) / rows).coerceAtLeast(1)
         // Fit the strip in the toolbar and keep digits at the right edge on both sides.
         if (strip) cellH = minOf(cellH, (anchor.top - 2 * gap).coerceAtLeast(1))
         leftward = !strip && !face && anchor.centerX() > width / 2
-        // Extend O to the left, keeping the original six choices nearest the right edge.
+        // Extend right-side menus to the left without changing the short hold.
         leading = if (strip && count > 1) key.leadingHoldChoices else 0
         val start = if (leftward) columns - 1 else leading
-        x0 = (anchor.centerX() - cellW * start - cellW / 2)
-            .coerceIn(gap, (width - gap - columns * cellW).coerceAtLeast(gap))
+        x0 = (anchor.centerX() - unit * start - unit / 2)
+            .coerceIn(gap, (width - gap - span * unit).coerceAtLeast(gap))
+        cellW = span * unit.toFloat() / columns
         y0 = (anchor.top - rows * cellH - gap).coerceAtLeast(gap)
         invalidate()
     }
@@ -133,7 +136,7 @@ internal class KeyPopup(context: Context) : View(context) {
         canvas.drawRoundRect(x + 1, y + 1, right - 1, bottom - 1, r, r, ink)
         if (emoji) {
             val half = minOf(context.dp(15), cellH / 3)
-            val cx = x0 + cellW / 2
+            val cx = x0 + cellW.toInt() / 2
             val cy = y0 + cellH / 2
             smile.setTint(palette.ink)
             smile.setBounds(cx - half, cy - half, cx + half, cy + half)

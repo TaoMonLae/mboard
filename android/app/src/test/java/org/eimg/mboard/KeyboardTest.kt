@@ -1313,7 +1313,7 @@ class KeyboardTest {
         assertNull(repha())
         Robolectric.buildActivity(org.eimg.mboard.ui.Preferences::class.java).setup().use { controller ->
             val toggle = controller.get().window.decorView.descendants().filterIsInstance<android.widget.Switch>()
-                .single { it.text.contains("သက္ကတ") }
+                .single { it.contentDescription?.contains("သက္ကတ") == true }
             toggle.performClick()
             assertTrue(prefs.paliSanskrit)
             val field = start()
@@ -1331,7 +1331,9 @@ class KeyboardTest {
         Robolectric.buildActivity(org.eimg.mboard.ui.Preferences::class.java).setup().use { controller ->
             val toggle = controller.get().window.decorView.descendants().filterIsInstance<android.widget.Switch>()
                 .single { it.text.contains("ပအိုဝ်ႏ") }
+            assertTrue(toggle.text.contains("ꩻ") && toggle.text.contains("ႏ"))
             toggle.performClick()
+            assertFalse(prefs.paliSanskrit)
             val field = start()
             tap("ပ", "အ", "ိ", "ု", "ဝ", "်", "ႏ")
             assertEquals("ပအိုဝ်ႏ", field.text.toString())

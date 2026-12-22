@@ -11,38 +11,58 @@ final class KeyAlternativeHintTests: XCTestCase {
             let popup = KeyPopup()
             for shift in [false, true] {
                 let rows = KeyboardLayout.letters(.english, shift: shift)
-                let letter = rows[0][8]
-                let key = KeyButton(title: letter.text)
-                key.letter = letter
-                board.addSubview(key)
-                for y: CGFloat in [38, 80] {
-                    key.frame = CGRect(x: width * 0.8, y: y, width: width / 10, height: 42)
-                    let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
-                    popup.show(letter.alternatives, for: key, in: board, start: start)
-                    XCTAssertTrue(board.bounds.contains(popup.frame))
-                    XCTAssertLessThanOrEqual(popup.frame.maxY, key.frame.minY)
-                    popup.track(start)
-                    XCTAssertEqual(popup.selectedAlternate, shift ? "Ö" : "ö")
-                    let labels = popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }
-                    let expected = shift ? "Ø̀ǾÖÒÓÔØÕ" : "ø̀ǿöòóôøõ"
-                    XCTAssertEqual(labels.compactMap(\.text), expected.map(String.init))
-                    for label in labels {
-                        XCTAssertGreaterThanOrEqual(label.bounds.width, key.bounds.width)
-                        let center = CGPoint(x: label.bounds.midX, y: label.bounds.midY)
-                        popup.track(label.convert(center, to: board))
-                        XCTAssertEqual(popup.selectedAlternate, label.text)
+                let strips: [(LetterKey, CGFloat, String, String)] = [
+                    (rows[1][0], 0.1, "ăàáāäâã", "ā"), (rows[0][7], 0.75, "īíìïî", "ī"),
+                    (rows[0][8], 0.85, "ø̀ǿöòōóôøõ", "ō"), (rows[0][6], 0.65, "ūŭùúüû", "ū")
+                ]
+                for (letter, position, order, macron) in strips {
+                    let key = KeyButton(title: letter.text)
+                    board.addSubview(key)
+                    let expected = (shift ? order.uppercased() : order).map(String.init)
+                    let previous = letter.alternatives.filter { $0.lowercased() != macron }
+                    var original = LetterKey(letter.text, alternatives: previous)
+                    original.singleRowHold = true
+                    original.leadingHoldChoices = macron == "ō" ? 2 : 0
+                    func labels() -> [UILabel] {
+                        popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }
                     }
-                    // Render on the most constrained board, including the capital tone marks.
-                    if width == 320 && y == 38 {
-                        for label in labels.prefix(2) {
-                            let rendered = try ink(of: label, in: label)
-                            XCTAssertGreaterThan(rendered.minY, 0)
-                            XCTAssertLessThan(rendered.maxY, label.bounds.height)
+                    for y: CGFloat in [38, 80] {
+                        key.frame = CGRect(x: width * (position - 0.05), y: y, width: width / 10, height: 42)
+                        let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
+                        key.letter = original
+                        popup.show(previous, for: key, in: board, start: start)
+                        let oldTargets = labels().map { label in
+                            (label.text, popup.convert(label.center, to: board))
                         }
+                        key.letter = letter
+                        popup.show(letter.alternatives, for: key, in: board, start: start)
+                        XCTAssertTrue(board.bounds.contains(popup.frame))
+                        XCTAssertLessThanOrEqual(popup.frame.maxY, key.frame.minY)
+                        popup.track(start)
+                        XCTAssertEqual(popup.selectedAlternate, previous.first)
+                        XCTAssertEqual(labels().compactMap(\.text), expected)
+                        for (value, point) in oldTargets {
+                            popup.track(point)
+                            XCTAssertEqual(popup.selectedAlternate, value, "Previous slide on \(width) pt")
+                        }
+                        for label in labels() {
+                            XCTAssertGreaterThanOrEqual(label.bounds.width, key.bounds.width)
+                            popup.track(popup.convert(label.center, to: board))
+                            XCTAssertEqual(popup.selectedAlternate, label.text)
+                            if width == 320 && y == 38 {
+                                // Measure the glyph alone, excluding the full-height selection tint.
+                                label.backgroundColor = .clear
+                                let rendered = try ink(of: label, in: label)
+                                XCTAssertGreaterThan(rendered.minX, 0)
+                                XCTAssertLessThan(rendered.maxX, label.bounds.width)
+                                XCTAssertGreaterThan(rendered.minY, 0)
+                                XCTAssertLessThan(rendered.maxY, label.bounds.height)
+                            }
+                        }
+                        popup.dismiss()
                     }
-                    popup.dismiss()
+                    key.removeFromSuperview()
                 }
-                key.removeFromSuperview()
             }
         }
     }

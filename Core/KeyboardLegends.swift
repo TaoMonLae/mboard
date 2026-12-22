@@ -7,6 +7,8 @@ struct LetterKey {
     var singleRowHold = false
     // The last choices can appear on the left without changing the default or accessibility order.
     var leadingHoldChoices = 0
+    // Split the original strip into more cells without moving its edges.
+    var holdWidthInCells: Int?
     var holdOnly = false
     // Keep the original Gboard rows nearest the key when adding more choices.
     var originalHoldGrid: (columns: Int, count: Int)?
@@ -131,7 +133,7 @@ enum KeyboardLayout {
 
     // First choice is the short hold. Keep in sync with Android Layouts.
     private static let englishAccents: [Character: String] = [
-        "a": "ăàáäâã", "e": "éèēêë", "i": "íìïî", "o": "öòóôøõø̀ǿ", "u": "ŭùúüû", "v": "v̀v́",
+        "a": "ăàáāäâã", "e": "éèēêë", "i": "íìïîī", "o": "öòōóôøõø̀ǿ", "u": "ŭùúüûū", "v": "v̀v́",
         "c": "ç", "n": "ñ", "s": "ß", "t": "ṭ"
     ]
 
@@ -152,7 +154,14 @@ enum KeyboardLayout {
         }
         var key = LetterKey(shift ? char.uppercased() : String(char), alternatives: choices)
         key.singleRowHold = true
-        key.leadingHoldChoices = char == "o" ? 2 : 0
+        switch char {
+        case "a": key.holdWidthInCells = 6
+        case "o":
+            key.holdWidthInCells = 8
+            key.leadingHoldChoices = 2
+        case "i", "u": key.leadingHoldChoices = 1
+        default: break
+        }
         key.holdOnly = char == "v" // Preserve literal vv with double-tap alternates enabled.
         return key
     }

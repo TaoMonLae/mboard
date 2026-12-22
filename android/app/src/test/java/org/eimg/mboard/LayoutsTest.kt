@@ -25,17 +25,17 @@ class LayoutsTest {
             val accented = normal.copy(my = false, shift = shift).rows().dropLast(1)
                 .flatten().filter { it.choices.isNotEmpty() }
             val expected = if (shift == Shift.OFF) mapOf(
-                "a" to "ăàáäâã", "e" to "éèēêë", "i" to "íìïî", "o" to "öòóôøõø̀ǿ", "u" to "ŭùúüû",
+                "a" to "ăàáāäâã", "e" to "éèēêë", "i" to "íìïîī", "o" to "öòōóôøõø̀ǿ", "u" to "ŭùúüûū",
                 "c" to "ç", "n" to "ñ", "s" to "ß", "v" to "v̀v́", "t" to "ṭ"
             ) else mapOf(
-                "A" to "ĂÀÁÄÂÃ", "E" to "ÉÈĒÊË", "I" to "ÍÌÏÎ", "O" to "ÖÒÓÔØÕØ̀Ǿ", "U" to "ŬÙÚÜÛ",
+                "A" to "ĂÀÁĀÄÂÃ", "E" to "ÉÈĒÊË", "I" to "ÍÌÏÎĪ", "O" to "ÖÒŌÓÔØÕØ̀Ǿ", "U" to "ŬÙÚÜÛŪ",
                 "C" to "Ç", "N" to "Ñ", "S" to "ẞ", "V" to "V̀V́", "T" to "Ṭ"
             )
             assertEquals(expected, accented.associate { it.label to it.choices.joinToString("") })
             val v = accented.single { it.label == "v" || it.label == "V" }
             assertEquals(if (shift == Shift.OFF) listOf("v̀", "v́") else listOf("V̀", "V́"), v.choices)
             assertTrue(v.holdOnly)
-            assertEquals(8, accented.single { it.label.equals("o", true) }.choices.size)
+            assertEquals(9, accented.single { it.label.equals("o", true) }.choices.size)
             assertTrue(accented.all { it.singleRowHold })
         }
         val numbers = normal.copy(numberRow = true).rows()

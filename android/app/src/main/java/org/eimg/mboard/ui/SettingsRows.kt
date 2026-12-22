@@ -38,7 +38,7 @@ internal fun LinearLayout.group(heading: String? = null, headingSize: Float = 15
     }, if (heading == null) 14 else 6)
 }
 
-internal fun Context.settingSwitch(caption: String, checked: Boolean, save: (Boolean) -> Unit) =
+internal fun Context.settingSwitch(caption: CharSequence, checked: Boolean, save: (Boolean) -> Unit) =
     Switch(this).apply {
         text = caption
         setTextColor(colors.ink)
