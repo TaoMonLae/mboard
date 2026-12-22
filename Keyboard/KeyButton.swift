@@ -208,7 +208,7 @@ final class KeyButton: UIButton {
         characterLabelMetrics = nil
         characterGlyphMetrics = nil
         commaMetrics = nil
-        if let title = keyTitle, emojiShortcut != nil, title == "," || title == "၊" {
+        if let title = keyTitle, emojiShortcut != nil, [",", "၊", "။"].contains(title) {
             commaMetrics = GlyphMetrics(title, font: keyLabel.font)
             return
         }

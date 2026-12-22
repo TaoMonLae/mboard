@@ -4,12 +4,15 @@ package org.eimg.mboard.engine
 internal enum class RegionalLanguage(val code: String, val title: String, val label: String, val preference: String) {
     SHAN("shn", "တႆး", "Shan", "ရှမ်း · တႆး"),
     MON("mnw", "မန်", "Mon", "မွန် · မန်"),
+    MON_A1("mnw-a1", "မန် A1", "Mon (A1)", "မွန် · မန် (A1)"),
     KAREN("ksw", "ကညီ", "S’gaw Karen", "စကောကရင် · ကညီ"),
     EASTERN_PWO("kjp", "အရှေ့ပိုး", "Eastern Pwo Karen", "အရှေ့ပိုးကရင် · ဖၠုံ"),
     WESTERN_PWO("pwo", "အနောက်ပိုး", "Western Pwo Karen", "အနောက်ပိုးကရင် · ဖျိၩ့");
 
     val hasDictionary get() = this != EASTERN_PWO && this != WESTERN_PWO
-    val fourRows get() = this == EASTERN_PWO
+    val hasDigitRow get() = this == MON_A1
+    val fourRows get() = this == EASTERN_PWO || hasDigitRow
+    val vocabulary get() = if (this == MON_A1) MON else this
 
     private class Keys(val base: List<String>, val shift: List<String>, val extra: Map<String, String>)
 
@@ -54,6 +57,15 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
                 "ဖ" to "င",
                 "ခ" to "ၚ် ၚ်္"
             ))
+        MON_A1 -> Keys(listOf(
+                "သ ဝ ေ ရ တ ယ ု ိ ဲ ပ ဍ",
+                "အ စ ဒ ဖ ဂ ဟ ် က လ ဥ ၜ",
+                "ဇ ဋ ၚ ည ဗ န မ ံ"
+            ), listOf(
+                "ဿ ွ ဵ ြ ထ ျ ူ ဳ ဴ ဏ ဨ",
+                "ဣ ဆ ဓ ္ ဃ ှ ီ ခ ၠ ဠ ၝ",
+                "ၛ ဌ ၎ ဉ ဘ ၞ ၟ း"
+            ), mapOf("ၚ" to "င ၚ်္"))
         KAREN -> Keys(listOf(
                 "ပ န ယ မ က ါ ၢ ီ လဲၣ် ဧါ",
                 "တ ခ ဆ လ ိ ု ူ ဲ မ့ၢ် လီၤ",
@@ -117,7 +129,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
             if (shift) Key(alternate) else Key(key, buildList {
                 if (alternate != key) add(alternate)
                 keys.extra[key]?.let { addAll(it.split(' ')) }
-                if (row == 0 && !numberRow && col < digits.length) add(digits[col].toString())
+                if (row == 0 && !numberRow && !hasDigitRow && col < digits.length) add(digits[col].toString())
             }, singleRowHold = row == 0)
         }
     }
@@ -133,7 +145,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
             }
         }
 
-        fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၐ'..'ၑ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
+        fun base(c: Char) = c in 'က'..'ဪ' || c == 'ဿ' || c in 'ၐ'..'ၕ' || c in 'ၚ'..'ၝ' || c == 'ၡ' ||
             c in 'ၥ'..'ၦ' || c in 'ၮ'..'ၰ' ||
             c in 'ၵ'..'ႁ' || c in '\uA9E0'..'\uA9E4' || c in '\uAA60'..'\uAA6F'
         fun letterOrMark(c: Char) = base(c) || c in 'ါ'..'ှ' || c in 'ၞ'..'ၭ' || c in 'ႂ'..'ႋ'
@@ -144,7 +156,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
     // Keep both signs of ော, ေါ or ေဲ together when inserting a medial or stack.
     private fun vowelLength(text: String): Int = when {
         prebase(text.lastOrNull()) -> 1
-        (this == EASTERN_PWO || this == MON) && text.getOrNull(text.length - 2) == 'ေ' &&
+        (this == EASTERN_PWO || vocabulary == MON) && text.getOrNull(text.length - 2) == 'ေ' &&
             text.last() in "ာါဲ" -> 2
         else -> 0
     }
@@ -192,7 +204,7 @@ internal enum class RegionalLanguage(val code: String, val title: String, val la
         var result = text
         for (c in key) {
             val vowel = vowelLength(result)
-            if (this == MON) {
+            if (vocabulary == MON) {
                 // Keep ေ visible to waitsForBase even when a medial comes
                 // first. Replay those marks on the incoming consonant.
                 if (result.startsWith('ေ') && c in "ျြွှၞၟၠ") {

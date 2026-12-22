@@ -722,13 +722,14 @@ struct RegionalWordList: Sendable {
     static func load(_ language: RegionalLanguage) -> RegionalWordList {
         lock.lock()
         defer { lock.unlock() }
-        if let cached, cached.0 == language { return cached.1 }
+        let vocabulary = language.vocabulary
+        if let cached, cached.0 == vocabulary { return cached.1 }
         #if SWIFT_PACKAGE
         let bundle = Bundle.module
         #else
         let bundle = Bundle.main
         #endif
-        let data = bundle.url(forResource: language.rawValue, withExtension: "txt")
+        let data = bundle.url(forResource: vocabulary.rawValue, withExtension: "txt")
             .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) } ?? Data()
         var groups = [Unicode.Scalar: [String]]()
         for line in data.split(separator: 10) {
@@ -736,7 +737,7 @@ struct RegionalWordList: Sendable {
             if let first = word.unicodeScalars.first { groups[first, default: []].append(word) }
         }
         let result = RegionalWordList(buckets: groups)
-        cached = (language, result)
+        cached = (vocabulary, result)
         return result
     }
 

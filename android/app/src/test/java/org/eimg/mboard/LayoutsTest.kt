@@ -101,6 +101,30 @@ class LayoutsTest {
         }
     }
 
+    @Test fun monA1KeepsDigitsAboveThreeLetterRows() {
+        for (shift in listOf(Shift.OFF, Shift.ONCE)) for (numbers in listOf(false, true)) {
+            val layout = normal.copy(regional = RegionalLanguage.MON_A1, shift = shift, numberRow = numbers)
+            val rows = layout.rows()
+            assertEquals(listOf(10, 11, 11, 10), rows.dropLast(1).map { it.size })
+            assertEquals("၁၂၃၄၅၆၇၈၉၀", rows.first().joinToString("") { it.label })
+            val (start, end, strip) = if (shift == Shift.OFF) Triple("၊", "ာ", "ၔ ၑ ၐ ဩ ၓ ဎ ါ")
+                else Triple("။", "ါ", "; : ! ? , .")
+            for ((field, leading) in listOf(Field.PROSE to start, Field.EMAIL to "@", Field.URL to "/")) {
+                val bottom = layout.copy(field = FieldRules(field)).rows().last()
+                assertTrue(bottom.any { it.label == leading })
+                val aa = bottom[bottom.indexOfFirst { it.command == Command.SPACE } + 1]
+                assertEquals(end, aa.label)
+                assertTrue(aa.singleRowHold)
+                assertEquals(strip.split(' '),
+                    aa.choices.takeLast(aa.leadingHoldChoices) + aa.choices.dropLast(aa.leadingHoldChoices))
+            }
+        }
+        val letters = RegionalLanguage.MON_A1.rows(shift = false, numberRow = false)
+        assertEquals(listOf("သ ဝ ေ ရ တ ယ ု ိ ဲ ပ ဍ", "အ စ ဒ ဖ ဂ ဟ ် က လ ဥ ၜ", "ဇ ဋ ၚ ည ဗ န မ ံ"),
+            letters.map { row -> row.joinToString(" ") { it.label } })
+        assertEquals(listOf("ဿ"), letters[0][0].choices)
+    }
+
     @Test fun shanSlideChoicesPreserveShortHoldsAndDigits() {
         val punctuation = normal.rows().last().single { it.label == "။" }.choices
         for (numbers in listOf(false, true)) {

@@ -24,6 +24,19 @@ You can enter **ကၠောန်** with **◌ေ** first. Both **◌ေ + ◌�
 
 While composing, Backspace removes the last consonant and its virama together in a final stack. Before a final **◌ေ** it removes the preceding base or medial and keeps the vowel. For example, type **◌ေ**, **က**, Backspace and **ရ** to get **ရေ**. MBoard orders medials and vowel signs without inserting a zero-width space. It preserves both orders of **◌ါ** with **◌ဲ** or **◌ံ** and keeps **ဥ္** distinct from **ဉ္** because both forms occur in the dictionary.
 
+**Mon (A1)** adapts the `mon-phonetic` XKB layout by Tao Mon Lae. Myanmar digits stay above three letter rows on both layers, whatever the Number Row setting.
+
+| Row | Base | Shift |
+| --- | --- | --- |
+| 1 | သ ဝ ◌ေ ရ တ ယ ◌ု ◌ိ ◌ဲ ပ ဍ | ဿ ◌ွ ◌ဵ ◌ြ ထ ◌ျ ◌ူ ◌ဳ ◌ဴ ဏ ဨ |
+| 2 | အ စ ဒ ဖ ဂ ဟ ◌် က လ ဥ ၜ | ဣ ဆ ဓ ◌္ ဃ ◌ှ ◌ီ ခ ◌ၠ ဠ ၝ |
+| 3 | ဇ ဋ ၚ ည ဗ န မ ◌ံ | ၛ ဌ ၎ ဉ ဘ ◌ၞ ◌ၟ ◌း |
+| Bottom | ၊ Space ◌ာ | ။ Space ◌ါ |
+
+- Try **တ္ၚဲ** by tapping **တ**, Shift, **◌္**, **ၚ** and **◌ဲ**.
+- Hold **◌ာ** for **◌ါ** or slide across **ၔ ၑ ၐ ဩ ၓ ဎ**. Hold **ၚ** and slide to **င** or **ၚ်္**. The word list needs **င**, which the computer layout omits.
+- Both Mon keyboards share the word list, learned words, mark ordering and Backspace behavior.
+
 Shan and S’gaw Karen keep the base positions checked against Gboard on Android. Shan has its own digits. Try ႑+႒= on the first symbols page to get ႓. S’gaw Karen keeps frequent combinations such as ၢ် and ၣ် on single keys.
 
 On Shan, keep holding the key until the full menu opens, then slide to the character and lift. Hold **ၸ** for Shan Za (**ၹ**), **ၺ** for the Shan exclamation symbol (**႟**) or **။** for the reduplication mark (**ꧦ**). Lifting without sliding still types **ꩡ**, **ၾ** or `.` respectively.

@@ -1313,13 +1313,22 @@ class KeyboardTest {
         assertEquals("မႂ်ႇသုင်ꧦၹႄ႟", field.text.toString())
         tap("Space", "Switch to Mon", "တ")
         awaitSuggestion("တ္ၚဲ")
-        tap("တ္ၚဲ", "Space", "Switch to S’gaw Karen", "တ")
+        tap("တ္ၚဲ", "Space", "Switch to Mon (A1)", "Switch to S’gaw Karen", "တ")
         awaitSuggestion("တၢ်ဘျုး")
         tap("တၢ်ဘျုး", "Space", "Switch to Eastern Pwo Karen", "ၯ", "ာ", "င", "်", "ႋ")
         tap("Space", "Switch to Western Pwo Karen", "Shift", "ၦ", "ၧ", "ၪ", "့")
         assertTrue(field.text.endsWith("ၦၧၪ့"))
         tap("Delete", "Switch to Burmese", "က")
         assertEquals("မႂ်ႇသုင်ꧦၹႄ႟ တ္ၚဲ တၢ်ဘျုး ၯာင်ႋ ၦၧၪက", field.text.toString())
+    }
+
+    @Test fun monA1TypesAndSuggests() {
+        prefs.set("mnw-a1", true)
+        val field = start()
+        tap("Switch to English", "Switch to Mon (A1)", "တ", "Shift", "္", "ၚ", "ဲ", "Space", "ရ", "ာ", "၅", "Space", "တ")
+        awaitSuggestion("တ္ၚဲ")
+        tap("တ္ၚဲ")
+        assertEquals("တ္ၚဲ ရာ၅ တ္ၚဲ", field.text.toString())
     }
 
     @Test fun regionalTypingWithoutEnglishAndDisablingTheCurrentKeyboard() {

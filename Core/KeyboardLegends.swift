@@ -138,7 +138,7 @@ enum KeyboardLayout {
     ]
 
     static func numberKeys(_ language: Language, punctuation: Bool, regional: RegionalLanguage? = nil) -> [LetterKey] {
-        if punctuation { return "!@#$%^&*()".map { LetterKey(String($0)) } }
+        if punctuation && regional?.hasDigitRow != true { return "!@#$%^&*()".map { LetterKey(String($0)) } }
         if language == .burmese {
             return zip(regional?.digits.map(String.init) ?? shifted[0], "1234567890").map { myanmar, ascii in
                 LetterKey(myanmar, alternatives: [String(ascii)])

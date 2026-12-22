@@ -186,7 +186,7 @@ final class KeyAlternativeHintTests: XCTestCase {
     }
 
     func testEmojiCommaKeepsInkBetweenFaceAndKeyEdge() throws {
-        for comma in [",", "၊"] {
+        for comma in [",", "၊", "။"] {
             let key = KeyButton(title: comma)
             key.surface = .transparent
             key.layer.shadowOpacity = 0

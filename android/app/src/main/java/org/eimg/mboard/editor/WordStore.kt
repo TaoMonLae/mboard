@@ -105,10 +105,11 @@ internal object WordStore {
                 if (direct != null) direct
                 else if (regional?.hasDictionary == false) emptyList()
                 else if (regional != null) {
-                    val words = regionalList?.takeIf { it.first == regional }?.second ?:
-                        app.assets.open("language/${regional.code}.txt").bufferedReader().use {
+                    val vocabulary = regional.vocabulary
+                    val words = regionalList?.takeIf { it.first == vocabulary }?.second ?:
+                        app.assets.open("language/${vocabulary.code}.txt").bufferedReader().use {
                             RegionalWordList(it.readLines())
-                        }.also { regionalList = regional to it }
+                        }.also { regionalList = vocabulary to it }
                     val ranking = if (allowHistory && prefs.learn) history(app) else History()
                     words.matches(at, ranking, regional, day())
                 } else {

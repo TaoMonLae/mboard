@@ -132,6 +132,12 @@ final class HostEditingTests: XCTestCase {
             (.mon, ["ေ", "ၚ်္", "ခ"], "ၚ်္ခေ", "ၚ်္ေ"),
             (.mon, ["ေ", "ၚ", "်", "္", "ခ"], "ၚ်္ခေ", "ၚ်္ေ"),
             (.mon, ["ော", "ၚ်္", "ခ"], "ၚ်္ခော", "ၚ်္ခေ"),
+            (.monA1, ["တ", "္", "ၚ", "ဲ"], "တ္ၚဲ", "တ္ၚ"),
+            (.monA1, ["တ", "္", "ၚ"], "တ္ၚ", "တ"),
+            (.monA1, ["ေ", "ၠ", "က", "ာ", "န", "်"], "ကၠောန်", "ကၠောန"),
+            (.monA1, ["က", "ု", "ိ"], "ကို", "ကိ"),
+            (.monA1, ["ော", "က", "ြ"], "ကြော", "ကြေ"),
+            (.monA1, ["ၐ", "ြ", "ဳ", "က"], "ၐြဳက", "ၐြဳ"),
             (.mon, ["က", "ေါ", "ၠ"], "ကၠေါ", "ကၠေ"),
             (.mon, ["ေ", "က", "ၠ", "ာ", "န်"], "ကၠောန်", "ကၠောန"),
             (.mon, ["ေ", "ၠ", "က", "ာ", "န်"], "ကၠောန်", "ကၠောန"),
@@ -168,18 +174,20 @@ final class HostEditingTests: XCTestCase {
 
             // The first တ was already committed. Deleting a stack must
             // leave it intact even when the proxy hides an empty left edge.
-            for keys in [["္ၚ"], ["္", "ၚ"]] {
-                let narrow = EditingHost("တ", right: "မ")
-                narrow.excludesMark = hidesMark
-                narrow.nilAtEmptyEdges = true
-                var stack = BurmeseHostEditor()
-                for key in keys + ["ဲ"] { stack.type(key, regional: .mon, in: narrow) }
-                XCTAssertEqual(narrow.text, "တ္ၚဲမ")
-                stack.backspace(in: narrow)
-                XCTAssertEqual(narrow.text, "တ္ၚမ")
-                stack.backspace(in: narrow)
-                stack.finish(in: narrow)
-                XCTAssertEqual(narrow.text, "တမ")
+            for layout in [RegionalLanguage.mon, .monA1] {
+                for keys in [["္ၚ"], ["္", "ၚ"]] {
+                    let narrow = EditingHost("တ", right: "မ")
+                    narrow.excludesMark = hidesMark
+                    narrow.nilAtEmptyEdges = true
+                    var stack = BurmeseHostEditor()
+                    for key in keys + ["ဲ"] { stack.type(key, regional: layout, in: narrow) }
+                    XCTAssertEqual(narrow.text, "တ္ၚဲမ")
+                    stack.backspace(in: narrow)
+                    XCTAssertEqual(narrow.text, "တ္ၚမ")
+                    stack.backspace(in: narrow)
+                    stack.finish(in: narrow)
+                    XCTAssertEqual(narrow.text, "တမ")
+                }
             }
         }
         // Simulate resuming after a suggestion, paste or cursor motion.
@@ -188,6 +196,7 @@ final class HostEditingTests: XCTestCase {
             (.shan, "မႂ်", ["ႇ", "သ"], "မႂ်ႇသ"),
             (.mon, "တ", ["္", "ၚ", "ဲ"], "တ္ၚဲ"),
             (.mon, "က", ["ၠ", "ေ", "ခ"], "ကၠေခ"),
+            (.monA1, "က", ["ၠ", "ေ", "ခ"], "ကၠေခ"),
             (.karen, "အိ", ["ၣ်", "တ"], "အိၣ်တ"),
             (.easternPwo, "ၯာင်", ["ႋ", "ၰ"], "ၯာင်ႋၰ"),
             (.westernPwo, "ခၧ", ["ၪ", "့", "ၥ"], "ခၧၪ့ၥ")

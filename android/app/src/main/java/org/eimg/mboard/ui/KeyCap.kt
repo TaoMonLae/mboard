@@ -296,7 +296,7 @@ internal class KeyCap(
         centerX = w * .5f - box.exactCenterX()
         val fm = paint.fontMetrics
         baseline = when {
-            smile != null && (key.label == "," || key.label == "၊") -> {
+            smile != null && key.label in listOf(",", "၊", "။") -> {
                 // Center the pair using the comma's ink, leaving room below the descender.
                 val gap = minOf((resources.displayMetrics.density * 4.5f * keyScale).roundToInt(), h * 115 / 1000)
                 val pairHeight = smile.bounds.height() + gap + box.height()

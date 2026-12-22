@@ -58,6 +58,27 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testRegionalMonA1KeepsDigitsAndHoldOrder() {
+        for numbers in [false, true] {
+            let rows = RegionalLanguage.monA1.rows(shift: false, numberRow: numbers)
+            XCTAssertEqual(rows.map { $0.map(\.text).joined(separator: " ") }, [
+                "သ ဝ ေ ရ တ ယ ု ိ ဲ ပ ဍ", "အ စ ဒ ဖ ဂ ဟ ် က လ ဥ ၜ", "ဇ ဋ ၚ ည ဗ န မ ံ"
+            ])
+            XCTAssertEqual(rows[0][0].alternatives, ["ဿ"])
+        }
+        for punctuation in [false, true] {
+            XCTAssertEqual(KeyboardLayout.numberKeys(.burmese, punctuation: punctuation, regional: .monA1).map(\.text).joined(),
+                           "၁၂၃၄၅၆၇၈၉၀")
+        }
+        for (shift, text, strip) in [(false, "ာ", "ၔ ၑ ၐ ဩ ၓ ဎ ါ"), (true, "ါ", "; : ! ? , .")] {
+            let key = RegionalLanguage.monA1Aa(shift: shift)
+            XCTAssertEqual(key.text, text)
+            XCTAssertTrue(key.singleRowHold)
+            let shown = Array(key.alternatives.suffix(key.leadingHoldChoices) + key.alternatives.dropLast(key.leadingHoldChoices))
+            XCTAssertEqual(shown, strip.unicodeScalars.split(separator: " ").map(String.init))
+        }
+    }
+
     func testRegionalShanSlideChoicesPreserveShortHoldsAndDigits() throws {
         for numbers in [false, true] {
             let keys = RegionalLanguage.shan.rows(shift: false, numberRow: numbers).flatMap { $0 }

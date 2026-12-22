@@ -52,9 +52,19 @@ final class CompletionTests: XCTestCase {
         XCTAssertTrue(history.ranking(for: .burmese, regional: .karen).words.isEmpty)
     }
 
+    func testMonLayoutsShareLearnedWords() {
+        var history = LearnedWords()
+        history.record("တ္ၚဲ", language: .burmese, regional: .monA1)
+        for layout in [RegionalLanguage.mon, .monA1] {
+            XCTAssertEqual(history.ranking(for: .burmese, regional: layout).words, ["တ္ၚဲ"])
+        }
+        history.forget("တ္ၚဲ", language: .burmese, regional: .mon)
+        XCTAssertTrue(history.ranking(for: .burmese, regional: .monA1).words.isEmpty)
+    }
+
     func testRegionalWordListsUseExactScalarsAndAvailableKeys() throws {
         let examples: [(RegionalLanguage, String, String)] = [
-            (.shan, "မႂ", "မႂ်ႇသုင်"), (.mon, "တ္", "တ္ၚဲ"), (.karen, "တၢ", "တၢ်ဘျုး")
+            (.shan, "မႂ", "မႂ်ႇသုင်"), (.mon, "တ္", "တ္ၚဲ"), (.monA1, "တ္", "တ္ၚဲ"), (.karen, "တၢ", "တၢ်ဘျုး")
         ]
         for (language, prefix, word) in examples {
             let list = RegionalWordList.load(language)
@@ -64,12 +74,13 @@ final class CompletionTests: XCTestCase {
             XCTAssertEqual(Array((prefix + match.suffix).utf8), Array(word.utf8))
             XCTAssertTrue(list.matches(before: prefix, after: "က", learned: []).isEmpty)
             let rows = language.rows(shift: false, numberRow: false)
-            XCTAssertEqual(rows.map { $0.count }, language == .mon ? [11, 11, 8] : [10, 10, 7])
+            XCTAssertEqual(rows.map { $0.count }, language.vocabulary == .mon ? [11, 11, 8] : [10, 10, 7])
             var letters = rows.flatMap { $0 }
             if language == .mon { letters.append(RegionalLanguage.monRa()) }
+            if language == .monA1 { letters.append(RegionalLanguage.monA1Aa(shift: false)) }
             let keys = letters.flatMap { [$0.text] + $0.alternatives }
             let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("Core/Resources/" + language.rawValue + ".txt")
+                .appendingPathComponent("Core/Resources/" + language.vocabulary.rawValue + ".txt")
             let required = Set(try String(contentsOf: path, encoding: .utf8).unicodeScalars).subtracting(["\n"])
             // A scalar inside a whole-word shortcut may still be impossible to type alone.
             let standalone = Set(keys.filter { $0.unicodeScalars.count == 1 }.compactMap { $0.unicodeScalars.first })

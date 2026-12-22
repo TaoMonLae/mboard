@@ -15,6 +15,7 @@
 
 - Mon on iOS and Android now follows the three-row Anonta mobile layout. Hold **◌်** for **◌္** or use Shift. Find **ရ** to the right of Space and hold it for **။**. Hold **၊** before the globe for emoji. Hold **ြ** for **ဲ** in **တ္ၚဲ** or slide from **ၚ** to **ၚ်္** for Mon kinzi. Backspace can remove a stack in one tap or keep a pretyped **ေ** while you replace the consonant.
 - Mon offline suggestions now include 900 more words from the Anonta list, bringing the total to 24,265.
+- Enable **Mon (A1)** in Keyboard Preferences on iOS and Android for a phonetic Mon layout used on computers. It keeps Myanmar digits on the top row, starts off, and shares suggestions and learned words with the Mon keyboard.
 - On the Shan keyboard for iOS and Android, hold **ၸ** and slide to **ၹ**, **ၺ** to **႟**, or **။** to **ꧦ**. Taps, Shift and short holds stay the same.
 
 ## 0.7.0 · Android on Google Play (17) and GitHub (18) · December 21, 2026 · iOS build 33

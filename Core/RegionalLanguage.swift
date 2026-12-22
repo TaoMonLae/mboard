@@ -2,16 +2,19 @@ import Foundation
 
 /// Opt-in Myanmar-script keyboards. Burmese still owns the default layout.
 enum RegionalLanguage: String, CaseIterable, Sendable {
-    case shan = "shn", mon = "mnw", karen = "ksw"
+    case shan = "shn", mon = "mnw", monA1 = "mnw-a1", karen = "ksw"
     case easternPwo = "kjp", westernPwo = "pwo"
 
     var hasDictionary: Bool { self != .easternPwo && self != .westernPwo }
-    var fourRows: Bool { self == .easternPwo }
+    var hasDigitRow: Bool { self == .monA1 }
+    var fourRows: Bool { self == .easternPwo || hasDigitRow }
+    var vocabulary: RegionalLanguage { self == .monA1 ? .mon : self }
 
     var title: String {
         switch self {
         case .shan: return "တႆး"
         case .mon: return "မန်"
+        case .monA1: return "မန် A1"
         case .karen: return "ကညီ"
         case .easternPwo: return "အရှေ့ပိုး"
         case .westernPwo: return "အနောက်ပိုး"
@@ -22,6 +25,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         switch self {
         case .shan: return "Shan"
         case .mon: return "Mon"
+        case .monA1: return "Mon (A1)"
         case .karen: return "S’gaw Karen"
         case .easternPwo: return "Eastern Pwo Karen"
         case .westernPwo: return "Western Pwo Karen"
@@ -32,6 +36,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         switch self {
         case .shan: return "ရှမ်း · တႆး"
         case .mon: return "မွန် · မန်"
+        case .monA1: return "မွန် · မန် (A1)"
         case .karen: return "စကောကရင် · ကညီ"
         case .easternPwo: return "အရှေ့ပိုးကရင် · ဖၠုံ"
         case .westernPwo: return "အနောက်ပိုးကရင် · ဖျိၩ့"
@@ -88,6 +93,16 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 "ဖ": "င",
                 "ခ": "ၚ် ၚ်္"
             ])
+        case .monA1:
+            return Map(base: [
+                "သ ဝ ေ ရ တ ယ ု ိ ဲ ပ ဍ",
+                "အ စ ဒ ဖ ဂ ဟ ် က လ ဥ ၜ",
+                "ဇ ဋ ၚ ည ဗ န မ ံ"
+            ], shift: [
+                "ဿ ွ ဵ ြ ထ ျ ူ ဳ ဴ ဏ ဨ",
+                "ဣ ဆ ဓ ္ ဃ ှ ီ ခ ၠ ဠ ၝ",
+                "ၛ ဌ ၎ ဉ ဘ ၞ ၟ း"
+            ], extra: ["ၚ": "င ၚ်္"])
         case .karen:
             return Map(base: [
                 "ပ န ယ မ က ါ ၢ ီ လဲၣ် ဧါ",
@@ -155,6 +170,15 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
         return ra
     }
 
+    static func monA1Aa(shift: Bool) -> LetterKey {
+        var aa = shift
+            ? LetterKey("ါ", alternatives: [".", ";", ":", "!", "?", ","])
+            : LetterKey("ာ", alternatives: ["ါ", "ၔ", "ၑ", "ၐ", "ဩ", "ၓ", "ဎ"])
+        aa.singleRowHold = true
+        aa.leadingHoldChoices = aa.alternatives.count - 1
+        return aa
+    }
+
     var digits: String { self == .shan ? "႑႒႓႔႕႖႗႘႙႐" : "၁၂၃၄၅၆၇၈၉၀" }
 
     func rows(shift: Bool, numberRow: Bool) -> [[LetterKey]] {
@@ -171,7 +195,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
                 if shift { return LetterKey(alternate) }
                 var choices = key == alternate ? [] : [alternate]
                 choices += map.extra[key].map(split) ?? []
-                if row == 0 && !numberRow && col < numbers.count { choices.append(numbers[col]) }
+                if row == 0 && !numberRow && !hasDigitRow && col < numbers.count { choices.append(numbers[col]) }
                 var letter = LetterKey(key, alternatives: choices)
                 letter.singleRowHold = row == 0
                 return letter
@@ -181,7 +205,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
 
     static func isBase(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
-        case 0x1000...0x102A, 0x103F, 0x1050...0x1051, 0x105A...0x105D, 0x1061, 0x1065...0x1066, 0x106E...0x1070,
+        case 0x1000...0x102A, 0x103F, 0x1050...0x1055, 0x105A...0x105D, 0x1061, 0x1065...0x1066, 0x106E...0x1070,
              0x1075...0x1081,
              0xA9E0...0xA9E4, 0xAA60...0xAA6F: return true
         default: return false
@@ -201,7 +225,7 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
     private func vowelLength(_ text: String.UnicodeScalarView) -> Int {
         guard let last = text.last else { return 0 }
         if prebase.contains(last) { return 1 }
-        if self == .easternPwo || self == .mon,
+        if self == .easternPwo || vocabulary == .mon,
            "ာါဲ".unicodeScalars.contains(last), text.dropLast().last == "ေ" { return 2 }
         return 0
     }
@@ -276,11 +300,11 @@ enum RegionalLanguage: String, CaseIterable, Sendable {
             // Keep a pretyped ေ at the front until a base arrives. Otherwise
             // a medial such as ၠ hides it from waitsForBase. Replay the marks
             // on the new base in the same order as consonant-first input.
-            if self == .mon, result.unicodeScalars.first == "ေ", medial {
+            if vocabulary == .mon, result.unicodeScalars.first == "ေ", medial {
                 result.unicodeScalars.append(scalar)
-            } else if self == .mon, base, result.unicodeScalars.first == "ေ", waitsForBase(result) {
+            } else if vocabulary == .mon, base, result.unicodeScalars.first == "ေ", waitsForBase(result) {
                 result = append(result, to: String(scalar))
-            } else if self == .mon, let ordered = Self.monOrdered(scalar, in: result, vowel: length) {
+            } else if vocabulary == .mon, let ordered = Self.monOrdered(scalar, in: result, vowel: length) {
                 result = ordered
             } else if base && waitsForBase(result) {
                 result = String(scalar) + result

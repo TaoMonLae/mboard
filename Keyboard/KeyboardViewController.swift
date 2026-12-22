@@ -296,7 +296,7 @@ final class KeyboardViewController: UIInputViewController {
     private var enabledLanguages = [RegionalLanguage]()
     private var regionalChoice: RegionalLanguage?
     private var regional: RegionalLanguage? { isSearchingEmoji ? nil : regionalChoice }
-    private var typingCode: String { regional?.rawValue ?? language.rawValue }
+    private var typingCode: String { regional?.vocabulary.rawValue ?? language.rawValue }
     private var rowGeometry: Language {
         regional?.fourRows == false ? .english : language
     }
@@ -1718,7 +1718,7 @@ final class KeyboardViewController: UIInputViewController {
                 KeyboardLayout.letters(language, shift: shift, numberRow: numberRow,
                                        paliSanskrit: paliSanskrit, paO: paO)
         }
-        if numberRow && symbolPage == nil {
+        if (numberRow || regional?.hasDigitRow == true) && symbolPage == nil {
             let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation, regional: regional).map { digit in
                 let button = letterButton(digit)
                 if language == .burmese { button.accessibilityIdentifier = "numberRow." + digit.text }
@@ -1845,6 +1845,7 @@ final class KeyboardViewController: UIInputViewController {
             switch symbolPage {
             case .more: punctuation = ("≤", LetterKey("≥"))
             case nil where regional == .mon && !shift: punctuation = ("၊", RegionalLanguage.monRa())
+            case nil where regional == .monA1: punctuation = (shift ? "။" : "၊", RegionalLanguage.monA1Aa(shift: shift))
             case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod(regional: regional))
             case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
             case .first where language == .english && !isSearchingEmoji:
@@ -1914,7 +1915,7 @@ final class KeyboardViewController: UIInputViewController {
         updateReturnAvailability()
         bottom.addArrangedSubview(enter)
         keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
-        let layout = KeyboardSizing.LetterRows(rowGeometry, numberRow: numberRow)
+        let layout = KeyboardSizing.LetterRows(rowGeometry, numberRow: numberRow && regional?.hasDigitRow != true)
         let gap = symbolPage == nil ? layout.gap : KeyboardSizing.rowSpacing
         rows.spacing = gap
         typingRows.spacing = gap

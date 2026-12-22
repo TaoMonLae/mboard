@@ -235,9 +235,10 @@ internal object Layouts {
         val more = layer == Layer.MORE
         val local = my && letters
         val rows = mutableListOf<List<Key>>()
-        if (letters && numberRow) {
+        val digitRow = regional?.hasDigitRow == true
+        if (letters && (numberRow || digitRow)) {
             rows += when {
-                shift == Shift.ONCE -> characters("!@#$%^&*()")
+                shift == Shift.ONCE && !digitRow -> characters("!@#$%^&*()")
                 my -> (regional?.digits ?: localDigits).mapIndexed { i, digit -> Key(digit.toString(), listOf(digits[i].toString())) }
                 else -> characters(digits)
             }
@@ -263,6 +264,7 @@ internal object Layouts {
             !letters -> ","
             field.field == Field.EMAIL -> "@"
             field.field == Field.URL -> "/"
+            local && regional == RegionalLanguage.MON_A1 && shift != Shift.OFF -> "။"
             local -> "၊"
             else -> ","
         }
@@ -270,6 +272,11 @@ internal object Layouts {
             // Show ၊ first in Anonta's strip while keeping ။ on a short hold.
             letters && regional == RegionalLanguage.MON && shift == Shift.OFF ->
                 Key("ရ", listOf("။", "၎", "ၐ", "ၑ", "ဎ", "ဩ", "၊"), singleRowHold = true, leadingHoldChoices = 1)
+            letters && regional == RegionalLanguage.MON_A1 -> {
+                val (label, holds) = if (shift == Shift.OFF) "ာ" to listOf("ါ", "ၔ", "ၑ", "ၐ", "ဩ", "ၓ", "ဎ")
+                    else "ါ" to listOf(".", ";", ":", "!", "?", ",")
+                Key(label, holds, singleRowHold = true, leadingHoldChoices = holds.lastIndex)
+            }
             more -> Key("≥")
             // Right-side grids fill from the bottom right, starting at the default.
             local -> Key("။", buildList {

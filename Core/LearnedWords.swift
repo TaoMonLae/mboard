@@ -29,7 +29,7 @@ struct LearnedWords: Codable {
     func ranking(for language: Language, regional: RegionalLanguage? = nil, previous: String? = nil, at time: Date = Date()) -> Ranking {
         let context = previous.map(Completions.key)
         var scored = [(choice: Choice, contextScore: Double, score: Double)]()
-        for choice in choices where choice.language == (regional?.rawValue ?? language.rawValue) {
+        for choice in choices where choice.language == (regional?.vocabulary.rawValue ?? language.rawValue) {
             let weight = choice.score(at: time)
             guard weight >= 0.25 else { continue }
             if choice.picked == false {
@@ -62,7 +62,7 @@ struct LearnedWords: Codable {
         // capitalized name (such as Teh) or a suggestion tap can still qualify.
         if typed, language == .english, Completions.isCommonEnglishTypo(word),
            !(intentionalCase && word != word.lowercased()) { return }
-        let index = choices.firstIndex { $0.language == (regional?.rawValue ?? language.rawValue) && Completions.key($0.word) == key }
+        let index = choices.firstIndex { $0.language == (regional?.vocabulary.rawValue ?? language.rawValue) && Completions.key($0.word) == key }
         let old = index.map { choices.remove(at: $0) }
         let priorScore = old?.score(at: time) ?? 0
         let increment = typed ? 0.3 : 1.0
@@ -79,7 +79,7 @@ struct LearnedWords: Codable {
             choices.remove(at: weakest)
         }
         let hasPick = !typed || (old.map { $0.picked ?? true } ?? false)
-        choices.append(Choice(word: word, language: (regional?.rawValue ?? language.rawValue), weight: priorScore + increment, lastPicked: time,
+        choices.append(Choice(word: word, language: (regional?.vocabulary.rawValue ?? language.rawValue), weight: priorScore + increment, lastPicked: time,
                               typedCount: min(255, (old?.typedCount ?? 0) + (typed ? 1 : 0)), picked: hasPick,
                               personalCase: intentionalCase ? word : old?.personalCase,
                               predecessors: contexts.isEmpty ? nil : contexts))
@@ -87,7 +87,7 @@ struct LearnedWords: Codable {
 
     mutating func forget(_ word: String, language: Language, regional: RegionalLanguage? = nil) {
         let key = Completions.key(word)
-        choices.removeAll { $0.language == (regional?.rawValue ?? language.rawValue) && Completions.key($0.word) == key }
+        choices.removeAll { $0.language == (regional?.vocabulary.rawValue ?? language.rawValue) && Completions.key($0.word) == key }
         if language == .english {
             for index in choices.indices { choices[index].predecessors?.removeValue(forKey: key) }
         }

@@ -25,11 +25,11 @@ internal class History {
                 (text.first().isLatinLetter() && text.last().isLatinLetter() &&
                     text.all { it.isLatinLetter() || it in "'’" }))) return
         if (!explicit && text.lowercase() in Lexicon.typos) return
-        val key = key(text, regional)
+        val key = key(text, regional?.vocabulary)
         val old = words.remove(key)
         val factor = old?.decay(day) ?: 1.0
         val item = Word(text, (old?.uses ?: 0) + if (explicit) 3 else 1,
-            (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day, regional)
+            (old?.weight ?: 0.0) * factor + if (typed) 0.3 else 1.0, day, regional?.vocabulary)
         old?.context?.forEach { (name, score) -> item.context[name] = score * factor }
         if (previous != null && previous.length in 1..32 &&
             (text.first().isMyanmarWord() && previous.all(Char::isMyanmarWord) ||
@@ -51,7 +51,7 @@ internal class History {
         val needle = prefix.lowercase()
         return words.values.asSequence().filter {
             // Regional history only contains confirmed suggestion picks, never typed passages.
-            it.regional == regional && it.word.startsWith(needle, true) &&
+            it.regional == regional?.vocabulary && it.word.startsWith(needle, true) &&
                 (regional != null || it.uses >= (if (it.word.lowercase() in common) 2 else 3)) &&
                 (!prediction || previous?.lowercase() in it.context.keys)
         }.sortedByDescending { word ->

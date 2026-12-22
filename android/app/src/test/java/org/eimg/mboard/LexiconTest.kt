@@ -154,7 +154,7 @@ class LexiconTest {
             val keys = Layout(true, Layer.LETTERS, Shift.OFF, FieldRules(), false, "Next", regional = language)
                 .rows().flatten().filter { it.command == Command.TYPE }
             val reachable = keys.flatMap { listOf(it.label) + it.choices }.mapNotNull { it.singleOrNull() }.toSet()
-            val words = File("src/main/assets/language/${language.code}.txt").readLines()
+            val words = File("src/main/assets/language/${language.vocabulary.code}.txt").readLines()
             assertTrue(words.isNotEmpty() && words.all { word -> word.all { it in reachable } })
         }
         val karen = RegionalLanguage.KAREN
@@ -170,6 +170,17 @@ class LexiconTest {
         assertEquals("တၢ်", result.title)
         assertEquals(1, result.before)
         assertTrue(words.matches(at("တ", "က"), restored, karen, 10).isEmpty())
+    }
+
+    @Test fun monLayoutsShareLearnedWords() {
+        history.learn("တ္ၚဲ", null, 10, regional = RegionalLanguage.MON_A1)
+        val bytes = ByteArrayOutputStream()
+        history.save(DataOutputStream(bytes))
+        val restored = History()
+        restored.load(DataInputStream(ByteArrayInputStream(bytes.toByteArray())))
+        for (layout in listOf(RegionalLanguage.MON, RegionalLanguage.MON_A1)) {
+            assertEquals(listOf("တ္ၚဲ"), restored.rank("တ", null, 10, emptySet(), regional = layout))
+        }
     }
 
     @Test fun previousWordFileLoadsWithoutAnExtraLanguage() {

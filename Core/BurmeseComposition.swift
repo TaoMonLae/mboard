@@ -350,7 +350,7 @@ struct BurmeseComposition {
 
     mutating func backspace() {
         guard !text.isEmpty else { return }
-        if regional == .mon {
+        if regional?.vocabulary == .mon {
             text = RegionalLanguage.monBackspace(text)
             return
         }
@@ -1006,7 +1006,7 @@ struct BurmeseHostEditor {
         // to a stack on committed text. Also keep the mark if we cannot
         // verify both the syllable and a preceding neighbor. A grapheme
         // delete there can swallow the upper consonant or the neighbor.
-        let protectMon = next.regional == .mon &&
+        let protectMon = next.regional?.vocabulary == .mon &&
             (next.text.unicodeScalars.first == "္" || boundary?.isEmpty != false || hostOmitsMark)
         if next.text == "၄" || next.text == "၀" || protectMon {
             owner = updated
@@ -1042,7 +1042,7 @@ struct BurmeseHostEditor {
         next.backspace()
         // Mon can remove a stack or a consonant before ေ. Only rewrite a
         // verified owned range. Never try to adopt an earlier host syllable.
-        let monRewrite = pending.regional == .mon &&
+        let monRewrite = pending.regional?.vocabulary == .mon &&
             !next.text.unicodeScalars.elementsEqual(pending.text.unicodeScalars.dropLast())
         if monRewrite, owned, !isMarked, plainAnchor != nil,
            raw.selection?.isEmpty != false, endsWith(raw.before, plainText) {
@@ -1053,7 +1053,7 @@ struct BurmeseHostEditor {
         // WebKit excludes the active mark from its surrounding text. An
         // ordinary delete followed by a repair can then insert the base twice.
         if isMarked, owned, raw.selection?.isEmpty != false,
-           excludesMark(raw) || (pending.regional == .mon &&
+           excludesMark(raw) || (pending.regional?.vocabulary == .mon &&
                 next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars)) {
             pending = next
             host.mark(markedText)

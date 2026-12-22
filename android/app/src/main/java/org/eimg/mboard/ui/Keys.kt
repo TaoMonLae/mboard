@@ -363,7 +363,8 @@ internal class Keys(context: Context, private val prefs: Prefs, private val targ
         val percent = labelPercent ?: prefs.labelPercent(layout.my)
         val font = (size.font * percent / 100f).roundToInt()
         val metrics = BurmeseMetrics(context, font)
-        letterRows = if (layout.numeric) null else LetterRows(context, layout.my && layout.regional?.fourRows != false, layout.numberRow)
+        letterRows = if (layout.numeric) null else LetterRows(context, layout.my && layout.regional?.fourRows != false,
+            layout.numberRow && layout.regional?.hasDigitRow != true)
         val upperSpacing = letterRows?.spacingFor(layout.layer) ?: KeySpacing(context.dp(4), context.dp(4))
         val bottomSpacing = letterRows?.spacing ?: upperSpacing
         for ((index, line) in lines.withIndex()) {
